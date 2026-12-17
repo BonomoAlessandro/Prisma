@@ -57,7 +57,10 @@
 }
 #intro .sub { margin-top: 8px; }
 /* „Klicken zum Starten“ erst am Ende der Enthüllung (ui.init setzt .ready), vorher startet nichts */
-#intro .start { margin-top: 64px; animation: none; }
+#intro .start {
+  margin-top: 64px; animation: none;
+  font-size: 11px; letter-spacing: 0.3em; padding-left: 0.3em; color: var(--ink-hinweis); /* Hinweis: lesbar (grund.css) */
+}
 #intro.ready .start { animation: intro-fade 1.2s ease forwards; }
 #intro:not(.ready) { cursor: default; }
 #intro:not(.go) * { animation-play-state: paused !important; }

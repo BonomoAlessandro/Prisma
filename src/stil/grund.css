@@ -12,6 +12,12 @@
   --ink: #e8e6f0;
   --ink-dim: rgba(232, 230, 240, 0.58); /* ≥ 4.5:1 auf --bg */
   --ink-faint: rgba(232, 230, 240, 0.14);
+  /* Lesbare Schrift (Punkt 2 von .scratch/ui-bewertung/): Was man antippt, hat mindestens 12 px und ist höchstens
+     0,18 em gesperrt, Hinweise mindestens 11 px; gesperrte Grossbuchstaben bleiben Titeln und Kickern. Dazu drei
+     Helligkeiten über --ink-dim: */
+  --ink-knopf: rgba(232, 230, 240, 0.9);    /* Knöpfe ohne Rahmen (Überspringen) */
+  --ink-leise: rgba(232, 230, 240, 0.8);    /* leise Knöpfe im Menü (Von vorn, Sprache, Datenschutz) */
+  --ink-hinweis: rgba(232, 230, 240, 0.74); /* Hinweise (Klicken zum Starten, Ziele 0 / 3) */
   --bg: #030308;
   --font: "Jost", "Helvetica Neue", "Segoe UI Light", "Segoe UI", system-ui, sans-serif;
 }
