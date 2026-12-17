@@ -42,12 +42,12 @@
 @keyframes story-linie { from { stroke-dashoffset: var(--len); } }
 @media (prefers-reduced-motion: reduce) { #story .path .neu .zeichen, #story .path .wl.neu { animation: none; } }
 @media (max-width: 480px) { #story .path svg { width: 240px; } } /* Handy hochkant */
-#story .tap { margin-top: 34px; font-size: 9px; letter-spacing: 0.45em; padding-left: 0.45em; text-transform: uppercase; color: var(--ink-dim); animation: intro-pulse 2.4s ease-in-out infinite; }
+#story .tap { margin-top: 34px; font-size: 11px; letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: var(--ink-hinweis); animation: intro-pulse 2.4s ease-in-out infinite; }
 #story.hidden .tap, #story.hidden .path * { animation-play-state: paused; } /* ausgeblendet: Puls ruht im Spiel */
 #story .actions { display: flex; gap: 12px; margin-top: 30px; flex-wrap: wrap; justify-content: center; }
 #story .actions:empty { display: none; }
 #story .actions button {
-  font-size: 10px; letter-spacing: 0.4em; text-transform: uppercase; padding: 12px 22px 12px calc(22px + 0.4em);
+  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; padding: 12px 24px 12px calc(24px + 0.18em);
   border: 1px solid rgba(232, 230, 240, 0.3); border-radius: 999px; background: rgba(3, 3, 8, 0.55);
 }
 #story .actions button:hover { border-color: var(--ink-dim); background: rgba(40, 40, 60, 0.6); }
@@ -129,7 +129,7 @@
   will-change: opacity, transform;
 }
 #story .scene .line.on { opacity: 1; transform: none; transition-duration: 1.2s; transition-delay: 0.5s; }
-#story .scene .hint { margin-top: 16px; font-size: 9px; letter-spacing: 0.45em; padding-left: 0.45em; text-transform: uppercase; color: var(--ink-dim); opacity: 0; transition: opacity 0.8s ease; will-change: opacity; }
+#story .scene .hint { margin-top: 16px; font-size: 11px; letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: var(--ink-hinweis); opacity: 0; transition: opacity 0.8s ease; will-change: opacity; }
 #story .scene .hint.on { opacity: 1; }
 #story .scene .hint span { display: inline-block; animation: intro-pulse 2.4s ease-in-out infinite; }
 #story .scene .actions { pointer-events: auto; margin-top: 22px; }
@@ -151,7 +151,7 @@
 @media (prefers-reduced-motion: reduce) { #story .scene .actions.angebot { animation: none; } }
 #story .scene .skip {
   position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
-  padding: 12px 8px 12px calc(8px + 0.4em); font-size: 9px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--ink-dim);
+  padding: 12px 10px 12px calc(10px + 0.18em); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-knopf);
   transition: color 0.25s ease;
 }
 #story .scene .skip:hover { color: var(--ink); }
@@ -162,8 +162,8 @@
    über die ganze Breite. Unter Menü und Übersicht nicht (story.skippable). */
 #btn-skip {
   position: fixed; z-index: 8; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
-  padding: 12px 8px 12px calc(8px + 0.35em); font-size: 10.5px; letter-spacing: 0.35em; text-transform: uppercase;
-  color: rgba(232, 230, 240, 0.82); text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9);
+  padding: 12px 10px 12px calc(10px + 0.18em); font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-knopf); text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9);
   transition: color 0.25s ease, opacity 0.6s ease;
 }
 #btn-skip:hover { color: var(--ink); }
@@ -193,7 +193,7 @@
   /* «Dorf überspringen» in zwei kurzen Zeilen: neben den vier Knöpfen unten rechts ist auch bei 360 px Platz */
   #btn-skip {
     top: auto; right: auto; bottom: max(16px, env(safe-area-inset-bottom)); left: max(8px, env(safe-area-inset-left));
-    max-width: 9em; padding: 8px; font-size: 10px; letter-spacing: 0.15em; line-height: 1.4; text-align: left;
+    max-width: 9em; padding: 8px; font-size: 12px; letter-spacing: 0.1em; line-height: 1.4; text-align: left;
   }
 }
 @media (max-height: 500px) { /* Handy quer: kleineres Bild, weniger Abstand */

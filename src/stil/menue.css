@@ -144,12 +144,12 @@
 }
 .menue-weiter:hover { border-color: #fff; box-shadow: 0 0 34px rgba(var(--menue-glow), 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1); }
 .menue-weiter:focus-visible { box-shadow: 0 0 28px rgba(var(--menue-glow), 0.6), inset 0 0 14px rgba(255, 255, 255, 0.07); }
-.menue-wohin { font-size: 10px; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
+.menue-wohin { font-size: 11px; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
 .menue-weiter.menue-auf { animation: menue-auf 0.8s ease 0.5s both; }
 /* «Von vorn»: klein und zurückhaltend, mit dem Zeichen von «Level neu starten» */
 .menue-vonvorn {
   display: inline-flex; align-items: center; gap: 0.7em; min-height: 44px; padding: 8px 12px; border-radius: 999px;
-  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--menue-dim);
+  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-leise);
   transition: color 0.25s ease;
 }
 .menue-vonvorn[hidden] { display: none; }
@@ -159,7 +159,7 @@
 .menue-sprache {
   position: absolute; top: 40px; right: 4%;
   display: inline-flex; align-items: center; gap: 0.7em; min-height: 44px; padding: 8px 12px; border-radius: 999px;
-  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--menue-dim);
+  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-leise);
   transition: color 0.25s ease;
 }
 .menue-sprache .menue-ico { font-size: 14px; }
@@ -169,7 +169,7 @@
 .menue-datenschutz {
   position: absolute; left: 7%; bottom: 32px;
   display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 999px;
-  font-size: 10px; letter-spacing: 0.3em; text-transform: uppercase; text-decoration: none; color: var(--menue-dim);
+  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; color: var(--ink-leise);
   -webkit-tap-highlight-color: transparent; transition: color 0.25s ease;
 }
 .menue-datenschutz:hover { color: var(--menue-ink); }
@@ -196,8 +196,8 @@
 .menue-frage-text { margin: 0 0 24px; font-size: 14px; line-height: 1.7; letter-spacing: 0.03em; color: var(--menue-dim); }
 .menue-frage-knoepfe { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .menue-pille {
-  min-height: 44px; padding: 12px 24px 12px calc(24px + 0.4em);
-  font-size: 10px; letter-spacing: 0.4em; text-transform: uppercase;
+  min-height: 44px; padding: 12px 24px 12px calc(24px + 0.18em);
+  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
   border: 1px solid var(--menue-linie); border-radius: 999px; background: rgba(3, 3, 8, 0.55);
   transition: border-color 0.25s ease, background-color 0.25s ease;
 }
@@ -212,7 +212,7 @@
   }
   .menue-kopf { position: static; text-align: center; }
   .menue-titel { font-size: 19px; padding-left: 0.5em; }
-  .menue-unter { margin-top: 6px; font-size: 8.5px; letter-spacing: 0.4em; padding-left: 0.4em; }
+  .menue-unter { margin-top: 6px; font-size: 10px; letter-spacing: 0.3em; padding-left: 0.3em; }
   .menue-grade { position: static; width: auto; flex-direction: row; gap: 0; margin-top: 18px; }
   .menue-grad { flex: 1 1 0; }
   .menue-wahl {
@@ -231,9 +231,9 @@
   .menue-fein { font-size: 12px; letter-spacing: 0.05em; color: var(--menue-dim); }
   .menue-knoepfe { position: static; flex-direction: column-reverse; align-items: stretch; gap: 8px; margin-top: 12px; }
   .menue-vonvorn { align-self: center; }
-  .menue-sprache { top: max(10px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); padding: 8px 10px; font-size: 8.5px; letter-spacing: 0.22em; }
+  .menue-sprache { top: max(10px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
   .menue-sprache .menue-ico { font-size: 13px; }
-  .menue-datenschutz { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: max(4px, env(safe-area-inset-left)); padding: 8px 10px; font-size: 8.5px; letter-spacing: 0.22em; }
+  .menue-datenschutz { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: max(4px, env(safe-area-inset-left)); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
   .menue-frage { place-items: end center; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .menue-frage-box { padding: 26px 20px 20px; }
 }
@@ -253,6 +253,8 @@
   .menue-pips { gap: 3px; }
   .menue-pips i { width: 5px; height: 5px; }
   .menue-name { font-size: 11px; letter-spacing: 0.02em; }
+  /* Datenschutz und Sprache neben dem Titel: mit 12 px blieben 4 px Luft zu «PRISMA» */
+  .menue-sprache, .menue-datenschutz { padding: 8px; font-size: 11px; letter-spacing: 0.04em; }
 }
 
 /* ---------- Handy quer: wie Desktop, enger; Knopf unten rechts ---------- */
@@ -270,11 +272,11 @@
   .menue-etikett { font-size: 9px; letter-spacing: 0.16em; }
   .menue-etikett .menue-klein { font-size: 9px; }
   .menue-knoepfe { left: auto; right: max(18px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); gap: 14px; }
-  .menue-vonvorn { order: -1; font-size: 8.5px; letter-spacing: 0.22em; }
-  .menue-sprache { top: 2px; right: max(10px, env(safe-area-inset-right)); font-size: 8.5px; letter-spacing: 0.22em; }
-  .menue-datenschutz { left: max(10px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: 8.5px; letter-spacing: 0.22em; }
+  .menue-vonvorn { order: -1; font-size: 12px; letter-spacing: 0.12em; }
+  .menue-sprache { top: 2px; right: max(10px, env(safe-area-inset-right)); font-size: 12px; letter-spacing: 0.12em; }
+  .menue-datenschutz { left: max(10px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: 12px; letter-spacing: 0.12em; }
   .menue-weiter { gap: 4px; padding: 8px 20px 7px calc(20px + 0.45em); font-size: 11px; }
-  .menue-wohin { font-size: 9px; }
+  .menue-wohin { font-size: 10px; }
   .menue-frage-box { padding: 20px 22px 18px; }
   .menue-frage-titel { margin-bottom: 10px; }
   .menue-frage-text { margin-bottom: 16px; font-size: 13px; line-height: 1.6; }
