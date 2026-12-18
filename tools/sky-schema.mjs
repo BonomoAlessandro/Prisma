@@ -114,6 +114,10 @@ const LAYER_PARAMS = {
     sun: isColor, foam: isColor, sediment: isColor, lip: isColor, crest: isColor,
     // optional: ruhiges Wasser (Eishöhle) ohne Dünung, Brandung, Schaum und Auflaufen; Kräuselwellen um ripple schwächer
     calm: (v) => v === undefined || typeof v === 'boolean', ripple: (v) => v === undefined || (isNum(v) && v >= 0 && v <= 1),
+    // optional: nahe Felsen (Daten aus bakedMesh), ihr Umriss auf den Höhen heights (m über dem Wasser, im Bereich des
+    // Auflaufens): Bis reach m schäumt das Wasser an ihnen auf, prallt ab und läuft dahinter nicht hinauf
+    rocks: (v) => v === undefined || (typeof v?.data === 'string' && isPos(v.reach) && Array.isArray(v.heights)
+      && v.heights.length > 0 && v.heights.every((h) => isNum(h) && h >= 0)),
   },
   fishSchools: {
     // Halbachsen von area, length, speed, depth > 0: createFishSim teilt durch sie oder rechnet mit ihnen weiter (ein
@@ -351,6 +355,10 @@ export function checkSkies(skies, { root, types, boards, reserved = [], pending 
         err(`Ebene lavaPool: shore.data ${l.shore.data} fehlt in base (Felsbrocken wie bei bakedMesh)`);
       }
       if (l.type === 'waterSurface' && l.ripple !== undefined && l.calm !== true) err('Ebene waterSurface: ripple nur mit calm');
+      if (l.type === 'waterSurface' && l.rocks && l.calm) err('Ebene waterSurface: rocks nur ohne calm (ruhiges Wasser schäumt nicht)');
+      if (l.type === 'waterSurface' && l.rocks && baseData && !baseData[l.rocks.data]?.pos16) {
+        err(`Ebene waterSurface: rocks.data ${l.rocks.data} fehlt in base (Felsen wie bei bakedMesh)`);
+      }
       if (l.type === 'fishSchools' && !s.layers.slice(0, s.layers.indexOf(l)).some((x) => x.type === 'waterSurface')) {
         err('Ebene fishSchools: braucht davor waterSurface');
       }

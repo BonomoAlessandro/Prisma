@@ -796,6 +796,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   danach packen. Die Pflanzen zeichnet das Spiel beleuchtet und gemalt wie Blender (Ebene `paintedInstances`, PLAN 2.38).
   Nur Lage und Felsanteil der nahen Felsen neu, ohne Backen: `export_rock_shape()` (passt nur zu einem Panorama mit
   demselben `rock_drawn`, PLAN 1.4).
+  Wasser an den nahen Felsen (`waterSurface.rocks`): Die Wasserkarte aus Blender zählt sie zum Grund und legt einen Ring
+  «Fels» um jeden Block, auch auf dem Sand daneben. Das Spiel rechnet beim Laden die Höhe des Sands unter und neben
+  ihnen zurück (`sandAtRocks`: Profil des Strands über dem Abstand zum Ufer, dazu die Mulden rundum), die Felsen stehen
+  als Modelle darin. Hinter ihnen läuft das Wasser weniger hoch hinauf, je mehr Fels seewärts davor steht; an ihrem
+  Umriss (`rockOutline`, wie bei der Lava am Fels) schäumt es auf und prallt ab. Bis dahin lag das Wasser dort unter
+  dem Sand und endete an einer harten, geraden Kante.
 - **Vulkan** (`volcano`, PLAN 1.2, 1.7): Das Brett schwebt über einem Lavasee in einem Trichter aus Sand wie dem
   Gaskrater Darvaza («Door to Hell»), der See wie am Nyiragongo. Das Ufer liegt um 38 m von der Mitte (die Lava
   zeichnet das Spiel bis 29 m), von dort steigt eine flache Böschung (15° unten bis 23° oben) zu einer niedrigen,
