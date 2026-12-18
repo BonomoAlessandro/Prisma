@@ -123,17 +123,19 @@ const UEBUNGEN = [
     solution: { '4,2': 3, '6,4': 3 },
   },
   {
-    // Lösung: Spiegel (3,1) rot 1 – Rot von West → Süd → Ziel (3,3), dort mit dem Blau von West zu Magenta gemischt;
-    //   Kombinator (5,2) dir 0 – mischt Rot von Nord und Blau von Süd zu Magenta → Ost → Ziel (6,2). Neu mit Ticket 02
-    //   von .scratch/tutorial-neu/ (vier Schritte): zuerst Mischen am Ziel (zu Beginn läuft das Rot oben hinaus, nur
-    //   Blau kommt an; zwei Tippen), dann der Kombinator, der schon beide Farben mischt (ein Tippen). Zwei rote und zwei
-    //   blaue Lampen, damit beide Arten zu mischen dieselbe Farbe ergeben. Unten (z = 5, 6) steht nichts.
+    // Lösung: Spiegel (3,1) rot 1 – Rot von West → Süd → Ziel (3,3), dort mit dem Grün von West zu Gelb gemischt;
+    //   Kombinator (5,2) dir 0 – mischt Rot von Nord und Grün von Süd zu Gelb → Ost → Ziel (6,2). Neu mit Ticket 02
+    //   von .scratch/tutorial-neu/ (vier Schritte): zuerst den Kristall antippen (er zeigt sein Rezept «Rot + Grün =
+    //   Gelb», rezept.js; so lernt man auch, dass das bei jedem Kristall geht), dann Mischen am Ziel (zu Beginn läuft
+    //   das Rot oben hinaus, nur Grün kommt an; zwei Tippen), dann der Kombinator, der schon beide Farben mischt (ein
+    //   Tippen). Zwei rote und zwei grüne Lampen, damit beide Arten zu mischen dieselbe Farbe ergeben. Gelb, weil Licht
+    //   sich gerade hier anders mischt als Malfarbe (bis Dezember 2026 Magenta). Unten (z = 5, 6) steht nichts.
     name: 'Mischung', tutorial: true,
     schritte: [
       { text: 'fuehrung.schritt.mischung.1', bei: '3,3',
-        weiter: 'erklaerung' },
+        weiter: 'antippen' },
       { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl',
-        trifft: '3,3', farbe: 'magenta' },
+        trifft: '3,3', farbe: 'yellow' },
       { text: 'fuehrung.schritt.mischung.3', bei: '5,2',
         weiter: 'erklaerung' },
       { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen' },
@@ -141,12 +143,12 @@ const UEBUNGEN = [
     elements: [
       { type: 'source', x: 0, z: 1, dir: 0, color: 'red' },
       { type: 'mirror', x: 3, z: 1, rot: 3 },
-      { type: 'source', x: 0, z: 3, dir: 0, color: 'blue' },
-      { type: 'target', x: 3, z: 3, color: 'magenta' },
+      { type: 'source', x: 0, z: 3, dir: 0, color: 'green' },
+      { type: 'target', x: 3, z: 3, color: 'yellow' },
       { type: 'source', x: 5, z: 0, dir: 2, color: 'red' },
-      { type: 'source', x: 5, z: 4, dir: 6, color: 'blue' },
+      { type: 'source', x: 5, z: 4, dir: 6, color: 'green' },
       { type: 'combiner', x: 5, z: 2, dir: 7 },
-      { type: 'target', x: 6, z: 2, color: 'magenta' },
+      { type: 'target', x: 6, z: 2, color: 'yellow' },
     ],
     solution: { '3,1': 1, '5,2': 0 },
   },

@@ -269,10 +269,10 @@
         "4": "Die andere Lampe leuchtet von selbst rot. {Tippe} ihren Spiegel, bis Rot beim roten Kristall ankommt."
       },
       "mischung": {
-        "1": "Dieser Kristall braucht Magenta. Das entsteht, wenn Rot und Blau ihn zusammen treffen.",
-        "2": "{Tippe} den Spiegel, bis Rot und Blau zusammen beim Kristall ankommen.",
+        "1": "{Tippe} den Kristall an. So siehst du bei jedem Kristall, welche Farben er braucht.",
+        "2": "{Tippe} den Spiegel, bis Rot und Grün zusammen beim Kristall ankommen.",
         "3": "Der Kombinator mischt alles Licht, das hineinfällt, und schickt es als einen Strahl weiter.",
-        "4": "{Tippe} den Kombinator, bis sein Magenta beim zweiten Kristall ankommt."
+        "4": "{Tippe} den Kombinator, bis sein Gelb beim zweiten Kristall ankommt."
       }
     },
     "nebenbei": {
@@ -284,6 +284,19 @@
         "touch": "Tippst du auf den Kreispfeil, fängt die Übung von vorn an.",
         "maus": "Klickst du auf den Kreispfeil oder drückst R, fängt die Übung von vorn an."
       }
+    }
+  },
+  "rezept": {
+    "nur": "Nur {farbe}",
+    "vorlesen": "{zutaten} und {letzte} ergeben {farbe}.",
+    "farbe": {
+      "red": "Rot",
+      "green": "Grün",
+      "blue": "Blau",
+      "yellow": "Gelb",
+      "cyan": "Cyan",
+      "magenta": "Magenta",
+      "white": "Weiss"
     }
   },
   "titel": {

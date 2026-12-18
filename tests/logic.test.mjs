@@ -663,7 +663,7 @@ console.log('Führung im Dorf (Schritte)');
         assert.ok(s.weiter === 'strahl' && typeof s.trifft === 'string' && am(l, s.trifft), `${l.name}: trifft ${s.trifft}`);
         for (const z of zellen) assert.ok(L.isRotatable(am(l, z)), `${l.name}: ${z} nicht drehbar`);
       }
-      // farbe: nur bei «strahl», eine Farbe aus COLORS (Ticket 04: «Mischung» wartet auf Magenta im Kombinator)
+      // farbe: nur bei «strahl», eine Farbe aus COLORS («Mischung» wartet auf Gelb am Kristall)
       if (s.farbe !== undefined) {
         assert.ok(s.weiter === 'strahl' && s.farbe in L.COLORS, `${l.name}: farbe ${s.farbe}`);
         // lichtBei kennt Farben nur am Kombinator (Mischung) und am Ziel (Treffer); sonst schaltete der Schritt nie
@@ -722,11 +722,11 @@ console.log('Führung im Dorf (Schritte)');
     }), 'zu Beginn eine falsche Farbe in einem Ring');
     assert.ok(f.elements.some(q => q.type === 'source' && q.color && q.color !== 'white'), 'farbige Lampe');
     assert.ok(typ('Farbenlehre', fs[2].bei) === 'mirror' && typ('Farbenlehre', fs[3].bei) === 'mirror');
-    // Mischung: Mischen am Ziel (Erklärung, dann der Spiegel, bis Rot und Blau den Kristall zusammen treffen), der
+    // Mischung: den Kristall antippen (er zeigt sein Rezept), der Spiegel, bis Rot und Grün ihn zusammen treffen, der
     // Kombinator (Erklärung), ihn drehen bis zur Lösung
     const m = u('Mischung'), ms = m.schritte;
-    assert.equal(art('Mischung'), 'erklaerung strahl erklaerung drehen');
-    assert.ok(typ('Mischung', ms[0].bei) === 'target' && ms[1].trifft === ms[0].bei && ms[1].farbe === 'magenta');
+    assert.equal(art('Mischung'), 'antippen strahl erklaerung drehen');
+    assert.ok(typ('Mischung', ms[0].bei) === 'target' && ms[1].trifft === ms[0].bei && ms[1].farbe === 'yellow');
     assert.ok(typ('Mischung', ms[2].bei) === 'combiner' && ms[3].bei === ms[2].bei);
     // Hinweise nebenbei: Kamera und Neustart in «Brechung», sonst keine
     assert.deepEqual(Object.fromEntries(L.LEVELS.slice(0, L.TUTORIAL_COUNT).filter(q => q.nebenbei).map(q => [q.name, q.nebenbei])),
@@ -750,7 +750,7 @@ console.log('Führung im Dorf (Schritte)');
     for (const l of gefuehrt) {
       assert.notEqual(l.schritte.at(-1).weiter, 'erklaerung', `${l.name}: letzter Schritt`);
       for (const s of l.schritte.filter(q => q.weiter !== 'erklaerung')) {
-        const reagiert = [].concat(s.bei).map(z => am(l, z)).filter(el => L.isRotatable(el) || (el.fixed && s.weiter === 'antippen'));
+        const reagiert = [].concat(s.bei).map(z => am(l, z)).filter(el => L.isRotatable(el) || ((el.fixed || el.type === 'target') && s.weiter === 'antippen'));
         assert.ok(reagiert.length > 0, `${l.name}: «${s.text}» ohne Element, das unter der Sperre reagiert`);
       }
     }
@@ -777,7 +777,7 @@ console.log('Führung im Dorf (Schritte)');
       ueberspringe();
       for (;;) {
         if (s[k].weiter === 'erklaerung') { k++; ueberspringe(); continue; }
-        // Breitensuche über Drehungen (und Antippen fester Elemente) der Elemente des Schritts bis zum Weiterschalten,
+        // Breitensuche über Drehungen (und Antippen fester Elemente und Kristalle) der Elemente des Schritts bis zum Weiterschalten,
         // im letzten Schritt bis zum Lösen
         const seen = new Set(), q = [[b, 0]];
         let weiter = null;
@@ -785,7 +785,7 @@ console.log('Führung im Dorf (Schritte)');
           const [bb, n] = q.shift();
           for (const [i, el] of bb.elements.entries()) {
             if (!L.schrittErlaubt(s[k], el)) continue; // die Sperre
-            for (const d of L.isRotatable(el) ? [1, -1] : el.fixed && s[k].weiter === 'antippen' ? [0] : []) {
+            for (const d of L.isRotatable(el) ? [1, -1] : (el.fixed || el.type === 'target') && s[k].weiter === 'antippen' ? [0] : []) {
               const nb = kopie(bb), ne = nb.elements[i];
               if (d) { if (ne.type === 'combiner') ne.dir = L.mod8(ne.dir + d); else ne.rot = L.mod8(ne.rot + d); }
               const r = L.traceBeams(nb);
@@ -838,7 +838,7 @@ console.log('Führung im Dorf (Schritte)');
         if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1)]);
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
-          for (const d of L.isRotatable(el) ? [1, -1] : el.fixed ? [0] : []) {
+          for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
             const nb = brett(rots), ne = nb.elements[i];
             if (d) { if (ne.type === 'combiner') ne.dir = L.mod8(ne.dir + d); else ne.rot = L.mod8(ne.rot + d); }
             const r = L.traceBeams(nb);
@@ -903,21 +903,21 @@ console.log('Führung im Dorf (Schritte)');
     assert.equal(L.schrittGeste(mit), 'zurueck');
     assert.equal(L.schrittGeste({ weiter: 'strahl', bei: zelle(sp), trifft: zelle(ziel) }), 'tippen');
     assert.equal(L.schrittGeste({ weiter: 'strahl', bei: zelle(ziel) }), null);
-    // Strahl mit farbe («Mischung», seit Ticket 02 von .scratch/tutorial-neu/ am Ziel): Blau allein am Kristall schaltet
-    // nicht, erst Rot und Blau zusammen (Magenta); der Kombinator mischt schon zu Beginn beide
+    // Strahl mit farbe («Mischung», seit Ticket 02 von .scratch/tutorial-neu/ am Ziel): Grün allein am Kristall schaltet
+    // nicht, erst Rot und Grün zusammen (Gelb); der Kombinator mischt schon zu Beginn beide
     const m = L.LEVELS.find(q => q.name === 'Mischung'), mb = L.createBoard(m), s2 = m.schritte[1];
     const kristall = mb.elements.find(q => zelle(q) === s2.trifft), spiegel = mb.elements.find(q => zelle(q) === s2.bei);
     const kombi = mb.elements.find(q => q.type === 'combiner');
     let mr = L.traceBeams(mb);
-    assert.ok(L.strahlTrifft(mr, kristall) && mr.hits.get(kristall.id) === L.COLORS.blue, 'Start: Blau am Kristall');
-    assert.equal(mr.mixes.get(kombi.id), L.COLORS.magenta, 'Start: der Kombinator mischt Rot und Blau');
-    assert.ok(!L.schrittErfuellt(s2, { art: 'strahl', board: mb, result: mr }), 'Blau schaltet nicht');
+    assert.ok(L.strahlTrifft(mr, kristall) && mr.hits.get(kristall.id) === L.COLORS.green, 'Start: Grün am Kristall');
+    assert.equal(mr.mixes.get(kombi.id), L.COLORS.yellow, 'Start: der Kombinator mischt Rot und Grün');
+    assert.ok(!L.schrittErfuellt(s2, { art: 'strahl', board: mb, result: mr }), 'Grün schaltet nicht');
     assert.ok(L.schrittErfuellt({ ...s2, farbe: undefined }, { art: 'strahl', board: mb, result: mr }), 'ohne farbe schon');
     spiegel.rot = L.mod8(spiegel.rot + 1); // ein Tippen: das Rot verschwindet am Spiegel
     assert.ok(!L.schrittErfuellt(s2, { art: 'strahl', board: mb, result: L.traceBeams(mb) }), 'ein Tippen schaltet nicht');
-    spiegel.rot = L.mod8(spiegel.rot + 1); // zwei Tippen: Rot und Blau
+    spiegel.rot = L.mod8(spiegel.rot + 1); // zwei Tippen: Rot und Grün
     mr = L.traceBeams(mb);
-    assert.ok(mr.hits.get(kristall.id) === L.COLORS.magenta && L.schrittErfuellt(s2, { art: 'strahl', board: mb, result: mr }));
+    assert.ok(mr.hits.get(kristall.id) === L.COLORS.yellow && L.schrittErfuellt(s2, { art: 'strahl', board: mb, result: mr }));
   });
   // der späte Fingerzeig (fingerzeigZiel, FUEHRUNG.fingerzeig) fällt mit .scratch/tutorial-neu/ weg: Die Hand zeigt
   // sofort, die Sperre lässt nur das Markierte reagieren

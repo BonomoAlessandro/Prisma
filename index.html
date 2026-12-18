@@ -94,7 +94,12 @@ if (SEITE !== 1) {
       <div class="band-zeile"><p class="band-satz" aria-live="polite"></p><button type="button" class="fuehrung-weiter" data-t="fuehrung.weiter" hidden></button></div>
     </div>
   </div>
+  <p id="rezept-vorlesen" aria-live="polite"></p>
 </div>
+
+<!-- Rezept eines angetippten Kristalls (src/seite/rezept.js): das Schild neben ihm; sein Satz fürs Vorlesen steht oben
+     in der Kopfzeile, weil das Schild zwischendurch display: none ist -->
+<div id="rezept" aria-hidden="true"><div class="rezept-schild"></div></div>
 
 <nav id="controls" class="hidden" inert data-t-aria-label="steuerung.name">
   <button id="btn-restart" data-t-title="steuerung.neustart.titel" data-t-aria-label="steuerung.neustart.name">

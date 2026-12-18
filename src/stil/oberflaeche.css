@@ -133,6 +133,34 @@
   #fuehrung *, #band * { animation: none !important; }
   #fuehrung .fz-welle { opacity: 0.6; }
 }
+/* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
+   nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
+   display: none: Auch durchsichtig bekäme es in Chrome eine eigene Ebene über dem Canvas. Wo der Browser display nicht
+   überblenden kann, verschwindet es ohne Ausblenden */
+#rezept { display: none; position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0;
+  transition: opacity 0.25s ease, display 0.25s allow-discrete; }
+#rezept.an { display: block; opacity: 1; }
+#rezept .rezept-schild {
+  display: flex; align-items: center; gap: 8px; width: max-content; padding: 7px 14px 7px 12px;
+  border: 1px solid rgba(232, 230, 240, 0.26); border-radius: 999px;
+  background: rgba(8, 8, 16, 0.84); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  font-size: 15px; line-height: 1.3; letter-spacing: 0.02em; color: rgba(242, 240, 248, 0.96);
+}
+#rezept .farbe { display: inline-flex; align-items: center; gap: 6px; }
+#rezept .farbe i { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
+#rezept .zeichen { color: var(--ink-hinweis); }
+#rezept .zeichen:nth-last-child(2) + .farbe { font-weight: 400; } /* die gesuchte Farbe */
+#rezept::after { content: ""; position: absolute; width: 12px; height: 6px; background: rgba(8, 8, 16, 0.84); }
+#rezept[data-seite="oben"]::after { left: calc(var(--spitze) - 6px); top: 100%; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+#rezept[data-seite="unten"]::after { left: calc(var(--spitze) - 6px); bottom: 100%; clip-path: polygon(0 100%, 100% 100%, 50% 0); }
+#rezept[data-seite="rechts"]::after, #rezept[data-seite="links"]::after { top: calc(50% - 6px); width: 6px; height: 12px; }
+#rezept[data-seite="rechts"]::after { right: 100%; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
+#rezept[data-seite="links"]::after { left: 100%; clip-path: polygon(0 0, 0 100%, 100% 50%); }
+@media (max-width: 520px), (max-height: 500px) { /* Handy: schmaler, damit es weniger Zellen deckt */
+  #rezept .rezept-schild { gap: 6px; padding: 6px 12px 6px 10px; font-size: 14px; }
+  #rezept .farbe { gap: 5px; }
+}
+#rezept-vorlesen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #hud .goal { margin-top: 6px; font-size: 11px; letter-spacing: 0.22em; color: var(--ink-hinweis); transition: color 0.4s ease; }
 #hud .goal.done { color: var(--ink); }
 #hud .title, #hud .goal, #hud .sub { text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); } /* lesbar über Strahlen */
