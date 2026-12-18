@@ -269,10 +269,10 @@
         "4": "The other lamp shines red all by itself. {Tippe} its mirror until red reaches the red crystal."
       },
       "mischung": {
-        "1": "This crystal needs magenta. You get it when red and blue hit it together.",
-        "2": "{Tippe} the mirror until red and blue reach the crystal together.",
+        "1": "{Tippe} the crystal. This shows you which colors any crystal needs.",
+        "2": "{Tippe} the mirror until red and green reach the crystal together.",
         "3": "The combiner mixes all the light that falls into it and sends it on as one beam.",
-        "4": "{Tippe} the combiner until its magenta reaches the second crystal."
+        "4": "{Tippe} the combiner until its yellow reaches the second crystal."
       }
     },
     "nebenbei": {
@@ -284,6 +284,19 @@
         "touch": "Tap the circular arrow to start the lesson over.",
         "maus": "Click the circular arrow or press R to start the lesson over."
       }
+    }
+  },
+  "rezept": {
+    "nur": "Only {farbe}",
+    "vorlesen": "{zutaten} and {letzte} make {farbe}.",
+    "farbe": {
+      "red": "Red",
+      "green": "Green",
+      "blue": "Blue",
+      "yellow": "Yellow",
+      "cyan": "Cyan",
+      "magenta": "Magenta",
+      "white": "White"
     }
   },
   "titel": {

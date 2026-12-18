@@ -54,8 +54,18 @@ beim Antippen kurz, sein roter Rand blitzt auf. Ohne Text, ohne Zug; Strahlen un
 ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel); Elemente ohne Sockel (Blocker) reagieren nicht.
 Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt immer das drehbare (unter der Sperre der Führung
 gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne Blitz). Rund heisst drehbar, eckig heisst fest.
-Im Code `weigern`, die Auswahl `pickTapped`.
+Ein Kristall (Ziel) wackelt ohne Blitz, wo er mit seinem Rezept antwortet. Im Code `weigern`, die Auswahl
+`pickTapped`.
 _Vermeiden_: Fehlklick, Ablehnung
+
+**Rezept**:
+Was ein Ziel beim Antippen kurz neben sich zeigt: woraus sich seine Farbe mischt, «Rot + Grün = Gelb», je Farbe mit
+Punkt und Namen; bei einer Grundfarbe «Nur Rot». Weiss ist immer Rot + Grün + Blau, auch wo es direkt aus einer weissen
+Quelle kommt. Es geht nach 4 s, beim nächsten Tippen aufs Brett, mit der Kopfzeile und mit dem Lösen, nimmt nie Tippen
+an und kostet keinen Zug. Die Übung «Mischung» beginnt damit: Der Spieler tippt den Kristall an und lernt so beides, die
+Mischung und das Rezept. Unter der Sperre der Führung zeigt es sonst kein Ziel, ebenso in einem gelösten Level; dort
+weigert es sich wie jedes feste Element. Im Code `rezept`, sein Platz `besterPlatz`.
+_Vermeiden_: Tooltip, Hinweis, Formel
 
 ## Noas Geschichte
 
@@ -135,7 +145,7 @@ ohne eigenes Feld im Speicherstand. Im Code `story.erwache`, der Stand `wagen.st
 Das Kapitel der Geschichte zwischen Prolog und Bergwald, in dem Noa mit der Taschenlampe übt: die 4 Übungen, das sind
 die Level des Tutorials mit ihren Namen und Schritten (seit PLAN 1a.3 «Tutorial neu»: Erstes Licht mit Ziel, Spiegel,
 rund gegen eckig und Zurückdrehen; Brechung mit Block und Prisma; Farbenlehre mit Filter, farbigen Lampen und dem Ring
-am Kristall; Mischung mit Mischen am Kristall und Kombinator; je ein eigenes Brett, dessen zwei unterste Reihen leer
+am Kristall; Mischung mit Rezept, Mischen am Kristall und Kombinator; je ein eigenes Brett, dessen zwei unterste Reihen leer
 bleiben, weil auf dem Handy das Band dort liegt). Kopfzeile «Im Dorf – Brechung», darunter Ziele und Grad und
 «Übung 2 / 4»; der Satz des laufenden Schritts steht im Band, siehe Führung; einen festen Hinweissatz je Übung gibt es
 seit der Führung nicht mehr. Nach «Üben» im Angebot kommt der Einstieg ins Dorf, dann die Übungen
@@ -194,7 +204,7 @@ _Vermeiden_: Blockade, Lock
 Ein Teil der Führung: ein oder zwei kurze Sätze im Du, höchstens 18 Wörter (Platzhalter je Gerät wie «Tippe» /
 «Klicke»), und das, was ihn weiterschaltet: ein Element antippen (ein festes weigert sich dabei), ein Element drehen
 (auch nur zurück), der Strahl trifft ein Element (auch eines, für das ein anderes, markiertes Element zu drehen ist,
-und auch nur mit einer bestimmten Farbe, etwa Magenta am Kristall in «Mischung»), oder bei einer Erklärung der Knopf «Weiter» im
+und auch nur mit einer bestimmten Farbe, etwa Gelb am Kristall in «Mischung»), oder bei einer Erklärung der Knopf «Weiter» im
 Band. Höchstens vier je Übung; der letzte ist eine Handlung und endet erst mit dem Lösen. Im Code `schritte`
 (`SCHRITTE_MAX`, `SCHRITT_WEITER`, `schrittErfuellt`).
 _Vermeiden_: Stufe, Hinweis (für einen Schritt)

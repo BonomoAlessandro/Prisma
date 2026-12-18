@@ -353,6 +353,17 @@ const fuehrung = {
     this.handEl.style.display = 'none';
     document.body.insertBefore(this.bild, $('hud')); // unter Kopfzeile und Band, über der Szene
   },
+  /**
+   * Wo die Hand des nächsten Schritts liegen wird, als Kreis { x, y, r } in Pixeln des Canvas (null: keine): Tippt man
+   * einen Kristall an, schaltet das den Schritt weiter, und sein Rezept (rezept.js) lässt ihr den Platz frei.
+   */
+  naechsteHand() {
+    const s = this.aktiv() ? this.level.schritte[this.schritt + 1] : null;
+    const el = s && schrittGeste(s) && this.board.elements.find((q) => zelleVon(q) === schrittZellen(s)[0]);
+    if (!el) return null;
+    const p = this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kuppe);
+    return { x: p.x + 22, y: p.y + 32, r: 34 }; // die Kuppe sitzt am Element, die Hand liegt rechts darunter
+  },
   /** Bildschirmlage (Pixel des Canvas) des Modells obj, hoehe über seiner Mitte (mit seiner Grösse beim Herauswachsen). */
   bildpunkt(obj, hoehe) {
     const v = _fzMitte, w = canvasEl.clientWidth, h = canvasEl.clientHeight;

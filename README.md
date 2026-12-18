@@ -63,7 +63,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
     Elemente), `brett/feld.js` (`game`: Logik und Darstellung verbunden, Laden, Drehen, Würfel), `brett/strahlen.js`,
     `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt),
-    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
+    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `rezept.js` (Rezept eines angetippten Kristalls, sein
+    Platz in `src/rezeptlage.js`), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
     Startbildschirm; `sprachliste.js` Liste der Sprachen am Schalter im Menü; `menue.js`; `uebersicht.js`),
     `geschichte/` (`daten.js` Kapitel und Texte, `buehne.js` Bühne von Prolog und Epilog, `geschichte.js` Ablauf
     `story`), `aufloesung.js` (Grösse, Uhr, adaptive Auflösung, Spiegelung je Bild),
@@ -345,6 +346,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Dazu der Kern (Rückfall auf Deutsch, Platzhalter, Wahl der Sprache) und seit Ticket 01 von `.scratch/sprachwahl/`
     der Wechsel ohne Neuladen (`sprachSchicht`: Übersetzer und Titel folgen der neuen Sprache, die Abonnenten hören
     davon in ihrer Reihenfolge, auch wenn einer wirft; gleiche oder unbekannte Sprache tut nichts).
+  - `node tests/rezept.test.mjs` prüft den Platz für das Rezept eines angetippten Kristalls (`src/rezeptlage.js`;
+    unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -1328,7 +1331,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   und Hand am Element, strikt: nur das markierte Element reagiert; dazu Hinweise nebenbei `nebenbei` zu Kamera und
   Neustart in «Brechung»; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Ziel, Spiegel, rund
   gegen eckig, Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall;
-  Mischung: Mischen am Kristall und Kombinator), danach seit Ticket 04
+  Mischung: Rezept am Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04
   (Noas Geschichte) genau die 240 Level der Geschichte (ihr Titel in der Übersetzungsschicht, die Reise in
   `STORY_LEVELS`), in der
   Reihenfolge der Reihe; die übrigen der 538 flachen Level (500, die 15 neuen sehr schweren aus Ticket 01 und die 23

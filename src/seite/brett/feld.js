@@ -316,9 +316,10 @@ function makeRefusing(obj) {
 
 /**
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
- * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand).
+ * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
+ * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
  */
-function weigern(el) {
+function weigern(el, blitz = true) {
   if (!el || (isRotatable(el) && fuehrung.darf(el)) || game.board.elements[el.id] !== el) return; // z. B. altes Level
   if (flow.state !== 'play') return;
   const obj = game.objects.get(el.id), u = obj?.userData;
@@ -326,7 +327,7 @@ function weigern(el) {
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
-  const mat = u.sockelRand?.material.clone() ?? null;
+  const mat = (blitz && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
   u.weigern = { t: 0, mat, rotY: obj.rotation.y };
   weigernde.add(obj);

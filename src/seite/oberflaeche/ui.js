@@ -1,5 +1,6 @@
 // Oberfläche: Kopfzeile, kleine Schaltflächen, «Level gelöst», Startbildschirm (Ticket 04 von .scratch/umbau/, bis
 // dahin in index.html).
+import { rezept } from '../rezept.js';
 import { fuehrung } from '../fuehrung.js';
 import { nextFrame, ruhe, sceneLoop } from '../szene.js';
 import { game } from '../brett/feld.js';
@@ -159,7 +160,7 @@ const ui = {
     if (this.ziele.textContent !== text) this.ziele.textContent = text;
     this.goal.classList.toggle('done', lit === total); // hellt nur die Ziele auf, der Grad hat seine eigene Farbe
   },
-  hideHud() { this.hud.classList.add('hidden'); fuehrung.verbergen(); },
+  hideHud() { this.hud.classList.add('hidden'); fuehrung.verbergen(); rezept.aus(); },
 
   /**
    * Meldung nach dem Lösen, mit Zeit und Drehungen. In der Geschichte sagt sie, wie es weitergeht (story.solvedText),

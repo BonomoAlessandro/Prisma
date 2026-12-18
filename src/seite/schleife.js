@@ -19,6 +19,7 @@ import { makeInteractive } from './eingabe.js';
 import { audio } from './ton.js';
 import { celebration, changeLevel, enterLevel, flow, updateFlow } from './levelfluss.js';
 import { fuehrung } from './fuehrung.js';
+import { rezept } from './rezept.js';
 import { markSeitenstart, setShown, ui } from './oberflaeche/ui.js';
 import { himmelsWagen } from './geschichte/daten.js';
 import { menu, story, uebersicht } from './geschichte/geschichte.js';
@@ -122,6 +123,7 @@ function animate(t, dt) {
   beamView.tick(t, dt);
   updateTargetGoals();
   if (fuehrung.sichtbar) fuehrung.platziere(); // Lichtkegel und Hand gehen mit Kamera und Zoom
+  if (rezept.ziel) rezept.platziere(); // ebenso das Rezept am Kristall
 }
 
 // Zustand für Werkzeuge und Proben; ohne Weg, ein Level zu wechseln (goto ist mit der Levelauswahl weggefallen: Die

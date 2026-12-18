@@ -11,6 +11,7 @@ import { boardGroup, cubeView, game, loadLevel, prepareLevel } from './brett/fel
 import { beamView, WHITE } from './brett/strahlen.js';
 import { input, setHovered } from './eingabe.js';
 import { fuehrung } from './fuehrung.js';
+import { rezept } from './rezept.js';
 import { ui } from './oberflaeche/ui.js';
 import { story } from './geschichte/geschichte.js';
 import { adaptiveResolution } from './aufloesung.js';
@@ -428,6 +429,7 @@ function updateFlow(dt) {
     const lit = game.result.solved && game.targets.every(o => o.userData.hit > 0.85);
     if (lit && !flow.solved) {
       flow.solved = true;
+      rezept.aus();
       // bis zur lösenden Drehung, nicht bis die Ziele sichtbar leuchten; Drehungen danach zählen nicht mehr
       const st = game.stats;
       flow.solveStats = { turns: st.turns, seconds: st.startedAt === null ? 0 : (st.lastTurnAt - st.startedAt) / 1000 };

@@ -6,6 +6,7 @@ import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, game, rotateElement, weigern } from './brett/feld.js';
 import { flow } from './levelfluss.js';
 import { fuehrung } from './fuehrung.js';
+import { rezept } from './rezept.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
@@ -316,6 +317,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
+      rezept.aus();
       if (!fuehrung.darf(p.el)) { weigern(p.el); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1);
       if (navigator.vibrate) navigator.vibrate(12);
@@ -365,9 +367,12 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (endPinch(e)) return;
   const p = input.pointer;
   if (!p || e.pointerId !== p.id) return;
-  // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
-  if (!p.moved && !p.consumed && p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1);
-  else if (!p.moved && !p.consumed && (p.fest || p.el)) weigern(p.fest ?? p.el);
+  if (!p.moved && !p.consumed) {
+    const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
+    // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
+    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1);
+    else if (el) weigern(el, !antwort);
+  }
   endPointer();
   if (e.pointerType === 'mouse') setHovered(rotatableOnly(pickElement(e.clientX, e.clientY)));
 });

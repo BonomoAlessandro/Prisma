@@ -17,6 +17,7 @@ const ALLE = {
   speicher: 'speicher.test.mjs',
   testschnittstelle: 'testschnittstelle.test.mjs',
   texte: 'texte.test.mjs',
+  rezept: 'rezept.test.mjs',
   vorrat: 'vorrat.test.mjs',
   geschichte: 'geschichte.test.mjs',
   levelliste: 'levelliste.test.mjs',

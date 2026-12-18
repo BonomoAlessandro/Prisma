@@ -300,7 +300,7 @@ test('en.json: kein deutscher Rest (Umlaut, ß, «», Text gleich dem deutschen 
   // gleich wie im Deutschen dürfen sein: Muster ohne Wort und Wörter, die in beiden Sprachen gleich lauten; dazu die
   // Titel (Namen von Monden, Sternbildern, Gesteinen wie Io, Pegasus, Basalt)
   const GLEICH = new Set(['Level {n}', 'Tutorial {n} / {N} – {titel}', '{grad}: {stand}. {aktion}',
-    '{aktion}: {grad}, {stand}', '{kapitel} – {titel}', '{grad} · {welt} {n} / {N}']);
+    '{aktion}: {grad}, {stand}', '{kapitel} – {titel}', '{grad} · {welt} {n} / {N}', 'Cyan', 'Magenta']);
   for (const [s, w] of blaetter(en)) {
     for (const [i, x] of varianten(w).entries()) {
       // die Namen der Platzhalter ({Drücke lang}) sind in jeder Sprache dieselben

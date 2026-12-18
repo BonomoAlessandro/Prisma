@@ -329,11 +329,11 @@ const abdruckVorher = (level) => {
  * Ändert die Führung ein Brett mit Absicht, kommt der neue Abdruck hierher: Ticket 03 änderte die Startstellungen von
  * «Umweg» (vorderer Spiegel rot 4) und «Mischung» (Prisma rot 7), Ticket 04 die von «Umweg» noch einmal (hinterer
  * Spiegel rot 2). Ticket 01 von .scratch/tutorial-neu/ gab «Erstes Licht» ein neues Brett (vier Schritte), Ticket 02
- * ebenso «Brechung», «Farbenlehre» und «Mischung».
+ * ebenso «Brechung», «Farbenlehre» und «Mischung». Im Dezember 2026 wechselte «Mischung» von Magenta auf Gelb.
  */
 const UEBUNGEN_OHNE_TEXT = {
   'Erstes Licht': 'a121c77e3fc13e08', Brechung: '28cb9fc202eefa02', Farbenlehre: '5191bbd5ed21589c',
-  Mischung: '66859630084dcd5f',
+  Mischung: 'ac851f65605cdaff',
 };
 /**
  * Mit Absicht gestrichen (Spec .scratch/tutorial-neu/, «Vier Übungen statt neun», Ticket 02): Diese Übungen stehen
