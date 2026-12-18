@@ -15,7 +15,8 @@
   "layers": [
     {
       "type": "waterSurface", "data": "water", "wave": [7.8, 1.1], "height": 0.19, "reach": 1.0, "lift": 0.3,
-      "sun": [2.1, 1.25, 0.62], "foam": [0.85, 0.72, 0.62], "sediment": [0.30, 0.26, 0.18], "lip": [0.009, 0.03, 0.012], "crest": [0.012, 0.05, 0.04]
+      "sun": [2.1, 1.25, 0.62], "foam": [0.85, 0.72, 0.62], "sediment": [0.30, 0.26, 0.18], "lip": [0.009, 0.03, 0.012], "crest": [0.012, 0.05, 0.04],
+      "rocks": { "data": "rocks", "heights": [0.1, 0.45], "reach": 2.5 }
     },
     {
       "type": "fishSchools", "data": "water", "seed": 7, "area": [0, 3, 19, 12.4], "minDepth": 2.0, "shadow": 0.3,

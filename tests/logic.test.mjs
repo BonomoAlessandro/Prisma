@@ -1740,6 +1740,20 @@ console.log('Offline');
   test('Skyboxen: nichts Verwaistes in backgrounds/ (alte Stände räumt pack.mjs weg)', () => {
     assert.deepEqual(orphans(root, skies), []);
   });
+  test('Skyboxen: Wasser am Strand kennt die nahen Felsen (waterSurface.rocks)', () => {
+    const beach = skies.find((s) => s.id === 'beach') ?? assert.fail('Skybox beach fehlt im Register');
+    const water = beach.layers.find((l) => l.type === 'waterSurface') ?? assert.fail('beach ohne Ebene waterSurface');
+    assert.equal(water.rocks?.data, beach.layers.find((l) => l.type === 'bakedMesh')?.data, 'Wasser am Fels: Daten der Felsen');
+    // alle Ebenen des Strands (die Pinsel-Einstellung verlangt ihre Ebene mit brush), nur das Wasser geändert
+    const errorsWith = (change) => checkSkies([{ ...beach, layers: beach.layers.map((l) => (l === water ? { ...water, ...change } : l)) }], { types: layerTypes(html), boards: boardTypes(html) });
+    assert.deepEqual(errorsWith({}), []);
+    assert.deepEqual(errorsWith({ rocks: undefined }), [], 'Wasser am Fels ist freiwillig');
+    assert.ok(errorsWith({ rocks: { ...water.rocks, heights: [] } }).some((e) => /rocks/.test(e)), 'ohne Höhen');
+    assert.ok(errorsWith({ rocks: { ...water.rocks, reach: 0 } }).some((e) => /rocks/.test(e)), 'ohne Reichweite');
+    assert.ok(errorsWith({ calm: true }).some((e) => /rocks nur ohne calm/.test(e)), 'ruhiges Wasser mit Felsen');
+    assert.ok(checkSkies([{ ...beach, layers: beach.layers.map((l) => (l === water ? { ...water, rocks: { ...water.rocks, data: 'fehlt' } } : l)) }], { root, types: layerTypes(html) })
+      .some((e) => /rocks\.data/.test(e)), 'Daten fehlen in base');
+  });
   test('Skyboxen: Ebenen des Vulkans – Prüfung lehnt grelle Lava, zu breiten Rand, fehlende Blasen und falsche Bereiche ab', () => {
     const volcano = skies.find((s) => s.id === 'volcano');
     assert.ok(volcano, 'Skybox volcano fehlt im Register');
@@ -1906,6 +1920,44 @@ console.log('Fische');
       depth[i] = d0 + ((d1 - d0) * (img.px[i * img.ch] * 256 + img.px[i * img.ch + 1])) / 65535;
       rock[i] = img.px[i * img.ch + 2] / 255;
     }
+    // Wasser an nahen Felsen (waterSurface.rocks): die Karte mit dem Sand unter ihnen, mit den echten Karten und Felsen
+    const water = sky.layers.find((l) => l.type === 'waterSurface' && l.rocks);
+    if (water) test(`Wasser am Fels (${sky.id}): Sand statt Fels um nahe Felsen, abgeschirmt dahinter, sonst dieselbe Karte`, () => {
+      const all = runCode(readFileSync(join(root, 'backgrounds', base.file), 'utf8'), base.file).PRISMA_SKY_PARTS[`${sky.id}/base`].data;
+      const rgba = ({ w: n, px, ch }) => ({ width: n, px: Uint8Array.from({ length: n * n * 4 }, (_, i) => (i % 4 === 3 ? 255 : px[(i >> 2) * ch + (i % 4)])) });
+      const map = rgba(img), shore = rgba(readPng(Buffer.from(w.shore.split(',')[1], 'base64')));
+      const set = all[water.rocks.data], bytes = (s) => Uint8Array.from(Buffer.from(s, 'base64')).buffer;
+      const rocks = { pos: Float32Array.from(new Int16Array(bytes(set.pos16)), (v) => v / set.scale),
+        idx: set.idx16 ? new Uint16Array(bytes(set.idx16)) : new Uint32Array(bytes(set.idx32)) };
+      const gen = new Function('imagePixels', `${html.match(/^function\* sandAtRocks\([\s\S]*?^\}/m)[0]}\nreturn sandAtRocks;`)((i) => i.px)(w, map, shore, rocks);
+      let r = gen.next();
+      while (!r.done) r = gen.next();
+      const { data, n } = r.value, cell = (2 * w.extent) / n;
+      assert.equal(n, img.w);
+      const out = (o) => 4 * ((n - 1 - ((o / n) | 0)) * n + (o % n)); // Zeile 0 der Ausgabe bei z = +extent
+      const high = (px, k) => -(d0 + ((d1 - d0) * (px[k] * 256 + px[k + 1])) / 65535);
+      let changed = 0, step = 0;
+      for (let o = 0; o < n * n; o++) {
+        const near = shore.px[4 * o + 2] > 127, k = out(o);
+        if (!near) {
+          assert.deepEqual([...data.subarray(k, k + 4)], [map.px[4 * o], map.px[4 * o + 1], map.px[4 * o + 2], 0], `Zelle ${o} ohne nahe Felsen verändert`);
+          continue;
+        }
+        assert.equal(data[k + 2], 0, `Zelle ${o} bei nahen Felsen gilt noch als Fels`);
+        if (data[k] !== map.px[4 * o] || data[k + 1] !== map.px[4 * o + 1]) changed++;
+        if ((o % n) + 1 < n && shore.px[4 * (o + 1) + 2] > 127) step = Math.max(step, Math.abs(high(data, k) - high(data, k + 4)));
+      }
+      assert.ok(changed > 300, `nur ${changed} Zellen mit neuer Höhe`);
+      assert.ok(step < 0.5, `Stufe von ${step.toFixed(2)} m im Sand (Fels noch darin?)`);
+      // die Stelle aus bilder/Strand.png: Sand neben dem Brocken, der in der Karte Fels hiess
+      const at = (x, z) => Math.floor((z + w.extent) / cell) * n + Math.floor((x + w.extent) / cell);
+      const spot = at(-11.9, -10.5), sand = high(data, out(spot));
+      assert.ok(map.px[4 * spot + 2] > 127, 'in der Karte Fels');
+      assert.ok(sand > 0.05 && sand < 0.35, `Sand ${sand.toFixed(2)} m über dem Wasser`);
+      let lee = 0;
+      for (let o = 0; o < n * n; o++) lee = Math.max(lee, data[out(o) + 3]);
+      assert.ok(lee > 128, `hinter Felsen höchstens ${lee} / 255 abgeschirmt`);
+    });
     const field = fishField(depth, rock, img.w, w.extent, layer.minDepth);
     // wie fishSchools in index.html
     const newSim = (f = field) => { const s = createFishSim({ ...layer, keepOut: PLATE / 2 + 0.3 }); s.setField(f); return s; };

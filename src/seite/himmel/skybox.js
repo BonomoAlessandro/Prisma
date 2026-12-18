@@ -1256,6 +1256,10 @@ function* bakedMesh(ctx, opt) {
   // (was dahinter liegt, wäre bei schrägem Blick der Sand unter der Düne)
   const fade = opt.fade ?? null, ground = fade && opt.ground;
   if (ground) Object.assign(uniforms, { uPano: { value: ctx.pano.full } });
+  // Höhe des Sands (sandAtRocks, Strand): Was kaum herausragt, fällt weg, so weit das Wasser kommt – flache Füsse von
+  // Blöcken lagen sonst als dunkle Splitter auf dem nassen Sand
+  const sand = ctx.sand ?? null, SAND_CUT = 0.06;
+  if (sand) uniforms.uSand = { value: sand.map };
   const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({
     uniforms,
     vertexShader: `
@@ -1279,7 +1283,7 @@ function* bakedMesh(ctx, opt) {
           #define LOD0(t, p) texture2D(t, p)
         #endif
         uniform sampler2D uPano;` : ''}
-        uniform sampler2D uTex${view ? ', uView, uViewData' : ''};
+        uniform sampler2D uTex${view ? ', uView, uViewData' : ''}${sand ? ', uSand' : ''};
         uniform float uFade, uReady;
         varying vec2 vUv;
         varying float vRock;
@@ -1287,7 +1291,10 @@ function* bakedMesh(ctx, opt) {
         const vec3 VIEW_CENTER = ${glv(ctx.pano.center.toArray())};
         const vec2 VIEW_LOG = ${glv((view?.log ?? [1, 2]).map(Math.log))};
         void main() {
-          vec3 col = texture2D(uTex, vUv).rgb;${view ? `
+          vec3 col = texture2D(uTex, vUv).rgb;${sand ? `
+          vec2 sd = texture2D(uSand, vec2(0.5 + vPos.x * ${glf(0.5 / sand.extent)}, 0.5 - vPos.z * ${glf(0.5 / sand.extent)})).rg;
+          float bed = mix(${glf(sand.range[0])}, ${glf(sand.range[1])}, (sd.x * 65280.0 + sd.y * 255.0) / 65535.0); // Tiefe, an Land negativ
+          if (vPos.y - ${glf(sand.level)} + bed < ${glf(SAND_CUT)} * smoothstep(0.45, 0.3, -bed)) discard;` : ''}${view ? `
           // Richtung vom Mittelpunkt wie im Equirect (Grad): az von Blender +y aus, el über dem Horizont
           vec3 d = vPos - VIEW_CENTER;
           float dist = length(d);
@@ -1635,38 +1642,35 @@ function* lavaPool(ctx, opt) {
 }
 
 /**
- * Lava am Fels (lavaPool.shore, Vulkan): Die Felsbrocken im See (Daten der Ebene bakedMesh: shore.data, Ecken in
- * Spielkoordinaten) schneiden die Lava auf der Höhe y0 in Umrissen aus wenigen geraden Stücken. Daraus eine Karte von
- * oben über das Quadrat ±half (RGBA, je Texel etwa 0,15 m, höchstens 512 × 512 Texel: R Abstand zum nächsten Umriss
- * bis reach m, GB die Richtung von ihm weg) für den See, und das Netz der Felsen ein zweites Mal (rocks), über ihnen
- * gezeichnet, nur über der Lava: Dort leckt die Lava am Fels hoch (rise: Höhe des Glutfilms in m, von bis; er wogt und
- * schwappt, Rinnsale laufen darin hinunter, dunkle Haut treibt darauf), und die Lava scheint von unten an den Fels
- * (under). Rückgabe { map, half, extent (bis zu diesem Radius muss der See reichen), rocks }. Generator (sliced: je
- * Umrissstück und je 64 Zeilen der Karte ein Häppchen).
+ * Umriss nahe Felsen (Daten einer Ebene bakedMesh, Ecken in Spielkoordinaten): Die Felsen geschnitten auf den Höhen
+ * heights ergeben Umrisse aus wenigen geraden Stücken. Daraus eine Karte von oben über das Quadrat ±half (RGBA, je
+ * Texel etwa 0,15 m, höchstens 512 × 512 Texel: R Abstand zum nächsten Umriss bis reach m, GB die Richtung von ihm
+ * weg). Rückgabe { map, half, far (weitester Punkt eines Umrisses), pos, idx (das Netz) }. Für die Lava am Fels
+ * (lavaShore) und das Wasser am Fels (waterSurface). Generator (sliced: je Umrissstück und je 64 Zeilen ein Häppchen).
  */
-function* lavaShore(ctx, opt, y0) {
-  const sh = opt.shore, set = ctx.data[sh.data];
-  if (!set?.pos16) throw new Error(`shore: Daten ${sh.data} fehlen`);
+function* rockOutline(set, heights, reach) {
   const q = new Int16Array(yield* b64Bytes(set.pos16));
   const idx = set.idx16 ? new Uint16Array(yield* b64Bytes(set.idx16)) : new Uint32Array(yield* b64Bytes(set.idx32));
   const pos = Float32Array.from(q, (v) => v / set.scale);
-  // Umrisse auf der Höhe der Lava: je Dreieck, das sie schneidet, ein Stück
+  // Umrisse auf jeder Höhe: je Dreieck, das sie schneidet, ein Stück
   const segs = [];
   let far = 0;
-  for (let i = 0; i < idx.length; i += 3) {
-    const pts = [];
-    for (let e = 0; e < 3; e++) {
-      const a = idx[i + e] * 3, b = idx[i + ((e + 1) % 3)] * 3;
-      const da = pos[a + 1] - y0, db = pos[b + 1] - y0;
-      if ((da < 0) === (db < 0)) continue;
-      const k = da / (da - db);
-      pts.push(pos[a] + k * (pos[b] - pos[a]), pos[a + 2] + k * (pos[b + 2] - pos[a + 2]));
+  for (const y0 of heights) {
+    for (let i = 0; i < idx.length; i += 3) {
+      const pts = [];
+      for (let e = 0; e < 3; e++) {
+        const a = idx[i + e] * 3, b = idx[i + ((e + 1) % 3)] * 3;
+        const da = pos[a + 1] - y0, db = pos[b + 1] - y0;
+        if ((da < 0) === (db < 0)) continue;
+        const k = da / (da - db);
+        pts.push(pos[a] + k * (pos[b] - pos[a]), pos[a + 2] + k * (pos[b + 2] - pos[a + 2]));
+      }
+      if (pts.length !== 4) continue;
+      segs.push(pts);
+      far = Math.max(far, Math.hypot(pts[0], pts[1]), Math.hypot(pts[2], pts[3]));
     }
-    if (pts.length !== 4) continue;
-    segs.push(pts);
-    far = Math.max(far, Math.hypot(pts[0], pts[1]), Math.hypot(pts[2], pts[3]));
   }
-  const reach = sh.reach, half = far + reach + 0.5;
+  const half = far + reach + 0.5;
   const n = Math.min(512, Math.ceil((2 * half) / 0.15)), cell = (2 * half) / n;
   const dist = new Float32Array(n * n).fill(reach), dir = new Float32Array(n * n * 2);
   const texel = (v) => Math.min(n - 1, Math.max(0, Math.floor((v + half) / cell)));
@@ -1703,7 +1707,23 @@ function* lavaShore(ctx, opt, y0) {
   map.minFilter = map.magFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   yield;
+  return { map, half, far, pos, idx };
+}
 
+/**
+ * Lava am Fels (lavaPool.shore, Vulkan): Die Felsbrocken im See (Daten der Ebene bakedMesh: shore.data, Ecken in
+ * Spielkoordinaten) schneiden die Lava auf der Höhe y0 in Umrissen aus wenigen geraden Stücken. Daraus die Karte des
+ * Abstands zum Umriss (rockOutline, bis reach m) für den See, und das Netz der Felsen ein zweites Mal (rocks), über ihnen
+ * gezeichnet, nur über der Lava: Dort leckt die Lava am Fels hoch (rise: Höhe des Glutfilms in m, von bis; er wogt und
+ * schwappt, Rinnsale laufen darin hinunter, dunkle Haut treibt darauf), und die Lava scheint von unten an den Fels
+ * (under). Rückgabe { map, half, extent (bis zu diesem Radius muss der See reichen), rocks }. Generator (sliced: je
+ * Umrissstück und je 64 Zeilen der Karte ein Häppchen).
+ */
+function* lavaShore(ctx, opt, y0) {
+  const sh = opt.shore, set = ctx.data[sh.data];
+  if (!set?.pos16) throw new Error(`shore: Daten ${sh.data} fehlen`);
+  const reach = sh.reach;
+  const { map, half, far, pos, idx } = yield* rockOutline(set, [y0], reach);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
@@ -2303,6 +2323,131 @@ const WATER_FAR = 6000, WATER_HORIZON = [-1.2, -0.3];
 const WATER_CAP = camera.far - 16;
 
 /**
+ * Karte des Wassers (map) ohne die nahen Felsen. Der Export zählt sie zum Grund (die Tiefe an ihnen ist die Höhe des
+ * Felses) und legt einen Ring «Fels» um jeden Block, auch auf dem Sand daneben. Dort lag das Wasser auf Meereshöhe, also
+ * unter dem Sand: Das Auflaufen endete an einer harten, geraden Kante, und 25 cm Wasser, die der Shader am Fels annimmt,
+ * standen dauernd auf dem trockenen Strand. Das Spiel zeichnet diese Felsen aber als Modelle, sie verdecken das Wasser
+ * selbst. Hier bekommen ihre Zellen die Höhe des Sands: das Profil des Strands über dem Abstand zum Ufer (aus den
+ * Zellen ohne Fels gemittelt, der Abstand kennt die Felsen nicht) und dazu die Mulden, von den Zellen rundum weich
+ * hinein gerechnet. B (Fels) ist dort 0. A: 0 ohne nahe Felsen, sonst ab 1/255, wie weit Fels, der seewärts davor
+ * steht, die Stelle abschirmt (bis 1) – ein grosser Brocken stark, ein Kiesel kaum. Übrige Zellen Bit für Bit wie in map.
+ * water: Daten der Ebene; map, shore: ihre Bilder; pos, idx: Netz der Felsen (rockOutline). Rückgabe RGBA, Zeile 0 bei
+ * z = +extent (wie die Karte als Textur, ohne Kippen). Generator (sliced).
+ */
+function* sandAtRocks(water, map, shore, { pos, idx }) {
+  const n = map.width, ext = water.extent, cell = (2 * ext) / n, N = n * n;
+  const [d0, d1] = water.depthRange, [s0, s1] = water.shoreRange;
+  const a = imagePixels(map);
+  yield;
+  const b = imagePixels(shore);
+  yield;
+  const bits = (px, k) => (px[k] * 256 + px[k + 1]) / 65535;
+  const sand = new Float32Array(N), s = new Float32Array(N), fill = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    sand[i] = -(d0 + (d1 - d0) * bits(a, 4 * i)); // Höhe über dem Wasser
+    s[i] = s0 + (s1 - s0) * bits(b, 4 * i);
+    if (b[4 * i + 2] > 127 && a[4 * i + 2] > 0) fill[i] = 1; // nahe Felsgruppe, Fels oder der Ring darum
+  }
+  // eine Zelle Rand: Der Fuss des Felses (bis 10 cm) zählt in der Karte noch nicht als Fels
+  for (let i = n; i < N - n; i++) {
+    if (!fill[i] && b[4 * i + 2] > 127 && (fill[i - 1] === 1 || fill[i + 1] === 1 || fill[i - n] === 1 || fill[i + n] === 1)) fill[i] = 2;
+  }
+  yield;
+  // Profil des Strands: Höhe über dem Abstand zum Ufer, je halber Meter
+  const S0 = -40, BINS = 120, sum = new Float64Array(BINS), count = new Uint32Array(BINS);
+  for (let i = 0; i < N; i++) {
+    const k = Math.floor((s[i] - S0) * 2);
+    if (k >= 0 && k < BINS && !fill[i] && a[4 * i + 2] === 0) { sum[k] += sand[i]; count[k]++; }
+  }
+  const known = [];
+  for (let k = 0; k < BINS; k++) if (count[k]) known.push([S0 + (k + 0.5) / 2, sum[k] / count[k]]);
+  if (known.length < 2) throw new Error('Strand ohne freien Sand');
+  const profile = (v) => {
+    let k = Math.min(known.length - 2, Math.max(0, Math.floor((v - known[0][0]) * 2)));
+    while (k > 0 && known[k][0] > v) k--;
+    while (k < known.length - 2 && known[k + 1][0] < v) k++;
+    const [x0, y0] = known[k], [x1, y1] = known[k + 1], t = Math.min(1, Math.max(0, (v - x0) / (x1 - x0)));
+    return y0 + (y1 - y0) * t;
+  };
+  // Mulden (Abweichung vom Profil): aussen gemessen, innen das Mittel der Nachbarn, bis es ruht
+  const rest = new Float32Array(N), cells = [];
+  for (let i = 0; i < N; i++) {
+    if (fill[i]) cells.push(i); else if (a[4 * i + 2] === 0) rest[i] = sand[i] - profile(s[i]);
+  }
+  yield;
+  const free = (i) => fill[i] || a[4 * i + 2] === 0;
+  for (let k = 0; k < 160; k++) {
+    for (const i of cells) {
+      let w = 0, v = 0;
+      for (const j of [i - 1, i + 1, i - n, i + n]) if (j >= 0 && j < N && free(j)) { v += rest[j]; w++; }
+      if (w) rest[i] = v / w;
+    }
+    if (k % 16 === 15) yield;
+  }
+  for (const i of cells) sand[i] = profile(s[i]) + rest[i];
+  yield;
+  // Felsen von oben auf halben Zellen: wo ihr Netz mehr als 15 cm aus dem Sand ragt
+  const m = 2 * n, h = cell / 2, top = new Uint8Array(m * m), at = (v) => (v + ext) / h - 0.5;
+  for (let t = 0; t < idx.length; t += 3) {
+    const [p, q, r] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
+    const ax = at(pos[p]), az = at(pos[p + 2]), bx = at(pos[q]), bz = at(pos[q + 2]), cx = at(pos[r]), cz = at(pos[r + 2]);
+    const det = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (Math.abs(det) < 1e-9) continue;
+    const i0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx))), i1 = Math.min(m - 1, Math.floor(Math.max(ax, bx, cx)));
+    const j0 = Math.max(0, Math.ceil(Math.min(az, bz, cz))), j1 = Math.min(m - 1, Math.floor(Math.max(az, bz, cz)));
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) {
+        const u = ((i - ax) * (cz - az) - (cx - ax) * (j - az)) / det, v = ((bx - ax) * (j - az) - (i - ax) * (bz - az)) / det;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        const y = pos[p + 1] + u * (pos[q + 1] - pos[p + 1]) + v * (pos[r + 1] - pos[p + 1]);
+        if (y - water.level - sand[(j >> 1) * n + (i >> 1)] > 0.15) top[j * m + i] = 1;
+      }
+    }
+    if (t % 3000 === 0) yield;
+  }
+  // Abschirmung: vom Ort seewärts (gegen das Gefälle des Abstands), Fels in der Nähe zählt mehr
+  let lee = new Float32Array(N);
+  for (let j = 1; j < n - 1; j++) {
+    for (let i = 1; i < n - 1; i++) {
+      const o = j * n + i;
+      if (b[4 * o + 2] < 128 || Math.abs(s[o]) > 8) continue;
+      const gx = s[o + 1] - s[o - 1], gz = s[o + n] - s[o - n], len = Math.hypot(gx, gz) || 1;
+      let v = 0;
+      for (let d = 0.4; d < 4.5; d += 0.4) {
+        const x = Math.round(2 * i + 0.5 - (gx / len) * (d / h)), z = Math.round(2 * j + 0.5 - (gz / len) * (d / h));
+        if (x >= 0 && x < m && z >= 0 && z < m && top[z * m + x]) v += 0.3 * (1 - d / 5);
+      }
+      lee[o] = Math.min(1, v);
+    }
+    if (j % 32 === 31) yield;
+  }
+  for (let k = 0; k < 2; k++) { // weich, sonst bekäme der Rand des Auflaufens Stufen
+    const out = new Float32Array(N);
+    for (let j = 1; j < n - 1; j++) {
+      for (let i = 1; i < n - 1; i++) {
+        const o = j * n + i;
+        out[o] = (4 * lee[o] + 2 * (lee[o - 1] + lee[o + 1] + lee[o - n] + lee[o + n])
+          + lee[o - n - 1] + lee[o - n + 1] + lee[o + n - 1] + lee[o + n + 1]) / 16;
+      }
+    }
+    lee = out;
+    yield;
+  }
+  const data = new Uint8Array(4 * N);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const o = j * n + i, k = 4 * ((n - 1 - j) * n + i);
+      if (fill[o]) {
+        const q = Math.round(Math.min(1, Math.max(0, (-sand[o] - d0) / (d1 - d0))) * 65535);
+        data[k] = q >> 8; data[k + 1] = q & 255; // B bleibt 0: kein Fels
+      } else { data[k] = a[4 * o]; data[k + 1] = a[4 * o + 1]; data[k + 2] = a[4 * o + 2]; }
+      data[k + 3] = b[4 * o + 2] > 127 ? 1 + Math.round(lee[o] * 254) : 0;
+    }
+  }
+  return { data, n };
+}
+
+/**
  * Wasser ums Brett, wie es sich bewegt. Daten aus Blender: map – R/G Wassertiefe mit 16 Bit (an Land negativ: Höhe des
  * Sands), B Fels –, shore – R/G Abstand zur Wasserlinie mit 16 Bit (> 0 an Land), B nahe Felsgruppe (zeichnet das
  * Spiel, bakedMesh) –, Zeile 0 am hinteren Rand bei z = −extent; dazu size, extent, level, die Bereiche depthRange und
@@ -2331,6 +2476,18 @@ function* waterSurface(ctx, opt) {
   const waves = yield* rememberTexture('waves', createWaveTexture(256));
   const foam = yield* rememberTexture('foam', createFoamTexture(512));
   const ext = w.extent;
+  // nahe Felsen (rocks.data: Ebene bakedMesh): ihr Umriss auf den Höhen des Auflaufens (rocks.heights, m über dem
+  // Wasser) – daran schäumt das Wasser auf und prallt ab – und die Karte mit dem Sand unter ihnen (sandAtRocks)
+  let rocks = null, sandMap = null;
+  if (opt.rocks) {
+    const set = ctx.data[opt.rocks.data];
+    if (!set?.pos16) throw new Error(`rocks: Daten ${opt.rocks.data} fehlen`);
+    rocks = yield* rockOutline(set, opt.rocks.heights.map((h) => w.level + h), opt.rocks.reach);
+    const sand = yield* sandAtRocks(w, ctx.images.map, ctx.images.shore, rocks);
+    ctx.images = null; // gerechnet, die dekodierten Bilder braucht niemand mehr
+    sandMap = groundTexture(sand.data, sand.n);
+    ctx.sand = { map: sandMap, extent: w.extent, level: w.level, range: w.depthRange }; // für die Felsen (bakedMesh)
+  }
   // Tiefenregel für das Netz (unten) braucht gl_FragDepth; ohne sie (WebGL1 ohne EXT_frag_depth) wie vor 2.36: Schnitt
   // am Fels vom Mittelpunkt aus, Blende bis fade[1]
   const cut = renderer.capabilities.isWebGL2 || renderer.extensions.has('EXT_frag_depth');
@@ -2367,13 +2524,14 @@ function* waterSurface(ctx, opt) {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       ...ctx.uniforms,
-      uMap: { value: mapTexture(w.map, 'Karte') }, uShore: { value: mapTexture(w.shore, 'Abstand zum Ufer') },
+      uMap: { value: sandMap ?? mapTexture(w.map, 'Karte') }, uShore: { value: mapTexture(w.shore, 'Abstand zum Ufer') },
       uWaves: { value: waves }, uFoam: { value: foam },
       uPano: { value: ctx.pano.full }, uCenter: { value: ctx.pano.center }, uDepth: { value: ctx.pano.depth.tex },
       uUnder: { value: null }, uUnderOn: { value: 0 }, uUnderView: { value: new THREE.Matrix4() },
       uGround: { value: groundTexture(new Uint8Array([128, 128, 128, 255]), 1) }, // bis groundShift gerechnet ist
+      ...(rocks ? { uRocks: { value: rocks.map } } : {}),
     },
-    defines: { ...(cut ? { CUT: '' } : {}), ...(opt.calm ? { CALM: '' } : {}) },
+    defines: { ...(cut ? { CUT: '' } : {}), ...(opt.calm ? { CALM: '' } : {}), ...(rocks ? { ROCKS: '' } : {}) },
     extensions: { derivatives: true, shaderTextureLOD: true },
     transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -2414,6 +2572,10 @@ function* waterSurface(ctx, opt) {
         #endif
         #define LOD0(t, p) LOD(t, p, 0.0)
         uniform sampler2D uWaves, uFoam, uPano, uDepth, uUnder, uGround;
+        #ifdef ROCKS
+          uniform sampler2D uRocks; // Abstand zum Umriss der nahen Felsen (rockOutline)
+          const float ROCK_HALF = ${glf(rocks?.half ?? 1)}, ROCK_REACH = ${glf(opt.rocks?.reach ?? 1)};
+        #endif
         uniform vec3 uCenter;
         uniform float uTime, uFade, uReady, uUnderOn;
         uniform mat4 uUnderView;
@@ -2599,7 +2761,8 @@ function* waterSurface(ctx, opt) {
           float open = smoothstep(EXT - 12.0, EXT - 1.0, max(abs(p.x), abs(p.y)));
           vec2 m = mix(at(p), vec2(4.0, SHORE.x), open);
           float bedD = m.x, shore = m.y;
-          float rock = texture2D(uMap, mapUV(p)).b * (1.0 - open);
+          vec4 mk = texture2D(uMap, mapUV(p));
+          float rock = mk.b * (1.0 - open);
           #ifdef CUT
             // Zum Horizont hin ins gemalte Meer, nach der Richtung, in der das Netz des Panoramas auf diesem Strahl
             // liegt (von einer hohen Kamera aus liegt sein Horizont tiefer als der wahre)
@@ -2654,6 +2817,11 @@ function* waterSurface(ctx, opt) {
           float env = swellSetAt(p, uTime) * (1.0 - smoothstep(EXT * 0.55, EXT * 0.95, length(p)));
           float sharp = mix(7.0, 3.0, smoothstep(15.0, 50.0, dist)); // Front der Walze in der Ferne weicher
           float along = p.x;
+          // Hinter nahen Felsen (A der Karte, sandAtRocks) läuft das Wasser noch hinauf, aber weniger hoch: Es hält früher
+          float damp = 1.0;
+          #ifdef ROCKS
+            damp = 1.0 - 0.6 * mk.a * (1.0 - open);
+          #endif
           // Was nur im Flachen wirkt, nur dort rechnen (Ticket 11, Handy): Ab 1,8 m Tiefe bricht keine Welle (jede
           // Verwendung von brk ist mit smoothstep(1.8, 0.9, Tiefe) = 0 gewichtet), ab 0,7 m läuft nichts auf (share = 0,
           // das Wasser ist dort mindestens 0,39 m dick, der Sand nie frei). Das Bild bleibt genau gleich.
@@ -2669,11 +2837,15 @@ function* waterSurface(ctx, opt) {
           float u = fract(cyc), n = floor(cyc);
           float share = swashShare(bedD), reach = 0.0, reachPrev = 0.0, swash = 0.0;
           if (bedD < 0.7) {
-            reach = swashReach(n, along) * waveEnv(p, n, wob);
-            reachPrev = swashReach(n - 1.0, along) * waveEnv(p, n - 1.0, wob);
+            reach = damp * swashReach(n, along) * waveEnv(p, n, wob);
+            reachPrev = damp * swashReach(n - 1.0, along) * waveEnv(p, n - 1.0, wob);
             swash = swashLevel(u, reach);
           }
           float thick = mix(swellHeight(x, bedD, env, sharp, brk), swash, share) + bedD; // Wasser über dem Grund
+          #endif
+          float rd = 1e3; // Abstand zum Umriss der nahen Felsen (m), nur bei ihnen abgefragt (A der Karte)
+          #if defined(ROCKS) && !defined(CALM)
+            if (mk.a > 0.002 && open < 0.5) rd = texture2D(uRocks, p * (0.5 / ROCK_HALF) + 0.5).r * ROCK_REACH;
           #endif
           float var;
           vec2 lowN; // Neigung der langen Wellen (wie N.xz, ohne Kräuselwellen)
@@ -2693,7 +2865,7 @@ function* waterSurface(ctx, opt) {
                 + smoothstep(0.03, 0.0, abs(h - reachPrev)) * exp(-(u + 1.0 - SWASH_UP) * 2.5);
               float later = u < SWASH_UP ? swashLevel(u, reach) : -1.0;
               for (int i = 0; i <= 5; i++) {
-                float mi = n - float(i), rk = swashReach(mi, along) * waveEnv(p, mi, wob);
+                float mi = n - float(i), rk = damp * swashReach(mi, along) * waveEnv(p, mi, wob);
                 float wt = (1.0 - (float(i) + u) * 0.16) * (i == 0 ? smoothstep(SWASH_UP, SWASH_UP + 0.05, u) : 1.0);
                 if (rk > later) marks = max(marks, smoothstep(0.012, 0.0, abs(h - rk)) * wt);
                 later = max(later, rk);
@@ -2777,6 +2949,17 @@ function* waterSurface(ctx, opt) {
             dens *= 1.0 - 0.55 * smoothstep(0.3, 0.8, rock); // über flachem Fels kein Teppich
             #ifdef CALM
               dens = 0.0; // kein Schaum
+            #endif
+            // Am nahen Fels: Kommt Wasser an, schäumt es am Umriss auf (ein feiner Kragen bleibt immer) und prallt ab –
+            // ein Saum läuft vom Fels zurück und zerfällt. since: Sekunden seit das Wasser hier ankam (im Auflaufen seit
+            // dem Hinauflaufen, draussen seit dem Kamm)
+            #if defined(ROCKS) && !defined(CALM)
+              if (rd < ROCK_REACH * 0.99) {
+                float since = mix(x <= 0.0 ? -x : 6.28319 - x, u * 6.28319, share) / SWELL_W;
+                float collar = 1.0 - smoothstep(0.05, 0.5, rd), lace = smoothstep(0.25, 0.7, texture2D(uFoam, p * 0.11 + vec2(uTime * 0.012, 0.0)).r);
+                float ring = (1.0 - smoothstep(0.0, 0.35, abs(rd - 0.15 - since * 0.7))) * exp(-since * 0.9);
+                dens = max(dens, collar * (0.2 * lace + 0.65 * exp(-since * 1.4)) + 0.4 * ring);
+              }
             #endif
             // auf dem Film: hinauf eine Schaumrolle vorn; hinab zerrissene Schaumreste, in Fliessrichtung gezogen
             dens = max(dens, share * (0.1 + 0.6 * rising * smoothstep(0.12, 0.01, depth)) + back * 0.22 * smoothstep(0.2, 0.03, depth));
@@ -3545,6 +3728,11 @@ function createPanoramaSky(m) {
       if (!layer) break;
       try {
         if (!SKY_LAYERS[layer.type]) throw new Error('unbekannt');
+        // Wasser an nahen Felsen rechnet mit den Pixeln seiner Karten (sandAtRocks): vorher dekodieren
+        if (layer.type === 'waterSurface' && layer.rocks) {
+          const { map, shore } = ctx.data[layer.data];
+          ctx.images = { map: await loadSkyImage(map), shore: await loadSkyImage(shore) };
+        }
         const made = arbeit.tue(`Himmel ${m.id}: Ebene ${layer.type}`, () => SKY_LAYERS[layer.type](ctx, layer));
         const part = made.isObject3D ? made : await sliced(made, true, `Himmel ${m.id}: Ebene ${layer.type}`);
         if (layer.brush && m.brush) painted = paint(part) || painted;
