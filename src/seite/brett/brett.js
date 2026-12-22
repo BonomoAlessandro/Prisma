@@ -83,15 +83,17 @@ const MITTE = new URLSearchParams(location.search).get('ursprung') === 'kristall
   : { decl: '', xz: '', uv: '', weg: '' };
 /**
  * Welle des Steinbretts im All (?steinwelle=…, Katalog in Ticket 05 von .scratch/aussehen/; ohne Schalter der Ring wie
- * bisher): Wo der Ring ankommt, glühen Raster und Einlegelinie nach (gravur), dazu blitzen Sterne in den Adern (adern),
+ * bisher): Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie (gravur), dazu blitzen Sterne in den Adern (adern),
  * dazu läuft über den Sternen ein Lichtkreis im Raum weiter (kreis, levelfluss.js). uSteinwelle: Stufe 0 … 3, uSteinGlut:
- * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne Nachglühen).
+ * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
+ * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (die Sterne).
  */
 const STEINWELLE = { gravur: 1, adern: 2, kreis: 3 };
 const steinwelle = (() => {
   const wert = new URLSearchParams(location.search).get('steinwelle') ?? '';
   const stufe = Object.hasOwn(STEINWELLE, wert) ? STEINWELLE[wert] : 0;
-  return { stufe, glut: 1.2, uniforms: { uSteinwelle: { value: stufe }, uSteinGlut: { value: 0 } } }; // glut: s
+  const band = 0.15;
+  return { stufe, band, nach: stufe > 1 ? 1 : band, uniforms: { uSteinwelle: { value: stufe }, uSteinGlut: { value: 0 } } };
 })();
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
@@ -321,8 +323,8 @@ function boardBlend(group) {
 }
 
 /**
- * Nachglühen des Steinbretts (steinwelle), vor dem Tonemapping, nach FLOOR_DETAIL_GLSL: ab der Ankunft des Rings, unter
- * der Bloom-Schwelle ausser an seiner Front. Die gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um
+ * Licht in den Linien des Steinbretts (steinwelle), vor dem Tonemapping, nach FLOOR_DETAIL_GLSL: nur im Band an der Front
+ * des Rings und höchstens halb so hell wie ein Strahlkern, damit Strahlen und Kristalle das Hellste bleiben. Die gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um
  * sie das Leuchten. Ohne den Schalter fehlt der Zusatz im Shader (schon die blosse Abfrage verschob einzelne Pixel um
  * bis zu 4 Stufen). Die Adern stehen in Farbe und Rauheit der Textur (stoneData): steinAder rechnet sie heraus.
  */
@@ -342,15 +344,17 @@ const STEIN_GLUT_DECL = `
 const STEIN_GLUT_GLSL = `
       if (uSteinGlut * uWeltAll > 0.0) {
         vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
-        float gt = uShockT - length(gp${MITTE.uv}) / ${SHOCK_SPEED.toFixed(2)};
+        float gWeg = length(gp${MITTE.uv}), gt = uShockT - gWeg / ${SHOCK_SPEED.toFixed(2)};
         float gHalb = ${(BOARD / 2).toFixed(4)}, gBox = max(abs(gp.x), abs(gp.y));
         vec2 gq2 = abs(fract((gp + gHalb) / ${CELL.toFixed(4)} + 0.5) - 0.5) * ${CELL.toFixed(4)};
         float gHof = steinGlocke(min(gq2.x, gq2.y) / 0.035) * (1.0 - smoothstep(gHalb, gHalb + 0.03, gBox));
         gHof = max(gHof, steinGlocke((gBox - gHalb - 0.16) / 0.04));
-        float gAb = smoothstep(-0.02, 0.03, gt) * pow(1.0 - clamp(gt / ${steinwelle.glut.toFixed(2)}, 0.0, 1.0), 2.0);
+        float gBand = smoothstep(-0.04, 0.0, gt) * (1.0 - smoothstep(0.0, ${steinwelle.band.toFixed(2)}, gt));
         vec3 gFarbe = uShockColor / max(max(uShockColor.r, uShockColor.g), max(uShockColor.b, 1e-3));
         float gLinie = max(floorGroove, floorInlay);
-        vec3 gLicht = gFarbe * (gLinie * 0.35 + gHof * 0.33) * (gAb + steinGlocke(gt / 0.05) * 1.2);
+        // nicht auf den Ring drauf, sondern das Hellere von beiden: sonst käme die Linie im Ring an die Strahlen heran
+        vec3 gRing = uShockColor * steinGlocke((gWeg - uShock.x) / uShock.z) * uShock.y;
+        vec3 gLicht = max(gFarbe * (gLinie * 0.05 + gHof * 0.16) * gBand - gRing, 0.0);
         if (uSteinwelle > 1.5) { // einzelne Sterne in den Adern: je Zelle höchstens einer, zwei von fünf Zellen, verschieden gross
           vec2 sz = gp / 0.15, sid = floor(sz);
           vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);

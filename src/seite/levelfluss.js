@@ -528,7 +528,7 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats);
       }
-      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(this.reach) + steinwelle.glut : 0; // Nachglühen am Rand
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(this.reach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
