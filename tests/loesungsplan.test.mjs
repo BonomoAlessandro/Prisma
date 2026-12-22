@@ -54,6 +54,12 @@ test('Sieben gleich weite Wege: Die Töne rücken nach, was nach T+650 käme, en
   const toene = loesungsplan(Array(7).fill(8), 8).antworten.map((a) => a.ton);
   assert.equal(toene.filter((t) => t === null).length, 4); // Ankunft 0,45: Platz bei 0,45, 0,53, 0,61
 });
+test('Kein Kristall: Akkord gleich nach dem Einatmen, dann die Tafel', () => {
+  const p = loesungsplan([], 10);
+  assert.deepEqual(p.antworten, []);
+  nahe(p.akkord, 0.37, 'Akkord');
+  nahe(p.tafel, 1.27, 'Tafel');
+});
 test('Weniger Bewegung: kein Stoss, alle zugleich nach dem Einatmen, keine Funken, Tafel mit dem Akkord', () => {
   const p = loesungsplan([5, 30, 60], 60, { ruhig: true });
   assert.equal(p.tempo, 0);

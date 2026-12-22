@@ -60,6 +60,11 @@ test('Rollen: Lampen und Blocker, Spiegel, Prismen, Filter, Kombinatoren, Krista
 test('Leeres Brett: nichts zu warten', () => {
   assert.deepEqual([abbauplan([]).dauer, aufbauplan([]).spielbar, aufbauplan([]).erstes], [0, 0, 0]);
 });
+test('Nur feste Elemente: spielbar, sobald alles steht', () => {
+  const p = aufbauplan([el('source', 0, 1), el('blocker', 4, 2), el('target', 6, 6)]);
+  assert.ok(p.dauer > WECHSEL.wachsen);
+  assert.equal(p.spielbar, p.dauer);
+});
 test('Versinken: im ersten Bild sichtbar, kurz 104 Prozent, am Ende 0, ohne Sprung', () => {
   const bild = 1 / 60 / WECHSEL.abbau;
   assert.ok(versinken(bild) > 1.01, 'erstes Bild');
