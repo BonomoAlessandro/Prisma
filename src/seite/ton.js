@@ -241,6 +241,24 @@ const audio = {
     this._bell(hz, { gain: 0.035, decay: 0.45, partials: [[1, 1], [2.76, 0.3], [5.4, 0.1]], wet: 0.8 });
   },
 
+  /**
+   * Drehen mit Gewicht (Schalter drehen): zwei Glastöne im Klang von rotate, der zweite beim Einrasten (rast s später),
+   * eine Stufe höher (vorwärts) oder tiefer (rückwärts). halb: der zweite leiser (im Dorf).
+   */
+  drehpaar(vorwaerts, rast, zweiter = 1) {
+    const schritt = vorwaerts ? 1 : -1, i = Math.floor(Math.random() * (GLASS_HZ.length - 1)) + (vorwaerts ? 0 : 1);
+    const glas = { gain: 0.035, decay: 0.45, partials: [[1, 1], [2.76, 0.3], [5.4, 0.1]], wet: 0.8 };
+    this._bell(GLASS_HZ[i], glas);
+    this._bell(GLASS_HZ[i + schritt], { ...glas, when: rast, gain: glas.gain * zweiter });
+  },
+
+  /** Ein Element weigert sich (Schalter weigern): ein trockener Doppelschlag wie auf Holz, fast ohne Hall. */
+  weigern() {
+    const schlag = { gain: 0.05, attack: 0.002, decay: 0.058, partials: [[1, 1], [2.42, 0.22]], wet: 0.04 };
+    this._bell(640, schlag);
+    this._bell(540, { ...schlag, when: 0.09 });
+  },
+
   /** Ein Schritt der Führung ist geschafft (fuehrung.geschafft): zwei leise, helle Glockentöne aufwärts. */
   schritt() {
     const glocke = [[1, 1], [2, 0.14]];
