@@ -1,15 +1,15 @@
 // Lösungsmoment und Levelfluss: Feier, Übergänge zwischen den Leveln (Ticket 04 von .scratch/umbau/, bis dahin in
 // index.html). Den Speicherstand (progress) hält seit Ticket 05 src/spielstand.js.
-import './haptik.js';
+import { haptik } from './haptik.js';
 import { audio } from './ton.js';
 import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { SHOCK_SPEED, shockUniforms } from './brett/brett.js';
+import { SHOCK_SPEED, shockUniforms, weltwerte } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
 import { boardGroup, cubeView, game, loadLevel, loesungBleibt, prepareLevel } from './brett/feld.js';
-import { beamView, WHITE } from './brett/strahlen.js';
+import { beamShadeMaterial, beamView, WHITE } from './brett/strahlen.js';
 import { input, setHovered } from './eingabe.js';
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
@@ -17,6 +17,7 @@ import { ui } from './oberflaeche/ui.js';
 import { story } from './geschichte/geschichte.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
+import { LOESUNG, loesungsplan } from '../loesungsplan.js';
 import {
   abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken, WECHSEL_ALT,
 } from '../wechselplan.js';
@@ -28,10 +29,11 @@ import { alsGlobal } from './testschnittstelle.ts';
  * Schalter der Adresse für den Vergleich alt gegen neu (.scratch/aussehen/, Ticket 05), einmal beim Laden gelesen; ohne
  * Schalter oder mit unbekanntem Wert läuft alles wie bisher. wechsel=rollen: kürzerer Levelwechsel, der im ersten Bild
  * antwortet, der Aufbau in Rollen (src/wechselplan.js); wechsel=voll: dazu Stauchen, Strecken und der Fall der Kristalle.
+ * loesung=neu: der Lösungsmoment nach der Zeitleiste in src/loesungsplan.js.
  */
 const SCHALTER = (() => {
   const q = new URLSearchParams(location.search), wahl = (name, ...werte) => (werte.includes(q.get(name)) ? q.get(name) : null);
-  return { wechsel: wahl('wechsel', 'rollen', 'voll') };
+  return { wechsel: wahl('wechsel', 'rollen', 'voll'), loesung: wahl('loesung', 'neu') };
 })();
 
 /* =====================================================================
@@ -40,6 +42,10 @@ const SCHALTER = (() => {
    Platte und es regnet Funken in den Zielfarben. Danach "Level gelöst".
    Im Würfel ist die Welle eine Kugelschale aus der Würfelmitte (der Rahmen
    leuchtet auf, wenn sie ihn durchquert) und die Funken sprühen aus den Zielen.
+   Mit ?loesung=neu (nicht im Würfel) beginnt er, sobald der letzte Strahl ankommt (T):
+   Strahlen und Bloom atmen ein, ein Lichtstoss läuft von den Lampen los, und jeder
+   Kristall antwortet mit Ton und Funken, wenn der Stoss ihn erreicht. Dann Akkord und
+   Lichtwelle wie bisher (celebration.plan, src/loesungsplan.js).
    ===================================================================== */
 
 const CELEBRATE = {
@@ -54,12 +60,25 @@ const CELEBRATE = {
   particles: 300,
 };
 
+/** Funken aus einem Kristall (spruehe): Tempo beim Start (Einheiten/s), Leben (s), Luftwiderstand (1/s), Grösse mal … */
+const FUNKEN = { tempo: [2.5, 5], leben: [1.2, 1.8], luft: 1.8, groesse: 2.5, saumBreite: 1.7 };
+
+/**
+ * fn() bauen lassen, ohne die Zufallsfolge des Spiels zu verschieben: three zieht für jede Kennung (uuid) Zufallszahlen,
+ * mit ?t= sähen Vergleichsbilder nach einem Objekt mehr anders aus.
+ */
+function ohneZufall(fn) {
+  const random = Math.random;
+  Math.random = mulberry32(5);
+  try { return fn(); } finally { Math.random = random; }
+}
+
 /** Funkenregen: CPU-animierte Punkte, additiv; nur aktiv, solange Funken leben. */
 function createSparkRain(count) {
   const pos = new Float32Array(count * 3), col = new Float32Array(count * 3), alpha = new Float32Array(count);
-  const size = new Float32Array(count);
+  const size = new Float32Array(count), sizeGrund = new Float32Array(count); // sizeGrund: ohne spruehe
   const rand = mulberry32(23);
-  for (let i = 0; i < count; i++) size[i] = 0.6 + rand() * 1.0;
+  for (let i = 0; i < count; i++) size[i] = sizeGrund[i] = 0.6 + rand() * 1.0;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
@@ -94,13 +113,64 @@ function createSparkRain(count) {
   points.layers.set(LAYER_NO_REFLECT);
   points.raycast = () => {};
   scene.add(points);
-  const sparks = Array.from({ length: count }, () => ({ life: 0, max: 1, vx: 0, vy: 0, vz: 0 }));
+  // Dunkler Saum der Funken aus den Kristallen, damit sie auf hellem Grund (uWeltHell) zu sehen sind: dieselben Punkte,
+  // etwas grösser, vor den Funken gezeichnet; dunkelt ab wie der Saum der Strahlen
+  const saum = ohneZufall(() => new THREE.Points(geo, new THREE.ShaderMaterial({
+    uniforms: { uPixelRatio: mat.uniforms.uPixelRatio, uShade: beamShadeMaterial.uniforms.uShade, uWeltHell: weltwerte.uWeltHell },
+    vertexShader: `
+      attribute float aAlpha;
+      attribute float aSize;
+      uniform float uPixelRatio;
+      varying float vAlpha;
+      void main() {
+        vAlpha = aAlpha;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aAlpha <= 0.0 ? 0.0 : aSize * ${(2.6 * FUNKEN.saumBreite).toFixed(3)} * uPixelRatio * (20.0 / -mv.z);
+      }`,
+    fragmentShader: `
+      uniform float uShade;
+      uniform float uWeltHell;
+      varying float vAlpha;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        gl_FragColor = vec4(0.0, 0.0, 0.0, uShade * uWeltHell * vAlpha * smoothstep(0.5, 0.15, d));
+      }`,
+    transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, // Alpha des Bilds bleibt (beamShadeMaterial)
+  })));
+  saum.frustumCulled = false;
+  saum.visible = false;
+  saum.renderOrder = -0.5;
+  saum.layers.set(LAYER_NO_REFLECT);
+  saum.raycast = () => {};
+  scene.add(saum);
+  const sparks = Array.from({ length: count }, () => ({ life: 1, max: 1, vx: 0, vy: 0, vz: 0, drag: 0 })); // life ≥ max: frei
+  const _richtung = new THREE.Vector3();
+  let ausKristall = false; // lebende Funken stammen aus spruehe (mit Saum)
+  const zeigen = (an) => {
+    points.visible = an;
+    saum.visible = an && ausKristall && weltwerte.uWeltHell.value > 0;
+  };
+  /** burst und burstFrom setzen alle Funken neu: Grösse wie am Anfang, Luftwiderstand drag (1/s) für alle. */
+  const alleNeu = (drag) => {
+    for (const s of sparks) s.drag = drag;
+    if (!ausKristall) return;
+    ausKristall = false;
+    size.set(sizeGrund);
+    geo.attributes.aSize.needsUpdate = true;
+  };
   return {
     points, sparks, alive: 0, rand,
-    drag: 0, // Luftwiderstand (1/s): nur beim Feuerwerk im Würfel
+    /** Zum Übersetzen der Shader alles zeigen (warmupShaders), danach wieder nur, was lebt. */
+    vorwaermen(an) {
+      if (an) points.visible = saum.visible = true;
+      else zeigen(this.alive > 0);
+    },
     /** Funken über dem Feld verteilen; sie starten gestaffelt (delay) und fallen sanft. */
     burst(colors) {
-      this.drag = 0;
+      alleNeu(0);
       const p = geo.attributes.position.array, cl = geo.attributes.aColor.array;
       for (let i = 0; i < count; i++) {
         const s = sparks[i], c = COLOR_RGB[colors[i % colors.length]];
@@ -115,14 +185,14 @@ function createSparkRain(count) {
       }
       geo.attributes.aColor.needsUpdate = true;
       this.alive = count;
-      points.visible = true;
+      zeigen(true);
     },
     /**
      * Würfel: Feuerwerk – aus jedem Ziel (origins, Weltpositionen) sprühen Funken seiner Farbe in alle Richtungen,
      * werden von der Luft gebremst und sinken dann ab.
      */
     burstFrom(origins, colors) {
-      this.drag = 1.8;
+      alleNeu(1.8);
       const p = geo.attributes.position.array, cl = geo.attributes.aColor.array;
       for (let i = 0; i < count; i++) {
         const s = sparks[i], k = i % origins.length, o = origins[k], c = COLOR_RGB[colors[k]];
@@ -136,7 +206,7 @@ function createSparkRain(count) {
       }
       geo.attributes.aColor.needsUpdate = true;
       this.alive = count;
-      points.visible = true;
+      zeigen(true);
     },
     update(dt, t) {
       if (!this.alive) return;
@@ -148,7 +218,7 @@ function createSparkRain(count) {
         s.life += dt;
         alive++;
         if (s.life < 0) { a[i] = 0; continue; }
-        if (this.drag) { const f = Math.exp(-this.drag * dt); s.vx *= f; s.vy *= f; s.vz *= f; }
+        if (s.drag) { const f = Math.exp(-s.drag * dt); s.vx *= f; s.vy *= f; s.vz *= f; }
         s.vy -= 0.35 * dt; // leichte Schwerkraft, die Luft bremst
         p[i * 3] += (s.vx + Math.sin(t * 1.3 + i) * 0.08) * dt;
         p[i * 3 + 1] += s.vy * dt;
@@ -159,13 +229,42 @@ function createSparkRain(count) {
         a[i] = Math.min(1, s.life * 6) * (1 - k * k) * twinkle;
       }
       this.alive = alive;
-      points.visible = alive > 0;
+      zeigen(alive > 0);
       geo.attributes.position.needsUpdate = true;
       geo.attributes.aAlpha.needsUpdate = true;
       mat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
     },
-    /** siehe sprueh (unten); noch leer */
-    sprueh(ort, richtung, farbe, anzahl, verzug) {},
+    /**
+     * Funken der Farbe farbe aus dem Punkt ort: in alle Richtungen oder um richtung (Einheitsvektor) herum, nach verzug s,
+     * keiner lebt länger als hoechstens s. Nimmt nur freie Funken; sind weniger frei, sprühen weniger.
+     */
+    spruehe(ort, richtung, farbe, anzahl, verzug = 0, hoechstens = Infinity) {
+      const p = geo.attributes.position.array, cl = geo.attributes.aColor.array, c = COLOR_RGB[farbe];
+      const zwischen = ([von, bis]) => von + rand() * (bis - von);
+      let n = 0;
+      for (let i = 0; i < count && n < anzahl; i++) {
+        const s = sparks[i];
+        if (s.life < s.max) continue; // lebt oder wartet
+        const u = rand() * 2 - 1, phi = rand() * 2 * Math.PI, ring = Math.sqrt(1 - u * u), v = zwischen(FUNKEN.tempo);
+        const d = _richtung.set(ring * Math.cos(phi), u, ring * Math.sin(phi));
+        if (richtung) d.multiplyScalar(0.6).add(richtung).normalize();
+        s.vx = d.x * v; s.vy = d.y * v + 0.5; s.vz = d.z * v;
+        s.drag = FUNKEN.luft;
+        s.max = Math.min(zwischen(FUNKEN.leben), hoechstens);
+        s.life = -verzug;
+        p[i * 3] = ort.x; p[i * 3 + 1] = ort.y; p[i * 3 + 2] = ort.z;
+        size[i] = sizeGrund[i] * FUNKEN.groesse;
+        const hot = 1.0 + rand() * 1.2;
+        cl[i * 3] = c.r * hot; cl[i * 3 + 1] = c.g * hot; cl[i * 3 + 2] = c.b * hot;
+        n++;
+      }
+      if (!n) return;
+      geo.attributes.aColor.needsUpdate = geo.attributes.aSize.needsUpdate = true;
+      ausKristall = true;
+      this.alive += n;
+      zeigen(true);
+      sceneLoop.wake();
+    },
     stop() { for (const s of sparks) if (s.life < 0) s.life = s.max; }, // wartende Funken verwerfen
   };
 }
@@ -208,9 +307,12 @@ function createShockShell() {
 
 const celebration = {
   active: false,
+  plan: null,         // Zeitplan mit ?loesung=neu (loesungsplan), null: alter Ablauf
+  zeiten: { t0: null, stoss: null, akkord: null, tafel: null }, // Messpunkte der letzten Feier (performance.now)
   t: 0,
   chordAt: 0,
-  steps: [],          // [{ obj, at, done }]
+  panelDelay: CELEBRATE.panelDelay, // nach dem Akkord bis «Gelöst»
+  steps: [],          // [{ obj, at, done, funken }]
   chordDone: false,
   panelShown: false,
   colors: [],
@@ -220,9 +322,20 @@ const celebration = {
   start(targets) {
     // Reihenfolge: von links hinten nach rechts vorn – eine Welle wie beim Levelwechsel
     const order = [...targets].sort((a, b) => waveDelay(a.userData.element) - waveDelay(b.userData.element));
-    this.steps = order.map((obj, i) => ({ obj, at: i * CELEBRATE.step, done: false }));
-    this.chordAt = (order.length - 1) * CELEBRATE.step + CELEBRATE.chordPause;
-    this.colors = order.map(o => o.userData.element.color);
+    this.plan = neueLoesung() ? loesungsplan(order.map((o) => Math.max(0, ...o.userData.arrivals.map((a) => a.worldDist))),
+      beamView.maxEnd, { ruhig: wenigerBewegung() }) : null;
+    if (this.plan) {
+      const funken = !fuehrung.fuehrt(game.levelIndex); // im Dorf leiser
+      this.steps = this.plan.antworten.map((a) => ({ obj: order[a.kristall], at: a.zeit, done: false, funken: funken ? a.funken : 0 }));
+      this.chordAt = this.plan.akkord;
+      this.panelDelay = this.plan.tafel - this.plan.akkord;
+    } else {
+      this.steps = order.map((obj, i) => ({ obj, at: i * CELEBRATE.step, done: false }));
+      this.chordAt = (order.length - 1) * CELEBRATE.step + CELEBRATE.chordPause;
+      this.panelDelay = CELEBRATE.panelDelay;
+    }
+    this.colors = this.steps.map(s => s.obj.userData.element.color);
+    this.zeiten = { t0: performance.now(), stoss: null, akkord: null, tafel: null };
     this.t = 0;
     this.active = true;
     sceneLoop.wake();
@@ -231,17 +344,26 @@ const celebration = {
     // Eigener Ausgang: beim Abbrechen verstummen auch die schon geplanten Töne und der Akkord
     if (this.sound) this.sound.fadeOut();
     const out = this.sound = audio.bus();
-    this.steps.forEach((s) => audio.hit(s.obj.userData.element.color, s.at, { octave: 2, gain: 0.04, out }));
+    const ton = (color, at) => audio.hit(color, at, { octave: 2, gain: 0.04, out });
+    if (!this.plan) this.steps.forEach((s) => ton(s.obj.userData.element.color, s.at));
+    else if (this.plan.tempo) this.plan.antworten.forEach((a, i) => { if (a.ton !== null) ton(this.colors[i], a.ton); });
+    else for (const color of new Set(this.colors)) ton(color, LOESUNG.einatmen); // alle zugleich: jede Farbe einmal
     audio.chord(this.colors, this.chordAt, out);
     adaptiveResolution.hold(this.chordAt + 3); // Funken und Bloom-Puls nicht als Leistungsproblem werten
   },
 
   cancel() {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
-    this.active = false;
+    if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
     this.rain.stop();
+    this.ende();
+  },
+  /** Alles zurück in Ruhe: Lichtwelle aus, Bloom wie sonst. */
+  ende() {
+    this.active = false;
     this.endWave();
     bloomPass.strength = LOOK.bloomStrength;
+    bloomPass.radius = LOOK.bloomRadius;
   },
   /** Lichtwelle aus: Bodenring, Kugelschale und Leuchten des Würfelrahmens. */
   endWave() {
@@ -250,15 +372,50 @@ const celebration = {
     cubeView.glow(0);
   },
 
+  /** ?loesung=neu, bis zum Akkord: Einatmen, dann startet der Lichtstoss, und der Bloom kommt bis zum Akkord zurück. */
+  vorspiel() {
+    const L = LOESUNG, ein = THREE.MathUtils.smoothstep(this.t, 0, L.einatmen);
+    if (this.zeiten.stoss === null) {
+      beamView.atem(1 - (1 - L.strahlen) * ein);
+      if (this.t >= L.einatmen) {
+        this.zeiten.stoss = performance.now();
+        if (this.plan.tempo) beamView.puls(0, this.plan.tempo); // endet von selbst und stellt dabei den Atem auf 1
+        else beamView.atem(1);
+      }
+    }
+    const aus = THREE.MathUtils.smoothstep(this.t, L.einatmen, this.chordAt);
+    bloomPass.strength = LOOK.bloomStrength * (1 - (1 - L.bloom) * (ein - aus));
+  },
+  /** ?loesung=neu: Der Lichtstoss erreicht einen Kristall. */
+  antwort(s) {
+    s.obj.userData.stoss?.(1, { antwort: true });
+    if (s.funken) {
+      this.rain.spruehe(s.obj.userData.gem.getWorldPosition(new THREE.Vector3()), null, s.obj.userData.element.color, s.funken, 0,
+        LOESUNG.ruhe - this.t);
+    }
+  },
+
   update(dt, t) {
     this.rain.update(dt, t);
     if (!this.active) return;
     this.t += dt;
-    for (const s of this.steps) if (!s.done && this.t >= s.at) { s.done = true; s.obj.userData.flash = 1; }
+    if (this.plan && !this.chordDone) this.vorspiel();
+    for (const s of this.steps) {
+      if (s.done || this.t < s.at) continue;
+      s.done = true;
+      s.obj.userData.flash = 1;
+      if (this.plan) this.antwort(s);
+    }
     if (!this.chordDone && this.t >= this.chordAt) {
       this.chordDone = true;
+      this.zeiten.akkord = performance.now();
       arbeit.merke('Lichtwelle');
-      if (cubeView.size) this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
+      haptik.geloest();
+      if (this.plan) { // die Ringe der drehbaren Elemente blitzen, wo die Welle ankommt
+        for (const obj of game.objects.values()) {
+          obj.userData.ringblitz?.(Math.hypot(obj.position.x, obj.position.z) / CELEBRATE.shockSpeed);
+        }
+      } else if (cubeView.size) this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
       else this.rain.burst(this.colors);
       // Wellenfarbe: Mischung der Zielfarben, hell genug zum Blühen
       const c = shockUniforms.uShockColor.value.setRGB(0, 0, 0);
@@ -269,7 +426,11 @@ const celebration = {
     if (tc >= 0) {
       // Bloom: schneller Anstieg, weiches Abklingen
       const env = tc < 0.12 ? tc / 0.12 : Math.exp(-(tc - 0.12) * 2.0);
-      bloomPass.strength = LOOK.bloomStrength * (1 + CELEBRATE.bloomBoost * env);
+      bloomPass.strength = LOOK.bloomStrength * (1 + (this.plan ? LOESUNG.bloomStoss : CELEBRATE.bloomBoost) * env);
+      if (this.plan) {
+        const weit = tc < 0.12 ? tc / 0.12 : 1 - THREE.MathUtils.smoothstep(tc, 0.12, LOESUNG.bloomRadiusZeit);
+        bloomPass.radius = LOOK.bloomRadius + (LOESUNG.bloomRadius - LOOK.bloomRadius) * weit;
+      }
       const r = tc * CELEBRATE.shockSpeed;
       let fade;
       if (cubeView.size) {
@@ -289,33 +450,33 @@ const celebration = {
         fade = Math.max(0, 1 - r / CELEBRATE.shockReach);
         shockUniforms.uShock.value.set(r, fade * fade, CELEBRATE.shockWidth * (1 + r * 0.12));
       }
-      if (!this.panelShown && tc >= CELEBRATE.panelDelay) {
+      if (!this.panelShown && tc >= this.panelDelay) {
         this.panelShown = true;
+        this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats);
       }
-      if (fade <= 0 && env < 0.01 && this.panelShown) {
-        this.active = false;
-        this.endWave();
-        bloomPass.strength = LOOK.bloomStrength;
-      }
+      if (fade <= 0 && env < 0.01 && this.panelShown) this.ende();
     }
   },
 };
 
 /**
  * Funken aus einem Punkt sprühen (Einschlag am Kristall): ort Weltposition (Vector3), richtung Einheitsvektor oder null
- * (alle Richtungen), farbe Schlüssel von COLOR_RGB, anzahl Funken, verzug Sekunden bis zum Start. Aus dem Vorrat des
- * Funkenregens, ohne eigenes Points und ohne eigenen Shader. Noch leer.
- * Alle Regeln stehen hier, der Aufrufer prüft nichts: nichts unter der Führung (fuehrung.fuehrt(game.levelIndex)), nichts
- * mit wenigerBewegung(), nichts ab der lösenden Drehung (game.result.solved).
- * Beim Füllen zu klären: Der Vorrat (CELEBRATE.particles) gehört heute burst und burstFrom, die beide alle Funken neu
- * setzen und damit laufende abschneiden. Zu teilen sind er, alive (update zählt es, solange es 0 ist, läuft nichts) und
- * drag (gilt für alle Funken zugleich); stop verwirft wartende (verzug) mit. Und ohne Feier muss jemand die Schleife
- * wecken (sceneLoop.wake; pending sieht alive).
+ * (alle Richtungen), farbe Schlüssel von COLOR_RGB, anzahl Funken, verzug Sekunden bis zum Start. Aus den freien Funken
+ * des Funkenregens (rain.spruehe; die Feier geht direkt dorthin).
+ * Alle Regeln stehen hier, der Aufrufer prüft nichts: nichts unter der Führung (auch nach der lösenden Drehung, darum
+ * fuehrt und nicht aktiv), nichts mit «weniger Bewegung», nichts im Würfel und nichts ab der lösenden Drehung: Dann
+ * gehören die Funken der Feier.
  */
 function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
-  celebration.rain.sprueh(ort, richtung, farbe, anzahl, verzug);
+  if (game.result?.solved || cubeView.size || fuehrung.fuehrt(game.levelIndex) || wenigerBewegung()) return;
+  celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug);
 }
+
+/** Gilt für das gezeigte Brett der neue Lösungsmoment (?loesung=neu)? Im Würfel nie. */
+const neueLoesung = () => !!SCHALTER.loesung && !cubeView.size;
+/** T des neuen Lösungsmoments: Der letzte Strahl hat den letzten Kristall erreicht. */
+const letzterStrahlDa = () => beamView.time >= Math.max(...game.targets.flatMap((o) => o.userData.arrivals.map((a) => beamView.ankunft(a))));
 
 /* =====================================================================
    LEVELFLUSS — Übergänge zwischen den Leveln.
@@ -475,10 +636,10 @@ function warmupShaders() {
   // an, Ticket 09): der Zustand gilt nur je Häppchen, dazwischen ist er wie vorher
   const warm = () => {
     obj?.userData.warmup(true);
-    celebration.rain.points.visible = true;
+    celebration.rain.vorwaermen(true);
     return () => {
       obj?.userData.warmup(false);
-      celebration.rain.points.visible = celebration.rain.alive > 0;
+      celebration.rain.vorwaermen(false);
     };
   };
   compileParallel([scene], { variants: [warm], slices: true, was: 'Level: Shader' });
@@ -502,8 +663,9 @@ function wechselBild(out) {
 function updateFlow(dt) {
   if (flow.state === 'intro' || flow.state === 'story') return; // story: die Geschichte führt (Zwischenszene, Karte)
   if (flow.state === 'play') {
-    const lit = game.result.solved && game.targets.every(o => o.userData.hit > 0.85);
-    if (lit && !flow.solved) {
+    const lit = game.result.solved && !flow.solved
+      && (neueLoesung() ? letzterStrahlDa() : game.targets.every(o => o.userData.hit > 0.85));
+    if (lit) {
       flow.solved = true;
       rezept.aus();
       // bis zur lösenden Drehung, nicht bis die Ziele sichtbar leuchten; Drehungen danach zählen nicht mehr
