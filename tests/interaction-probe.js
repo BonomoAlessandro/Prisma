@@ -7,10 +7,16 @@
 (async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const check = (ok, text) => { if (!ok) throw new Error('Bedienung: ' + text); };
-  /** bis bedingung gilt, höchstens s Sekunden (Headless zeichnet SwiftShader langsam) */
-  const bis = async (bedingung, was, s = 15) => {
-    for (let i = 0; i < s * 50; i++) { if (bedingung()) return; await wait(20); }
-    check(false, `${was} nach ${s} s nicht`);
+  /**
+   * bis bedingung gilt, höchstens s Sekunden. Grosszügig: In SwiftShader dauert ein Bild auf einem vollen Rechner Sekunden
+   * und bringt höchstens 50 ms Spielzeit; ein Hänger ist es erst, wenn auch viele Bilder nichts ändern (Bilder in der Meldung)
+   */
+  let bilder = 0;
+  (function zaehle() { bilder++; requestAnimationFrame(zaehle); })();
+  const bis = async (bedingung, was, s = 120) => {
+    const seit = performance.now(), b = bilder;
+    while (performance.now() - seit < s * 1000) { if (bedingung()) return; await wait(20); }
+    check(false, `${was} nach ${s} s und ${bilder - b} Bildern nicht`);
   };
   // ohne Level (nach dem Start das Menü): das erste Tutorial-Level ausserhalb der Geschichte zeigen
   if (!window.__prisma.playing() && window.__prismaDebug.flow.state === 'story') window.__prismaDebug.zeige(0);
@@ -30,13 +36,30 @@
   const u = obj.userData, druck = SCHALTER.teile.has('druck');
   const ruht = () => bis(() => !u.rotation && !u.einrasten && !u.blitze.length && !u.akzente.wartet && u.druck === 0, 'das Element ruht');
   const out = { type: el.type, start: rotOf(), schalter: `${SCHALTER.an ? SCHALTER.ueber : '-'} ${SCHALTER.schutz ?? '-'}` };
-  const programme = renderer.info.programs.length;
+  /**
+   * Die Programme, sobald ihre Zahl 20 Bilder lang gleich bleibt (nach dem Laden, dem ersten Schweben und dem ersten Klick
+   * kommen auch ohne die Schalter welche dazu, in SwiftShader spät)
+   */
+  const programme = async () => {
+    let n = -1, gleich = 0;
+    for (let i = 0; i < 600 && gleich < 20; i++) {
+      await new Promise(requestAnimationFrame);
+      gleich = renderer.info.programs.length === n ? gleich + 1 : 0;
+      n = renderer.info.programs.length;
+    }
+    check(gleich >= 20, 'die Zahl der Programme kommt nicht zur Ruhe');
+    return new Set(renderer.info.programs);
+  };
+  /** Programme der Ringe am Boden (Einrasten, Weigerung), soweit schon gezeichnet */
+  const ringProgramme = () => window.__prismaDebug.scene.children.filter((o) => o.userData.auslauf)
+    .map((o) => renderer.properties.get(o.material).currentProgram).filter(Boolean);
   const stoesse = []; // Haptik: ein Gerät, das nur mitschreibt (im Browser fehlt es)
   check(haptik.geraet === null, 'Haptik mit Gerät im Browser');
   haptik.geraet = { impact: (o) => stoesse.push(o.style), notification: (o) => stoesse.push(o.type) };
 
   ev('pointermove', { buttons: 0 });
   out.hover = input.hovered === el;
+  const vorKlick = await programme();
   const vorher = u.pivot.rotation.y;
   ev('pointerdown');
   if (druck) await bis(() => u.druck === 1, 'gedrückt');
@@ -48,6 +71,12 @@
   await ruht();
   out.pivotNachAnimation = +obj.userData.pivot.rotation.y.toFixed(4);
   check(u.pivot.rotation.y === vorher - Math.PI / 4, `nach der Ruhe ${u.pivot.rotation.y} statt ${vorher - Math.PI / 4}`);
+
+  // Der erste Ring braucht kein eigenes Programm; was der Klick sonst bringt (neue Strahlen), zählt nicht
+  if (SCHALTER.teile.has('einrasten')) check(ringProgramme().length > 0, 'kein Ring am Boden gezeichnet');
+  check(ringProgramme().every((q) => vorKlick.has(q)), 'eigenes Programm für den Ring am Boden');
+  const nachKlick = await programme();
+  out.programme = `${vorKlick.size} ${nachKlick.size}`;
 
   ev('pointerdown', { button: 2, buttons: 2 }); ev('pointerup', { button: 2, buttons: 0 });
   out.nachRechtsklick = rotOf();
@@ -74,7 +103,8 @@
   check(stoesse.filter((s) => s === 'LIGHT').length === (SCHALTER.teile.has('haptik') ? 5 : 0),
     `Haptik (fünf Drehungen): ${out.stoesse}`);
   check(Math.abs(u.pivot.rotation.y - (before - 3 * Math.PI / 4)) < 1e-9, `nach drei Klicks ${u.pivot.rotation.y}`);
-  check(renderer.info.programs.length === programme, `neue Programme: ${programme} → ${renderer.info.programs.length}`);
+  const neu = renderer.info.programs.filter((q) => !nachKlick.has(q));
+  check(!neu.length, `neue Programme nach dem ersten Klick: ${neu.map((q) => q.name).join(', ')}`);
 
   // der gelöste Moment: gleich danach und nach der Tafel auf das Element tippen
   cameraRig.goalTheta = 0; cameraRig.goalPhi = 0; // das Ziehen eben zurück: Die Lage auf dem Bildschirm gilt wieder
@@ -94,5 +124,6 @@
     await wait(700);
     check(window.__prisma.solvedPanel() && flow.solved, 'Tafel oder «Weiter» nach dem Weiterdrehen weg');
   }
+  out.bilder = bilder;
   return JSON.stringify(out);
 })()
