@@ -2000,12 +2000,12 @@ const weltSatz = ({ boden = [0, 0, 0], horizont = [0, 0, 0], zenit = [0, 0, 0], 
 const WELT_NEUTRAL = weltSatz();
 const WELT_SAETZE = {
   milky: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.01, 0.01, 0.01], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   solar: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.01, 0.01, 0.01], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
@@ -2015,22 +2015,22 @@ const WELT_SAETZE = {
     all: 0,                                                             // D «Lösung»
   }),
   forest: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.03, 0.08, 0.09], horizont: [0, 0, 0], zenit: [0.1, 0.16, 0.28], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   beach: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.55, 0.42, 0.28], horizont: [0.75, 0.45, 0.35], zenit: [0.35, 0.45, 0.65], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   volcano: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.5, 0.14, 0.02], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   desert: weltSatz({
-    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    boden: [0.6, 0.4, 0.2], horizont: [0.8, 0.6, 0.35], zenit: [0.45, 0.55, 0.75], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
