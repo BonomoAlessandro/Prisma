@@ -511,6 +511,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     // Zweiter Finger: zoomen statt tippen oder drehen
     clearTimeout(input.longPressTimer);
     first.consumed = true;
+    halten.platziere(); // der Füllring hält sofort an
     input.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - first.cx, e.clientY - first.cy) };
     try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
     drag.active = true;
@@ -568,6 +569,7 @@ canvasEl.addEventListener('pointermove', (e) => {
     const threshold = p.type === 'mouse' ? INPUT.dragThresholdMouse : INPUT.dragThresholdTouch;
     if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) / SEITE < threshold) return;
     p.moved = true;
+    halten.platziere(); // der Füllring hält sofort an
     clearTimeout(input.longPressTimer);
     drag.active = true;
     setHovered(null);
