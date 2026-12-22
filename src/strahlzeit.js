@@ -30,43 +30,60 @@ const endeAt = (rec, t) => (rec.tempo === undefined || t < rec.death ? -Infinity
 const revealedAt = (rec, dist, t) => frontAt(rec, t) >= dist && endeAt(rec, t) < dist;
 
 /**
- * Abfliessen: Das Ende läuft genau so schnell wie die Front. Schneller (früher auf langen Wegen, damit es nach 0,3 s
- * angekommen war) liefe es der neuen Front davon, und zwischen altem und neuem Licht klaffte ein dunkles Stück.
- * kante: weiche Kante des Endes; dahinter glimmt der Hof glimmen Sekunden lang nach, anfangs zum Anteil rest.
+ * Abfliessen. frist: So lange nach dem Beginn ist Licht, dem kein neues folgt, spätestens ganz fort (auf langen Wegen läuft
+ * das Ende dafür schneller als die Front). kante: weiche Kante des Endes; dahinter glimmt der Hof glimmen Sekunden lang
+ * nach, anfangs zum Anteil rest.
  */
-const ABFLUSS = { kante: 0.25, glimmen: 0.15, rest: 0.3 };
+const ABFLUSS = { frist: 0.3, kante: 0.25, glimmen: 0.15, rest: 0.3 };
 /** Eigene Weglänge eines Datensatzes: ein Ereignis sein Ort, ein Abschnitt sein Ende. */
 const wegVon = (rec) => rec.worldDist ?? rec.end;
 /**
- * Datensätze, die zur Zeit jetzt entfallen, fliessen ab death (jetzt plus Verzögerung der neuen Front) gemeinsam ab, von
- * einem Schnittort aus, der kleinsten Weglänge der entfallenen Abschnitte. Was noch nie zu sehen war, fällt weg.
- * segs: Abschnitte mit anfang und end, events: Ereignisse mit worldDist. Ergebnis: neue Datensätze { segs, events }.
+ * Datensätze, die zur Zeit jetzt entfallen, fliessen ab, frühestens ab death (jetzt plus Verzögerung der neuen Front). Was
+ * noch nie zu sehen war, fällt weg. Je Abschnitt gilt:
+ * - Verdrängt (belegt): Neues Licht nimmt denselben Weg, oft in anderer Farbe (Rot über Grün sähe gelb aus) und nach einem
+ *   kürzeren oder längeren Weg bis hierher. Das alte Licht steht, bis die neue Front da ist, und sein Ende läuft genau mit
+ *   ihr, ohne Überlagerung und ohne Lücke; es glimmt nicht nach. Der Treffer an seinem Ende geht mit ihm.
+ * - Verwaist: Kein neues folgt. Zusammenhängende Äste laufen gemeinsam leer, mit dem Tempo der Front oder schneller, so dass
+ *   alles nach ABFLUSS.frist fort ist. Sie beginnen bei death, hinter einem verdrängten Abschnitt erst, wenn die neue Front
+ *   dessen Ende erreicht (dort gehen die Wege auseinander).
+ * segs: Abschnitte mit anfang, end, pfad (Anfang und Richtung), von und nach (Orte als Text); events: Ereignisse mit
+ * worldDist und ort; neue: Abschnitte, die jetzt loswachsen. Ergebnis: neue Datensätze { segs, events }.
  */
-function abfliessen(segs, events, jetzt, death) {
-  const da = segs.filter((r) => frontAt(r, jetzt) > r.anfang), dort = events.filter((r) => frontAt(r, jetzt) >= r.worldDist);
-  const ende = Math.min(...da.map((r) => r.anfang), ...(da.length ? [] : dort.map((r) => r.worldDist)));
+function abfliessen(segs, events, jetzt, death, neue = []) {
   // stand gedeckelt (die Front ist oft weit voraus oder unendlich), aber so weit hinten, dass ihre weiche Kante vorbei ist
-  const um = (r) => ({ ...r, death, ende, tempo: FRONT.tempo, stand: Math.min(frontAt(r, jetzt), wegVon(r) + 2) });
-  return { segs: da.map(um), events: dort.map(um) };
-}
-/**
- * Kommt neues Licht auf dem Weg eines abfliessenden Abschnitts (oft in anderer Farbe: Rot über Grün sähe gelb aus, und
- * sein Weg bis hierher ist oft kürzer oder länger), so läuft das alte Ende dort genau mit der neuen Front statt vom
- * gemeinsamen Schnittort aus, ohne Überlagerung und ohne Lücke, und glimmt nicht nach (belegt). Was an seinem Ende hängt
- * (Treffer, die Abschnitte dahinter), folgt ihm mit demselben Versatz.
- * weg: Ergebnis von abfliessen (wird geändert), neue: Abschnitte, die mit dem Abfliessen loswachsen. Abschnitte haben dazu
- * pfad (Anfang und Richtung), von und nach (Orte als Text), Ereignisse ort.
- */
-function verdraengen(weg, neue) {
-  const nah = (dist) => Math.round(dist * 1e3), wartet = new Map(), versatz = new Map();
-  for (const r of neue) wartet.set(r.pfad, Math.min(wartet.get(r.pfad) ?? Infinity, r.anfang - r.start)); // Weg der Front bis hierher
-  for (const r of [...weg.segs].sort((a, b) => a.anfang - b.anfang)) {
-    const w = wartet.get(r.pfad), v = w === undefined ? versatz.get(`${r.von} ${nah(r.anfang)}`) ?? 0 : r.anfang - w - r.ende;
+  const um = (r) => ({ ...r, stand: Math.min(frontAt(r, jetzt), wegVon(r) + 2) });
+  const da = segs.filter((r) => frontAt(r, jetzt) > r.anfang).map(um);
+  const dort = events.filter((r) => frontAt(r, jetzt) >= r.worldDist).map(um);
+  const stelle = (ort, dist) => `${ort} ${Math.round(dist * 1e3)}`;
+  const wege = new Map(), hinter = new Map(); // Weg der neuen Front bis zu einem Pfad; was am Ende eines Abschnitts gilt
+  for (const r of neue) wege.set(r.pfad, Math.min(wege.get(r.pfad) ?? Infinity, r.anfang - r.start));
+  const ast = (beginn) => ({ death: beginn, glieder: [] }), wurzel = ast(death), aeste = [wurzel];
+  for (const r of [...da].sort((a, b) => a.anfang - b.anfang)) {
+    const w = wege.get(r.pfad);
     r.belegt = w !== undefined;
-    r.ende += v;
-    versatz.set(`${r.nach} ${nah(r.end)}`, v);
+    if (r.belegt) {
+      Object.assign(r, { death: death + Math.max(0, w) / FRONT.tempo, ende: r.anfang + Math.max(0, -w), tempo: FRONT.tempo });
+      const frei = ast(r.death + Math.max(0, r.end - r.ende) / FRONT.tempo);
+      aeste.push(frei);
+      hinter.set(stelle(r.nach, r.end), { frei, belegt: r });
+    } else {
+      const frei = hinter.get(stelle(r.von, r.anfang))?.frei ?? wurzel;
+      frei.glieder.push(r);
+      hinter.set(stelle(r.nach, r.end), { frei });
+    }
   }
-  for (const e of weg.events) e.ende += versatz.get(`${e.ort} ${nah(e.worldDist)}`) ?? 0;
+  for (const e of dort) {
+    const h = hinter.get(stelle(e.ort, e.worldDist));
+    if (h?.belegt) Object.assign(e, { death: h.belegt.death, ende: h.belegt.ende, tempo: FRONT.tempo });
+    else (h?.frei ?? wurzel).glieder.push(e);
+  }
+  for (const { death: beginn, glieder } of aeste) {
+    const ab = glieder.filter((r) => r.anfang !== undefined), ende = Math.min(...(ab.length ? ab.map((r) => r.anfang) : glieder.map(wegVon)));
+    const lang = Math.max(...glieder.map((r) => Math.min(wegVon(r), r.stand))) - ende;
+    const tempo = Math.max(FRONT.tempo, lang / (ABFLUSS.frist - ABFLUSS.glimmen));
+    for (const r of glieder) Object.assign(r, { death: beginn, ende, tempo });
+  }
+  return { segs: da, events: dort };
 }
 /** Zeit, zu der ein entfallener Datensatz ganz fort ist. */
 const vorbeiZeit = (rec) => (rec.tempo === undefined ? rec.death + FRONT.ausblenden
@@ -104,5 +121,5 @@ const stossDauer = (laengsterWeg, tempo) => (laengsterWeg + stossLaenge(tempo)) 
 
 export {
   ABFLUSS, abfliessen, ankunftAt, EINSCHLAG, einschlagFrei, endeAt, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft,
-  stossDauer, stossLaenge, stossTempo, verdraengen, vorbeiAt, vorbeiZeit,
+  stossDauer, stossLaenge, stossTempo, vorbeiAt, vorbeiZeit,
 };

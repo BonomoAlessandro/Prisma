@@ -5,8 +5,7 @@ import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
 import {
-  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, verdraengen, vorbeiAt,
-  vorbeiZeit,
+  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt, vorbeiZeit,
 } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
@@ -808,7 +807,22 @@ const beamView = {
     // Neue Abschnitte starten an der frühesten Änderung – aber nie vor einer noch
     // wachsenden Front, sonst würden sie sich vom Strahl lösen.
     let freshStart = Infinity;
-    for (const s of result.segments) if (!prevSegs.has(segmentKey(s))) freshStart = Math.min(freshStart, s.dist0 * CELL);
+    // LICHT.abfluss: Endet ein Abschnitt nur anderswo (Spiegel längs gedreht: an seiner Kante statt in der Mitte), ist er
+    // dasselbe Licht und wächst nicht neu; sonst stünde alles dahinter, bis die Front ihn noch einmal durchlaufen hat.
+    const gekuerzt = new Map(); // Schlüssel des Abschnitts -> derselbe vorher
+    if (LICHT.abfluss && !instant) {
+      const licht = (s) => `${wegKey(s)},${s.color},${s.dist0.toFixed(3)}`, vorher = new Map(this.segRecords.map(r => [licht(r.seg), r]));
+      for (const s of result.segments) {
+        const key = segmentKey(s), r = vorher.get(licht(s));
+        if (!r || prevSegs.has(key)) continue;
+        gekuerzt.set(key, r);
+        freshStart = Math.min(freshStart, r.end, (s.dist0 + s.length) * CELL);
+      }
+    }
+    for (const s of result.segments) {
+      const key = segmentKey(s);
+      if (!prevSegs.has(key) && !gekuerzt.has(key)) freshStart = Math.min(freshStart, s.dist0 * CELL);
+    }
     for (const r of this.segRecords) {
       // Noch nicht geborene Abschnitte (Verzögerung) zählen mit ihrem Startpunkt, nicht mit einer
       // "negativen" Front – sonst summiert sich die Verzögerung bei schnellen Mehrfachklicks.
@@ -824,7 +838,7 @@ const beamView = {
 
     const nextSegs = result.segments.map((s) => {
       const key = segmentKey(s);
-      const life = carry(prevSegs, key);
+      const life = gekuerzt.get(key) ?? carry(prevSegs, key);
       return {
         seg: s, key, pfad: wegKey(s), von: ortKey(s.x0, s.y0, s.z0), nach: ortKey(s.x1, s.y1, s.z1), start: life.start, birth: life.birth, death: -1,
         a: beamPointToWorld(s.x0, s.y0, s.z0), b: beamPointToWorld(s.x1, s.y1, s.z1),
@@ -841,20 +855,20 @@ const beamView = {
     if (LICHT.blitze) richtungen(nextEvents, nextSegs);
 
     // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter). LICHT.abfluss: Sie fliessen
-    // ab, sobald die neue Front loswächst, am selben Ort: Es wirkt, als schwenke der Strahl um.
-    const nextSegKeys = new Set(nextSegs.map(r => r.key));
+    // ab, sobald die neue Front loswächst: Folgt ihnen neues Licht, genau mit ihm, sonst sind sie nach ABFLUSS.frist fort.
+    const nextSegKeys = new Set(nextSegs.map(r => r.key).concat([...gekuerzt.values()].map(r => r.key)));
     const nextEventKeys = new Set(nextEvents.map(r => r.key));
     const expire = (list) => list.filter(r => !vorbeiAt(r, now));
     const wegSegs = this.segRecords.filter(r => !nextSegKeys.has(r.key)), wegEvents = this.eventRecords.filter(r => !nextEventKeys.has(r.key));
     const sterben = (list) => list.map(r => ({ ...r, death: now }));
     let weg;
     if (LICHT.abfluss && nextSegs.length) {
-      // Was noch steht (schnell weitergedreht, sein Ende lief noch nicht los), wartet mit auf die neue Front
+      // Was noch steht (schnell weitergedreht, sein Ende lief noch nicht los), richtet sich nach dem jetzt neuen Licht
       const steht = (r) => r.tempo !== undefined && r.death > now, laeuft = (r) => !steht(r);
-      weg = abfliessen(wegSegs.concat(this.dyingSegs.filter(steht)), wegEvents.concat(this.dyingEvents.filter(steht)), now, now + delay);
+      weg = abfliessen(wegSegs.concat(this.dyingSegs.filter(steht)), wegEvents.concat(this.dyingEvents.filter(steht)), now, now + delay,
+        nextSegs.filter(r => !prevSegs.has(r.key) && !gekuerzt.has(r.key)));
       this.dyingSegs = this.dyingSegs.filter(laeuft);
       this.dyingEvents = this.dyingEvents.filter(laeuft);
-      verdraengen(weg, nextSegs.filter(r => !prevSegs.has(r.key)));
     } else weg = { segs: sterben(wegSegs), events: sterben(wegEvents) };
     this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(weg.segs);
     this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(weg.events);
