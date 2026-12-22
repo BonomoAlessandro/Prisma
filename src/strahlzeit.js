@@ -47,7 +47,7 @@ const wegVon = (rec) => rec.worldDist ?? rec.end;
  *   alles nach ABFLUSS.frist fort ist. Sie beginnen bei death, hinter einem verdrängten Abschnitt erst, wenn die neue Front
  *   dessen Ende erreicht (dort gehen die Wege auseinander).
  * segs: Abschnitte mit anfang, end, pfad (Anfang und Richtung), von und nach (Orte als Text); events: Ereignisse mit
- * worldDist und ort; neue: Abschnitte, deren Front noch nicht an ihrem Anfang ist (jetzt neu oder noch unterwegs). Ergebnis: neue Datensätze { segs, events }.
+ * worldDist und ort; beide mit strahl (Pfad und Farbe des Abschnitts; ein Ereignis die dessen, der dort endet) und farbe; neue: Abschnitte, deren Front noch nicht an ihrem Anfang ist (jetzt neu oder noch unterwegs). Ergebnis: neue Datensätze { segs, events }.
  */
 function abfliessen(segs, events, jetzt, death, neue = []) {
   // stand gedeckelt (die Front ist oft weit voraus oder unendlich), aber so weit hinten, dass ihre weiche Kante vorbei ist
@@ -56,28 +56,40 @@ function abfliessen(segs, events, jetzt, death, neue = []) {
   const dort = events.filter((r) => frontAt(r, jetzt) >= r.worldDist).map(um);
   const stelle = (ort, dist) => `${ort} ${Math.round(dist * 1e3)}`;
   // Wann (da) und wo hinter seinem Anfang (vor) neues Licht auf einem Pfad erscheint; was am Ende eines Abschnitts gilt
-  const kommt = new Map(), hinter = new Map();
+  const kommt = new Map(), hinter = new Map(); // hinter: je Stelle eine Liste, dort können mehrere Abschnitte enden
   for (const r of neue) {
     const da = Math.max(r.birth, ankunftAt(r, r.anfang));
     if (!(kommt.get(r.pfad)?.da <= da)) kommt.set(r.pfad, { da, vor: Math.max(0, r.start - r.anfang) });
   }
   const ast = (beginn) => ({ death: beginn, glieder: [] }), wurzel = ast(death), aeste = [wurzel];
-  for (const r of [...da].sort((a, b) => a.anfang - b.anfang)) {
+  const merke = (r, frei, belegt) => {
+    const s = stelle(r.nach, r.end);
+    hinter.set(s, [...hinter.get(s) ?? [], { strahl: r.strahl, farbe: r.farbe, frei, belegt }]);
+  };
+  // Enden mehrere Abschnitte an der Stelle, gilt der eigene Strahl, sonst von denen mit gemeinsamer Farbe der früheste
+  const davor = (ort, dist, r) => {
+    const da = hinter.get(stelle(ort, dist)) ?? [], eigener = r.worldDist !== undefined && da.find((h) => h.strahl === r.strahl);
+    const gleich = da.filter((h) => h.farbe & r.farbe);
+    return eigener || (gleich.length ? gleich : da).reduce((a, b) => (a && a.frei.death <= b.frei.death ? a : b), undefined);
+  };
+  // feste Reihenfolge, unabhängig von der Eingabe; ein Abschnitt der Länge 0 vor denen, die an ihm hängen
+  const reihe = (a, b) => a.anfang - b.anfang || a.end - b.end || (a.strahl < b.strahl ? -1 : a.strahl > b.strahl ? 1 : 0);
+  for (const r of [...da].sort(reihe)) {
     const neu = kommt.get(r.pfad);
     r.belegt = neu !== undefined;
     if (r.belegt) {
       Object.assign(r, { death: neu.da, ende: r.anfang + neu.vor, tempo: FRONT.tempo });
       const frei = ast(r.death + Math.max(0, r.end - r.ende) / FRONT.tempo);
       aeste.push(frei);
-      hinter.set(stelle(r.nach, r.end), { frei, belegt: r });
+      merke(r, frei, r);
     } else {
-      const frei = hinter.get(stelle(r.von, r.anfang))?.frei ?? wurzel;
+      const frei = davor(r.von, r.anfang, r)?.frei ?? wurzel;
       frei.glieder.push(r);
-      hinter.set(stelle(r.nach, r.end), { frei });
+      merke(r, frei);
     }
   }
   for (const e of dort) {
-    const h = hinter.get(stelle(e.ort, e.worldDist));
+    const h = davor(e.ort, e.worldDist, e);
     if (h?.belegt) Object.assign(e, { death: h.belegt.death, ende: h.belegt.ende, tempo: FRONT.tempo });
     else (h?.frei ?? wurzel).glieder.push(e);
   }

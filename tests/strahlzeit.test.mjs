@@ -128,6 +128,33 @@ test('Zweite Drehung anderswo: Stehendes verdrängtes Licht wartet weiter auf se
   // nimmt die zweite Drehung das neue Licht wieder weg, ist B verwaist
   assert.equal(abfliessen(erst.segs, erst.events, 5.05, 5.22, [anders]).segs[0].death, 5.22);
 });
+test('Mehrere Enden an derselben Stelle: Jeder Treffer geht mit seinem Strahl, unabhängig von der Reihenfolge der Eingabe', () => {
+  // auf Ort q enden bei 16 ein verdrängter (B, rot) und ein verwaister (A, grün); dahinter ein Ausgang (gelb) mit Treffer
+  const s = (pfad, a, e, von, nach, farbe) => ({ ...seg(pfad, a, e, von, nach), strahl: `${pfad},${farbe}`, farbe });
+  const t = (dist, ort, strahl, farbe) => ({ ...treffer(dist, ort), strahl, farbe });
+  const segs = [s('B', 10, 16, 'p', 'q', 1), s('A', 4, 16, 'o', 'q', 2), s('Y', 16, 30, 'q', 'r', 3), s('N', 16, 16, 'q', 'q', 2), s('R', 16, 22, 'q', 'w', 1)];
+  const events = [t(16, 'q', 'B,1', 1), t(16, 'q', 'A,2', 2), t(30, 'r', 'Y,3', 3), t(16, 'q', null, 3)];
+  const neu = [{ ...seg('B', 10, 16, 'p', 'q'), start: 4, birth: 5.17 }];
+  const plan = (reihe) => {
+    const ab = abfliessen(reihe(segs), reihe(events), 5, 5.17, neu);
+    return Object.fromEntries([...ab.segs, ...ab.events].map((r) => [`${r.strahl} ${r.worldDist ?? 'weg'}`, [r.death, r.ende, r.tempo].map((x) => +x.toFixed(9)).join()]));
+  };
+  const vor = plan((l) => l), da = 5.17 + 6 / 30;
+  for (const reihe of [(l) => [...l].reverse(), (l) => [...l.slice(2), ...l.slice(0, 2)], (l) => [l[1], l[0], ...l.slice(2)]]) assert.deepEqual(plan(reihe), vor);
+  const beginn = (k) => +vor[k].split(',')[0];
+  nahe(beginn('B,1 16'), da, 'Treffer am verdrängten'); nahe(beginn('A,2 16'), 5.17, 'Treffer am verwaisten');
+  nahe(beginn('R,1 weg'), da + 6 / 30, 'rot hinter dem verdrängten');
+  for (const k of ['N,2 weg', 'Y,3 weg', 'Y,3 30', 'null 16']) nahe(beginn(k), 5.17, `${k}: mit dem frühesten`);
+});
+test('Abschnitt der Länge 0: Zeiten endlich, was an ihm hängt, geht mit ihm', () => {
+  for (const neue of [[], [{ ...seg('N', 10, 10, 'p', 'p'), start: 10, birth: 5.17 }]]) {
+    const ab = abfliessen([seg('C', 10, 16, 'p', 'q'), seg('N', 10, 10, 'p', 'p')], [treffer(16, 'q'), treffer(10, 'p')], 5, 5.17, neue);
+    for (const r of [...ab.segs, ...ab.events]) {
+      nahe(r.death, 5.17, 'Beginn'); assert.equal(r.ende, 10);
+      assert.ok(vorbeiZeit(r) <= 5.47 + 1e-6, `fort um ${vorbeiZeit(r)}`);
+    }
+  }
+});
 test('Einschlag: der erste gleich, dann 0,4 s lang keiner; springt die Uhr zurück, wieder', () => {
   assert.equal(einschlagFrei(undefined, 0), true);
   for (const [zuletzt, jetzt, soll] of [[5, 5, false], [5, 5.39, false], [5, 5.41, true], [0, 0.2, false], [5, 1, true]]) {

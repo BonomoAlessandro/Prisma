@@ -86,6 +86,8 @@ const segmentKey = (s) => `${s.x0},${s.y0},${s.z0},${s.x1},${s.y1},${s.z1},${s.c
 const ortKey = (x, y, z) => [x, y, z].map((v) => Math.round((v || 0) * 1e3) + 0).join();
 // Anfang und Richtung eines Abschnitts, ohne Farbe und Länge
 const wegKey = (s) => [s.x0, s.y0, s.z0, ...[s.x1 - s.x0, (s.y1 - s.y0) || 0, s.z1 - s.z0].map((v) => Math.round(v / s.length * 1e3) + 0)].join();
+/** Pfad und Farbe eines Abschnitts. */
+const strahlKey = (s) => `${wegKey(s)},${s.color}`;
 const eventKey = (e) => `${e.kind},${e.x},${e.y},${e.z},${e.color},${e.dist.toFixed(3)}`;
 
 /*
@@ -811,7 +813,7 @@ const beamView = {
     // dasselbe Licht und wächst nicht neu; sonst stünde alles dahinter, bis die Front ihn noch einmal durchlaufen hat.
     const gekuerzt = new Map(); // Schlüssel des Abschnitts -> derselbe vorher
     if (LICHT.abfluss && !instant) {
-      const licht = (s) => `${wegKey(s)},${s.color},${s.dist0.toFixed(3)}`, vorher = new Map(this.segRecords.map(r => [licht(r.seg), r]));
+      const licht = (s) => `${strahlKey(s)},${s.dist0.toFixed(3)}`, vorher = new Map(this.segRecords.map(r => [licht(r.seg), r]));
       for (const s of result.segments) {
         const key = segmentKey(s), r = vorher.get(licht(s));
         if (!r || prevSegs.has(key)) continue;
@@ -840,16 +842,21 @@ const beamView = {
       const key = segmentKey(s);
       const life = gekuerzt.get(key) ?? carry(prevSegs, key);
       return {
-        seg: s, key, pfad: wegKey(s), von: ortKey(s.x0, s.y0, s.z0), nach: ortKey(s.x1, s.y1, s.z1), start: life.start, birth: life.birth, death: -1,
+        seg: s, key, pfad: wegKey(s), strahl: strahlKey(s), farbe: s.color, von: ortKey(s.x0, s.y0, s.z0), nach: ortKey(s.x1, s.y1, s.z1), start: life.start, birth: life.birth, death: -1,
         a: beamPointToWorld(s.x0, s.y0, s.z0), b: beamPointToWorld(s.x1, s.y1, s.z1),
         anfang: s.dist0 * CELL, end: (s.dist0 + s.length) * CELL,
       };
     });
     const mix = LICHT.blitze ? [...result.mixes ?? []].map(([id, color]) => mischung(result, id, color)).filter(Boolean) : [];
+    // Jeder Strahl der Logik gibt seinen Abschnitt und gleich danach sein Ereignis aus: So findet jedes seinen Abschnitt
+    // (an derselben Stelle können mehrere enden); die Mischungen am Schluss haben keinen
+    let k = 0;
     const nextEvents = result.events.concat(mix).map((e) => {
+      const s = result.segments[k], seins = s && s.x1 === e.x && s.y1 === e.y && s.z1 === e.z && Math.abs(s.dist0 + s.length - e.dist) < 1e-6;
+      if (seins) k++;
       const key = eventKey(e);
       const life = carry(prevEvents, key);
-      return { ev: e, key, ort: ortKey(e.x, e.y, e.z), start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
+      return { ev: e, key, ort: ortKey(e.x, e.y, e.z), strahl: seins ? strahlKey(s) : null, farbe: e.color, start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
     });
 
     if (LICHT.blitze) richtungen(nextEvents, nextSegs);
