@@ -10,7 +10,7 @@ import { skyTheme } from './himmel/skybox.js';
 import { boardTheme, shockClock, shockUniforms } from './brett/brett.js';
 import { bloomPass, brushPass, composer, finalPass, hemi, keyLight } from './bildschritte.js';
 import { cameraRig, updateCamera } from './kamera.js';
-import { ELEMENT_FACTORIES, GLITZERN, MAT, STEINE } from './brett/elemente.js';
+import { ELEMENT_FACTORIES, GLITZERN, MAT, ohnePhasen, STEINE } from './brett/elemente.js';
 import {
   animateRotations, animateWeigern, boardGroup, cubeView, game, rotateElement, updateTargetGoals, weigernde,
 } from './brett/feld.js';
@@ -228,7 +228,7 @@ function vorwaermElemente() {
     if (STEINE.size || GLITZERN) {
       const elements = Object.keys(ELEMENT_FACTORIES).flatMap((type) => [false, true].map((fixed) => ({ type, fixed })))
         .map((el, i) => ({ ...el, x: i % 7, z: Math.floor(i / 7), color: el.type === 'source' && el.fixed ? 'red' : 'white' }));
-      createBoard({ name: 'Vorwärmen', elements }).elements.forEach(add);
+      ohnePhasen(() => createBoard({ name: 'Vorwärmen', elements }).elements.forEach(add));
     }
   } catch (e) {
     console.error(e); // nur ein Vorwärmen: das Spiel startet auch ohne

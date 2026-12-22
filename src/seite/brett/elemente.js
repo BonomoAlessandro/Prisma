@@ -267,6 +267,17 @@ function spiegelShader(shader) {
 }
 if (STEINE.has('glas')) MAT.mirror.onBeforeCompile = spiegelShader;
 
+/**
+ * Phase, mit der Kristalle und Filter atmen (0..1). Die zusätzlichen Vorwärm-Elemente der Schalter (ohnePhasen) ziehen
+ * nicht aus der Folge: Mit ?t= stehen die Steine sonst mit Schalter anders gedreht als ohne.
+ */
+let phasenFest = false;
+const phase = () => (phasenFest ? 0.5 : phasenZufall());
+function ohnePhasen(baue) {
+  phasenFest = true;
+  try { baue(); } finally { phasenFest = false; }
+}
+
 /** Einmal gebaute Geometrien, geteilt von allen Elementen (SHARED_GEOMETRIES: disposeTree lässt sie stehen). */
 const geteilt = new Map();
 function geteilteGeometrie(name, baue) {
@@ -801,7 +812,7 @@ function makeTarget(el) {
   root.userData.stossNurLicht = false; // seit dem letzten Stoss: flash trägt nur Licht, die Grösse bestimmt der Stoss
   root.userData.stoss = (staerke, opt) => stosse(root, staerke, opt);
   root.userData.fall = 0;       // Höhe über der Schwebe (Welteinheiten)
-  root.userData.phase = phasenZufall() * Math.PI * 2;
+  root.userData.phase = phase() * Math.PI * 2;
   root.userData.update = (t, dt) => updateTarget(root, t, dt);
   return root;
 }
@@ -1328,7 +1339,7 @@ function makeFilter(el) {
 
   const u = root.userData;
   u.glow = 0;
-  u.phase = phasenZufall() * Math.PI * 2;
+  u.phase = phase() * Math.PI * 2;
   u.update = (t, dt) => {
     u.glow = easeToward(u.glow, activeColorOf(u) ? 1 : 0, dt);
     crystal.rotation.y = t * 0.3 + u.phase;
@@ -1363,6 +1374,7 @@ function laterne(root, col) {
     .rotateX(-Math.PI / 2).translate(0, FIXED_BASE_TOP + 0.006, 0)), bandMat);
   root.add(glas, silber, kern, band);
 
+  phase(); // steht still, zieht aber wie der andere Filter: sonst stünden mit ?t= alle späteren Steine anders
   const u = root.userData;
   u.glow = 0;
   u.update = (t, dt) => {
@@ -1527,5 +1539,5 @@ alsGlobal({
 
 export {
   BEAM_Y, beamPointToWorld, COLOR_RGB, CUBE_FLOOR, CUBE_MOUNT, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase,
-  GLITZERN, gridToWorld, inCube, MAT, normalToWorld, placeInCube, STEINE,
+  GLITZERN, gridToWorld, inCube, MAT, normalToWorld, ohnePhasen, placeInCube, STEINE,
 };
