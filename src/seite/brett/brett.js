@@ -390,7 +390,7 @@ function stoneBoard() {
     addBoardReflection(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uShock;\nuniform vec3 uShockColor;' + MITTE.decl)
-      .replace('void main() {', `${steinwelle.stufe ? STEIN_GLUT_DECL : ''}\nvoid main() {`)
+      .replace('void main() {', steinwelle.stufe ? `${STEIN_GLUT_DECL}\nvoid main() {` : 'void main() {')
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${FLOOR_DETAIL_GLSL}
       diffuseColor.rgb *= 1.0 - floorGroove * 0.6;
@@ -833,7 +833,7 @@ function clayBoard(v) {
       // wehen fleckig fort
       vec2 wp = (vUv - 0.5) * ${PLATE.toFixed(4)};
       float wd = length(wp${MITTE.uv}), wAge = uWave.x - wd * uWave.z;
-      vec2 wDir = (wp${MITTE.uv}) / max(wd, 1e-3);
+      vec2 wDir = ${MITTE.uv ? `(wp${MITTE.uv})` : 'wp'} / max(wd, 1e-3);
       if (uWave.x < 3.6${MITTE.weg && MITTE.weg + ' * uWave.z'} && wAge > -0.05 && wAge < 2.5) { // spätestens 2,5 s nach der Ankunft ist der Sand fort
         float gone = 0.8 + wFbm(wp * 1.1 + 3.0) + floorGroove * 0.7;
         float tongue = smoothstep(0.4, 0.62, ${clayStreak('wp', 5, 0.09, 9)});
