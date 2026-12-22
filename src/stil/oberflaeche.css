@@ -133,6 +133,10 @@
   #fuehrung *, #band * { animation: none !important; }
   #fuehrung .fz-welle { opacity: 0.6; }
 }
+/* Füllring beim langen Drücken (eingabe.js, halten: Füllen, Ausblenden, Lage), Form und Schatten wie der Ring der Zeigehand */
+#halten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; }
+#halten circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100 200; }
+#halten g { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
    display: none: Auch durchsichtig bekäme es in Chrome eine eigene Ebene über dem Canvas. Wo der Browser display nicht

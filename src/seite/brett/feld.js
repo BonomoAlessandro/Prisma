@@ -3,20 +3,24 @@
 import {
   COLOR_RGB, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase, gridToWorld, MAT, placeInCube,
 } from './elemente.js';
-import { CELL, FIXED_TIME } from '../konfiguration.ts';
-import { arbeit, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
+import { CELL, FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
+import { arbeit, camera, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
 import { beamView } from './strahlen.js';
 import {
-  hitProxyGeometry, hitProxyMaterial, input, makeInteractive, setHovered, SHARED_GEOMETRIES,
+  animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, roteWelle, setHovered,
+  SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
-import { flow } from '../levelfluss.js';
+import { haptik } from '../haptik.js';
+import { celebration, flow } from '../levelfluss.js';
 import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
 import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.js';
+import { drehKurve, drehLage, ruettelWeg } from '../../drehkurve.js';
+import { DREHWERTE, drehteil, SCHALTER } from '../../drehwerte.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -249,30 +253,58 @@ function updateTargetGoals() {
 }
 
 /**
- * Nimmt das Feld Eingaben an (Drehen, Weigerung, Anwählen), mit el für dieses Element? Heute genau, solange das Level
- * gespielt wird, nicht während eines Levelwechsels oder der Geschichte (flow.bedienbar). Die eine Stelle für diese
- * Sperre; die der Führung (fuehrung.darf) gilt zusätzlich und je Element. Hierher kommt der Schutz des Lösungsmoments: gesperrt ab der Drehung, mit der die Logik
- * gelöst meldet, bis die Tafel «Gelöst» steht; Neustart, Menü und «Überspringen» fragen hier nicht und bleiben frei.
+ * Schutz des Lösungsmoments (Schalter schutz, Entscheid des Nutzers vom 21.12.2026): gesperrt ab der Drehung, mit der die
+ * Logik gelöst meldet, bis die Tafel «Gelöst» dieses Bretts steht; mit schutz=zu, solange das Level gelöst ist (bis
+ * «Weiter» oder Neustart). Ein Zustand, keine Zeit, und ohne eigenen Speicher.
  */
-const eingabeFrei = (el) => flow.bedienbar(el);
-/** Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Heute nie. */
-const loesungBleibt = () => false;
+const geschuetzt = () => !!SCHALTER.schutz && !!game.result?.solved
+  && (SCHALTER.schutz === 'zu' || !(flow.solved && celebration.panelShown));
 
+/**
+ * Was das Feld mit einer Eingabe tut, mit el für dieses Element: 'frei' (Drehen, Weigerung), 'antwortet' (ein drehbares
+ * zeigt nur den Druckzustand: im geschützten Lösungsmoment, und mit dem Schalter drehen im Aufbau, sobald es zu wachsen
+ * begonnen hat) oder 'zu' (Levelwechsel, Geschichte). Ohne el: das Beste, was irgendein Element tut. Die eine Stelle für
+ * diese Sperre; die der Führung (fuehrung.darf) gilt zusätzlich. Neustart, Menü und «Überspringen» fragen hier nicht.
+ */
+function eingabeStand(el) {
+  if (flow.bedienbar(el)) return el && isRotatable(el) && geschuetzt() ? 'antwortet' : 'frei';
+  if (flow.state !== 'in' || !drehteil('druck')) return 'zu';
+  if (!el) return 'antwortet';
+  return isRotatable(el) && game.objects.get(el.id)?.scale.x > 2e-3 ? 'antwortet' : 'zu'; // 1e-3: wächst noch nicht
+}
+/** Nimmt das Feld Eingaben an (Drehen, Weigerung), mit el für dieses Element? */
+const eingabeFrei = (el) => eingabeStand(el) === 'frei';
+/**
+ * Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Mit schutz=frei: Tafel
+ * und «Weiter» bleiben stehen.
+ */
+const loesungBleibt = () => SCHALTER.schutz === 'frei';
+
+// Ohne Schalter drehen (und in Würfel-Leveln); mit Gewicht gilt DREHWERTE (src/drehwerte.js)
 const ROTATE = {
   duration: 0.26,   // Sekunden
   beamDelay: 0.17,  // neuer Strahl wächst, wenn die Drehung fast fertig ist
 };
+const stoesse = []; // s bis zum Stoss des Geräts (Haptik), je Klick einer: u.einrasten ersetzt ein Folgeklick
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+/** Dreht das Brett mit Gewicht (drehKurve, Schalter drehen)? Würfel-Level drehen wie bisher. */
+const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
 
 /**
  * Dreht ein Element um ±45°: die Logik sofort, das Modell weich (Easing). Mehrere schnelle
  * Klicks addieren sich zum Zielwinkel, ohne Sprung. Alle drei drehbaren Typen drehen bei +1
  * ihren Pivot um −π/4 (siehe orient: Spiegel/Kombinator −a, Prisma −π/2 − a).
+ * Mit Gewicht (mitFeder) nach der Zeitleiste in .scratch/aussehen/spec.md: Ein Folgeklick übernimmt Winkel und
+ * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über. zeiger: pointerType der Eingabe
+ * (unter dem Finger läuft der Ring weiter aus). Ohne Angabe (__prismaDebug.loese, Proben) wie die Maus, und der Schutz des
+ * Lösungsmoments gilt nicht: Er sperrt nur die Eingabe.
  */
-function rotateElement(el, delta) {
+function rotateElement(el, delta, zeiger = null) {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
-  if (!eingabeFrei(el)) return; // während eines Levelwechsels nicht drehen
-  audio.rotate();
+  if (!(zeiger ? eingabeFrei(el) : flow.bedienbar(el))) return; // während eines Levelwechsels nicht drehen
+  const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay; // rast: s bis zum Einrasten
+  if (drehteil('ton')) audio.drehpaar(delta > 0, rast, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1);
+  else audio.rotate();
   const now = performance.now();
   game.stats.turns++;
   game.stats.startedAt ??= now;
@@ -283,21 +315,50 @@ function rotateElement(el, delta) {
   const u = game.objects.get(el.id).userData;
   const current = u.pivot.rotation.y;
   const goal = (u.rotation ? u.rotation.to : current) - delta * Math.PI / 4;
-  u.rotation = { from: current, to: goal, t: 0 };
+  // t: Anteil der Dauer (0 … 1), mit kurve Sekunden seit dem Klick
+  const kurve = feder ? drehKurve(current, goal, {
+    tempo: u.rotation?.kurve ? drehLage(u.rotation.kurve, u.rotation.t).tempo : 0,
+    ueber: wenigerBewegung() ? 0 : SCHALTER.ueber * Math.PI / 180,
+  }) : null;
+  u.rotation = { from: current, to: goal, t: 0, kurve };
+  if (drehteil('einrasten') && game.board.dim !== 3) u.einrasten = { in: rast, zeiger: zeiger ?? 'mouse' };
+  if (drehteil('haptik')) stoesse.push(rast);
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
-  recomputeBeams(false, ROTATE.beamDelay);
+  const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
+  if (verzug > 0) beamView.reset();
+  recomputeBeams(false, verzug > 0 ? verzug : rast);
   fuehrung.gedreht(el, delta);
 }
 
-/** Weiche Drehungen fortschreiben (pro Frame). */
+/** Einrasten: der eine Lichtakzent einer Drehung (rasteEin), sobald das Drehteil zum ersten Mal im Ziel ist. */
+function animateEinrasten(obj, dt) {
+  const u = obj.userData, e = u.einrasten;
+  e.in -= dt;
+  if (e.in > 1e-9) return;
+  u.einrasten = null;
+  rasteEin(obj, e.zeiger, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1, dt, -e.in);
+}
+
+/** Weiche Drehungen fortschreiben (pro Frame), samt Einrasten und auslaufenden Ringen. */
 function animateRotations(dt) {
+  animateEingabe(dt);
+  for (let i = stoesse.length - 1; i >= 0; i--) {
+    if ((stoesse[i] -= dt) <= 1e-9) { stoesse.splice(i, 1); haptik.einrasten(); }
+  }
   for (const obj of game.objects.values()) {
     const u = obj.userData;
+    if (u.einrasten) animateEinrasten(obj, dt);
     if (!u.rotation) continue;
     const r = u.rotation;
+    markShadowsDirty();
+    if (r.kurve) {
+      r.t += dt;
+      u.pivot.rotation.y = drehLage(r.kurve, r.t).winkel;
+      if (r.t >= r.kurve.ende) u.rotation = null;
+      continue;
+    }
     r.t = Math.min(1, r.t + dt / ROTATE.duration);
     u.pivot.rotation.y = r.from + (r.to - r.from) * easeOutCubic(r.t);
-    markShadowsDirty();
     if (r.t >= 1) u.rotation = null;
   }
 }
@@ -307,6 +368,9 @@ function animateRotations(dt) {
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
  * des Rands auf dem Höhepunkt.
+ * Schalter weigern (Ticket 04 von .scratch/aussehen/): wackeln schlägt weiter aus, ruetteln versetzt das Modell statt
+ * dessen kurz seitlich (ruettelRichtung); in beiden dazu ein Schlag und unter dem Finger eine rote Welle am Boden, beides
+ * nur mit dem Blitz und nicht unter der Führung. Der Blitz bleibt.
  */
 const WEIGERN = { dauer: 0.42, winkel: 0.1, schwingungen: 2, blitz: 4 };
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
@@ -328,20 +392,38 @@ function makeRefusing(obj) {
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
  * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
  * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
+ * zeiger: pointerType der Eingabe.
  */
-function weigern(el, blitz = true) {
+function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!el || (isRotatable(el) && fuehrung.darf(el)) || game.board.elements[el.id] !== el) return; // z. B. altes Level
   if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
+  if (SCHALTER.weigern && blitz && !fuehrung.fuehrt(game.levelIndex)) {
+    audio.weigern();
+    haptik.weigerung();
+    if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
+  }
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
-  u.weigern = { t: 0, mat, rotY: obj.rotation.y };
+  u.weigern = { t: 0, mat, rotY: obj.rotation.y, x: obj.position.x, z: obj.position.z };
+  if (SCHALTER.weigern) {
+    const ruhig = wenigerBewegung(), ruettelt = SCHALTER.weigern === 'ruetteln';
+    u.weigern.winkel = ruhig || ruettelt ? 0 : DREHWERTE.wackelnWinkel;
+    u.weigern.richtung = !ruhig && ruettelt ? ruettelRichtung(el) : null;
+  }
   weigernde.add(obj);
   sceneLoop.wake();
+}
+
+/** Wohin el rüttelt, [x, z]: die Lampe längs ihres Strahls (er verdeckt den Versatz), alles andere quer zum Blick. */
+function ruettelRichtung(el) {
+  if (el.type === 'source') return [Math.cos(el.dir * Math.PI / 4), Math.sin(el.dir * Math.PI / 4)];
+  const [x, , z] = camera.matrixWorld.elements, l = Math.hypot(x, z); // rechts im Bild
+  return [x / l, z / l];
 }
 
 /** Wackeln und Blitz fortschreiben (pro Frame, nur solange eines wackelt). */
@@ -349,12 +431,18 @@ function animateWeigern(dt) {
   for (const obj of weigernde) {
     const u = obj.userData, w = u.weigern;
     w.t = Math.min(1, w.t + dt / WEIGERN.dauer);
-    obj.rotation.y = w.rotY + WEIGERN.winkel * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
+    obj.rotation.y = w.rotY + (w.winkel ?? WEIGERN.winkel) * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
+    if (w.richtung) {
+      const weg = ruettelWeg(w.t * WEIGERN.dauer);
+      obj.position.x = w.x + w.richtung[0] * weg;
+      obj.position.z = w.z + w.richtung[1] * weg;
+    }
     // Blitz: schnell hell (Höhepunkt bei einem Viertel), langsam zurück
     w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + WEIGERN.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
     markShadowsDirty();
     if (w.t >= 1 || !obj.parent) { // fertig oder das Level ist gewechselt
       obj.rotation.y = w.rotY;
+      if (w.richtung) { obj.position.x = w.x; obj.position.z = w.z; }
       if (w.mat) { u.sockelRand.material = fixedBase().edgeMat; w.mat.dispose(); }
       u.weigern = null;
       weigernde.delete(obj);
@@ -369,6 +457,6 @@ alsGlobal({
 });
 
 export {
-  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, game, loadLevel, loesungBleibt,
+  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, eingabeStand, game, loadLevel, loesungBleibt,
   prepareLevel, recomputeBeams, rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
 };
