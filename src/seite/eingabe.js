@@ -180,12 +180,13 @@ function mergeGeometries(parts) {
 }
 
 /**
- * Ringe, die am Boden auslaufen (Schalter drehen): Antwort auf einen angenommenen Zug, rasteEin. Netze an der Szene,
- * nicht am Element (disposeTree gäbe sie beim Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues
- * Programm; sichtbar nur, solange sie laufen. Ohne Schalter gibt es keine.
+ * Ringe, die am Boden auslaufen (Schalter drehen, weigern): Antwort auf einen angenommenen Zug (rasteEin), in Rot auf
+ * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
+ * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
+ * Ohne Schalter gibt es keine.
  */
 const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
-const ringe = []; // { mesh, t, form, farbe }; t null: frei
+const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei
 function neuerRing() {
   const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
     map: hoverRingTexture, transparent: true, blending: THREE.AdditiveBlending,
@@ -198,11 +199,11 @@ function neuerRing() {
   mesh.layers.set(LAYER_NO_REFLECT);
   mesh.userData.auslauf = true;
   scene.add(mesh);
-  const ring = { mesh, t: null, form: null, farbe: new THREE.Color() };
+  const ring = { mesh, t: null, form: null, farbe: new THREE.Color(), obj: null };
   ringe.push(ring);
   return ring;
 }
-if (SCHALTER.an) for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
+if (SCHALTER.an || SCHALTER.weigern) for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
 
 function zeichneRing(r) {
   const { von, bis, dauer } = r.form, k = Math.min(1, r.t / dauer), rest = 1 - k;
@@ -216,9 +217,17 @@ function starteRing(obj, form, farbe, hell, t = 0) {
   const r = ringe.find((q) => q.t === null) ?? neuerRing();
   Object.assign(r, { t, form });
   r.farbe.copy(farbe).multiplyScalar(hell);
-  r.mesh.position.x = obj.position.x;
-  r.mesh.position.z = obj.position.z;
+  r.obj = obj;
+  const u = obj.userData; // rüttelt es gerade, um seine Lage in Ruhe
+  r.mesh.position.x = u.weigern?.x ?? obj.position.x;
+  r.mesh.position.z = u.weigern?.z ?? obj.position.z;
   zeichneRing(r);
+}
+/** Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s. */
+function roteWelle(obj, farbe) {
+  if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
+  const hell = LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r;
+  starteRing(obj, DREHWERTE.ringFinger, farbe, hell);
 }
 /**
  * Füllring beim langen Drücken (Finger, Stift; Schalter drehen): Ein Ring um das Element füllt sich gegen den
@@ -518,7 +527,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
       rezept.aus();
-      if (!fuehrung.darf(p.el)) { weigern(p.el); return; } // der Schritt wechselte während des Drückens
+      if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
       if (!SCHALTER.an && navigator.vibrate) navigator.vibrate(12); // sonst ein Impuls je Drehung, beim Einrasten
     }, INPUT.longPressMs);
@@ -572,7 +581,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
     if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
-    else if (el) weigern(el, !antwort);
+    else if (el) weigern(el, !antwort, p.type);
   }
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);
@@ -599,5 +608,5 @@ alsGlobal({
 
 export {
   animateEingabe, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
-  rasteEin, setHovered, SHARED_GEOMETRIES,
+  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES,
 };

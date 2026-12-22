@@ -4,12 +4,13 @@ import {
   COLOR_RGB, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase, gridToWorld, MAT, placeInCube,
 } from './elemente.js';
 import { CELL, FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
-import { arbeit, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
+import { arbeit, camera, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
 import { beamView } from './strahlen.js';
 import {
-  animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, setHovered, SHARED_GEOMETRIES,
+  animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, roteWelle, setHovered,
+  SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
 import { flow } from '../levelfluss.js';
@@ -17,7 +18,7 @@ import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
 import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.js';
-import { drehKurve, drehLage } from '../../drehkurve.js';
+import { drehKurve, drehLage, ruettelWeg } from '../../drehkurve.js';
 import { DREHWERTE, drehteil, SCHALTER } from '../../drehwerte.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
@@ -280,7 +281,9 @@ const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
 function rotateElement(el, delta, zeiger = 'mouse') {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
   if (!eingabeFrei(el)) return; // während eines Levelwechsels nicht drehen
-  audio.rotate();
+  const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay; // rast: s bis zum Einrasten
+  if (drehteil('ton')) audio.drehpaar(delta > 0, rast, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1);
+  else audio.rotate();
   const now = performance.now();
   game.stats.turns++;
   game.stats.startedAt ??= now;
@@ -291,7 +294,6 @@ function rotateElement(el, delta, zeiger = 'mouse') {
   const u = game.objects.get(el.id).userData;
   const current = u.pivot.rotation.y;
   const goal = (u.rotation ? u.rotation.to : current) - delta * Math.PI / 4;
-  const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay;
   // t: Anteil der Dauer (0 … 1), mit kurve Sekunden seit dem Klick
   const kurve = feder ? drehKurve(current, goal, {
     tempo: u.rotation?.kurve ? drehLage(u.rotation.kurve, u.rotation.t).tempo : 0,
@@ -341,6 +343,9 @@ function animateRotations(dt) {
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
  * des Rands auf dem Höhepunkt.
+ * Schalter weigern (Ticket 04 von .scratch/aussehen/): wackeln schlägt weiter aus, ruetteln versetzt das Modell statt
+ * dessen kurz seitlich (ruettelRichtung); in beiden dazu ein Schlag und unter dem Finger eine rote Welle am Boden, beides
+ * nur mit dem Blitz und nicht unter der Führung. Der Blitz bleibt.
  */
 const WEIGERN = { dauer: 0.42, winkel: 0.1, schwingungen: 2, blitz: 4 };
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
@@ -362,20 +367,37 @@ function makeRefusing(obj) {
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
  * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
  * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
+ * zeiger: pointerType der Eingabe.
  */
-function weigern(el, blitz = true) {
+function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!el || (isRotatable(el) && fuehrung.darf(el)) || game.board.elements[el.id] !== el) return; // z. B. altes Level
   if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
+  if (SCHALTER.weigern && blitz && !fuehrung.fuehrt(game.levelIndex)) {
+    audio.weigern();
+    if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
+  }
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
-  u.weigern = { t: 0, mat, rotY: obj.rotation.y };
+  u.weigern = { t: 0, mat, rotY: obj.rotation.y, x: obj.position.x, z: obj.position.z };
+  if (SCHALTER.weigern) {
+    const ruhig = wenigerBewegung(), ruettelt = SCHALTER.weigern === 'ruetteln';
+    u.weigern.winkel = ruhig || ruettelt ? 0 : DREHWERTE.wackelnWinkel;
+    u.weigern.richtung = !ruhig && ruettelt ? ruettelRichtung(el) : null;
+  }
   weigernde.add(obj);
   sceneLoop.wake();
+}
+
+/** Wohin el rüttelt, [x, z]: die Lampe längs ihres Strahls (er verdeckt den Versatz), alles andere quer zum Blick. */
+function ruettelRichtung(el) {
+  if (el.type === 'source') return [Math.cos(el.dir * Math.PI / 4), Math.sin(el.dir * Math.PI / 4)];
+  const [x, , z] = camera.matrixWorld.elements, l = Math.hypot(x, z); // rechts im Bild
+  return [x / l, z / l];
 }
 
 /** Wackeln und Blitz fortschreiben (pro Frame, nur solange eines wackelt). */
@@ -383,12 +405,18 @@ function animateWeigern(dt) {
   for (const obj of weigernde) {
     const u = obj.userData, w = u.weigern;
     w.t = Math.min(1, w.t + dt / WEIGERN.dauer);
-    obj.rotation.y = w.rotY + WEIGERN.winkel * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
+    obj.rotation.y = w.rotY + (w.winkel ?? WEIGERN.winkel) * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
+    if (w.richtung) {
+      const weg = ruettelWeg(w.t * WEIGERN.dauer);
+      obj.position.x = w.x + w.richtung[0] * weg;
+      obj.position.z = w.z + w.richtung[1] * weg;
+    }
     // Blitz: schnell hell (Höhepunkt bei einem Viertel), langsam zurück
     w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + WEIGERN.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
     markShadowsDirty();
     if (w.t >= 1 || !obj.parent) { // fertig oder das Level ist gewechselt
       obj.rotation.y = w.rotY;
+      if (w.richtung) { obj.position.x = w.x; obj.position.z = w.z; }
       if (w.mat) { u.sockelRand.material = fixedBase().edgeMat; w.mat.dispose(); }
       u.weigern = null;
       weigernde.delete(obj);
