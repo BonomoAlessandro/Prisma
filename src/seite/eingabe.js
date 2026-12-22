@@ -197,9 +197,52 @@ function starteRing(obj, form, farbe, hell, t = 0) {
   r.mesh.position.z = obj.position.z;
   zeichneRing(r);
 }
-/** Auslaufende Ringe fortschreiben (pro Frame, animateRotations). */
-function animateRinge(dt) {
+/**
+ * Füllring beim langen Drücken (Finger, Stift; Schalter drehen): Ein Ring um das Element füllt sich gegen den
+ * Uhrzeigersinn; ist er voll, dreht es zurück. Eine Ebene über dem Canvas wie #fuehrung (#halten). Er geht mit dem
+ * Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie weit er war.
+ */
+const halten = {
+  svg: null, kreis: null, lauf: null, blende: null, // Ebene, Gruppe mit dem Ring; Füllen und Ausblenden (Animation)
+  obj: null, // das Modell, um das er gerade läuft
+  an(el) {
+    if (!this.svg) this.baue();
+    this.obj = game.objects.get(el.id);
+    this.blende?.cancel();
+    this.lauf?.cancel();
+    const ab = DREHWERTE.fuellringAb * 1000;
+    this.lauf = this.kreis.firstElementChild.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
+      { delay: ab, duration: INPUT.longPressMs - ab, fill: 'both' });
+    this.svg.style.opacity = 1;
+    this.platziere();
+  },
+  aus() {
+    this.obj = null;
+    this.lauf.pause();
+    this.svg.style.opacity = 0;
+    this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
+  },
+  baue() {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
+    this.svg = tmp.firstElementChild;
+    this.kreis = this.svg.firstElementChild;
+
+    document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
+  },
+  /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
+  platziere() {
+    if (!this.obj) return;
+    if (!gedrueckt(this.obj.userData.element)) { this.aus(); return; }
+    const p = fuehrung.bildpunkt(this.obj, 0.3);
+    this.kreis.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+  },
+};
+
+/** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
+function animateEingabe(dt) {
   for (const r of ringe) if (r.t !== null) { r.t += dt; zeichneRing(r); }
+  halten.platziere();
 }
 
 /**
@@ -416,6 +459,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
   if (el) { setHovered(el); sceneLoop.wake(); } // wecken: Mit der Maus schwebt der Zeiger schon darauf
   // Langes Drücken (v. a. Touch): Gegenrichtung
   if (el && e.button === 0 && e.pointerType !== 'mouse') {
+    if (drehteil('fuellring')) halten.an(el);
     input.longPressTimer = setTimeout(() => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
@@ -423,7 +467,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       rezept.aus();
       if (!fuehrung.darf(p.el)) { weigern(p.el); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
-      if (navigator.vibrate) navigator.vibrate(12);
+      if (!SCHALTER.an && navigator.vibrate) navigator.vibrate(12); // sonst ein Impuls je Drehung, beim Einrasten
     }, INPUT.longPressMs);
   }
 });
@@ -500,6 +544,6 @@ alsGlobal({
 });
 
 export {
-  animateRinge, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
+  animateEingabe, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
   rasteEin, setHovered, SHARED_GEOMETRIES,
 };

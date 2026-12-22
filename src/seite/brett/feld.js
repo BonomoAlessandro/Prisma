@@ -9,7 +9,7 @@ import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
 import { beamView } from './strahlen.js';
 import {
-  animateRinge, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, setHovered, SHARED_GEOMETRIES,
+  animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, setHovered, SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
 import { flow } from '../levelfluss.js';
@@ -317,7 +317,7 @@ function animateEinrasten(obj, dt) {
 
 /** Weiche Drehungen fortschreiben (pro Frame), samt Einrasten und auslaufenden Ringen. */
 function animateRotations(dt) {
-  animateRinge(dt);
+  animateEingabe(dt);
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     if (u.einrasten) animateEinrasten(obj, dt);
