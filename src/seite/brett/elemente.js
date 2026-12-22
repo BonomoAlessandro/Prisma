@@ -212,23 +212,26 @@ const MAT = {
  * Licht der Welt (welt): drei Farben je Himmel (weltwerte in brett.js) kommen zum heutigen Raum dazu, mit der Formel des
  * Raums (buildEnvironment): matt nach der Höhe der Flächennormale, im Glanz nach der Spiegelrichtung. Flächen, die nach
  * oben zeigen, bekommen nichts: Die Oberseiten von Teller und Sockel bleiben so dunkel, dass Strichring und rote Linie
- * darauf stehen. Ein Text für alle Stein-Materialien (ein Programm je Art).
+ * darauf stehen. Das Licht vom Boden (Sand, Glut) trifft nur, was nach unten zeigt, und den untersten Rand senkrechter
+ * Flächen; sonst färbte es Stützen und Füsse ganz ein, und Metall läse sich wie Holz. Ein Text für alle Stein-Materialien (ein Programm je Art).
  */
 function steinShader(shader) {
   for (const name of ['uWeltBoden', 'uWeltHorizont', 'uWeltZenit', 'uWeltAnteil']) shader.uniforms[name] = weltwerte[name];
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
     uniform vec3 uWeltBoden, uWeltHorizont, uWeltZenit;
     uniform float uWeltAnteil;
-    vec3 weltLicht(float h) {
-      vec3 c = mix(uWeltHorizont, uWeltZenit, smoothstep(-0.2, 0.9, h));
-      return mix(uWeltBoden, c, smoothstep(-0.6, 0.0, h)) * uWeltAnteil;
+    vec3 weltLicht(float h, float boden) {
+      float unten = 1.0 - smoothstep(-0.6, 0.0, h);
+      return ((1.0 - unten) * mix(uWeltHorizont, uWeltZenit, smoothstep(-0.2, 0.9, h)) + unten * boden * uWeltBoden) * uWeltAnteil;
     }
     void main() {`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       float weltHoch = inverseTransformDirection(geometry.normal, viewMatrix).y;
       float weltTeil = 1.0 - smoothstep(0.75, 0.95, weltHoch);
-      iblIrradiance += PI * weltTeil * weltLicht(weltHoch - 0.3);
+      float weltY = (vec4(-vViewPosition, 0.0) * viewMatrix).y + cameraPosition.y; // Höhe über dem Brett
+      float weltBoden = max(smoothstep(0.2, 0.8, -weltHoch), 1.0 - smoothstep(0.0, 0.045, weltY));
+      iblIrradiance += PI * weltTeil * weltLicht(weltHoch - 0.3, weltBoden);
       radiance += weltTeil * weltLicht(inverseTransformDirection(normalize(mix(reflect(-geometry.viewDir, geometry.normal),
-        geometry.normal, material.roughness * material.roughness)), viewMatrix).y);`);
+        geometry.normal, material.roughness * material.roughness)), viewMatrix).y, weltBoden);`);
 }
 if (STEINE.has('welt')) {
   for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.blockerStone]) m.onBeforeCompile = steinShader;
