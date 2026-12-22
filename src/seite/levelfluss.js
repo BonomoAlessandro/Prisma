@@ -4,7 +4,9 @@ import { haptik } from './haptik.js';
 import { audio } from './ton.js';
 import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { SHOCK_SPEED, shockUniforms, steinwelle, weltwerte } from './brett/brett.js';
+import {
+  boardTheme, SHOCK_MITTE_ARTEN, SHOCK_REST_S, SHOCK_SPEED, shockUniforms, steinwelle, weltwerte,
+} from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
@@ -30,11 +32,13 @@ import { alsGlobal } from './testschnittstelle.ts';
  * Schalter der Adresse für den Vergleich alt gegen neu (.scratch/aussehen/, Ticket 05), einmal beim Laden gelesen; ohne
  * Schalter oder mit unbekanntem Wert läuft alles wie bisher. wechsel=rollen: kürzerer Levelwechsel, der im ersten Bild
  * antwortet, der Aufbau in Rollen (src/wechselplan.js); wechsel=voll: dazu Stauchen, Strecken und der Fall der Kristalle.
- * loesung=neu: der Lösungsmoment nach der Zeitleiste in src/loesungsplan.js.
+ * loesung=neu: der Lösungsmoment nach der Zeitleiste in src/loesungsplan.js. ursprung=kristall: Die Lichtwelle entspringt am
+ * Kristall, der zuletzt antwortet, statt in der Brettmitte (nur auf den Brettern in SHOCK_MITTE_ARTEN).
  */
 const SCHALTER = (() => {
   const q = new URLSearchParams(location.search), wahl = (name, ...werte) => (werte.includes(q.get(name)) ? q.get(name) : null);
-  return { wechsel: wahl('wechsel', 'rollen', 'voll'), loesung: wahl('loesung', 'neu') };
+  return { wechsel: wahl('wechsel', 'rollen', 'voll'), loesung: wahl('loesung', 'neu'),
+    ursprung: wahl('ursprung', 'kristall') };
 })();
 
 /* =====================================================================
@@ -314,7 +318,8 @@ function createShockShell() {
 function createRaumkreis() {
   const WEIT = 2, seite = PLATE + 2 * WEIT + 0.4;
   const mesh = ohneZufall(() => new THREE.Mesh(new THREE.PlaneGeometry(seite, seite).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { uShockT: shockUniforms.uShockT, uShockColor: shockUniforms.uShockColor, uSteinGlut: steinwelle.uniforms.uSteinGlut },
+    uniforms: { uShockT: shockUniforms.uShockT, uShockColor: shockUniforms.uShockColor, uShockMitte: shockUniforms.uShockMitte,
+      uSteinGlut: steinwelle.uniforms.uSteinGlut },
     vertexShader: `
       varying vec2 vOrt;
       void main() {
@@ -324,12 +329,13 @@ function createRaumkreis() {
     fragmentShader: `
       uniform float uShockT, uSteinGlut;
       uniform vec3 uShockColor;
+      uniform vec2 uShockMitte;
       varying vec2 vOrt;
       void main() {
         vec2 aussen = max(abs(vOrt) - ${(PLATE / 2).toFixed(4)}, 0.0);
         float weg = length(aussen); // ab dem Rand des Bretts
         if (weg <= 0.03) discard;
-        float d = length(vOrt) - uShockT * ${SHOCK_SPEED.toFixed(2)};
+        float d = length(vOrt - uShockMitte) - uShockT * ${SHOCK_SPEED.toFixed(2)};
         float ring = exp(-d * d / 0.002) + 0.22 * exp(-d * d / 0.048);
         float blass = 1.0 - clamp(weg / ${WEIT.toFixed(1)}, 0.0, 1.0);
         gl_FragColor = vec4(uShockColor * ring * blass * blass * 1.6 * uSteinGlut, 1.0);
@@ -352,6 +358,7 @@ const celebration = {
   zeiten: { t0: null, stoss: null, akkord: null, tafel: null }, // Messpunkte der letzten Feier (performance.now)
   t: 0,
   chordAt: 0,
+  reach: CELEBRATE.shockReach,      // der Lichtwelle (Bodenring)
   panelDelay: CELEBRATE.panelDelay, // nach dem Akkord bis «Gelöst»
   steps: [],          // [{ obj, at, done, funken }]
   chordDone: false,
@@ -410,6 +417,7 @@ const celebration = {
   /** Lichtwelle aus: Bodenring, Kugelschale und Leuchten des Würfelrahmens. */
   endWave() {
     shockUniforms.uShock.value.y = 0;
+    this.reach = CELEBRATE.shockReach;
     this.shell.visible = false;
     steinwelle.uniforms.uSteinGlut.value = 0;
     if (this.raumkreis) this.raumkreis.visible = false;
@@ -430,6 +438,23 @@ const celebration = {
     const aus = THREE.MathUtils.smoothstep(this.t, L.einatmen, this.chordAt);
     bloomPass.strength = LOOK.bloomStrength * (1 - (1 - L.bloom) * (ein - aus));
   },
+  /** Mittelpunkt der Lichtwelle zum Akkord: die Brettmitte, mit ?ursprung=kristall der Kristall, der zuletzt antwortet. */
+  setzeUrsprung() {
+    const mitte = shockUniforms.uShockMitte.value.set(0, 0);
+    if (SCHALTER.ursprung && !cubeView.size && SHOCK_MITTE_ARTEN.includes(boardTheme.info().art)) {
+      const { x, z } = this.steps.at(-1).obj.position;
+      mitte.set(x, z);
+    }
+    this.reach = CELEBRATE.shockReach + mitte.length(); // auch die ferne Ecke
+  },
+  /**
+   * Nach der Feier zurück zur Brettmitte: erst, wenn die Welle auf dem Brett nicht mehr nachwirkt (sonst spränge etwa der
+   * verwehende Sand), spätestens mit dem Ring der Geschichte (story.shock), der wieder aus der Mitte kommt.
+   */
+  mitteZurueck() {
+    const mitte = shockUniforms.uShockMitte.value;
+    if ((mitte.x || mitte.y) && (shockUniforms.uShock.value.y > 0 || shockUniforms.uShockT.value >= SHOCK_REST_S)) mitte.set(0, 0);
+  },
   /** ?loesung=neu: Der Lichtstoss erreicht einen Kristall. */
   antwort(s) {
     s.obj.userData.stoss?.(1, { antwort: true });
@@ -441,7 +466,7 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
-    if (!this.active) return;
+    if (!this.active) { this.mitteZurueck(); return; }
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
     for (const s of this.steps) {
@@ -455,10 +480,10 @@ const celebration = {
       this.zeiten.akkord = performance.now();
       arbeit.merke('Lichtwelle');
       haptik.geloest();
+      this.setzeUrsprung();
       if (this.plan) { // die Ringe der drehbaren Elemente blitzen, wo die Welle ankommt
-        for (const obj of game.objects.values()) {
-          obj.userData.ringblitz?.(Math.hypot(obj.position.x, obj.position.z) / CELEBRATE.shockSpeed);
-        }
+        const { x, y } = shockUniforms.uShockMitte.value;
+        for (const obj of game.objects.values()) obj.userData.ringblitz?.(ringZeit(Math.hypot(obj.position.x - x, obj.position.z - y)));
       } else if (cubeView.size) this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
       else this.rain.burst(this.colors);
       // Wellenfarbe: Mischung der Zielfarben, hell genug zum Blühen
@@ -495,7 +520,7 @@ const celebration = {
         shockUniforms.uShock.value.set(foot, r > h ? fade * fade : 0, CELEBRATE.shockWidth * (1 + foot * 0.12));
         cubeView.glow(THREE.MathUtils.smoothstep(r, ext * 0.4, ext * 0.5) * (1 - THREE.MathUtils.smoothstep(r, ext * 0.6, ext * 0.95)));
       } else {
-        fade = Math.max(0, 1 - r / CELEBRATE.shockReach);
+        fade = Math.max(0, 1 - r / this.reach);
         shockUniforms.uShock.value.set(r, fade * fade, CELEBRATE.shockWidth * (1 + r * 0.12));
       }
       if (!this.panelShown && tc >= this.panelDelay) {
@@ -503,7 +528,7 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats);
       }
-      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.glut : 0; // Nachglühen am Rand
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(this.reach) + steinwelle.glut : 0; // Nachglühen am Rand
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
