@@ -1,11 +1,12 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
-import { camera, LAYER_NO_REFLECT, renderer, scene, sceneLoop } from './szene.js';
+import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { cameraRig, drag } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
+import { flow } from './levelfluss.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE, drehteil, SCHALTER } from '../drehwerte.js';
@@ -31,7 +32,8 @@ const INPUT = {
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 // pinch: zweiter Finger, solange zwei Finger zoomen ({ id, x, y, d: letzter Abstand der Finger })
-const input = { pointer: null, pinch: null, hovered: null, longPressTimer: 0 };
+// schwebtMaus: über hovered schwebt eine Maus; zeigt: der Kristall unter der Maus, der sein Rezept zeigen würde
+const input = { pointer: null, pinch: null, hovered: null, longPressTimer: 0, schwebtMaus: false, zeigt: null };
 
 const _pickPos = new THREE.Vector3();
 /**
@@ -63,11 +65,32 @@ function pickElement(clientX, clientY, slop = 0) {
  */
 const rotatableOnly = (el) => (el && isRotatable(el) && fuehrung.darf(el) ? el : null);
 
-function setHovered(el) {
+/** maus: der Zeiger ist eine Maus, die schwebt (Heben des Tellers; ein Finger hebt nichts). */
+function setHovered(el, maus = false) {
+  input.schwebtMaus = maus && !!el;
   if (input.hovered === el) return;
   input.hovered = el;
   sceneLoop.wake(); // Hover blendet weich ein und aus
-  renderer.domElement.style.cursor = el ? 'pointer' : '';
+  renderer.domElement.style.cursor = el || input.zeigt ? 'pointer' : '';
+}
+
+/** Antwortete der Kristall el auf ein Tippen mit seinem Rezept (dieselben Bedingungen wie rezept.getippt)? */
+const zeigtRezept = (el) => el?.type === 'target' && flow.state === 'play' && !flow.solved
+  && game.board.elements[el.id] === el && fuehrung.darf(el);
+
+/** Schalter drehen: der Kristall unter der Maus (u.zeigt), mit der Hand als Mauszeiger. */
+function setZeigt(el) {
+  if (input.zeigt === el) return;
+  input.zeigt = el;
+  sceneLoop.wake();
+  renderer.domElement.style.cursor = el || input.hovered ? 'pointer' : '';
+}
+
+/** Die Maus schwebt an diesem Punkt über dem Brett: Drehbares hebt sich, ein Kristall zeigt, dass er antwortet. */
+function schwebe(e) {
+  const picked = pickElement(e.clientX, e.clientY);
+  setHovered(rotatableOnly(picked), true);
+  if (drehteil('heben')) setZeigt(zeigtRezept(picked) ? picked : null);
 }
 
 /**
@@ -241,6 +264,15 @@ const halten = {
 
 /** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
 function animateEingabe(dt) {
+  if (input.zeigt && !zeigtRezept(input.zeigt)) setZeigt(null); // gelöst, anderes Brett, Schritt der Führung
+  if (drehteil('heben')) {
+    for (const { userData: u } of game.targets) {
+      const ziel = input.zeigt === u.element ? 1 : 0;
+      if (u.zeigt === ziel) continue;
+      u.zeigt += (ziel - u.zeigt) * (1 - Math.pow(INPUT.hoverFade, dt));
+      if (Math.abs(ziel - u.zeigt) < 0.002) u.zeigt = ziel;
+    }
+  }
   for (const r of ringe) if (r.t !== null) { r.t += dt; zeichneRing(r); }
   halten.platziere();
 }
@@ -324,6 +356,23 @@ function makeInteractive(obj) {
   obj.add(turnRing);
 
   const mitDruck = drehteil('druck'), W = DREHWERTE;
+  // Heben unter der Maus, Senken beim Drücken: Teller, Drehteil und Strichring gemeinsam um dieselbe Höhe über ihrer Lage
+  // vom Bau. Eigene Kurve mit festem Ende (u.hover braucht fast 1 s bis zur Ruhe)
+  const gehoben = drehteil('heben') && u.teller ? [u.teller, u.pivot, turnRing].map((o) => ({ o, y: o.position.y })) : null;
+  const heben = { h: 0, von: 0, nach: 0, t: 1, dauer: 1 };
+  const hebeZiel = () => (input.schwebtMaus && input.hovered === u.element && !gedrueckt(u.element) ? W.hebenHoehe : 0);
+  const hebe = (dt) => {
+    const ziel = hebeZiel();
+    if (ziel !== heben.nach) {
+      Object.assign(heben, { von: heben.h, nach: ziel, t: 0,
+        dauer: ziel ? W.hebenDauer : gedrueckt(u.element) ? W.senkenDauer : W.abbruchDauer });
+    }
+    if (heben.t >= 1) return;
+    heben.t = Math.min(1, heben.t + dt / heben.dauer);
+    heben.h = heben.t < 1 ? heben.nach + (heben.von - heben.nach) * Math.pow(1 - heben.t, 3) : heben.nach;
+    for (const { o, y } of gehoben) o.position.y = y + heben.h;
+    markShadowsDirty();
+  };
   u.hover = 0;
   u.druck = 0; // 1: gedrückt (im selben Bild), danach in abbruchDauer auf 0
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
@@ -347,6 +396,7 @@ function makeInteractive(obj) {
     for (const o of overlays) o.visible = on;
     ring.visible = u.hover > 0;
     ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
+    if (gehoben) hebe(dt);
     let stufe = RING_RUHE + u.hover * 0.4 + pulse * 2.2;
     if (mitDruck) {
       u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
@@ -364,7 +414,8 @@ function makeInteractive(obj) {
     turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
   };
   /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
-  u.druckLaeuft = () => mitDruck && u.druck !== (gedrueckt(u.element) ? 1 : 0);
+  u.druckLaeuft = () => (mitDruck && u.druck !== (gedrueckt(u.element) ? 1 : 0))
+    || (!!gehoben && (heben.t < 1 || heben.nach !== hebeZiel()));
   u.warmup = (on) => { for (const o of overlays) o.visible = on; ring.visible = on; }; // siehe warmupShaders
 }
 
@@ -373,6 +424,8 @@ sceneLoop.weckstelle('Druck', () => {
   return false;
 });
 
+sceneLoop.weckstelle('Zeigt', () => drehteil('heben')
+  && game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
 sceneLoop.weckstelle('Einrasten', () => {
   if (ringe.some((r) => r.t !== null)) return 'Ring';
   for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length) return 'Blitz';
@@ -456,7 +509,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     el, fest: el ? null : picked, moved: false, consumed: false, done: false,
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
-  if (el) { setHovered(el); sceneLoop.wake(); } // wecken: Mit der Maus schwebt der Zeiger schon darauf
+  if (el) { setHovered(el, e.pointerType === 'mouse'); sceneLoop.wake(); } // wecken: Mit der Maus schwebt der Zeiger schon darauf
   // Langes Drücken (v. a. Touch): Gegenrichtung
   if (el && e.button === 0 && e.pointerType !== 'mouse') {
     if (drehteil('fuellring')) halten.an(el);
@@ -475,7 +528,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
 canvasEl.addEventListener('pointermove', (e) => {
   const p = input.pointer;
   if (!p) {
-    if (e.pointerType === 'mouse') setHovered(rotatableOnly(pickElement(e.clientX, e.clientY)));
+    if (e.pointerType === 'mouse') schwebe(e);
     return;
   }
   const q = input.pinch;
@@ -496,6 +549,7 @@ canvasEl.addEventListener('pointermove', (e) => {
     clearTimeout(input.longPressTimer);
     drag.active = true;
     setHovered(null);
+    setZeigt(null);
   }
   dragCamera((e.clientX - p.x) / SEITE, (e.clientY - p.y) / SEITE);
   p.x = e.clientX;
@@ -521,7 +575,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     else if (el) weigern(el, !antwort);
   }
   endPointer();
-  if (e.pointerType === 'mouse') setHovered(rotatableOnly(pickElement(e.clientX, e.clientY)));
+  if (e.pointerType === 'mouse') schwebe(e);
 });
 canvasEl.addEventListener('pointercancel', (e) => { if (!endPinch(e) && input.pointer && e.pointerId === input.pointer.id) endPointer(); });
 canvasEl.addEventListener('lostpointercapture', (e) => { if (!endPinch(e) && input.pointer && e.pointerId === input.pointer.id) endPointer(); });
@@ -536,7 +590,7 @@ canvasEl.addEventListener('wheel', (e) => {
 window.addEventListener('blur', () => { if (input.pointer) endPointer(); });
 // Mittelklick: kein Autoscroll
 canvasEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.pointerType === 'mouse') setHovered(null); });
+canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.pointerType === 'mouse') { setHovered(null); setZeigt(null); } });
 
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
