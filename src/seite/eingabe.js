@@ -239,7 +239,6 @@ const halten = {
   svg: null, kreis: null, lauf: null, blende: null, // Ebene, Gruppe mit dem Ring; Füllen und Ausblenden (Animation)
   obj: null, // das Modell, um das er gerade läuft
   an(el) {
-    if (!this.svg) this.baue();
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
@@ -260,7 +259,6 @@ const halten = {
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
     this.svg = tmp.firstElementChild;
     this.kreis = this.svg.firstElementChild;
-
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
@@ -271,6 +269,12 @@ const halten = {
     this.kreis.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
   },
 };
+
+if (drehteil('fuellring')) {
+  // Schon beim Laden einmal zeichnen, fast durchsichtig: Ebene und Schatten kosteten sonst beim ersten Drücken zwei Bilder
+  halten.baue();
+  halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
+}
 
 /** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
 function animateEingabe(dt) {
