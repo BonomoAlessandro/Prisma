@@ -5,7 +5,8 @@ import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
 import {
-  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt, vorbeiZeit,
+  abbrechen, ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt,
+  vorbeiZeit,
 } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
@@ -666,6 +667,16 @@ function richtungen(events, segs) {
   }
 }
 
+/** Einen Abschnitt erst ab der Weglänge ab zeigen (Welteinheiten): Davor ist er schon abgeflossen. */
+function abschneiden(r, ab) {
+  if (ab <= r.anfang) return;
+  const s = r.seg, f = (ab - r.anfang) / (r.end - r.anfang), auf = (a, b) => a + (b - a) * f;
+  const seg = { ...s, x0: auf(s.x0, s.x1), z0: auf(s.z0, s.z1), dist0: ab / CELL, length: s.length * (1 - f) };
+  if (s.y0 !== undefined) seg.y0 = auf(s.y0, s.y1);
+  seg.n0 = (s.y0 === undefined ? [s.x1 - s.x0, s.z1 - s.z0] : [s.x1 - s.x0, s.y1 - s.y0, s.z1 - s.z0]).map((v) => v / s.length);
+  Object.assign(r, { seg, anfang: ab, a: r.a.clone().lerp(r.b, f) });
+}
+
 /* ---------- Staub im Strahl ---------- */
 
 function createDust(count) {
@@ -876,7 +887,12 @@ const beamView = {
         nextSegs.filter(r => frontAt(r, now) <= r.anfang));
       this.dyingSegs = this.dyingSegs.filter(laeuft);
       this.dyingEvents = this.dyingEvents.filter(laeuft);
-    } else weg = { segs: sterben(wegSegs), events: sterben(wegEvents) };
+    } else {
+      weg = { segs: sterben(wegSegs), events: sterben(wegEvents) };
+      // Kein Licht mehr: Was schon abfliesst, blendet mit allen anderen aus (Datensätze ohne tempo bleiben, wie sie sind)
+      for (const r of this.dyingSegs) abschneiden(r, abbrechen(r, now));
+      for (const r of this.dyingEvents) abbrechen(r, now);
+    }
     this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(weg.segs);
     this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(weg.events);
 

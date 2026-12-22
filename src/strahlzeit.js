@@ -101,6 +101,18 @@ function abfliessen(segs, events, jetzt, death, neue = []) {
   }
   return { segs: da, events: dort };
 }
+/**
+ * Kein Licht mehr (Levelwechsel, Neustart): Ein abfliessender Datensatz blendet ab jetzt dort aus, wo er gerade ist, wie
+ * jeder andere entfallene; wird an Ort und Stelle geändert. Ergebnis: der Ort seines Endes (-Infinity: Es stand noch), ab
+ * dem der Rest auszublenden ist. Hat ihn das Ende schon verlassen, glimmt er nur noch kurz nach und bleibt, wie er ist.
+ */
+function abbrechen(rec, jetzt) {
+  const ende = endeAt(rec, jetzt);
+  if (rec.tempo === undefined || ende >= Math.min(wegVon(rec), rec.stand)) return -Infinity;
+  Object.assign(rec, { start: rec.stand, birth: jetzt, death: jetzt });
+  for (const k of ['stand', 'ende', 'tempo', 'belegt']) delete rec[k];
+  return ende;
+}
 /** Zeit, zu der ein entfallener Datensatz ganz fort ist. */
 const vorbeiZeit = (rec) => (rec.tempo === undefined ? rec.death + FRONT.ausblenden
   : rec.death + Math.max(0, Math.min(wegVon(rec), rec.stand) - rec.ende) / rec.tempo + ABFLUSS.glimmen);
@@ -136,6 +148,6 @@ const stossAnkunft = (weg, tempo) => weg / tempo;
 const stossDauer = (laengsterWeg, tempo) => (laengsterWeg + stossLaenge(tempo)) / tempo;
 
 export {
-  ABFLUSS, abfliessen, ankunftAt, EINSCHLAG, einschlagFrei, endeAt, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft,
-  stossDauer, stossLaenge, stossTempo, vorbeiAt, vorbeiZeit,
+  ABFLUSS, abbrechen, abfliessen, ankunftAt, EINSCHLAG, einschlagFrei, endeAt, fadeAt, FRONT, frontAt, revealedAt, STOSS,
+  stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt, vorbeiZeit,
 };

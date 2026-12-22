@@ -4,7 +4,7 @@
 // node tests/strahlzeit.test.mjs
 import assert from 'node:assert/strict';
 import {
-  abfliessen, ankunftAt, einschlagFrei, endeAt, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo,
+  abbrechen, abfliessen, ankunftAt, einschlagFrei, endeAt, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo,
   vorbeiAt, vorbeiZeit,
 } from '../src/strahlzeit.js';
 
@@ -154,6 +154,19 @@ test('Abschnitt der Länge 0: Zeiten endlich, was an ihm hängt, geht mit ihm', 
       assert.ok(vorbeiZeit(r) <= 5.47 + 1e-6, `fort um ${vorbeiZeit(r)}`);
     }
   }
+});
+test('Kein Licht mehr: Was abfliesst oder noch steht, ist nach 0,22 s fort und springt nicht zurück', () => {
+  const neu = [{ ...seg('B', 10, 16, 'p', 'q'), start: -20, birth: 5.17 }]; // Front erst nach 1 s an B
+  const ab = abfliessen([seg('A', 4, 64, 'o', 's'), seg('B', 10, 16, 'p', 'q')], [treffer(16, 'q'), treffer(5, 'x')], 5, 5.17, neu);
+  const [A, B] = ab.segs, [T, U] = ab.events, jetzt = 5.25, ende = endeAt(A, jetzt), vorU = { ...U };
+  assert.ok(ende > 4 && ende < 64 && endeAt(U, jetzt) > 5);
+  nahe(abbrechen(A, jetzt), ende, 'dort war das Ende'); assert.equal(abbrechen(B, jetzt), -Infinity); assert.equal(abbrechen(T, jetzt), -Infinity);
+  for (const r of [A, B, T]) {
+    assert.equal(r.tempo, undefined); assert.equal(fadeAt(r, jetzt), 1); assert.equal(revealedAt(r, r.worldDist ?? r.end, jetzt), true);
+    assert.equal(vorbeiAt(r, jetzt + 0.2201), true);
+  }
+  abbrechen(U, jetzt); assert.deepEqual(U, vorU); assert.ok(vorbeiZeit(U) < jetzt + 0.22); // schon verlassen: glimmt aus
+  const lebt = { start: 0, birth: 1, death: 5.2, end: 3 }; abbrechen(lebt, jetzt); assert.equal(lebt.death, 5.2);
 });
 test('Einschlag: der erste gleich, dann 0,4 s lang keiner; springt die Uhr zurück, wieder', () => {
   assert.equal(einschlagFrei(undefined, 0), true);

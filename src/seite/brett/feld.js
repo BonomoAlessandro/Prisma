@@ -262,10 +262,10 @@ function updateTargetGoals() {
     const arrived = u.arrivals.length > 0 && u.arrivals.every(r => beamView.revealed(r, r.worldDist));
     let seen = 0;
     for (const r of u.arrivals) if (beamView.revealed(r, r.worldDist)) seen |= r.ev.color;
-    // Abfliessendes Licht (LICHT.abfluss) hält den Zustand nur, es löst nichts aus; ab der Lösung nicht mehr, sonst
+    // Abfliessendes Licht (LICHT.abfluss; ohne tempo blendet es nur noch aus) hält den Zustand nur, es löst nichts aus; ab der Lösung nicht mehr, sonst
     // begänne die Feier vor dem letzten Treffer
     let alt = 0;
-    for (const r of abfliessende.get(u) ?? []) if (beamView.revealed(r, r.worldDist)) alt |= r.ev.color;
+    for (const r of abfliessende.get(u) ?? []) if (r.tempo !== undefined && beamView.revealed(r, r.worldDist)) alt |= r.ev.color;
     if (alt && game.result.solved) alt = 0;
     seen |= alt;
     const goal = (u.satisfied && arrived) || (alt && u.hitGoal && seen === u.element.color) ? 1 : 0;
