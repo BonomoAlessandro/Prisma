@@ -8,7 +8,7 @@ import { boardReflection, boardTheme, reflector, reflLodShift } from './brett/br
 import { composer, finalPass } from './bildschritte.js';
 import { drag, fitCameraDistance } from './kamera.js';
 import { game } from './brett/feld.js';
-import { beamMaterial } from './brett/strahlen.js';
+import { beamMaterial, STOSS_AUS } from './brett/strahlen.js';
 import { STEINE } from './brett/elemente.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -171,10 +171,12 @@ function renderReflection() {
   background.visible = false; // gespiegelt nur ein bläulicher Fleck; ein dunkler Raum spiegelt sich schwarz
   // Gespiegelte Strahlen weich und ohne dünnen Kern: der würde in der niedrig aufgelösten
   // Spiegelung zur Treppenlinie – und auf poliertem Stein ist ein Spiegelbild ohnehin weich.
-  // Ohne Fliessen und Pakete: Ihr Auf und Ab zerfiel in der kleinen, weichgezeichneten Textur zu wandernden Flecken.
+  // Ohne Fliessen, Pakete, Lichtstoss und Einatmen: Ihr Auf und Ab zerfiel in der kleinen, weichgezeichneten Textur zu wandernden Flecken.
   const bu = beamMaterial.uniforms;
   const core = bu.uCore.value, glow = bu.uGlow.value, intensity = bu.uIntensity.value;
+  const atem = bu.uAtem.value, puls = bu.uPuls.value.x;
   bu.uCore.value = 0.045; bu.uGlow.value = 0.09; bu.uIntensity.value = 0.45; bu.uCalm.value = 1;
+  bu.uAtem.value = 1; bu.uPuls.value.x = STOSS_AUS;
   // Leuchtende Edelsteine ebenso gedämpft spiegeln: ihr HDR-Kern würde sonst als harte, weisse Kontur erscheinen
   // (Werte sichern und exakt wiederherstellen – kein Teilen, damit sich nichts aufschaukeln kann)
   for (const obj of game.objects.values()) {
@@ -218,6 +220,7 @@ function renderReflection() {
     }
     _reflectLinsen.length = 0;
     bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
+    bu.uAtem.value = atem; bu.uPuls.value.x = puls;
     background.visible = backgroundVisible;
     for (const m of mirrors) m.visible = true;
   }
