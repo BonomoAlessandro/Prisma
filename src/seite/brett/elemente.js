@@ -108,7 +108,7 @@ const STEINE = new Set((new URLSearchParams(location.search).get('steine') ?? ''
 const GLITZERN = new URLSearchParams(location.search).get('glitzern') === 'stern';
 if (STEINE.has('prisma')) STEINE.add('deckel');
 if (STEINE.has('welt')) STEINE.add('masse');
-/** Neue Form eines Teils? Im Würfel nie: Seine Level behalten die bisherige (nur Materialwerte und Farben gelten auch dort). */
+/** Neue Form eines Teils? Im Würfel nie: Seine Level behalten die bisherige (nur die geteilten Materialien, MAT, gelten auch dort). */
 const neueForm = (name) => STEINE.has(name) && !inCube();
 
 const BEAM_Y = 0.42; // Höhe, auf der die Strahlen über der Platte laufen
@@ -497,12 +497,12 @@ function makeSource(el) {
   head.rotation.y = dirToRotationY(el.dir);
   root.add(head);
 
-  if (STEINE.has('schauglas')) { // die Farbe auch von hinten; Scheibe mit Dicke, damit sie von oben als Streifen zu sehen ist
+  if (neueForm('schauglas')) { // die Farbe auch von hinten; Scheibe mit Dicke, damit sie von oben als Streifen zu sehen ist
     const glas = new THREE.Mesh(geteilteGeometrie('schauglas', () => new THREE.CylinderGeometry(0.06, 0.06, 0.05, 24).rotateZ(Math.PI / 2)
       .translate(-0.3, BEAM_Y, 0)), new THREE.MeshBasicMaterial({ color: COLOR_RGB[el.color].clone().multiplyScalar(0.9) }));
     head.add(glas);
   }
-  if (STEINE.has('linse')) {
+  if (neueForm('linse')) {
     lampeMitFarbe(root, head, el.color);
     return root;
   }
@@ -545,11 +545,10 @@ function makeSource(el) {
 const LINSE = { stark: { 1: 2, 2: 2.6, 3: 3, 4: 4, 5: 2.6, 6: 3 }, daempfung: 0.45, weiss: 0.01, kernRadius: 0.04, kern: 5.5 };
 /** Lampe mit farbiger Linse. Alles helle Metall ist ein Netz; das macht Platz für den Kern. Setzt u.lens, u.lensKern. */
 function lampeMitFarbe(root, head, maske) {
-  const flach = !inCube();
-  head.add(shadowed(new THREE.Mesh(geteilteGeometrie(flach ? 'lampe-hell' : 'lampe-hell-wuerfel', () => {
+  head.add(shadowed(new THREE.Mesh(geteilteGeometrie('lampe-hell', () => {
     const teile = [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.15, 0.012, 8, 40).rotateY(Math.PI / 2).translate(-0.24 + i * 0.07, BEAM_Y, 0));
     teile.push(new THREE.TorusGeometry(0.13, 0.022, 12, 48).rotateY(Math.PI / 2).translate(0.21, BEAM_Y, 0));
-    if (flach) teile.push(new THREE.CylinderGeometry(0.05, 0.065, BEAM_Y - 0.05, 24).translate(0, 0.06 + (BEAM_Y - 0.05) / 2 - 0.02, 0));
+    teile.push(new THREE.CylinderGeometry(0.05, 0.065, BEAM_Y - 0.05, 24).translate(0, 0.06 + (BEAM_Y - 0.05) / 2 - 0.02, 0));
     return mergeGeometries(teile);
   }), MAT.metalBright)));
   head.add(shadowed(new THREE.Mesh(geteilteGeometrie('lampe-gehaeuse', () => new THREE.CylinderGeometry(0.135, 0.15, 0.5, 40)
@@ -762,7 +761,7 @@ function makeTarget(el) {
     iridescence: THREE.MathUtils.lerp(0.15, 0.45, bt), iridescenceIOR: 1.8, // Schillern hellt dunkle Farben auf
     emissive: deep.clone(), emissiveIntensity: TARGET_IDLE.emissive,
     flatShading: true, envMapIntensity: 1.8,
-    ...(STEINE.has('kristall') && {
+    ...(neueForm('kristall') && {
       color: deep.clone().multiplyScalar(KRISTALL.koerper), opacity: 0.92, iridescence: 0, envMapIntensity: 0.8,
       emissiveIntensity: KRISTALL.leuchten,
     }),
@@ -778,16 +777,18 @@ function makeTarget(el) {
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), coreMat);
   gem.add(core);
 
-  if (GLITZERN) {
+  if (GLITZERN && !inCube()) {
     const stern = root.userData.stern = new THREE.Sprite(new THREE.SpriteMaterial({
       map: sternTextur(), color: 0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
     }));
+    SHARED_GEOMETRIES.add(stern.geometry); // eine für alle Sprites in three: disposeTree gäbe sie je Level frei
     stern.raycast = () => {};
     stern.layers.set(LAYER_NO_REFLECT);
     stern.visible = false;
     gem.add(stern);
   }
 
+  root.userData.satt = neueForm('kristall');
   root.userData.gem = gem;
   root.userData.core = core;
   root.userData.ringSegs = ringSegs;
@@ -971,7 +972,7 @@ function updateTarget(obj, t, dt) {
   // Wartend atmet das Ziel langsam in seiner Farbe – es "fragt" nach Licht.
   const breathe = (1 - h) * (0.5 + 0.5 * Math.sin(t * 1.8 + u.phase));
   u.core.material.color.copy(u.color).multiplyScalar((TARGET_IDLE.core + breathe * 0.15 + hl * 6.9 + f * 14 * u.litTame) * flicker);
-  const [idle, lit] = STEINE.has('kristall') ? [KRISTALL.leuchten, KRISTALL.treffer] : [TARGET_IDLE.emissive, 1.3];
+  const [idle, lit] = u.satt ? [KRISTALL.leuchten, KRISTALL.treffer] : [TARGET_IDLE.emissive, 1.3];
   u.gem.material.emissiveIntensity = (idle + breathe * 0.05) * u.glowBoost + h * lit * u.emissiveTame;
   u.halo.material.color.copy(u.color).multiplyScalar(TARGET_IDLE.halo + breathe * 0.05 + hl * 0.6 + f * 1.4);
   // Farbring: je Grundfarbe ein Bogen. Gebraucht: leuchtet, heller sobald seine Farbe ankommt (danach trägt hit).
@@ -1232,7 +1233,7 @@ function makePrism(el) {
 
   const u = root.userData;
   const marks = makePrismMarks(el.fixed);
-  if (STEINE.has('faecher')) {
+  if (neueForm('faecher')) {
     const faecher = makeFaecher(R);
     pivot.add(faecher.mesh, marks.group);
     u.pivot = pivot;
@@ -1430,18 +1431,18 @@ function makeCombiner(el) {
   // Austrittsdüse (lokal +x) mit Linse in der Mischfarbe. Hell und mit schwach leuchtender Linse, damit die
   // Richtung auch ohne Licht und auf dem Handy erkennbar ist; die Linse ist eine flache Scheibe statt einer
   // Kreisfläche, damit sie auch von oben als Streifen zu sehen ist.
-  const nozzle = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.14, 24), MAT.metalBright));
-  nozzle.rotation.z = Math.PI / 2;
-  nozzle.position.set(0.31, BEAM_Y, 0);
-  if (!einNetz) pivot.add(nozzle);
+  if (!einNetz) {
+    const nozzle = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.14, 24), MAT.metalBright));
+    nozzle.rotation.z = Math.PI / 2;
+    nozzle.position.set(0.31, BEAM_Y, 0);
+    pivot.add(nozzle);
+  }
   const lensMat = new THREE.MeshBasicMaterial({ color: COMBINER_LENS_IDLE.clone() });
   const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 24), lensMat);
   lens.rotation.z = Math.PI / 2;
   lens.position.set(kugel ? 0.43 : 0.39, BEAM_Y, 0);
   pivot.add(lens);
 
-  const post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - 0.33, 12), MAT.metalBright));
-  post.position.y = 0.06 + (BEAM_Y - 0.33) / 2;
   if (einNetz) {
     const quer = (vorn, hinten, l, x) => new THREE.CylinderGeometry(vorn, hinten, l, 24).rotateZ(-Math.PI / 2).translate(x, BEAM_Y, 0);
     pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie(kugel ? 'fernrohr' : 'duese', () => mergeGeometries([
@@ -1449,7 +1450,11 @@ function makeCombiner(el) {
       ...(kugel ? [quer(0.085, 0.085, 0.08, 0.27), quer(0.065, 0.065, 0.12, 0.37),
         new THREE.TorusGeometry(0.068, 0.018, 10, 32).rotateY(Math.PI / 2).translate(0.42, BEAM_Y, 0)] : [quer(0.07, 0.085, 0.14, 0.31)]),
     ])), kugel ? MAT.satin : MAT.metalBright)));
-  } else if (!inCube()) pivot.add(post);
+  } else {
+    const post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - 0.33, 12), MAT.metalBright));
+    post.position.y = 0.06 + (BEAM_Y - 0.33) / 2;
+    if (!inCube()) pivot.add(post);
+  }
 
   const u = root.userData;
   u.pivot = pivot;
@@ -1495,7 +1500,7 @@ const COMBINER_LENS_IDLE = new THREE.Color(0.55, 0.57, 0.66);
 /** Blocker: schwere, dunkle Steinsäule mit Metallband. */
 function makeBlocker() {
   const root = new THREE.Group();
-  if (STEINE.has('blocker')) {
+  if (neueForm('blocker')) {
     // Säule in hellerem Stein, Kappe und Band in Silber: im All sichtbar, von oben ein helles Sechseck
     const sechseck = (oben, unten, h, y) => kantig(new THREE.CylinderGeometry(oben, unten, h, 6).rotateY(Math.PI / 6).translate(0, y, 0));
     root.add(shadowed(new THREE.Mesh(geteilteGeometrie('blocker-saeule', () => sechseck(0.27, 0.33, 0.92, 0.46)), MAT.blockerStone)));
