@@ -28,7 +28,7 @@
   }, opts)));
   const rotOf = () => (el.type === 'combiner' ? el.dir : el.rot);
   const u = obj.userData, druck = SCHALTER.teile.has('druck');
-  const ruht = () => bis(() => !u.rotation && !u.einrasten && !u.blitze.length && u.druck === 0, 'das Element ruht');
+  const ruht = () => bis(() => !u.rotation && !u.einrasten && !u.blitze.length && !u.akzente.wartet && u.druck === 0, 'das Element ruht');
   const out = { type: el.type, start: rotOf(), schalter: `${SCHALTER.an ? SCHALTER.ueber : '-'} ${SCHALTER.schutz ?? '-'}` };
   const programme = renderer.info.programs.length;
   const stoesse = []; // Haptik: ein Gerät, das nur mitschreibt (im Browser fehlt es)

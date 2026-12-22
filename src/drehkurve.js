@@ -53,4 +53,29 @@ function blitzHelle(t) {
   return 1 - s * s * (3 - 2 * s);
 }
 
-export { blitzHelle, drehKurve, drehLage, ruettelWeg };
+/**
+ * Takt der Lichtakzente des Einrastens je Element: höchstens einer alle folgeAbstand Sekunden, aber der letzte einer Folge
+ * geht nicht verloren. seit: s seit dem letzten Akzent, wartet: der unterdrückte, der noch nachkommt (höchstens einer).
+ */
+const akzentTakt = () => ({ seit: Infinity, wartet: null });
+/** Es rastet ein: der Akzent, wenn er jetzt gilt, sonst null (er wartet und ersetzt einen, der schon wartet). */
+function akzentRast(takt, akzent) {
+  const jetzt = takt.seit >= W.folgeAbstand;
+  takt.wartet = jetzt ? null : akzent;
+  if (jetzt) takt.seit = 0;
+  return jetzt ? akzent : null;
+}
+/**
+ * dt Sekunden weiter: der wartende Akzent, sobald der Abstand um ist, sonst null. dreht: Das nächste Einrasten steht schon
+ * an; dann wartet er darauf (es ersetzt ihn), statt mitten in der Drehung zu blitzen.
+ */
+function akzentWeiter(takt, dt, dreht) {
+  takt.seit += dt;
+  if (!takt.wartet || dreht || takt.seit < W.folgeAbstand - 1e-9) return null;
+  const akzent = takt.wartet;
+  takt.wartet = null;
+  takt.seit = 0;
+  return akzent;
+}
+
+export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ruettelWeg };

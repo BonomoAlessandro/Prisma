@@ -10,7 +10,7 @@ import { flow } from './levelfluss.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE, drehteil, SCHALTER } from '../drehwerte.js';
-import { blitzHelle } from '../drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -298,12 +298,14 @@ function animateEingabe(dt) {
 
 /**
  * Das Drehteil von obj rastet ein: Der Strichring blitzt, am Boden läuft ein Ring aus, beides je Element höchstens alle
- * folgeAbstand Sekunden. staerke: im Dorf halb. seit: so lange ist es her (Bruchteil des Bilds), dt: das Bild dazu.
+ * folgeAbstand Sekunden; der letzte einer schnellen Folge kommt sonst nach (akzentTakt). staerke: im Dorf halb. seit: so
+ * lange ist es her (Bruchteil des Bilds), dt: das Bild dazu.
  */
 function rasteEin(obj, zeiger, staerke, dt, seit) {
+  if (akzentRast(obj.userData.akzente, { zeiger, staerke })) zeigeAkzent(obj, zeiger, staerke, dt, seit);
+}
+function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
   const u = obj.userData, W = DREHWERTE;
-  if (u.rastZeit < W.folgeAbstand) return;
-  u.rastZeit = 0;
   u.blitze.push({ t: seit - dt, stufe: W.stufeRuhe + (W.stufeEinrasten - W.stufeRuhe) * staerke }); // updateHover zählt dt noch dazu
   starteRing(obj, zeiger === 'mouse' ? W.ringMaus : W.ringFinger, LICHTKREIS.farbe, LICHTKREIS.hell * staerke, seit);
 }
@@ -397,7 +399,7 @@ function makeInteractive(obj) {
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
   u.startPulse = (delay = 0) => { u.pulseT = -delay; sceneLoop.wake(); };
   u.blitze = [];         // laufende und wartende Blitze des Strichrings { t: s seit Beginn (negativ: wartet), stufe }
-  u.rastZeit = Infinity; // s seit dem letzten Lichtakzent des Einrastens
+  u.akzente = akzentTakt(); // Lichtakzente des Einrastens
   u.ringblitz = (verzug = 0) => { u.blitze.push({ t: -verzug, stufe: W.stufePuls }); sceneLoop.wake(); };
   u.updateHover = (dt) => {
     const goal = input.hovered === u.element ? 1 : 0;
@@ -422,7 +424,8 @@ function makeInteractive(obj) {
       stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
       stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     }
-    u.rastZeit += dt;
+    const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
+    if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
     if (u.blitze.length) {
       for (const b of u.blitze) {
         b.t += dt;
@@ -447,7 +450,7 @@ sceneLoop.weckstelle('Zeigt', () => drehteil('heben')
   && game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
 sceneLoop.weckstelle('Einrasten', () => {
   if (ringe.some((r) => r.t !== null)) return 'Ring';
-  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length) return 'Blitz';
+  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length || u.akzente?.wartet) return 'Blitz';
   return false;
 });
 

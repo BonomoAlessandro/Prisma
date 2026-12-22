@@ -4,7 +4,7 @@
 // node tests/drehkurve.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { blitzHelle, drehKurve, drehLage, ruettelWeg } from '../src/drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ruettelWeg } from '../src/drehkurve.js';
 import { DREHWERTE as W, leseSchalter, TEILE } from '../src/drehwerte.js';
 
 let passed = 0;
@@ -89,6 +89,33 @@ test('Ringblitz: gleich ganz hell, 120 ms lang', () => {
   assert.equal(blitzHelle(0), 1);
   assert.ok(blitzHelle(0.119) > 0);
   assert.equal(blitzHelle(W.blitzDauer), 0);
+});
+test('Akzente des Einrastens: der letzte einer Folge kommt immer, höchstens einer je 200 ms, keiner mitten in der Drehung', () => {
+  /** Klicks bei diesen Zeiten (ms) in Bildern von 10 ms: Zeiten der Akzente (ms) und welches Einrasten sie zeigen */
+  const spiele = (klicks) => {
+    const takt = akzentTakt(), da = [];
+    for (let t = 0; t <= 2000; t += 10) {
+      const letzter = klicks.filter((k) => k <= t).at(-1), rast = letzter + W.einrasten * 1000; // ein Folgeklick ersetzt es
+      const a = (t === rast && akzentRast(takt, letzter)) || null, b = akzentWeiter(takt, 0.01, t < rast);
+      if (a !== null || b !== null) da.push([t, a ?? b]);
+    }
+    assert.equal(takt.wartet, null);
+    return da;
+  };
+  assert.deepEqual(spiele([10]), [[80, 10]]);
+  for (let abstand = 80; abstand < 200; abstand += 10) {
+    const [a, b, ...mehr] = spiele([10, 10 + abstand]);
+    assert.deepEqual([a, mehr], [[80, 10], []], `${abstand}`);
+    assert.equal(b[1], 10 + abstand);
+    assert.ok(b[0] >= 270 && b[0] <= 290, `${abstand}: ${b[0]}`);
+  }
+  assert.deepEqual(spiele([10, 50]), [[120, 50]]); // der zweite ersetzt das erste Einrasten
+  for (const abstand of [80, 120, 150, 190]) { // lange Folge
+    const klicks = Array.from({ length: 8 }, (_, i) => 10 + i * abstand), da = spiele(klicks);
+    assert.equal(da.at(-1)[1], klicks.at(-1), `${abstand}`);
+    da.slice(1).forEach(([t], i) => assert.ok(t - da[i][0] >= 190, `${abstand}: ${da[i][0]}, ${t}`));
+    for (const [t] of da) assert.ok(!klicks.some((k) => t >= k && t < k + 70), `${abstand}: mitten in der Drehung (${t})`);
+  }
 });
 test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet', () => {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
