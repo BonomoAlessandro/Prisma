@@ -31,6 +31,9 @@
   const ruht = () => bis(() => !u.rotation && !u.einrasten && !u.blitze.length && u.druck === 0, 'das Element ruht');
   const out = { type: el.type, start: rotOf(), schalter: `${SCHALTER.an ? SCHALTER.ueber : '-'} ${SCHALTER.schutz ?? '-'}` };
   const programme = renderer.info.programs.length;
+  const stoesse = []; // Haptik: ein Gerät, das nur mitschreibt (im Browser fehlt es)
+  check(haptik.geraet === null, 'Haptik mit Gerät im Browser');
+  haptik.geraet = { impact: (o) => stoesse.push(o.style), notification: (o) => stoesse.push(o.type) };
 
   ev('pointermove', { buttons: 0 });
   out.hover = input.hovered === el;
@@ -66,6 +69,10 @@
   out.zielNachDreifachklick = +((obj.userData.rotation.to - before) / (-Math.PI / 4)).toFixed(3);
   out.solvedJetzt = game.result.solved;
   await ruht();
+  haptik.geraet = null;
+  out.stoesse = stoesse.join(' ');
+  check(stoesse.filter((s) => s === 'LIGHT').length === (SCHALTER.teile.has('haptik') ? 5 : 0),
+    `Haptik (fünf Drehungen): ${out.stoesse}`);
   check(Math.abs(u.pivot.rotation.y - (before - 3 * Math.PI / 4)) < 1e-9, `nach drei Klicks ${u.pivot.rotation.y}`);
   check(renderer.info.programs.length === programme, `neue Programme: ${programme} → ${renderer.info.programs.length}`);
 

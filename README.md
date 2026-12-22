@@ -62,7 +62,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `skybox.js` Skyboxen aus Blender und `skyTheme`), `brett/brett.js` (Bretter je Himmel, Spiegelung),
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
     Elemente), `brett/feld.js` (`game`: Logik und Darstellung verbunden, Laden, Drehen, Würfel), `brett/strahlen.js`,
-    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, noch leer), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt; die Zeitrechnung des Lichtstosses in `src/strahlzeit.js`),
+    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, nur in der App; still, bis `@capacitor/haptics` eingebunden ist), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt; die Zeitrechnung des Lichtstosses in `src/strahlzeit.js`),
     `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `rezept.js` (Rezept eines angetippten Kristalls, sein
     Platz in `src/rezeptlage.js`), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
     Startbildschirm; `sprachliste.js` Liste der Sprachen am Schalter im Menü; `menue.js`; `uebersicht.js`),

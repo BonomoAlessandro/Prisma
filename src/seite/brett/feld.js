@@ -13,6 +13,7 @@ import {
   SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
+import { haptik } from '../haptik.js';
 import { celebration, flow } from '../levelfluss.js';
 import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
@@ -284,6 +285,7 @@ const ROTATE = {
   duration: 0.26,   // Sekunden
   beamDelay: 0.17,  // neuer Strahl wächst, wenn die Drehung fast fertig ist
 };
+const stoesse = []; // s bis zum Stoss des Geräts (Haptik), je Klick einer: u.einrasten ersetzt ein Folgeklick
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
 /** Dreht das Brett mit Gewicht (drehKurve, Schalter drehen)? Würfel-Level drehen wie bisher. */
 const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
@@ -320,6 +322,7 @@ function rotateElement(el, delta, zeiger = null) {
   }) : null;
   u.rotation = { from: current, to: goal, t: 0, kurve };
   if (drehteil('einrasten') && game.board.dim !== 3) u.einrasten = { in: rast, zeiger: zeiger ?? 'mouse' };
+  if (drehteil('haptik')) stoesse.push(rast);
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
   const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
   if (verzug > 0) beamView.reset();
@@ -339,6 +342,9 @@ function animateEinrasten(obj, dt) {
 /** Weiche Drehungen fortschreiben (pro Frame), samt Einrasten und auslaufenden Ringen. */
 function animateRotations(dt) {
   animateEingabe(dt);
+  for (let i = stoesse.length - 1; i >= 0; i--) {
+    if ((stoesse[i] -= dt) <= 1e-9) { stoesse.splice(i, 1); haptik.einrasten(); }
+  }
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     if (u.einrasten) animateEinrasten(obj, dt);
@@ -396,6 +402,7 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (SCHALTER.weigern && blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
+    haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
   }
   if (u.weigern) { u.weigern.t = 0; return; }
