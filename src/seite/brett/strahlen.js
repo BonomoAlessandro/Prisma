@@ -393,7 +393,9 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
 
 // Bodenschein: flache Kapsel auf der Platte – das Licht "streift" den Stein.
 // LICHT.saum 2: Auf hellen Brettern geht additives Licht im Sand unter, dort tönt der Schein den Grund (Ziel ·
-// Quellfarbe). Ein Zeichenaufruf kann nur eines von beiden: Bis zur halben Helligkeit des Grunds blendet der additive
+// Quellfarbe). Dort liegt er im Bild genau hinter dem Strahl statt senkrecht darunter: Senkrecht darunter sah man ihn von
+// schräg oben versetzt neben dem Strahl, und eine Tönung liest sich dort als fremder Streifen, nicht als Schein.
+// Ein Zeichenaufruf kann nur eines von beiden: Bis zur halben Helligkeit des Grunds blendet der additive
 // aus, darüber der tönende ein (bodenscheinFolgen wechselt dort, wo beide null sind, nur den Mischmodus, kein Programm).
 const FLOOR_TINT = LICHT.saum === 2;
 const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
@@ -421,7 +423,11 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     vDist = aDist;
     vLife = aLife;
     passCaps(s, e, p); // Schnitt am Strahl selbst, vor dem Absenken (Würfel: Normalen mit Höhenanteil)
-    p.y = 0.004;
+    ${FLOOR_TINT ? `// vom Auge durch den Strahl auf den Boden; nicht, wenn das Auge kaum höher liegt (Würfel)
+    float ueber = cameraPosition.y - p.y;
+    if (uWeltHell > 0.5 && ueber > 1.0) p = cameraPosition + (p - cameraPosition) * (cameraPosition.y - 0.004) / ueber;
+    vWorld = p; // für die Plattenkante
+    ` : ''}p.y = 0.004;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`,
   BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
@@ -438,7 +444,7 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     visible *= stossHelligkeit(pathDist) * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket);
     float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;${FLOOR_TINT ? `
     if (uWeltHell > 0.5) {
-      float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * spill / 0.055 * visible; // 0.055: spill in der Mitte
+      float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * exp(-(d * d) / 0.05) * visible; // läuft vor dem Rand der Fläche weich aus
       gl_FragColor = vec4(mix(vec3(1.0), vTint, tint), 1.0);
       return;
     }
