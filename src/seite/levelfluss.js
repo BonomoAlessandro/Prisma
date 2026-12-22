@@ -613,6 +613,8 @@ const flow = {
   plan: null,     // Zeitplan des laufenden Übergangs (?wechsel=…, abbauplan oder aufbauplan), null: alter Ablauf
   ruhig: false,   // «weniger Bewegung» beim Beginn des Übergangs: ohne Anlauf, Strecken und Fall
   dauer: 0,       // des laufenden Übergangs (s)
+  waechst: false, // ein Aufbau mit Zeitplan läuft
+  reste: new Map(), // Objekt → { hoch, fall }: Strecken und Fall, mitten in denen der Abbau begann (auslaufen)
   zeiten: { weiter: null, spielbar: null, steht: null }, // Messpunkte des letzten Wechsels (performance.now)
   /**
    * Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Alle, sobald alles steht; mit ?wechsel=…
@@ -646,6 +648,7 @@ function changeLevel(index) {
   flow.solved = false;
   // in der Geschichte (sinkTo) versinkt das Feld wie bisher: Reise und Einstieg bleiben, wie sie sind
   flow.plan = !story.holdEnter && neuerWechsel(game.board) && neuerWechsel(LEVELS[index]) ? abbauplan(game.board.elements) : null;
+  flow.waechst = false;
   flow.ruhig = wenigerBewegung();
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
@@ -653,11 +656,12 @@ function changeLevel(index) {
   celebration.cancel();
   ui.hideSolved();
   ui.hideHud();
-  // Elemente versinken aus ihrer aktuellen Höhe (auch mitten im Herauswachsen)
+  // Elemente versinken aus ihrer aktuellen Höhe (auch mitten im Herauswachsen, dann gestreckt und mit dem Stein im Fall)
+  flow.reste.clear();
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     u.appearFrom = obj.scale.x;
-    if (u.fall) u.fall = 0; // mitten im Fall
+    if (u.fall || obj.scale.y !== obj.scale.x) flow.reste.set(obj, { hoch: obj.scale.y / obj.scale.x, fall: u.fall ?? 0 });
     if (flow.plan) u.ringblitz?.(0); // das Brett antwortet im ersten Bild
   }
   setHovered(null);
@@ -691,6 +695,7 @@ function enterLevel(index, rollen = false) {
     if (rollen && neuerWechsel(board)) flow.plan = aufbauplan(board.elements);
     return flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
   });
+  flow.waechst = !!flow.plan;
   flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
@@ -724,20 +729,41 @@ function warmupShaders() {
   // Level mit einer neuen Art seine Shader mitten im Fall des Lichts (ein Ruck)
 }
 
+/** Im Abbau laufen Strecken und Fall eines unterbrochenen Aufbaus mit w (1 … 0) aus. Zurück: Höhe zu Breite. */
+function auslaufen(obj, w) {
+  const rest = flow.reste.get(obj);
+  if (!rest) return 1;
+  if (rest.fall) obj.userData.fall = rest.fall * w;
+  return 1 + (rest.hoch - 1) * w;
+}
+
 /** Ein Bild des neuen Wechsels (flow.plan): Grösse jedes Elements und, mit wechsel=voll, Strecken und Fall. */
 function wechselBild(out) {
   const { verzug, je } = flow.plan, voll = SCHALTER.wechsel === 'voll' && !flow.ruhig;
   for (const obj of game.objects.values()) {
     const u = obj.userData, k = Math.min(1, Math.max(0, (flow.t - verzug.get(u.element)) / je));
-    const s = Math.max(out ? u.appearFrom * versinken(k, !flow.ruhig) : easeOutBack(k), 1e-3); // nie ganz 0, wie oben
-    const { hoch, breit } = !out && voll ? strecken(k) : { hoch: 1, breit: 1 };
+    const sinkt = out ? versinken(k, !flow.ruhig) : 1;
+    const s = Math.max(out ? u.appearFrom * sinkt : easeOutBack(k), 1e-3); // nie ganz 0, wie unten
+    const { hoch, breit } = !out && voll ? strecken(k) : { hoch: out ? auslaufen(obj, Math.min(1, sinkt)) : 1, breit: 1 };
     obj.scale.set(s * breit, s * hoch, s * breit);
     if (!out && voll && u.element.type === 'target') u.fall = fallhoehe(k);
   }
 }
 
+/**
+ * Mitten im Aufbau hat die Geschichte übernommen («Dorf überspringen»): Das Feld wächst fertig, während der Blick in den
+ * Himmel geht; sonst bliebe ein Stein im Fall in der Luft stehen, bis das Feld versinkt.
+ */
+function zuEndeWachsen(dt) {
+  flow.t += dt;
+  wechselBild(false);
+  markShadowsDirty();
+  if (flow.t >= flow.dauer) flow.waechst = false;
+}
+
 /** Pro Frame: Übergänge animieren und den Lösungsmoment auslösen bzw. zurücknehmen. */
 function updateFlow(dt) {
+  if (flow.state === 'story' && flow.waechst) zuEndeWachsen(dt);
   if (flow.state === 'intro' || flow.state === 'story') return; // story: die Geschichte führt (Zwischenszene, Karte)
   if (flow.state === 'play') {
     const lit = game.result.solved && !flow.solved
@@ -766,6 +792,7 @@ function updateFlow(dt) {
       const k = Math.min(1, Math.max(0, (flow.t - waveDelay(obj.userData.element)) / dur));
       const s = out ? obj.userData.appearFrom * (1 - easeInCubic(k)) : easeOutBack(k);
       obj.scale.setScalar(Math.max(s, 1e-3)); // nie ganz 0: sonst entartete Normalenmatrix
+      if (out) obj.scale.y *= auslaufen(obj, 1 - easeInCubic(k));
     }
   }
   markShadowsDirty();
@@ -775,6 +802,7 @@ function updateFlow(dt) {
     else if (out) enterLevel(flow.next, !!flow.plan);
     else {
       flow.state = 'play';
+      flow.waechst = false;
       flow.zeiten.steht = performance.now();
       warmupShaders();
       fuehrung.start();
