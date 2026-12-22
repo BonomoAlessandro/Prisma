@@ -538,7 +538,10 @@ function buildBeamGeometry(records) {
 
 /* ---------- Lichtblitze ---------- */
 
-/** Stern eines Lichtblitzes; fein: nur seine Strahlen ohne Scheibe, die Mitte höchstens zu FLARE_MITTE deckend. */
+/**
+ * Stern eines Lichtblitzes; fein: seine Strahlen über einem weichen Hof, der erst um den Stein herum voll ist: Die Mitte
+ * deckt höchstens zu FLARE_MITTE, damit der Stein sichtbar bleibt.
+ */
 const FLARE_MITTE = 0.35;
 function createFlareTexture(size, fein = false) {
   const c = document.createElement('canvas');
@@ -551,8 +554,12 @@ function createFlareTexture(size, fein = false) {
   g.addColorStop(0.25, 'rgba(255,255,255,0.22)');
   g.addColorStop(0.6, 'rgba(255,255,255,0.04)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
+  if (fein) { // breiter als die Scheibe: Der Hof soll neben dem Stein stehen, nicht auf ihm
+    g.addColorStop(0.4, 'rgba(255,255,255,0.2)');
+    g.addColorStop(0.75, 'rgba(255,255,255,0.05)');
+  }
   ctx.fillStyle = g;
-  if (!fein) ctx.fillRect(0, 0, size, size);
+  ctx.fillRect(0, 0, size, size);
   // Feiner Stern: zwei lange Strahlen (Kreuz) und vier kurze diagonale
   ctx.globalCompositeOperation = 'lighter';
   const ray = (angle, len, width, alpha) => {
@@ -614,8 +621,8 @@ const _spotTarget = new THREE.Vector3(), _spotNormal = new THREE.Vector3();
 const spotGeometry = new THREE.PlaneGeometry(SPOT_SIZE, SPOT_SIZE);
 /**
  * Lichtblitze je Ereignis: Grösse und Helligkeit. weiss: Anteil Weiss (ohne: FLARE_WEISS). ruhe: Darauf tritt der Blitz
- * nach dem Aufblühen in dauer Sekunden zurück, gezeichnet nur mit den feinen Strahlen (flareFeinTexture), damit der Stein
- * sichtbar bleibt. versatz: so weit vor dem Ort, in Richtung des Eintritts.
+ * nach dem Aufblühen in dauer Sekunden zurück, gezeichnet mit flareFeinTexture (Strahlen und Hof um den Stein); so stark,
+ * dass ein getroffener Kristall auch auf dem Handy auf einen Blick von einem wartenden zu unterscheiden ist. versatz: so weit vor dem Ort, in Richtung des Eintritts.
  */
 const FLARE_STYLE = {
   reflect: { scale: 0.3, intensity: 2.2 },
@@ -631,7 +638,7 @@ if (LICHT.blitze) Object.assign(FLARE_STYLE, {
   refract: { scale: 0.26, intensity: 1.6 },
   merge:   { scale: 0.16, intensity: 1.4, weiss: 0, versatz: 0.2 }, // je ankommende Farbe, rein, an ihrer Eintrittsseite
   mix:     { scale: 0.3,  intensity: 1.4, weiss: 0.1 },             // der Kombinator selbst, in der Mischfarbe (mischung)
-  hit:     { scale: 0.95, intensity: 3.2, ruhe: { scale: 0.5, intensity: 1.4, dauer: 0.4 } },
+  hit:     { scale: 0.95, intensity: 3.2, ruhe: { scale: 1.0, intensity: 2.6, dauer: 0.4 } },
 });
 const FLARE_WEISS = LICHT.blitze ? 0.12 : 0.35, SPOT_WEISS = LICHT.blitze ? 0.12 : 0.25;
 const WHITE = new THREE.Color(1, 1, 1);
