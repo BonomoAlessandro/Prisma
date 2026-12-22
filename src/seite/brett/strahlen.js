@@ -1,10 +1,10 @@
 // Strahlen, Lichtschein, Staub und Lichtblitze (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { boardGroup } from './feld.js';
 import { BOARD, CELL, IS_MOBILE, phasenZufall, PLATE, PLATE_RIM } from '../konfiguration.ts';
-import { camera, LAYER_NO_REFLECT, renderer } from '../szene.js';
+import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
-import { ankunftAt, fadeAt, FRONT, frontAt, revealedAt, vorbeiAt } from '../../strahlzeit.js';
+import { ankunftAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
@@ -197,6 +197,30 @@ const BEAM_FRAGMENT_COMMON = `
   }
 `;
 
+/**
+ * Lichtstoss (beamView.puls) und Einatmen (beamView.atem) im Raum der Weglänge, wie die Wachstumsfront: So starten alle
+ * Lampen gemeinsam, und der Ausgang eines Kombinators folgt der Weglänge der Logik. Im Paket ist das Leuchten STOSS_LICHT.hof
+ * mal so stark und breite mal so breit, der Kern nur kern mal so hell (sonst kippen Rot und Blau ins Weisse). Das Einatmen
+ * dämpft vor der Front, ab dem Paket gilt wieder die volle Helligkeit.
+ */
+const STOSS_LICHT = { hof: 1.8, breite: 1.5, kern: 1.3 };
+const STOSS_AUS = -1e6; // Ort der Pulsfront ohne Puls: vor jeder Lampe
+const stossUniforms = {
+  uAtem: { value: 1 },
+  uPuls: { value: new THREE.Vector2(STOSS_AUS, 1) }, // Weglänge der Front, Länge des Pakets
+};
+const STOSS_GLSL = `
+  uniform float uAtem;
+  uniform vec2 uPuls;
+  float paket; // 0 … 1, Lichtpaket an dieser Weglänge
+  float stossHelligkeit(float pathDist) {
+    float x = (uPuls.x - pathDist) / uPuls.y;
+    float da = smoothstep(0.0, 0.2, x);
+    paket = da * (1.0 - smoothstep(0.4, 1.0, x));
+    return mix(uAtem, 1.0, da);
+  }
+`;
+
 const beamMaterialParams = (extraUniforms, vertexMain, fragment) => ({
   uniforms: Object.assign({
     uTime: { value: 0 },
@@ -238,13 +262,14 @@ const BEAM_BILLBOARD_MAIN = `
 
 const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
   {
+    ...stossUniforms,
     uCore: { value: BEAM.coreWidth },
     uGlow: { value: BEAM.glowWidth },
     uIntensity: { value: 1 },
     uCalm: { value: 0 }, // 1: ohne Fliessen und Energiepakete (Spiegelung, renderReflection)
   },
   BEAM_BILLBOARD_MAIN,
-  BEAM_FRAGMENT_COMMON + `
+  BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
   uniform float uCore;
   uniform float uGlow;
   uniform float uIntensity;
@@ -257,6 +282,8 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     beamDistance(d, pathDist, visible);
     if (visible <= 0.001) discard;${LICHT.komet ? `
     kopf *= 1.0 - uCalm; // nicht in der Spiegelung` : ''}
+
+    float stoss = stossHelligkeit(pathDist);
 
     // Fliessen: zwei gegenläufige Rauschbänder + seltene, wandernde Energiepakete
     float flow = 0.82
@@ -272,7 +299,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // Glow-Breite fest: Das frühere "Atmen" (Breite ±8 % entlang des Strahls, wandernd) wirkte auf scharfen
     // Bildschirmen wie Wellen – vor allem bei Strahlen quer zur Blickrichtung. Leicht schmaler als uGlow,
     // damit es im Mittel wie vorher aussieht.
-    float gw = uGlow * 0.95 * vEven.x${LICHT.komet ? ` * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf)` : ''};
+    float gw = uGlow * 0.95 * vEven.x * (1.0 + ${(STOSS_LICHT.breite - 1).toFixed(3)} * paket)${LICHT.komet ? ` * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf)` : ''};
 
     // Kern nie schmaler als etwa ein Bildpunkt: Auf kleinen Schirmen (Handy) war er dünner als ein Pixel und
     // zerfiel je nach Winkel in Treppen und Lücken, die der Bloom noch verstärkte. Breiter heisst hier
@@ -282,7 +309,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // pulsierte entlang schräger Strahlen und wirkte wellenförmig.
     float coreW = uCore * vEven.x;
     float cw = max(coreW, px * 1.5);
-    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z${LICHT.komet ? ` * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf)` : ''};
+    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z * (1.0 + ${(STOSS_LICHT.kern - 1).toFixed(3)} * paket)${LICHT.komet ? ` * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf)` : ''};
     // Glow und Halo laufen vor Spiegelflächen und Enden aus: sonst legt sich der breite Saum
     // über die ganze Glasplatte bzw. den Edelstein und wirkt, als schiene Licht hindurch.
     // (den Lichtfleck auf der Glasfläche zeichnet beamView als eigenes, flaches Objekt)
@@ -299,9 +326,9 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float bright = smoothstep(0.35, 0.95, dot(vColor, vec3(0.2126, 0.7152, 0.0722)));
     float gain = mix(${BEAM.glowGain.toFixed(3)}, 1.0, whiteness) * vEven.y; // Weiss bleibt, wie es ist
     vec3 col = vColor * (glow * mix(0.95, 0.75, whiteness) + halo) * flow * (1.0 + packet) * mix(1.0, 0.72, bright)
-               * gain
+               * gain * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket)
              + hot * core * 3.0 * mix(1.0, 0.8, bright);
-    col *= uIntensity * visible;
+    col *= uIntensity * visible * stoss;
     gl_FragColor = vec4(col, 1.0);
   }`
 ));
@@ -349,7 +376,8 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
 const FLOOR_TINT = LICHT.saum === 2;
 const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
   // breiter Schein → weicherer Schnitt, sonst harte Kante quer zum Strahl
-  { uFloorWidth: { value: BEAM.floorWidth }, uCapSoft: { value: new THREE.Vector2(-0.05, 0.15) } },
+  { uFloorWidth: { value: BEAM.floorWidth }, uCapSoft: { value: new THREE.Vector2(-0.05, 0.15) },
+    ...stossUniforms },
   `
   uniform float uFloorWidth;
   varying float vLift;
@@ -374,7 +402,7 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     p.y = 0.004;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`,
-  BEAM_FRAGMENT_COMMON + `
+  BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
   varying float vLift;${FLOOR_TINT ? `
   uniform float uWeltHell;
   varying vec3 vTint;` : ''}
@@ -385,6 +413,7 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     // nie über die Plattenkante hinaus
     float edge = ${(PLATE / 2).toFixed(4)} - max(abs(vWorld.x), abs(vWorld.z));
     visible *= smoothstep(0.0, 0.3, edge) * exp(-max(vLift, 0.0) * 0.45);
+    visible *= stossHelligkeit(pathDist) * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket);
     float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;${FLOOR_TINT ? `
     if (uWeltHell > 0.5) {
       float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * spill / 0.055 * visible; // 0.055: spill in der Mitte
@@ -687,7 +716,9 @@ const beamView = {
   dust: createDust(BEAM.dustCount),
   time: 0,
   settleAt: 0,        // Zeit, ab der keine Strahlen mehr wachsen oder ausblenden
-  atemFaktor: 1,      // zuletzt mit atem gesetzt (wirkt noch nicht)
+  maxEnd: 0,          // Weglänge des längsten Wegs
+  stoss: null,        // der laufende Lichtstoss { start, tempo, t (Sekunden seit dem Start) }
+  stossWacht: false,  // Weckstelle «Lichtstoss» eingetragen
   _toCam: new THREE.Vector3(),
 
   init() {
@@ -793,16 +824,32 @@ const beamView = {
   ankunft(rec) { return ankunftAt(rec, rec.worldDist ?? rec.end); },
   /**
    * Helligkeit aller Strahlen mal k (1: wie ohne). Gilt bis zum nächsten Aufruf oder bis ein Puls ausläuft (dann 1);
-   * dämpft nur vor der Pulsfront. Noch ohne Wirkung: merkt sich nur k.
+   * dämpft nur vor der Pulsfront.
    */
-  atem(k) { this.atemFaktor = k; },
+  atem(k) { stossUniforms.uAtem.value = k; },
   /**
    * Ein Lichtstoss läuft die Strahlen entlang: Er beginnt jetzt bei der Weglänge start (Welteinheiten ab der Quelle, wie
    * die Wachstumsfront) und läuft mit tempo Einheiten je Sekunde. tempo > 0 startet, tempo ≤ 0 beendet sofort; endet von
    * selbst, sobald das Paket den längsten Weg verlassen hat (stossDauer in src/strahlzeit.js), und stellt dabei den Atem
-   * auf 1; kein Rückgabewert. Noch leer.
+   * auf 1; kein Rückgabewert.
    */
-  puls(start, tempo) {},
+  puls(start, tempo) {
+    this.stoss = tempo > 0 ? { start, tempo, t: 0 } : null;
+    stossUniforms.uPuls.value.set(this.stoss ? start : STOSS_AUS, this.stoss ? stossLaenge(tempo) : 1);
+    if (!this.stoss) return;
+    if (!this.stossWacht) sceneLoop.weckstelle('Lichtstoss', () => this.stoss !== null);
+    this.stossWacht = true;
+    sceneLoop.wake();
+  },
+  /** Den Stoss um dt weiterführen (nach dt, nicht nach der Uhr: Mit ?t= steht sie, settle spult mit dt vor). */
+  _tickStoss(dt) {
+    const s = this.stoss;
+    if (!s) return;
+    s.t += dt;
+    if (s.t < stossDauer(Math.max(0, this.maxEnd - s.start), s.tempo)) { stossUniforms.uPuls.value.x = s.start + s.tempo * s.t; return; }
+    this.puls(0, 0);
+    this.atem(1);
+  },
 
   _syncFlares() {
     const all = this.eventRecords.concat(this.dyingEvents).filter(r => FLARE_STYLE[r.ev.kind].scale > 0);
@@ -889,6 +936,7 @@ const beamView = {
     floorGlowMaterial.uniforms.uTime.value = t;
     beamShadeMaterial.uniforms.uTime.value = t;
     bodenscheinFolgen();
+    this._tickStoss(dt);
 
     // Vollständig ausgeblendete Abschnitte/Blitze aufräumen
     if (this.dyingSegs.length && this.dyingSegs.every(r => vorbeiAt(r, t))) {
@@ -987,4 +1035,4 @@ alsGlobal({
   beamView: () => beamView,
 });
 
-export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, LICHT, spotTexture, WHITE };
+export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, LICHT, spotTexture, STOSS_AUS, WHITE };
