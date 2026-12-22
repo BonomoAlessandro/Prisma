@@ -236,21 +236,26 @@ function roteWelle(obj, farbe) {
  * Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie weit er war.
  */
 const halten = {
-  svg: null, kreis: null, lauf: null, blende: null, // Ebene, Gruppe mit dem Ring; Füllen und Ausblenden (Animation)
+  svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
+  lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   an(el) {
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
-    const ab = DREHWERTE.fuellringAb * 1000;
-    this.lauf = this.kreis.firstElementChild.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
+    this.ein?.cancel();
+    const ab = DREHWERTE.fuellringAb * 1000, ring = this.kreis.firstElementChild;
+    this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
       { delay: ab, duration: INPUT.longPressMs - ab, fill: 'both' });
+    this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
+      { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
     this.svg.style.opacity = 1;
     this.platziere();
   },
   aus() {
     this.obj = null;
     this.lauf.pause();
+    this.ein.pause();
     this.svg.style.opacity = 0;
     this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
   },
@@ -485,6 +490,7 @@ function endPointer() {
   if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
+  halten.platziere(); // der Füllring hält sofort an, nicht erst im nächsten Bild
   input.pinch = null;
   if (drag.active) {
     drag.active = false;

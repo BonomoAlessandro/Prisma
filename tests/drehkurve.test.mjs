@@ -3,6 +3,7 @@
 // Geschwindigkeit; das Rütteln endet genau in der Lage; die Schalter der Adresse. Läuft in Node ohne Browser:
 // node tests/drehkurve.test.mjs
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { blitzHelle, drehKurve, drehLage, ruettelWeg } from '../src/drehkurve.js';
 import { DREHWERTE as W, leseSchalter, TEILE } from '../src/drehwerte.js';
 
@@ -88,6 +89,13 @@ test('Ringblitz: gleich ganz hell, 120 ms lang', () => {
   assert.equal(blitzHelle(0), 1);
   assert.ok(blitzHelle(0.119) > 0);
   assert.equal(blitzHelle(W.blitzDauer), 0);
+});
+test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet', () => {
+  const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
+  const lang = +/longPressMs: (\d+)/.exec(eingabe)[1] / 1000;
+  assert.equal(lang, 0.45);
+  assert.ok(W.fuellringAb >= 0.18, `beginnt bei ${W.fuellringAb}`);
+  assert.ok(W.fuellringEin > 0 && W.fuellringAb + W.fuellringEin < lang, `eingeblendet bei ${W.fuellringAb + W.fuellringEin}`);
 });
 test('Schalter: ohne alles alt, Sammelschalter, einzelne gehen vor, Unbekanntes ist alt', () => {
   const alt = { an: false, ueber: 0, teile: new Set(), weigern: null, schutz: null };
