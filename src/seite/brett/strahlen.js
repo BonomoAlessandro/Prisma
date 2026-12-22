@@ -26,6 +26,8 @@ import { alsGlobal } from '../testschnittstelle.ts';
  * - saum: 0 der dunkle Saum (10.11.2026), 1 (?saum=farbig) dazu ein schmaler farbiger Anteil, 2 (?saum=boden) dazu der
  *   getönte Bodenschein; 1 und 2 wirken nur auf hellen Brettern (uWeltHell)
  * - komet: ein heller Kopf an der Wachstumsfront (KOMET)
+ * - blitze: Lichtblitze in der Farbe des Lichts, der Stern am Kristall tritt nach dem Aufblühen zurück, der Kombinator
+ *   zeigt die Mischfarbe (FLARE_STYLE), der Kristall antwortet auf das Licht (einschlag in feld.js)
  */
 const LICHT = (() => {
   const q = new URLSearchParams(location.search), alles = q.get('licht') === 'neu';
@@ -34,6 +36,7 @@ const LICHT = (() => {
   return {
     saum: q.has('saum') ? stufe[q.get('saum')] ?? 0 : alles ? 2 : 0,
     komet: neu('komet'),
+    blitze: neu('blitze'),
   };
 })();
 
@@ -461,7 +464,9 @@ function buildBeamGeometry(records) {
 
 /* ---------- Lichtblitze ---------- */
 
-function createFlareTexture(size) {
+/** Stern eines Lichtblitzes; fein: nur seine Strahlen ohne Scheibe, die Mitte höchstens zu FLARE_MITTE deckend. */
+const FLARE_MITTE = 0.35;
+function createFlareTexture(size, fein = false) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
@@ -473,7 +478,7 @@ function createFlareTexture(size) {
   g.addColorStop(0.6, 'rgba(255,255,255,0.04)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, size, size);
+  if (!fein) ctx.fillRect(0, 0, size, size);
   // Feiner Stern: zwei lange Strahlen (Kreuz) und vier kurze diagonale
   ctx.globalCompositeOperation = 'lighter';
   const ray = (angle, len, width, alpha) => {
@@ -492,12 +497,23 @@ function createFlareTexture(size) {
   ray(Math.PI / 2, h * 0.98, size * 0.012, 0.9);
   ray(Math.PI / 4, h * 0.7, size * 0.006, 0.45);
   ray(-Math.PI / 4, h * 0.7, size * 0.006, 0.45);
+  if (fein) { // zur Mitte hin ausdünnen: dort liegen alle Strahlen übereinander
+    ctx.globalCompositeOperation = 'destination-in';
+    const m = ctx.createRadialGradient(h, h, 0, h, h, h);
+    m.addColorStop(0, `rgba(255,255,255,${FLARE_MITTE})`);
+    m.addColorStop(0.1, `rgba(255,255,255,${FLARE_MITTE})`);
+    m.addColorStop(0.45, 'rgba(255,255,255,1)');
+    ctx.fillStyle = m;
+    ctx.fillRect(0, 0, size, size);
+  }
   const tex = new THREE.CanvasTexture(c);
   tex.encoding = THREE.sRGBEncoding;
   return tex;
 }
 
 const flareTexture = createFlareTexture(256);
+const flareFeinTexture = LICHT.blitze ? createFlareTexture(256, true) : null;
+if (flareFeinTexture) renderer.initTexture(flareFeinTexture); // sonst lüde sie der erste Treffer hoch
 
 /** Weicher, runder Lichtfleck für den Auftreffpunkt auf einer Spiegelfläche. */
 function createSpotTexture(size) {
@@ -522,6 +538,11 @@ const SPOT_SIZE = 0.34;      // liegt sicher innerhalb der Glasfläche (0.87 × 
 const SPOT_OFFSET = 0.009;   // knapp vor der Glasoberfläche (Glas: ±0.006)
 const _spotTarget = new THREE.Vector3(), _spotNormal = new THREE.Vector3();
 const spotGeometry = new THREE.PlaneGeometry(SPOT_SIZE, SPOT_SIZE);
+/**
+ * Lichtblitze je Ereignis: Grösse und Helligkeit. weiss: Anteil Weiss (ohne: FLARE_WEISS). ruhe: Darauf tritt der Blitz
+ * nach dem Aufblühen in dauer Sekunden zurück, gezeichnet nur mit den feinen Strahlen (flareFeinTexture), damit der Stein
+ * sichtbar bleibt. versatz: so weit vor dem Ort, in Richtung des Eintritts.
+ */
 const FLARE_STYLE = {
   reflect: { scale: 0.3, intensity: 2.2 },
   refract: { scale: 0.42, intensity: 2.4 },
@@ -532,7 +553,36 @@ const FLARE_STYLE = {
   floor:   { scale: 0.32, intensity: 1.0 },
   edge:   { scale: 0.0,  intensity: 0.0 },
 };
+if (LICHT.blitze) Object.assign(FLARE_STYLE, {
+  refract: { scale: 0.26, intensity: 1.6 },
+  merge:   { scale: 0.16, intensity: 1.4, weiss: 0, versatz: 0.2 }, // je ankommende Farbe, rein, an ihrer Eintrittsseite
+  mix:     { scale: 0.3,  intensity: 1.4, weiss: 0.1 },             // der Kombinator selbst, in der Mischfarbe (mischung)
+  hit:     { scale: 0.95, intensity: 3.2, ruhe: { scale: 0.5, intensity: 1.4, dauer: 0.4 } },
+});
+const FLARE_WEISS = LICHT.blitze ? 0.12 : 0.35, SPOT_WEISS = LICHT.blitze ? 0.12 : 0.25;
 const WHITE = new THREE.Color(1, 1, 1);
+
+/** Das Ereignis der Mischung am Kombinator id: dort, wo seine Farben ankommen, sobald jede Grundfarbe erstmals da ist. */
+function mischung(result, id, color) {
+  const ankommend = result.events.filter((e) => e.kind === 'merge' && e.element === id);
+  if (!ankommend.length) return null;
+  const erste = (b) => Math.min(...ankommend.filter((e) => e.color & b).map((e) => e.dist));
+  const { x, y, z } = ankommend[0];
+  return { kind: 'mix', x, y, z, color, dist: Math.max(...[1, 2, 4].filter((b) => color & b).map(erste)) };
+}
+/** Treffern am Kristall und am Kombinator die Richtung ihres Strahls geben (dir): die des Abschnitts, der dort endet. */
+function richtungen(events, segs) {
+  const offen = new Set(segs);
+  for (const r of events) {
+    if (r.ev.kind !== 'merge' && r.ev.kind !== 'hit') continue;
+    for (const s of offen) {
+      if (s.seg.color !== r.ev.color || Math.abs(s.end - r.worldDist) > 1e-6 || s.b.distanceToSquared(r.pos) > 1e-6) continue;
+      r.dir = s.b.clone().sub(s.a).normalize();
+      offen.delete(s); // zwei gleiche Strahlen von verschiedenen Seiten: jeder seinen
+      break;
+    }
+  }
+}
 
 /* ---------- Staub im Strahl ---------- */
 
@@ -698,11 +748,14 @@ const beamView = {
         end: (s.dist0 + s.length) * CELL,
       };
     });
-    const nextEvents = result.events.map((e) => {
+    const mix = LICHT.blitze ? [...result.mixes ?? []].map(([id, color]) => mischung(result, id, color)).filter(Boolean) : [];
+    const nextEvents = result.events.concat(mix).map((e) => {
       const key = eventKey(e);
       const life = carry(prevEvents, key);
       return { ev: e, key, start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
     });
+
+    if (LICHT.blitze) richtungen(nextEvents, nextSegs);
 
     // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter).
     const nextSegKeys = new Set(nextSegs.map(r => r.key));
@@ -753,31 +806,47 @@ const beamView = {
 
   _syncFlares() {
     const all = this.eventRecords.concat(this.dyingEvents).filter(r => FLARE_STYLE[r.ev.kind].scale > 0);
-    while (this.flares.length < all.length) {
+    const sprite = (map) => {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: flareTexture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false,
+        map, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false,
       }));
       s.renderOrder = 11;
       s.raycast = () => {};
       // Nicht in der Bodenspiegelung: Versatz und Sichtseite gelten für die Hauptkamera,
       // gespiegelt lägen die Blitze auf der falschen Seite des Spiegels.
       s.layers.set(LAYER_NO_REFLECT);
+      this.group.add(s);
+      return s;
+    };
+    while (this.flares.length < all.length) {
+      const s = sprite(flareTexture);
       s.userData.phase = phasenZufall() * 10;
       s.userData.pop = 0;
-      this.group.add(s);
+      s.userData.ruhe = 0;    // so weit ist er zurückgetreten (FLARE_STYLE.ruhe), 0 … 1
+      s.userData.fein = null; // seine Zeichnung danach, ein zweites Sprite
       this.flares.push(s);
     }
+    // Zustand je Datensatz: Ein Blitz, der bei einer Änderung das Sprite wechselt, blüht und tritt weiter zurück
+    const vorher = LICHT.blitze && new Map(this.flares.filter((s) => s.userData.rec)
+      .map(({ userData: u }) => [u.rec.key, { pop: u.pop, ruhe: u.ruhe }]));
     const perPlace = new Map(); // Blitze am selben Ort (z. B. drei Farben in einen Kombinator)
     const placeKey = (ev) => ev.x + ',' + ev.y + ',' + ev.z + ',' + ev.kind;
     for (const r of all) { const k = placeKey(r.ev); perPlace.set(k, (perPlace.get(k) || 0) + 1); }
     this.flares.forEach((s, i) => {
-      const rec = all[i];
-      if (rec) s.userData.share = 1 / Math.sqrt(perPlace.get(placeKey(rec.ev)));
+      const rec = all[i], style = rec && FLARE_STYLE[rec.ev.kind];
+      if (rec) s.userData.share = style.versatz ? 1 : 1 / Math.sqrt(perPlace.get(placeKey(rec.ev)));
       const prevKey = s.userData.rec && s.userData.rec.key;
       s.visible = !!rec;
       s.userData.rec = rec || null;
       // Gleicher Blitz an gleicher Stelle behält seinen Zustand, sonst neu aufblühen
-      if (rec && prevKey !== rec.key) s.userData.pop = this.revealed(rec, rec.worldDist) && rec.birth < this.time ? 1 : 0;
+      if (rec && prevKey !== rec.key) {
+        const da = this.revealed(rec, rec.worldDist) && rec.birth < this.time ? 1 : 0;
+        s.userData.pop = da;
+        s.userData.ruhe = da;
+        if (vorher) Object.assign(s.userData, vorher.get(rec.key));
+      }
+      if (style?.ruhe) s.userData.fein ??= sprite(flareFeinTexture);
+      if (s.userData.fein) s.userData.fein.visible = false; // tick zeigt es
     });
 
     // Auftreffpunkte: flach auf der getroffenen Seite der Spiegelfläche, nur von vorn sichtbar
@@ -834,8 +903,8 @@ const beamView = {
     // Lichtblitze: erscheinen, wenn die Front sie erreicht, dann sanftes Flackern
     const toCam = this._toCam;
     for (const s of this.flares) {
-      if (!s.visible) continue;
       const rec = s.userData.rec;
+      if (!rec) continue;
       const style = FLARE_STYLE[rec.ev.kind];
       const on = this.revealed(rec, rec.worldDist);
       s.userData.pop = on ? Math.min(1, s.userData.pop + dt * 6) : 0;
@@ -850,12 +919,30 @@ const beamView = {
       // Rahmen und Stützen hinausragen (und beim Schweben der Kamera ein- und ausblenden).
       const side = n ? THREE.MathUtils.smoothstep(toCam.dot(normalToWorld(n, _spotNormal)), 0.3, 0.55) : 1;
       const fade = fadeAt(rec, t) * side;
-      const scale = style.scale * p * burst * flicker * (0.4 + 0.6 * fadeAt(rec, t)) * (0.55 + 0.45 * side);
+      let gross = style.scale, hell = style.intensity, zurueck = 0;
+      if (style.ruhe) {
+        s.userData.ruhe = p < 1 ? 0 : Math.min(1, s.userData.ruhe + dt / style.ruhe.dauer);
+        zurueck = THREE.MathUtils.smoothstep(s.userData.ruhe, 0, 1);
+        gross = THREE.MathUtils.lerp(gross, style.ruhe.scale, zurueck);
+        hell = THREE.MathUtils.lerp(hell, style.ruhe.intensity, zurueck);
+      }
+      const scale = gross * p * burst * flicker * (0.4 + 0.6 * fadeAt(rec, t)) * (0.55 + 0.45 * side);
       s.scale.set(scale, scale, 1);
       s.material.rotation = Math.sin(t * 0.3 + ph) * 0.15;
-      s.material.color.copy(COLOR_RGB[rec.ev.color]).lerp(WHITE, 0.35).multiplyScalar(style.intensity * flicker * fade * s.userData.share);
+      s.material.color.copy(COLOR_RGB[rec.ev.color]).lerp(WHITE, style.weiss ?? FLARE_WEISS).multiplyScalar(hell * flicker * fade * s.userData.share);
       // Richtung Kamera versetzt, damit Spiegelfläche/Edelstein den Blitz nicht halbiert
       s.position.copy(rec.pos).addScaledVector(toCam, 0.06);
+      if (style.versatz && rec.dir) s.position.addScaledVector(rec.dir, -style.versatz);
+      if (style.ruhe) { // vom vollen Stern auf den feinen überblenden; danach ist nur noch einer zu zeichnen
+        const f = s.userData.fein;
+        f.scale.copy(s.scale);
+        f.position.copy(s.position);
+        f.material.rotation = s.material.rotation;
+        f.material.color.copy(s.material.color).multiplyScalar(zurueck);
+        s.material.color.multiplyScalar(1 - zurueck);
+        f.visible = zurueck > 0;
+        s.visible = zurueck < 1;
+      }
     }
 
     for (const m of this.spots) {
@@ -863,7 +950,7 @@ const beamView = {
       const rec = m.userData.rec;
       m.userData.pop = this.revealed(rec, rec.worldDist) ? Math.min(1, m.userData.pop + dt * 6) : 0;
       const flicker = 0.92 + 0.08 * Math.sin(t * 7.3 + rec.worldDist * 3.0);
-      m.material.color.copy(COLOR_RGB[rec.ev.color]).lerp(WHITE, 0.25)
+      m.material.color.copy(COLOR_RGB[rec.ev.color]).lerp(WHITE, SPOT_WEISS)
         .multiplyScalar(1.6 * m.userData.pop * flicker);
     }
 
@@ -900,4 +987,4 @@ alsGlobal({
   beamView: () => beamView,
 });
 
-export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, spotTexture, WHITE };
+export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, LICHT, spotTexture, WHITE };

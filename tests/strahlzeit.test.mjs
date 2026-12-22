@@ -3,7 +3,7 @@
 // Node ohne Browser: node tests/strahlzeit.test.mjs
 import assert from 'node:assert/strict';
 import {
-  ankunftAt, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
+  ankunftAt, einschlagFrei, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
 } from '../src/strahlzeit.js';
 
 let passed = 0;
@@ -40,6 +40,12 @@ test('Front und Ausblenden: Tempo 30, die Front eines entfallenen steht, er ist 
     if (t < death) continue; // gestorben wird jetzt, nie in der Zukunft
     nahe(fadeAt(rec, t), Math.max(0, 1 - (t - death) / 0.22) ** 2, `Ausblenden ${death} ${t}`);
     assert.equal(vorbeiAt(rec, t), t - death >= 0.22);
+  }
+});
+test('Einschlag: der erste gleich, dann 0,4 s lang keiner; springt die Uhr zurück, wieder', () => {
+  assert.equal(einschlagFrei(undefined, 0), true);
+  for (const [zuletzt, jetzt, soll] of [[5, 5, false], [5, 5.39, false], [5, 5.41, true], [0, 0.2, false], [5, 1, true]]) {
+    assert.equal(einschlagFrei(zuletzt, jetzt), soll, `${zuletzt} ${jetzt}`);
   }
 });
 test('Tempo: 40 bis zu einem Weg von 16, darüber Weg durch 0,4', () => {

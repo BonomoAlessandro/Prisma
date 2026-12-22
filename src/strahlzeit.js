@@ -31,6 +31,14 @@ function fadeAt(rec, t) {
 /** Ist ein entfallener Datensatz zur Zeit t ganz fort? */
 const vorbeiAt = (rec, t) => t - rec.death >= FRONT.ausblenden;
 
+/**
+ * Einschlag am Kristall (einschlag in brett/feld.js): funken je Treffer; sperre: so lange nach einem löst derselbe Kristall
+ * keinen weiteren aus (schnelles Hin- und Herdrehen).
+ */
+const EINSCHLAG = { funken: 10, sperre: 0.4 };
+/** Darf ein Kristall, der zuletzt (undefined: noch nie) einen Einschlag zeigte, jetzt wieder? Springt die Uhr zurück, ja. */
+const einschlagFrei = (zuletzt, jetzt) => zuletzt === undefined || jetzt < zuletzt || jetzt - zuletzt >= EINSCHLAG.sperre;
+
 /** tempoMin: so schnell läuft er mindestens; wegzeitMax: länger braucht er für keinen Weg; bilder: siehe stossLaenge. */
 const STOSS = { tempoMin: 40, wegzeitMax: 0.4, bilder: 30 };
 
@@ -44,5 +52,5 @@ const stossAnkunft = (weg, tempo) => weg / tempo;
 const stossDauer = (laengsterWeg, tempo) => (laengsterWeg + stossLaenge(tempo)) / tempo;
 
 export {
-  ankunftAt, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
+  ankunftAt, EINSCHLAG, einschlagFrei, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
 };

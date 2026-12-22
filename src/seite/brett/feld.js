@@ -7,16 +7,18 @@ import { CELL, FIXED_TIME } from '../konfiguration.ts';
 import { arbeit, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
-import { beamView } from './strahlen.js';
+import { beamView, LICHT } from './strahlen.js';
 import {
   hitProxyGeometry, hitProxyMaterial, input, makeInteractive, setHovered, SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
-import { flow } from '../levelfluss.js';
+import { haptik } from '../haptik.js';
+import { flow, sprueh } from '../levelfluss.js';
 import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
 import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.js';
+import { EINSCHLAG, einschlagFrei } from '../../strahlzeit.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -226,6 +228,22 @@ function recomputeBeams(instant = false, delay = 0) {
   }
 }
 
+const einschlaege = new WeakMap(); // Modell eines Kristalls -> Zeit seines letzten Einschlags (beamView.time)
+/**
+ * Einschlag (LICHT.blitze): Der Kristall antwortet, wenn das richtige Licht sichtbar ankommt. Er federt mit einem Ring auf
+ * dem Sockel (u.stoss, unter der Führung ohne Ring), Funken fliegen in Richtung des Strahls weiter, der ihn zuletzt
+ * erreichte (ob sie dürfen, entscheidet sprueh).
+ */
+function einschlag(obj) {
+  const u = obj.userData, jetzt = beamView.time;
+  if (!einschlagFrei(einschlaege.get(obj), jetzt)) return;
+  einschlaege.set(obj, jetzt);
+  if (fuehrung.fuehrt(game.levelIndex)) u.stoss(1, { ring: false });
+  else u.stoss(1);
+  const letzter = u.arrivals.reduce((a, b) => (beamView.ankunft(b) > beamView.ankunft(a) ? b : a));
+  if (letzter.dir) sprueh(letzter.pos, letzter.dir, u.element.color, EINSCHLAG.funken, 0);
+}
+
 function updateTargetGoals() {
   let lit = 0, total = 0;
   for (const obj of game.objects.values()) {
@@ -233,7 +251,11 @@ function updateTargetGoals() {
     if (u.element.type !== 'target') continue;
     const arrived = u.arrivals.length > 0 && u.arrivals.every(r => beamView.revealed(r, r.worldDist));
     const goal = u.satisfied && arrived ? 1 : 0;
-    if (goal && !u.hitGoal) audio.hit(u.element.color); // Ton, sobald das Licht sichtbar ankommt
+    if (goal && !u.hitGoal) { // sobald das Licht sichtbar ankommt
+      audio.hit(u.element.color);
+      haptik.treffer();
+      if (LICHT.blitze) einschlag(obj);
+    }
     u.hitGoal = goal;
     u.wrongGoal = u.wrongMix && arrived ? 1 : 0;
     if (u.wrongGoal) u.wrongColor.copy(COLOR_RGB[u.wrongMix]); // erst wenn das Licht sichtbar ankommt
