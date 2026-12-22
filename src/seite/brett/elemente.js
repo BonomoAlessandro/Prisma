@@ -1,8 +1,9 @@
 // Spielelemente: 3D-Modelle für Quelle, Spiegel, Prisma, Filter, Vereiniger, Blocker und Ziel (Ticket 04 von
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
+import { weltwerte } from './brett.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
-import { LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
+import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
 import { beamView, spotTexture } from './strahlen.js';
@@ -103,6 +104,8 @@ const STEINE_KUERZEL = {
 };
 const STEINE = new Set((new URLSearchParams(location.search).get('steine') ?? '').split(',').filter(Boolean)
   .flatMap((n) => (n === 'neu' ? ['1a', '2b', '1b'] : [n])).flatMap((n) => (Object.hasOwn(STEINE_KUERZEL, n) ? STEINE_KUERZEL[n] : [n])));
+/** ?glitzern=stern: Variante, wartende Kristalle blitzen ab und zu an einer Facette (updateGlitzern). */
+const GLITZERN = new URLSearchParams(location.search).get('glitzern') === 'stern';
 if (STEINE.has('prisma')) STEINE.add('deckel');
 if (STEINE.has('welt')) STEINE.add('masse');
 /** Neue Form eines Teils? Im Würfel nie: Seine Level behalten die bisherige (nur Materialwerte und Farben gelten auch dort). */
@@ -185,7 +188,7 @@ const MAT = {
   }),
   mirror: new THREE.MeshStandardMaterial({
     color: 0xf2f4ff, metalness: 1, roughness: 0.03, envMap: null, envMapIntensity: 1.7, // envMap: seitenstart
-    emissive: 0xdfe6ff, emissiveIntensity: 0.22, emissiveMap: makeMirrorStreakTexture(),
+    emissive: 0xdfe6ff, emissiveIntensity: 0.22, emissiveMap: makeMirrorStreakTexture(STEINE.has('glas')),
   }),
   // Rahmen des Spiegels: schwarz lackiert, leichter Glanz
   frameBlack: new THREE.MeshStandardMaterial({ color: 0x0a0a0d, metalness: 0.3, roughness: 0.32, envMapIntensity: 0.9 }),
@@ -195,13 +198,66 @@ const MAT = {
   }),
   // satiniertes Silber: jede Kante und Fassung der neuen Teile. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
   // Fläche nach oben den dunklen Raum (schwarz), eine geneigte die Deckenleuchte (blüht)
-  satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.4, envMapIntensity: 0.45 }),
+  satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.55, envMapIntensity: 0.45 }),
   // Stein des Blockers (blocker), flache Facetten
   blockerStone: new THREE.MeshStandardMaterial({ color: 0x4b4f5a, roughness: 0.75, metalness: 0, envMapIntensity: 0.6, flatShading: true }),
   // Streifen in der Kopfschiene drehbarer Spiegel: Farbe und Helligkeit des Leuchtrings (makeInteractive) in Ruhe
   turnStripe: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.66, 0.7, 0.8).multiplyScalar(0.85), fog: false }),
   lens: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92).multiplyScalar(5.5) }),
 };
+
+/**
+ * Licht der Welt (welt): drei Farben je Himmel (weltwerte in brett.js) kommen zum heutigen Raum dazu, mit der Formel des
+ * Raums (buildEnvironment): matt nach der Höhe der Flächennormale, im Glanz nach der Spiegelrichtung. Matt um 0,3 tiefer
+ * abgelesen, weil eine senkrechte Fläche auch den Boden sieht. Ein Text für alle Stein-Materialien (ein Programm je Art).
+ */
+function steinShader(shader) {
+  for (const name of ['uWeltBoden', 'uWeltHorizont', 'uWeltZenit', 'uWeltAnteil']) shader.uniforms[name] = weltwerte[name];
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
+    uniform vec3 uWeltBoden, uWeltHorizont, uWeltZenit;
+    uniform float uWeltAnteil;
+    vec3 weltLicht(float h) {
+      vec3 c = mix(uWeltHorizont, uWeltZenit, smoothstep(-0.2, 0.9, h));
+      return mix(uWeltBoden, c, smoothstep(-0.6, 0.0, h)) * uWeltAnteil;
+    }
+    void main() {`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      iblIrradiance += PI * weltLicht(inverseTransformDirection(geometry.normal, viewMatrix).y - 0.3);
+      radiance += weltLicht(inverseTransformDirection(normalize(mix(reflect(-geometry.viewDir, geometry.normal),
+        geometry.normal, material.roughness * material.roughness)), viewMatrix).y);`);
+}
+if (STEINE.has('welt')) {
+  for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.blockerStone]) m.onBeforeCompile = steinShader;
+}
+
+/**
+ * Glas des Spiegels (glas). Die Streifen gleiten waagrecht mit dem Blick (gleiten × Blickrichtung · Spiegelachse) und
+ * blitzen während einer Drehung kurz auf spitze: Zwischen zwei 45°-Stellungen ist sin²(4 · Winkel) grösser als null, in
+ * jeder Stellung null; das braucht keinen Wert je Spiegel. Dazu höchstens zenit der Zenitfarbe der Welt, nie dunkler als
+ * ohne sie und unter grenze (sonst blühte das Glas).
+ */
+const SPIEGELGLAS = { gleiten: 0.35, spitze: 0.6, zenit: 0.2, grenze: 0.45 };
+function spiegelShader(shader) {
+  const s = SPIEGELGLAS, f = (x) => x.toFixed(4);
+  shader.uniforms.uWeltZenit = weltwerte.uWeltZenit;
+  shader.uniforms.uWeltAnteil = weltwerte.uWeltAnteil;
+  shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vGleit, vSpitze;\nvoid main() {')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      vGleit = ${f(s.gleiten)} * dot(normalize(-mvPosition.xyz), normalize((modelViewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz));
+      vec3 achse = normalize((modelMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
+      achse *= achse;
+      vSpitze = 4.0 * dot(achse, achse) - 3.0; // cos(4 · Winkel) in jeder Drehebene
+      vSpitze = 1.0 - vSpitze * vSpitze;`);
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', `uniform vec3 uWeltZenit;
+    uniform float uWeltAnteil;
+    varying float vGleit, vSpitze;
+    void main() {`).replace('#include <emissivemap_fragment>', `
+      totalEmissiveRadiance *= texture2D(emissiveMap, vec2((vUv.x + 0.5 - vGleit) * 0.5, vUv.y)).rgb
+        * mix(1.0, ${f(s.spitze / MAT.mirror.emissiveIntensity)}, vSpitze);`)
+    .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      radiance = max(radiance, min(mix(radiance, uWeltZenit * envMapIntensity, ${f(s.zenit)} * uWeltAnteil),
+        vec3(${f(s.grenze)} * envMapIntensity)));`);
+}
+if (STEINE.has('glas')) MAT.mirror.onBeforeCompile = spiegelShader;
 
 /** Einmal gebaute Geometrien, geteilt von allen Elementen (SHARED_GEOMETRIES: disposeTree lässt sie stehen). */
 const geteilt = new Map();
@@ -221,6 +277,44 @@ function kantig(geo) {
   flach.computeVertexNormals();
   flach.setIndex([...Array(flach.attributes.position.count).keys()]);
   return flach;
+}
+
+/**
+ * Senkrechter Körper über einem konvexen Umriss ([x, z], …) von unten bis oben, die Kanten der beiden Deckflächen unter
+ * 45° gefast (Breite der Fase). Flache Normalen, indiziert.
+ */
+function gefast(umriss, unten, oben, fase) {
+  const n = umriss.length, d = fase * Math.SQRT1_2, mitte = [0, 1].map((k) => umriss.reduce((s, p) => s + p[k], 0) / n);
+  const kante = (i) => { // Gerade der Kante i, um d nach innen: Normale (nach innen) und Abstand
+    const [ax, az] = umriss[i], [bx, bz] = umriss[(i + 1) % n], l = Math.hypot(bx - ax, bz - az);
+    let nx = (az - bz) / l, nz = (bx - ax) / l;
+    if (nx * (mitte[0] - ax) + nz * (mitte[1] - az) < 0) { nx = -nx; nz = -nz; }
+    return [nx, nz, nx * ax + nz * az + d];
+  };
+  const innen = umriss.map((_, i) => { // Schnitt der beiden versetzten Kanten an der Ecke i
+    const [a, b, c] = kante((i + n - 1) % n), [e, f, g] = kante(i), det = a * f - b * e;
+    return [(c * f - b * g) / det, (a * g - c * e) / det];
+  });
+  const ringe = [[innen, unten], [umriss, unten + d], [umriss, oben - d], [innen, oben]]
+    .map(([p, y]) => p.map(([x, z]) => new THREE.Vector3(x, y, z)));
+  const m = new THREE.Vector3(mitte[0], (unten + oben) / 2, mitte[1]), pos = [], uv = [];
+  const ab = new THREE.Vector3(), ac = new THREE.Vector3();
+  const dreieck = (a, b, c) => { // Umlauf so, dass die Normale nach aussen zeigt
+    const aussen = ab.subVectors(b, a).cross(ac.subVectors(c, a)).dot(ac.copy(a).sub(m)) > 0;
+    for (const p of aussen ? [a, b, c] : [a, c, b]) { pos.push(p.x, p.y, p.z); uv.push(p.x + p.z, p.y); }
+  };
+  for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    dreieck(ringe[k][i], ringe[k][j], ringe[k + 1][j]);
+    dreieck(ringe[k][i], ringe[k + 1][j], ringe[k + 1][i]);
+  }
+  for (const r of [ringe[0], ringe[3]]) for (let i = 1; i < n - 1; i++) dreieck(r[0], r[i], r[i + 1]);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  geo.setIndex([...Array(pos.length / 3).keys()]);
+  return geo;
 }
 
 function shadowed(mesh) {
@@ -280,10 +374,26 @@ function makeCubeFrame() {
   return g;
 }
 
+/**
+ * Helle Kante an Drehteller und festem Sockel (fase): 45° im Silber, breit in der Draufsicht. Sie liegt aussen: Oben
+ * behält der Körper seine Grösse, so bleiben Strichring und rote Linie, wo sie sind; unten wird er um die Fase breiter.
+ */
+const FASE = 0.03;
+
 /** Runder Metallsockel (Drehteller), auf dem jedes drehbare Element steht. */
 function makePedestal(radius = 0.34) {
   if (inCube()) return makeCubeRing();
   const g = new THREE.Group();
+  if (STEINE.has('fase')) {
+    const hoehe = 0.06;
+    g.add(shadowed(new THREE.Mesh(geteilteGeometrie(`teller-${radius}`, () => mergeGeometries([
+      new THREE.CylinderGeometry(radius, radius, hoehe, 64).translate(0, hoehe / 2, 0),
+      new THREE.CylinderGeometry(radius + FASE, radius + FASE, hoehe - FASE, 64).translate(0, (hoehe - FASE) / 2, 0),
+    ])), MAT.metalDark)));
+    g.add(shadowed(new THREE.Mesh(geteilteGeometrie(`teller-fase-${radius}`, () =>
+      new THREE.CylinderGeometry(radius, radius + FASE, FASE, 64, 1, true).translate(0, hoehe - FASE / 2, 0)), MAT.satin)));
+    return g;
+  }
   const disk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + 0.02, 0.06, 48), MAT.metalDark));
   disk.position.y = 0.03;
   const rim = shadowed(new THREE.Mesh(new THREE.TorusGeometry(radius - 0.03, 0.008, 8, 64), MAT.metalBright));
@@ -339,7 +449,16 @@ function makeFixedBase() {
   if (inCube()) return makeCubeFrame();
   const { blockGeo, frameGeo, edgeGeo, edgeMat } = fixedBase();
   const g = new THREE.Group();
-  g.add(shadowed(new THREE.Mesh(blockGeo, MAT.stone)), shadowed(new THREE.Mesh(frameGeo, MAT.metalDark)));
+  if (STEINE.has('fase')) {
+    const unten = FIXED_BASE_SIZE + 2 * FASE, hoehe = FIXED_BASE_TOP - FASE;
+    g.add(shadowed(new THREE.Mesh(geteilteGeometrie('sockel', () => mergeGeometries([
+      new THREE.BoxGeometry(FIXED_BASE_SIZE, FIXED_BASE_TOP, FIXED_BASE_SIZE).translate(0, FIXED_BASE_TOP / 2, 0),
+      new THREE.BoxGeometry(unten, hoehe, unten).translate(0, hoehe / 2, 0),
+    ])), MAT.stone)));
+    g.add(shadowed(new THREE.Mesh(geteilteGeometrie('sockel-fase', () => kantig(
+      new THREE.CylinderGeometry(FIXED_BASE_SIZE * Math.SQRT1_2, unten * Math.SQRT1_2, FASE, 4, 1, true)
+        .rotateY(Math.PI / 4).translate(0, FIXED_BASE_TOP - FASE / 2, 0))), MAT.satin)));
+  } else g.add(shadowed(new THREE.Mesh(blockGeo, MAT.stone)), shadowed(new THREE.Mesh(frameGeo, MAT.metalDark)));
   // Leuchtrand nicht in der Bodenspiegelung (wie der Leuchtring der drehbaren Elemente)
   const edge = new THREE.Mesh(edgeGeo, edgeMat);
   edge.raycast = () => {};
@@ -358,6 +477,11 @@ function makeSource(el) {
   head.rotation.y = dirToRotationY(el.dir);
   root.add(head);
 
+  if (STEINE.has('schauglas')) { // die Farbe auch von hinten; Scheibe mit Dicke, damit sie von oben als Streifen zu sehen ist
+    const glas = new THREE.Mesh(geteilteGeometrie('schauglas', () => new THREE.CylinderGeometry(0.06, 0.06, 0.05, 24).rotateZ(Math.PI / 2)
+      .translate(-0.3, BEAM_Y, 0)), new THREE.MeshBasicMaterial({ color: COLOR_RGB[el.color].clone().multiplyScalar(0.9) }));
+    head.add(glas);
+  }
   if (STEINE.has('linse')) {
     lampeMitFarbe(root, head, el.color);
     return root;
@@ -447,8 +571,8 @@ function makeMirror(el) {
   const W = MIRROR_HALF_WIDTH * 2 * CELL, H = 0.6, T = 0.03, P = 0.034; // Breite, Höhe, Rahmentiefe, Profil
   const bottom = BEAM_Y - H / 2;
 
-  if (schiene) {
-    spiegelMitSchiene(pivot, { W, H, T, P, bottom, drehbar: !el.fixed });
+  if (schiene || neueForm('glas')) {
+    neuerSpiegel(pivot, { W, H, T, P, bottom, schiene, drehbar: !el.fixed });
     root.userData.pivot = pivot;
     root.userData.orient = (e) => { pivot.rotation.y = dirToRotationY(e.rot); };
     return root;
@@ -487,22 +611,47 @@ function makeMirror(el) {
  * der Oberkante über die ganze Breite, an den Enden Knäufe; auf drehbaren Spiegeln darin ein leuchtender Streifen.
  */
 const SCHIENE = { breit: 0.07, hoch: 0.02, streifen: 0.03, knauf: 0.04 };
-/** Rahmen samt Stützen (ein Netz), Glas, Schiene samt Knäufen (ein Netz), Streifen: im Drehkörper des Spiegels. */
-function spiegelMitSchiene(pivot, { W, H, T, P, bottom, drehbar }) {
-  const oben = bottom + H, s = SCHIENE;
+/**
+ * Fase aussen am Rahmen (glas), beidseits unter 45°: tief ist ihr Mass in Tiefe und Breite, schräg gemessen so breit wie
+ * die des Sockels. Der Rahmen wird dafür um rand grösser und doppelt so tief wie die Fase; das Glas behält seine Grösse.
+ */
+const RAHMENFASE = { tief: FASE * Math.SQRT1_2, rand: 0.012 };
+/** Vier schräge Flächen je Seite um ein Rechteck b × h (Mitte auf Höhe y), aussen in z = 0. */
+function rahmenFase(b, h, y) {
+  const t = RAHMENFASE.tief, pos = [], uv = [];
+  const ecke = (k, e, z) => [[-1, -1], [1, -1], [1, 1], [-1, 1]][k % 4].map((v, i) => v * ((i ? h : b) / 2 - e) + (i ? y : 0)).concat(z);
+  for (const z of [1, -1]) for (let k = 0; k < 4; k++) {
+    const [a, c, d, e] = [ecke(k, 0, 0), ecke(k + 1, 0, 0), ecke(k + 1, t, z * t), ecke(k, t, z * t)];
+    for (const p of z > 0 ? [a, c, d, a, d, e] : [a, d, c, a, e, d]) { pos.push(...p); uv.push(p[0], p[1]); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  geo.setIndex([...Array(pos.length / 3).keys()]);
+  return geo;
+}
+/** Rahmen samt Stützen (ein Netz), Glas, alles Silber (Schiene samt Knäufen, Fase; ein Netz), Streifen: im Drehkörper. */
+function neuerSpiegel(pivot, { W, H, T, P, bottom, schiene, drehbar }) {
+  const oben = bottom + H, mitte = bottom + H / 2, s = SCHIENE, fase = STEINE.has('glas'), { tief, rand } = RAHMENFASE;
+  // schwarze Leisten: innen wie bisher, aussen bis zum Beginn der Fase
+  const b = fase ? W + 2 * (rand - tief) : W, h = fase ? H + 2 * (rand - tief) : H, p = fase ? P + rand - tief : P, t = fase ? 2 * tief : T;
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-rahmen', () => mergeGeometries([
-    ...[[W, P, 0, bottom + P / 2], [W, P, 0, oben - P / 2], [P, H, -W / 2 + P / 2, bottom + H / 2], [P, H, W / 2 - P / 2, bottom + H / 2]]
-      .map(([w, h, x, y]) => new THREE.BoxGeometry(w, h, T).translate(x, y, 0)),
+    ...[[b, p, 0, mitte - h / 2 + p / 2], [b, p, 0, mitte + h / 2 - p / 2], [p, h, -b / 2 + p / 2, mitte], [p, h, b / 2 - p / 2, mitte]]
+      .map(([w, hoch, x, y]) => new THREE.BoxGeometry(w, hoch, t).translate(x, y, 0)),
     ...[-0.22, 0.22].map((x) => new THREE.CylinderGeometry(0.012, 0.016, bottom - 0.06, 12).translate(x, 0.06 + (bottom - 0.06) / 2, 0)),
   ])), MAT.frameBlack)));
   const glass = shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-glas', () => new THREE.BoxGeometry(W - P * 1.4, H - P * 1.4, 0.012)), MAT.mirror));
-  glass.position.y = bottom + H / 2;
+  glass.position.y = mitte;
   pivot.add(glass);
-  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-schiene', () => mergeGeometries([
-    new THREE.BoxGeometry(W, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0),
-    ...[-W / 2, W / 2].map((x) => new THREE.SphereGeometry(s.knauf, 16, 10).translate(x, oben + s.hoch / 2, 0)),
+  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-silber', () => mergeGeometries([
+    ...(schiene ? [
+      new THREE.BoxGeometry(W, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0),
+      ...[-W / 2, W / 2].map((x) => new THREE.SphereGeometry(s.knauf, 16, 10).translate(x, oben + s.hoch / 2, 0)),
+    ] : []),
+    ...(fase ? [rahmenFase(W + 2 * rand, H + 2 * rand, mitte)] : []),
   ])), MAT.satin)));
-  if (!drehbar) return;
+  if (!drehbar || !schiene) return;
   const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(W - 2 * s.knauf, s.streifen)
     .rotateX(-Math.PI / 2).translate(0, oben + s.hoch + 0.002, 0)), MAT.turnStripe);
   streifen.raycast = () => {};
@@ -608,6 +757,16 @@ function makeTarget(el) {
   const coreMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(TARGET_IDLE.core) });
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 0), coreMat);
   gem.add(core);
+
+  if (GLITZERN) {
+    const stern = root.userData.stern = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: sternTextur(), color: 0, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false,
+    }));
+    stern.raycast = () => {};
+    stern.layers.set(LAYER_NO_REFLECT);
+    stern.visible = false;
+    gem.add(stern);
+  }
 
   root.userData.gem = gem;
   root.userData.core = core;
@@ -732,6 +891,40 @@ function updateStoss(u, dt) {
 }
 sceneLoop.weckstelle('Stoss', () => game.targets.some(({ userData: u }) => u.stossT >= 0 || u.ringT >= 0));
 
+/** Kleiner Stern mit vier Strahlen (glitzern). */
+let sternTex = null;
+function sternTextur() {
+  if (sternTex) return sternTex;
+  const c = document.createElement('canvas'), n = 64, h = n / 2;
+  c.width = c.height = n;
+  const ctx = c.getContext('2d'), daten = ctx.createImageData(n, n);
+  for (let i = 0; i < n * n; i++) {
+    const x = Math.abs((i % n) + 0.5 - h) / h, y = Math.abs(Math.floor(i / n) + 0.5 - h) / h, r = Math.hypot(x, y);
+    const a = Math.max(0, 1 - r) ** 2 * (Math.exp(-r * r * 30) + Math.exp(-x * 14) + Math.exp(-y * 14)); // Mitte, zwei Balken
+    daten.data.set([255, 255, 255, Math.min(255, a * 255)], i * 4);
+  }
+  ctx.putImageData(daten, 0, 0);
+  return sternTex = new THREE.CanvasTexture(c);
+}
+/**
+ * Variante ?glitzern=stern: Ein wartender Kristall blitzt alle 2,5 bis 4 s kurz an einer Kronenfacette auf der Seite der
+ * Kamera. Schmuck: aus der Zeit gerechnet, steht nicht in der Weckliste.
+ */
+const STERN = { abstand: [2.5, 4], dauer: 0.25, groesse: 0.12, stark: 0.8 };
+function updateGlitzern(obj, t) {
+  const u = obj.userData, zufall = u.phase / (Math.PI * 2);
+  const takt = THREE.MathUtils.lerp(...STERN.abstand, zufall), n = Math.floor(t / takt + zufall);
+  const k = ((t / takt + zufall) - n) * takt / STERN.dauer;
+  u.stern.visible = k < 1 && u.hit < 0.1;
+  if (!u.stern.visible) return;
+  const seite = Math.atan2(camera.position.x - obj.position.x, camera.position.z - obj.position.z) - u.gem.rotation.y;
+  const a = seite + Math.sin(n * 2.4) * 0.9; // jedes Mal eine andere Facette
+  u.stern.position.set(Math.sin(a) * 0.21, 0.09, Math.cos(a) * 0.21);
+  const hell = Math.sin(Math.PI * k);
+  u.stern.scale.setScalar(STERN.groesse * (0.5 + 0.5 * hell));
+  u.stern.material.color.setScalar(STERN.stark * hell);
+}
+
 /** Ziel-Zustand weich nachführen (Glimmen ↔ hell leuchtend). */
 function updateTarget(obj, t, dt) {
   const u = obj.userData;
@@ -744,6 +937,7 @@ function updateTarget(obj, t, dt) {
   else u.gem.scale.setScalar(1 + f * 0.28);
   u.gem.rotation.y = t * (0.25 + h * 0.6) + u.phase;
   u.gem.position.y = BEAM_Y + Math.sin(t * 1.1 + u.phase) * 0.018 + u.fall;
+  if (u.stern) updateGlitzern(obj, t);
   const flicker = 1 + Math.sin(t * 13.0 + u.phase) * 0.03 * h;
   // Wartend atmet das Ziel langsam in seiner Farbe – es "fragt" nach Licht.
   const breathe = (1 - h) * (0.5 + 0.5 * Math.sin(t * 1.8 + u.phase));
@@ -782,6 +976,26 @@ function makeGlassMaterial(color, opts = {}) {
     flatShading: true, envMapIntensity: 2.2,
   }, opts));
 }
+
+/**
+ * Neues Glas (prisma, laterne, kugel): durchsichtig, wo man gerade hineinschaut (mitte), dicht am Rand (rand). Die
+ * Spiegelung kommt dazu, statt mit der Deckkraft zu verblassen. Ein Text für alle Gläser, die Werte je Material.
+ */
+function glasShader(shader) {
+  shader.uniforms.uDeckung = this.userData.deckung;
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uDeckung;\nvoid main() {')
+    .replace('#include <output_fragment>', `
+      float deckung = mix(uDeckung.x, uDeckung.y, pow(1.0 - abs(dot(geometry.normal, geometry.viewDir)), 3.0));
+      vec3 matt = totalDiffuse + totalEmissiveRadiance;
+      gl_FragColor = vec4(matt + max(outgoingLight - matt, 0.0) / deckung, deckung);`);
+}
+function neuesGlas(farbe, mitte, rand, opts = {}) {
+  const mat = makeGlassMaterial(farbe, Object.assign({ iridescence: 0 }, opts));
+  mat.userData.deckung = { value: new THREE.Vector2(mitte, rand) };
+  mat.onBeforeCompile = glasShader;
+  return mat;
+}
+const PRISMENGLAS = { farbe: new THREE.Color(0.92, 0.96, 1.0), mitte: 0.12, rand: 0.9 };
 
 /** Feine, helle Glaskanten: lassen den Schliff auch vor dunklem Grund erkennen. */
 function glassEdges(geometry, opacity = 0.28) {
@@ -952,6 +1166,8 @@ function makePrism(el) {
 
   const H = 0.5;
   const R = 0.33;
+  if (neueForm('prisma')) gefastesPrisma(pivot, R, H);
+  else {
   const geo = new THREE.CylinderGeometry(R, R, H, 3, 1); // Ecke lokal bei +z, gegenüber die Fläche bei −z
   const glass = new THREE.Mesh(geo, makeGlassMaterial(new THREE.Color(0.86, 0.9, 1.0), { iridescence: 1.0 }));
   glass.position.y = BEAM_Y;
@@ -971,6 +1187,7 @@ function makePrism(el) {
   const post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - H / 2 - 0.07, 12), MAT.metalBright));
   post.position.y = 0.06 + (BEAM_Y - H / 2 - 0.07) / 2;
   if (!inCube()) pivot.add(post);
+  }
 
   const u = root.userData;
   const marks = makePrismMarks(el.fixed);
@@ -1018,11 +1235,33 @@ function makePrism(el) {
   return root;
 }
 
+/**
+ * Gefastes Prisma (prisma): dreiseitig wie bisher (Ecke lokal bei +z), alle Kanten 0,037 breit gefast; die Fasen sind die
+ * hellen Schliffkanten. Fassung unten (ein Netz mit dem Fuss): flaches Dreieck mit drei Krallen an den Ecken.
+ */
+function gefastesPrisma(pivot, R, H) {
+  const fase = 0.037, unten = BEAM_Y - H / 2, richtung = [0, 1, 2].map((k) => k * 2 * Math.PI / 3);
+  const glass = new THREE.Mesh(geteilteGeometrie('prisma', () => {
+    const ecken = richtung.map((a) => [Math.sin(a) * R, Math.cos(a) * R]), seite = R * Math.sqrt(3);
+    const zu = ([ax, az], [bx, bz]) => [ax + (bx - ax) * fase / seite, az + (bz - az) * fase / seite];
+    return gefast(ecken.flatMap((e, k) => [zu(e, ecken[(k + 2) % 3]), zu(e, ecken[(k + 1) % 3])]), unten, BEAM_Y + H / 2, fase);
+  }), neuesGlas(PRISMENGLAS.farbe, PRISMENGLAS.mitte, PRISMENGLAS.rand));
+  glass.renderOrder = 5;
+  pivot.add(glass);
+  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('prisma-fassung', () => mergeGeometries([
+    kantig(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 3).translate(0, unten - 0.01, 0)),
+    ...richtung.map((a) => new THREE.BoxGeometry(0.06, 0.05, 0.03).translate(0, unten + 0.025, 0.31).rotateY(a)),
+    new THREE.CylinderGeometry(0.03, 0.04, unten - 0.07, 12).translate(0, 0.06 + (unten - 0.07) / 2, 0),
+  ])), MAT.satin)));
+}
+
 /** Farbfilter: schwebender, sechseckig geschliffener Kristall in seiner Durchlassfarbe. */
 function makeFilter(el) {
   const root = new THREE.Group();
   root.add(makeFixedBase());
   const col = COLOR_RGB[el.color];
+
+  if (neueForm('laterne')) return laterne(root, col);
 
   const pts = [[0, -0.34], [0.16, -0.2], [0.18, 0.16], [0, 0.34]].map(([x, y]) => new THREE.Vector2(x, y));
   const geo = new THREE.LatheGeometry(pts, 6);
@@ -1066,6 +1305,40 @@ function makeFilter(el) {
   return root;
 }
 
+/**
+ * Variante laterne: Der Filter steht still als sechseckige Glassäule mit Fussring und kleiner Kappe (Silber, ein Netz);
+ * schweben und drehen gehört dem Ziel. Der Farbring am Boden ist ein geschlossenes Sechseckband.
+ */
+function laterne(root, col) {
+  const bt = brightTame(col), idleGlow = THREE.MathUtils.lerp(0.3, 0.18, bt), sechseck = (r) => [0, 1, 2, 3, 4, 5]
+    .map((k) => [Math.sin(k * Math.PI / 3) * r, Math.cos(k * Math.PI / 3) * r]);
+  const glasMat = neuesGlas(col.clone().lerp(new THREE.Color(1, 1, 1), THREE.MathUtils.lerp(0.02, 0.1, bt)), 0.62, 0.95,
+    { emissive: col.clone(), emissiveIntensity: idleGlow, envMapIntensity: 1.2 });
+  const glas = new THREE.Mesh(geteilteGeometrie('laterne-glas', () => gefast(sechseck(0.17), 0.1, 0.74, 0.03)), glasMat);
+  glas.renderOrder = 5;
+  const silber = shadowed(new THREE.Mesh(geteilteGeometrie('laterne-silber', () => mergeGeometries([
+    kantig(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 6).translate(0, 0.09, 0)),
+    kantig(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 6).translate(0, 0.75, 0)),
+    kantig(new THREE.ConeGeometry(0.06, 0.06, 6).translate(0, 0.79, 0)),
+  ])), MAT.satin));
+  const kernMat = new THREE.MeshBasicMaterial({ color: 0 });
+  const kern = new THREE.Mesh(geteilteGeometrie('laterne-kern', () => new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6).translate(0, BEAM_Y, 0)), kernMat);
+  const bandMat = new THREE.MeshBasicMaterial({ color: 0 });
+  const band = new THREE.Mesh(geteilteGeometrie('laterne-band', () => new THREE.RingGeometry(0.245, 0.268, 6, 1, Math.PI / 6)
+    .rotateX(-Math.PI / 2).translate(0, FIXED_BASE_TOP + 0.006, 0)), bandMat);
+  root.add(glas, silber, kern, band);
+
+  const u = root.userData;
+  u.glow = 0;
+  u.update = (t, dt) => {
+    u.glow = easeToward(u.glow, activeColorOf(u) ? 1 : 0, dt);
+    kernMat.color.copy(col).multiplyScalar(0.5 + u.glow * 4.5);
+    bandMat.color.copy(col).multiplyScalar(0.5 + u.glow * 2.0);
+    glasMat.emissiveIntensity = idleGlow + u.glow * 0.8;
+  };
+  return root;
+}
+
 /** Kombinator: Glaskugel in einer kardanischen Fassung, Austrittsdüse zeigt in Richtung dir. */
 function makeCombiner(el) {
   const root = new THREE.Group();
@@ -1073,12 +1346,15 @@ function makeCombiner(el) {
   const pivot = new THREE.Group();
   root.add(pivot);
 
-  const orbGeo = new THREE.IcosahedronGeometry(0.2, 1);
-  const orb = new THREE.Mesh(orbGeo, makeGlassMaterial(new THREE.Color(0.9, 0.92, 1.0), { opacity: 0.38 }));
+  // kugel (Variante): glatte Kugel im neuen Glas, dickere Ringe, Düse als Fernrohr. pfeil: zeigt auf dem Teller den Austritt.
+  const kugel = neueForm('kugel'), pfeil = neueForm('pfeil') ? makePfeil(pivot, el.fixed) : null;
+  const orbGeo = kugel ? geteilteGeometrie('kugel', () => new THREE.SphereGeometry(0.2, 32, 20)) : new THREE.IcosahedronGeometry(0.2, 1);
+  const orb = new THREE.Mesh(orbGeo, kugel ? neuesGlas(PRISMENGLAS.farbe, PRISMENGLAS.mitte, PRISMENGLAS.rand, { flatShading: false })
+    : makeGlassMaterial(new THREE.Color(0.9, 0.92, 1.0), { opacity: 0.38 }));
   orb.position.y = BEAM_Y;
   orb.renderOrder = 5;
   pivot.add(orb);
-  orb.add(glassEdges(orbGeo, 0.18));
+  if (!kugel) orb.add(glassEdges(orbGeo, 0.18));
 
   const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.15, 0.17) });
   const mischung = neueForm('mischung'); // grösserer Kern in der Mischfarbe, unter der Bloom-Schwelle
@@ -1092,7 +1368,12 @@ function makeCombiner(el) {
   const gimbal = new THREE.Group();
   gimbal.position.y = BEAM_Y;
   pivot.add(gimbal);
-  for (const [rx, ry] of [[Math.PI / 2, 0], [0, 0]]) {
+  const einNetz = kugel || !!pfeil; // Ringe und Düse samt Fuss je ein Netz: macht Platz für den Pfeil
+  if (einNetz) {
+    gimbal.add(new THREE.Mesh(geteilteGeometrie(kugel ? 'kardan-dick' : 'kardan', () => mergeGeometries([Math.PI / 2, 0]
+      .map((rx) => new THREE.TorusGeometry(0.26, kugel ? 0.02 : 0.01, 8, 64).rotateX(rx)))), kugel ? MAT.satin : MAT.metalBright));
+  }
+  for (const [rx, ry] of einNetz ? [] : [[Math.PI / 2, 0], [0, 0]]) {
     // kein Schattenwurf: die Ringe drehen sich, die Shadow-Map wird nur bei Änderungen erneuert
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.01, 8, 64), MAT.metalBright);
     ring.rotation.set(rx, ry, 0);
@@ -1105,16 +1386,23 @@ function makeCombiner(el) {
   const nozzle = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.14, 24), MAT.metalBright));
   nozzle.rotation.z = Math.PI / 2;
   nozzle.position.set(0.31, BEAM_Y, 0);
-  pivot.add(nozzle);
+  if (!einNetz) pivot.add(nozzle);
   const lensMat = new THREE.MeshBasicMaterial({ color: COMBINER_LENS_IDLE.clone() });
   const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 24), lensMat);
   lens.rotation.z = Math.PI / 2;
-  lens.position.set(0.39, BEAM_Y, 0);
+  lens.position.set(kugel ? 0.43 : 0.39, BEAM_Y, 0);
   pivot.add(lens);
 
   const post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - 0.33, 12), MAT.metalBright));
   post.position.y = 0.06 + (BEAM_Y - 0.33) / 2;
-  if (!inCube()) pivot.add(post);
+  if (einNetz) {
+    const quer = (vorn, hinten, l, x) => new THREE.CylinderGeometry(vorn, hinten, l, 24).rotateZ(-Math.PI / 2).translate(x, BEAM_Y, 0);
+    pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie(kugel ? 'fernrohr' : 'duese', () => mergeGeometries([
+      new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - 0.33, 12).translate(0, 0.06 + (BEAM_Y - 0.33) / 2, 0),
+      ...(kugel ? [quer(0.085, 0.085, 0.08, 0.27), quer(0.065, 0.065, 0.12, 0.37),
+        new THREE.TorusGeometry(0.068, 0.018, 10, 32).rotateY(Math.PI / 2).translate(0.42, BEAM_Y, 0)] : [quer(0.07, 0.085, 0.14, 0.31)]),
+    ])), kugel ? MAT.satin : MAT.metalBright)));
+  } else if (!inCube()) pivot.add(post);
 
   const u = root.userData;
   u.pivot = pivot;
@@ -1135,8 +1423,24 @@ function makeCombiner(el) {
     coreMat.color.setRGB(0.15, 0.15, 0.17).lerp(tmp, u.glow);
     tmp.copy(COLOR_RGB[shown]).multiplyScalar(4.0 * tame);
     lensMat.color.copy(COMBINER_LENS_IDLE).lerp(tmp, u.glow);
+    pfeil?.color.setScalar(PRISM_MARKS.barIdle).lerp(tmp.copy(COLOR_RGB[shown]).multiplyScalar(0.95), u.glow);
   };
   return root;
+}
+/**
+ * Pfeilspitze auf dem Teller in Austrittsrichtung (lokal +x), Form und Regel der Prismenpfeile: Sie dreht mit, weiss ohne
+ * Licht, sonst in der Mischfarbe unter der Bloom-Schwelle. Gibt ihr Material zurück.
+ */
+function makePfeil(pivot, fixed) {
+  const m = PRISM_MARKS, mat = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(prismMarkGeometries().arrow, mat);
+  mesh.position.set(fixed ? m.arrowAtFixed : m.arrowAt, fixed ? FIXED_BASE_TOP + 0.012 : m.plateY, 0);
+  mesh.rotation.y = -Math.PI / 2; // Spitze −z → +x
+  if (fixed) mesh.scale.setScalar(m.arrowScaleFixed);
+  mesh.raycast = () => {};
+  mesh.layers.set(LAYER_NO_REFLECT);
+  pivot.add(mesh);
+  return mat;
 }
 /** Linse des Kombinators ohne Licht: schwach leuchtend (unter der Bloom-Schwelle), zeigt die Austrittsrichtung. */
 const COMBINER_LENS_IDLE = new THREE.Color(0.55, 0.57, 0.66);
@@ -1188,5 +1492,5 @@ alsGlobal({
 
 export {
   BEAM_Y, beamPointToWorld, COLOR_RGB, CUBE_FLOOR, CUBE_MOUNT, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase,
-  gridToWorld, inCube, MAT, normalToWorld, placeInCube, STEINE,
+  GLITZERN, gridToWorld, inCube, MAT, normalToWorld, placeInCube, STEINE,
 };

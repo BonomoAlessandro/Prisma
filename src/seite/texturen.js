@@ -89,14 +89,17 @@ function createBrushedTexture(size) {
 
 /**
  * Spiegelglas: zwei schräge Lichtstreifen (breit und schmal) als Leucht-Map – das vertraute Zeichen für Spiegel.
- * Ohne sie liest sich die dunkle Fläche im schwarzen Rahmen wie ein Bildschirm.
+ * Ohne sie liest sich die dunkle Fläche im schwarzen Rahmen wie ein Bildschirm. weit: dasselbe Muster mit je einem halben
+ * Glas Platz links und rechts (doppelt so breit), damit die Streifen gleiten können (?steine=glas).
  */
-function makeMirrorStreakTexture() {
+function makeMirrorStreakTexture(weit = false) {
   const c = document.createElement('canvas');
-  c.width = c.height = 128;
+  c.width = weit ? 256 : 128;
+  c.height = 128;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, c.width, 128);
+  if (weit) ctx.translate(64, 0);
   ctx.fillStyle = '#fff';
   ctx.filter = 'blur(1.5px)';
   for (const [x, w] of [[30, 22], [64, 8]]) {
