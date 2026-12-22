@@ -21,7 +21,7 @@ Prüfung macht **Fable 5.2**; alles Übrige, also die reine Umsetzung und Routin
   Zusammenführen).
 - **Übersichtsseite für den Nutzer** (privates Artifact in seinem Konto): https://claude.ai/artifact/3MBnU8115FHbFh2DJyu3ut
 
-**Gebaut ist noch nichts.** Am Code des Spiels ist nichts geändert.
+**Sichtbar gebaut ist noch nichts.** Am Code steht erst die Vorarbeit (Abschnitt «Stand der Arbeit»).
 
 ## Entscheide des Nutzers vom 21.12.2026
 
@@ -93,20 +93,42 @@ Merkzettel in Kurzform:
 - Commit, Merge nach `main` und Push nur auf sein ausdrückliches Ja. Danach Branch und Reste aufräumen.
 - Antworten auf Hochdeutsch mit Schweizer Rechtschreibung («ss»). Seine Eingaben sind oft diktiert: nach dem Sinn deuten.
 
+## Stand der Arbeit (22.12.2026)
+
+- **Tickets geschrieben** unter `issues/`: `00-nahtstellen.md` (Übersicht für alle Umsetzer und fürs Zusammenführen:
+  Nahtstellen, alle Schalter, geteilte Dateien, Reihenfolge), `01-vorarbeit.md` (mit Nachtrag N1 bis N12),
+  `02` Auftrag A «Steine», `03` B «Licht», `04` C «Drehen», `05` D «Lösung und Wechsel». Die Tickets 02 bis 05 sind
+  gegeneinander abgeglichen (gleiche Namen und Signaturen, ein Besitzer je Sache). Jedes hat einen Abschnitt «Offene
+  Fragen» mit einer Vorgabe je Frage: Der Bau beginnt mit den Vorgaben, entschieden wird an der Vorschau.
+- **Vorarbeit:** Ticket 01 ist von Opus 5.6 umgesetzt und von Fable geprüft (Bildvergleich `--nur dorf,welt-1-2` auf
+  der GPU und in SwiftShader 40 von 40 grün, `geschichte-probe --dorf` bestanden). Der Nachtrag N1 bis N12 wird
+  gebaut; danach prüfen, committen, dann die vier Arbeitskopien anlegen.
+- **«Vorher»-Filme:** alle 18 neu aufgenommen (`uebergabe/material/film/`, 4 GB, Stand `main` 9770058).
+- **Arbeitskopie `../prisma.worktrees/basis`:** das unveränderte `main` (9770058) mit `npm ci`, für den Vergleich
+  «kommt der Fehler auch auf der Basis?». Bleibt bis zum Ende von Welle 1 stehen (Aufräumliste).
+- **Modelle:** Komplexes (Tickets, Prüfung, Entscheide) Fable 5.2, Umsetzung Opus 5.6 (`model: "opus"`; am 22.12.2026
+  geprüft, dass sich ein so gestarteter Agent als `claude-opus-5-6` meldet).
+- **Wackler auf diesem Rechner:** `ruhetakt-probe` fällt auch auf der Basis in rund einem von drei Läufen durch (der
+  Bildtakt sackt in Ruhe von 56 auf rund 50 ab, dann 24 bis 26 statt 28,9 Bilder je Sekunde). Erst nach drei Läufen
+  gegen drei Läufe der Basis urteilen.
+
 ## Nächste Schritte
 
-1. **Tickets schreiben** unter `issues/` (Konvention: `docs/agents/issue-tracker.md`), je Auftrag eines, mit einer
-   Wertetabelle (jede Zahl einmal, mit Quelle aus `spec.md` oder dem Gutachten), den betroffenen Tests und den
-   Beobachtungsfragen für das Handy. Die Zeitleisten in `spec.md` gelten vor allen Einzelwerten der Gutachten.
-2. **Vorarbeit** ohne sichtbare Änderung (Liste in `kritik/technik.md`, ohne den Schritt «MSAA einziehen»):
-   Vertrag der Felder am Modell, Stubs am Strahl, Funken-Schnittstelle, Register der Weckstellen, Weltwerte je Himmel,
-   ein Prädikat für alle Sperren der Eingabe. Der Bildvergleich muss danach ohne neue Referenzen grün sein.
-3. **Welle 1** in der Reihenfolge P1a, P2a, P3, P2b, P4a, P4b, P1b. Aufträge A bis D können in getrennten
-   Arbeitskopien parallel entstehen (`git worktree add` unter `../prisma.worktrees/<name>`, dort `npm ci`);
-   zusammengeführt wird in der Reihenfolge Vorarbeit, A, B, C, D. Kein Auftrag schreibt Referenzbilder.
-4. **Je Paket eine Vorschau** für den Nutzer mit Filmen vorher und nachher aus denselben Drehbüchern, in Handygrösse
-   und am Desktop, dazu der Schalter für das Poco.
-5. Nach Welle 1 benoten dieselben sechs Blickwinkel neu (Ziel: jede Note mindestens 8).
+1. **Nachtrag der Vorarbeit** prüfen (Tests im Ticket 01, Abschnitt «Tests des Nachtrags»; der Reviewer dazu
+   SwiftShader und die Probe `interaction`), committen, `README.md` nachführen (`PRISMA_SCHALTER`, neuer Test
+   `strahlzeit`).
+2. **Vier Arbeitskopien** von `feature/aussehen` abzweigen: `../prisma.worktrees/steine` (`feature/aussehen-steine`),
+   `licht`, `drehen`, `loesung`; je `npm ci`. Je Auftrag ein Umsetzer (Opus 5.6) mit seinem Ticket und
+   `00-nahtstellen.md`. Kein Auftrag schreibt Referenzbilder oder ändert bestehende Dateien unter
+   `uebergabe/werkzeug/`.
+3. **Zusammenführen** in `feature/aussehen`: A, B, C, D (B und C dürfen tauschen). Nach jedem Schritt gezielte Tests,
+   Fable prüft als Vorfilter, Referenzen neu (Deutsch, erst SwiftShader, dann GPU), **Vorschau für den Nutzer** mit
+   Filmen vorher und nachher aus denselben Drehbüchern (Handygrösse und Desktop) und dem Schalter fürs Poco.
+4. Reihenfolge der Vorschauen nach Paket: P1a, P2a, P3, P2b, P4a, P4b, P1b.
+5. Nach Welle 1 benoten dieselben sechs Blickwinkel neu (Ziel: jede Note mindestens 8), einmal der ganze Testsatz.
+
+Offen beim Nutzer: die Bauumgebung für Android auf diesem Rechner (ohne sie lässt sich die Haptik aus Auftrag C nicht
+am Poco prüfen; C baut sie als letzten, abtrennbaren Teil) und der Push von `main` (9770058, Referenzen).
 
 ## Werkzeuge (`uebergabe/werkzeug/`)
 
