@@ -216,6 +216,12 @@ function recomputeBeams(instant = false, delay = 0) {
     u.satisfied = game.result.satisfied.has(el.id);
     u.arrivals = beamView.eventRecords.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id);
     abfliessende.set(u, nochDa.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id));
+    // Altes Licht hält den Kristall hell, löst aber nie: Gelöst (updateFlow, u.hit über 0,85, noch vor updateTargetGoals)
+    // zählt erst mit der Ankunft des neuen
+    if (LICHT.abfluss && game.result.solved && !u.arrivals.every(r => beamView.revealed(r, r.worldDist))) {
+      u.hitGoal = 0;
+      u.hit = Math.min(u.hit, 0.85);
+    }
     // falsches Licht: eine Farbe, die das Ziel nicht enthält (0 = nichts Falsches). Eine erst halb fertige Mischung
     // (z. B. nur Rot auf Magenta) ist der richtige Weg und zählt nicht.
     const mix = game.result.hits.get(el.id) || 0;
