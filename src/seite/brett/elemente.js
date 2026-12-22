@@ -838,14 +838,18 @@ const STOSS = {
   treffer: { dauer: 0.28, hub: 0.14 },
   antwort: { stauchen: 0.06, strecken: 0.09, ausfedern: 0.25, flach: 0.85, breit: 1.1, hoch: 1.35 },
   ring: { von: 0.3, bis: 0.75, dauer: 0.4, stark: 0.9 },
+  anschluss: 0.08, // so lange geht die Grösse bei Beginn in die neue Bewegung über
 };
 function stosse(obj, staerke = 1, { ring = true, antwort = false } = {}) {
-  const u = obj.userData;
+  const u = obj.userData, still = wenigerBewegung();
   if (!antwort && u.stossT >= 0 && u.stossAntwort) return; // eine laufende Antwort geht vor
+  // beginnt bei der Grösse, die der Stein gerade hat (ein laufender Stoss, das Aufblitzen), sonst spränge er
+  u.stossVonHoch = still ? 0 : u.gem.scale.y - 1;
+  u.stossVonBreit = still ? 0 : u.gem.scale.x - 1;
   u.stossNurLicht = true;
   u.stossT = 0;
   u.stossAntwort = antwort;
-  u.stossStaerke = wenigerBewegung() ? 0 : staerke;
+  u.stossStaerke = still ? 0 : staerke;
   if (ring && !antwort) {
     u.ringT = 0;
     if (!u.sockelring) { // erst beim ersten Treffer; Art des Materials wie der Lichthof (kein neues Programm)
@@ -856,6 +860,7 @@ function stosse(obj, staerke = 1, { ring = true, antwort = false } = {}) {
       u.sockelring.layers.set(LAYER_NO_REFLECT);
       obj.add(u.sockelring);
     }
+    zeigeSockelring(u); // schon das erste Bild zeigt den Anfang: updateStoss läuft erst im nächsten
   }
   sceneLoop.wake();
 }
@@ -867,12 +872,19 @@ function sockelringGeometry() {
     return geo;
   });
 }
+function zeigeSockelring(u) {
+  const r = STOSS.ring, k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
+  u.sockelring.visible = u.ringT >= 0;
+  u.sockelring.scale.setScalar(THREE.MathUtils.lerp(r.von, r.bis, weit));
+  u.sockelring.material.color.copy(u.color).multiplyScalar(r.stark * (1 - k));
+}
 /** Grösse des Steins und Sockelring einen Schritt weiter (updateTarget, nur nach einem Stoss). */
 function updateStoss(u, dt) {
-  let hoch = 0, breit = 0; // Zuwachs in der Höhe und in der Breite
+  let hoch = 0, breit = 0, neu = 1; // Zuwachs in der Höhe und in der Breite; Anteil der neuen Bewegung
   if (u.stossT >= 0) {
     const t = u.stossT += dt, a = STOSS.antwort, dauer = u.stossAntwort ? a.stauchen + a.strecken + a.ausfedern : STOSS.treffer.dauer;
-    if (t >= dauer) u.stossT = -1;
+    neu = THREE.MathUtils.smoothstep(t / STOSS.anschluss, 0, 1);
+    if (t >= dauer) { u.stossT = -1; neu = 1; }
     else if (!u.stossAntwort) hoch = breit = STOSS.treffer.hub * Math.sin(Math.PI * Math.pow(t / dauer, 0.7)); // schnell hoch, langsamer zurück
     else if (t < a.stauchen) {
       const k = Math.sin(t / a.stauchen * Math.PI / 2);
@@ -885,16 +897,13 @@ function updateStoss(u, dt) {
       hoch = (a.hoch - 1) * Math.cos(1.5 * Math.PI * k) * (1 - k) * (1 - k);
     }
   }
-  const s = u.stossStaerke;
-  u.gem.scale.set(1 + breit * s, 1 + hoch * s, 1 + breit * s);
+  hoch = THREE.MathUtils.lerp(u.stossVonHoch, hoch * u.stossStaerke, neu);
+  breit = THREE.MathUtils.lerp(u.stossVonBreit, breit * u.stossStaerke, neu);
+  u.gem.scale.set(1 + breit, 1 + hoch, 1 + breit);
   if (u.sockelring) {
-    const r = STOSS.ring;
     if (u.ringT >= 0) u.ringT += dt;
-    if (u.ringT >= r.dauer) u.ringT = -1;
-    u.sockelring.visible = u.ringT >= 0;
-    const k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
-    u.sockelring.scale.setScalar(THREE.MathUtils.lerp(r.von, r.bis, weit));
-    u.sockelring.material.color.copy(u.color).multiplyScalar(r.stark * (1 - k));
+    if (u.ringT >= STOSS.ring.dauer) u.ringT = -1;
+    zeigeSockelring(u);
   }
   if (u.stossT < 0 && u.ringT < 0 && u.flash < 0.002) u.stossNurLicht = false;
 }
