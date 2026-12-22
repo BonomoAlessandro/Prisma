@@ -194,11 +194,13 @@ const MAT = {
   frameBlack: new THREE.MeshStandardMaterial({ color: 0x0a0a0d, metalness: 0.3, roughness: 0.32, envMapIntensity: 0.9 }),
   stone: new THREE.MeshStandardMaterial({
     metalness: 0, envMapIntensity: 0.7,
-    ...(STEINE.has('masse') ? { color: 0x3a3d47, roughness: 0.6 } : { color: 0x111117, roughness: 0.38 }),
+    ...(STEINE.has('masse') ? { color: STEINE.has('fase') ? 0x34373f : 0x3a3d47, roughness: 0.6 } : { color: 0x111117, roughness: 0.38 }),
   }),
   // satiniertes Silber: jede Kante und Fassung der neuen Teile. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
   // Fläche nach oben den dunklen Raum (schwarz), eine geneigte die Deckenleuchte (blüht)
   satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.55, envMapIntensity: 0.45 }),
+  // Fase an Teller und Sockel (fase): dunkler, sonst wird aus Teller und Kante eine helle Scheibe, und der Strichring geht unter
+  fase: new THREE.MeshStandardMaterial({ color: 0x7e828e, metalness: 0.4, roughness: 0.7, envMapIntensity: 0.35 }),
   // Stein des Blockers (blocker), flache Facetten
   blockerStone: new THREE.MeshStandardMaterial({ color: 0x4b4f5a, roughness: 0.75, metalness: 0, envMapIntensity: 0.6, flatShading: true }),
   // Streifen in der Kopfschiene drehbarer Spiegel: Farbe und Helligkeit des Leuchtrings (makeInteractive) in Ruhe
@@ -208,8 +210,9 @@ const MAT = {
 
 /**
  * Licht der Welt (welt): drei Farben je Himmel (weltwerte in brett.js) kommen zum heutigen Raum dazu, mit der Formel des
- * Raums (buildEnvironment): matt nach der Höhe der Flächennormale, im Glanz nach der Spiegelrichtung. Matt um 0,3 tiefer
- * abgelesen, weil eine senkrechte Fläche auch den Boden sieht. Ein Text für alle Stein-Materialien (ein Programm je Art).
+ * Raums (buildEnvironment): matt nach der Höhe der Flächennormale, im Glanz nach der Spiegelrichtung. Flächen, die nach
+ * oben zeigen, bekommen nichts: Die Oberseiten von Teller und Sockel bleiben so dunkel, dass Strichring und rote Linie
+ * darauf stehen. Ein Text für alle Stein-Materialien (ein Programm je Art).
  */
 function steinShader(shader) {
   for (const name of ['uWeltBoden', 'uWeltHorizont', 'uWeltZenit', 'uWeltAnteil']) shader.uniforms[name] = weltwerte[name];
@@ -221,12 +224,14 @@ function steinShader(shader) {
       return mix(uWeltBoden, c, smoothstep(-0.6, 0.0, h)) * uWeltAnteil;
     }
     void main() {`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
-      iblIrradiance += PI * weltLicht(inverseTransformDirection(geometry.normal, viewMatrix).y - 0.3);
-      radiance += weltLicht(inverseTransformDirection(normalize(mix(reflect(-geometry.viewDir, geometry.normal),
+      float weltHoch = inverseTransformDirection(geometry.normal, viewMatrix).y;
+      float weltTeil = 1.0 - smoothstep(0.75, 0.95, weltHoch);
+      iblIrradiance += PI * weltTeil * weltLicht(weltHoch - 0.3);
+      radiance += weltTeil * weltLicht(inverseTransformDirection(normalize(mix(reflect(-geometry.viewDir, geometry.normal),
         geometry.normal, material.roughness * material.roughness)), viewMatrix).y);`);
 }
 if (STEINE.has('welt')) {
-  for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.blockerStone]) m.onBeforeCompile = steinShader;
+  for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.blockerStone]) m.onBeforeCompile = steinShader;
 }
 
 /**
@@ -391,7 +396,7 @@ function makePedestal(radius = 0.34) {
       new THREE.CylinderGeometry(radius + FASE, radius + FASE, hoehe - FASE, 64).translate(0, (hoehe - FASE) / 2, 0),
     ])), MAT.metalDark)));
     g.add(shadowed(new THREE.Mesh(geteilteGeometrie(`teller-fase-${radius}`, () =>
-      new THREE.CylinderGeometry(radius, radius + FASE, FASE, 64, 1, true).translate(0, hoehe - FASE / 2, 0)), MAT.satin)));
+      new THREE.CylinderGeometry(radius, radius + FASE, FASE, 64, 1, true).translate(0, hoehe - FASE / 2, 0)), MAT.fase)));
     return g;
   }
   const disk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius + 0.02, 0.06, 48), MAT.metalDark));
@@ -457,7 +462,7 @@ function makeFixedBase() {
     ])), MAT.stone)));
     g.add(shadowed(new THREE.Mesh(geteilteGeometrie('sockel-fase', () => kantig(
       new THREE.CylinderGeometry(FIXED_BASE_SIZE * Math.SQRT1_2, unten * Math.SQRT1_2, FASE, 4, 1, true)
-        .rotateY(Math.PI / 4).translate(0, FIXED_BASE_TOP - FASE / 2, 0))), MAT.satin)));
+        .rotateY(Math.PI / 4).translate(0, FIXED_BASE_TOP - FASE / 2, 0))), MAT.fase)));
   } else g.add(shadowed(new THREE.Mesh(blockGeo, MAT.stone)), shadowed(new THREE.Mesh(frameGeo, MAT.metalDark)));
   // Leuchtrand nicht in der Bodenspiegelung (wie der Leuchtring der drehbaren Elemente)
   const edge = new THREE.Mesh(edgeGeo, edgeMat);
