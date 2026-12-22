@@ -2,7 +2,7 @@
 // index.html). Den Speicherstand (progress) hält seit Ticket 05 src/spielstand.js.
 import './haptik.js';
 import { audio } from './ton.js';
-import { BOARD, CELL, LOOK, PLATE } from './konfiguration.ts';
+import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { SHOCK_SPEED, shockUniforms } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
@@ -17,9 +17,22 @@ import { ui } from './oberflaeche/ui.js';
 import { story } from './geschichte/geschichte.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
+import {
+  abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken, WECHSEL_ALT,
+} from '../wechselplan.js';
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
+
+/**
+ * Schalter der Adresse für den Vergleich alt gegen neu (.scratch/aussehen/, Ticket 05), einmal beim Laden gelesen; ohne
+ * Schalter oder mit unbekanntem Wert läuft alles wie bisher. wechsel=rollen: kürzerer Levelwechsel, der im ersten Bild
+ * antwortet, der Aufbau in Rollen (src/wechselplan.js); wechsel=voll: dazu Stauchen, Strecken und der Fall der Kristalle.
+ */
+const SCHALTER = (() => {
+  const q = new URLSearchParams(location.search), wahl = (name, ...werte) => (werte.includes(q.get(name)) ? q.get(name) : null);
+  return { wechsel: wahl('wechsel', 'rollen', 'voll') };
+})();
 
 /* =====================================================================
    LÖSUNGSMOMENT — die Ziele leuchten nacheinander auf (mit ihren Tönen),
@@ -308,15 +321,16 @@ function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
    LEVELFLUSS — Übergänge zwischen den Leveln.
    Beim Wechsel versinken die Elemente als Welle (diagonal über das Feld) im
    Stein, das neue Feld wächst in derselben Welle heraus, dann wachsen die Strahlen.
+   Mit ?wechsel=… gilt der Zeitplan aus src/wechselplan.js (flow.plan), für «Weiter»,
+   Übung zu Übung und Neustart; in der Geschichte und im Würfel bleibt der alte Ablauf.
    ===================================================================== */
 
 const FLOW = {
-  outDuration: 0.4,  // Versinken eines Elements
-  inDuration: 0.6,   // Herauswachsen eines Elements
-  wave: 0.035,       // Versatz je Diagonalschritt (x + z) der Welle
+  outDuration: WECHSEL_ALT.abbau,  // Versinken eines Elements
+  inDuration: WECHSEL_ALT.wachsen, // Herauswachsen eines Elements
+  wave: WECHSEL_ALT.diagonale,     // Versatz je Diagonalschritt (x + z) der Welle
 };
 const easeInCubic = (x) => x * x * x;
-const easeOutBack = (x) => { const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
 const NO_LIGHT = { segments: [], events: [] }; // leeres Strahlergebnis: alles blendet aus
 /**
  * Die Würfel-Level hängen im Spiel hinter den 2D-Leveln (seit Noas Geschichte liegen sie im Vorrat, tools/vorrat.mjs;
@@ -361,15 +375,28 @@ const flow = {
   next: 0,        // Ziel-Level beim Versinken
   solved: false,  // Lösungsmoment für das aktuelle Feld schon ausgelöst
   record: null,   // neue Bestmarke beim Lösen ({ neueBestzeit, wenigerDrehungen }, story.markSolved) für «Gelöst»
-  /** Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Heute alle, sobald alles steht. */
-  bedienbar(el) { return this.state === 'play'; },
-  /** Sekunden, bis die Strahlen des Bretts wachsen dürfen, wenn ein Element schon im Aufbau dreht. Heute 0. */
-  strahlVerzug() { return 0; },
+  plan: null,     // Zeitplan des laufenden Übergangs (?wechsel=…, abbauplan oder aufbauplan), null: alter Ablauf
+  ruhig: false,   // «weniger Bewegung» beim Beginn des Übergangs: ohne Anlauf, Strecken und Fall
+  dauer: 0,       // des laufenden Übergangs (s)
+  zeiten: { weiter: null, spielbar: null, steht: null }, // Messpunkte des letzten Wechsels (performance.now)
+  /**
+   * Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Alle, sobald alles steht; mit ?wechsel=…
+   * jedes, sobald es selbst steht. Unter der Führung nie vor ihrem Beginn (fuehrung.start).
+   */
+  bedienbar(el) {
+    if (this.state === 'play') return true;
+    if (this.state !== 'in' || !this.plan || fuehrung.fuehrt(game.levelIndex)) return false;
+    return this.t >= (el ? this.plan.steht.get(el) ?? Infinity : this.plan.erstes);
+  },
+  /** Sekunden, bis die Strahlen des Bretts wachsen dürfen, wenn ein Element schon im Aufbau dreht. */
+  strahlVerzug() { return this.state === 'in' ? Math.max(0, this.dauer - this.t) : 0; },
 };
 const waveDelay = (el) => (el.x + el.z + (el.y || 0)) * FLOW.wave; // Würfel: die Welle steigt auch nach oben
 /** Dauer der Welle über ein Feld (Level oder Board; Würfel: drei Achsen, in der Höhe so viele Ebenen wie height). */
 const waveLength = (b = game.board) => (2 * ((b.size || 7) - 1)
   + (b.dim === 3 ? (b.height || b.size || 7) - 1 : 0)) * FLOW.wave;
+/** Gilt der neue Wechsel (?wechsel=…) für das Brett oder Level b? Im Würfel nie. */
+const neuerWechsel = (b) => !!SCHALTER.wechsel && b.dim !== 3;
 
 /** Level wechseln: altes Feld versinkt, danach wächst das neue heraus. */
 function changeLevel(index) {
@@ -382,12 +409,22 @@ function changeLevel(index) {
   flow.state = 'out';
   flow.t = 0;
   flow.solved = false;
+  // in der Geschichte (sinkTo) versinkt das Feld wie bisher: Reise und Einstieg bleiben, wie sie sind
+  flow.plan = !story.holdEnter && neuerWechsel(game.board) && neuerWechsel(LEVELS[index]) ? abbauplan(game.board.elements) : null;
+  flow.ruhig = wenigerBewegung();
+  flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
+  flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
   cameraGoHome(); // das neue Feld erscheint wieder aus der Ausgangsansicht
   celebration.cancel();
   ui.hideSolved();
   ui.hideHud();
   // Elemente versinken aus ihrer aktuellen Höhe (auch mitten im Herauswachsen)
-  for (const obj of game.objects.values()) obj.userData.appearFrom = obj.scale.x;
+  for (const obj of game.objects.values()) {
+    const u = obj.userData;
+    u.appearFrom = obj.scale.x;
+    if (u.fall) u.fall = 0; // mitten im Fall
+    if (flow.plan) u.ringblitz?.(0); // das Brett antwortet im ersten Bild
+  }
   setHovered(null);
   clearTimeout(input.longPressTimer);
   if (input.pointer) input.pointer.el = null;
@@ -398,7 +435,7 @@ function changeLevel(index) {
     if (u.element.type === 'target') { u.satisfied = false; u.arrivals = []; }
     if (u.events) u.events = [];
   }
-  adaptiveResolution.hold(FLOW.outDuration + waveLength() + 0.2); // Schatten-Updates jeden Frame
+  adaptiveResolution.hold(flow.dauer + 0.2); // Schatten-Updates jeden Frame
 }
 
 /** Level neu starten (Knopf, R); während des Versinkens zählt das bereits gewählte Ziel-Level. */
@@ -407,14 +444,19 @@ function restartLevel() {
   changeLevel(flow.state === 'out' ? flow.next : game.levelIndex);
 }
 
-/** Neues Level aufbauen und als Welle herauswachsen lassen. */
-function enterLevel(index) {
+/** Neues Level aufbauen und als Welle herauswachsen lassen; rollen: mit dem neuen Zeitplan (nur nach dem neuen Abbau). */
+function enterLevel(index, rollen = false) {
   sceneLoop.wake();
   flow.state = 'in';
   flow.t = 0;
   flow.solved = false;
   flow.record = null;
-  loadLevel(index, FLOW.inDuration + waveLength(LEVELS[index])); // erst wenn alles steht
+  flow.plan = null;
+  loadLevel(index, (board) => { // Strahlen erst, wenn alles steht
+    if (rollen && neuerWechsel(board)) flow.plan = aufbauplan(board.elements);
+    return flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+  });
+  flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
   ui.showHud(index);
@@ -444,6 +486,18 @@ function warmupShaders() {
   // Level mit einer neuen Art seine Shader mitten im Fall des Lichts (ein Ruck)
 }
 
+/** Ein Bild des neuen Wechsels (flow.plan): Grösse jedes Elements und, mit wechsel=voll, Strecken und Fall. */
+function wechselBild(out) {
+  const { verzug, je } = flow.plan, voll = SCHALTER.wechsel === 'voll' && !flow.ruhig;
+  for (const obj of game.objects.values()) {
+    const u = obj.userData, k = Math.min(1, Math.max(0, (flow.t - verzug.get(u.element)) / je));
+    const s = Math.max(out ? u.appearFrom * versinken(k, !flow.ruhig) : easeOutBack(k), 1e-3); // nie ganz 0, wie oben
+    const { hoch, breit } = !out && voll ? strecken(k) : { hoch: 1, breit: 1 };
+    obj.scale.set(s * breit, s * hoch, s * breit);
+    if (!out && voll && u.element.type === 'target') u.fall = fallhoehe(k);
+  }
+}
+
 /** Pro Frame: Übergänge animieren und den Lösungsmoment auslösen bzw. zurücknehmen. */
 function updateFlow(dt) {
   if (flow.state === 'intro' || flow.state === 'story') return; // story: die Geschichte führt (Zwischenszene, Karte)
@@ -466,18 +520,23 @@ function updateFlow(dt) {
   }
   flow.t += dt;
   const out = flow.state === 'out';
-  const dur = out ? FLOW.outDuration : FLOW.inDuration;
-  for (const obj of game.objects.values()) {
-    const k = Math.min(1, Math.max(0, (flow.t - waveDelay(obj.userData.element)) / dur));
-    const s = out ? obj.userData.appearFrom * (1 - easeInCubic(k)) : easeOutBack(k);
-    obj.scale.setScalar(Math.max(s, 1e-3)); // nie ganz 0: sonst entartete Normalenmatrix
+  if (flow.plan) wechselBild(out);
+  else {
+    const dur = out ? FLOW.outDuration : FLOW.inDuration;
+    for (const obj of game.objects.values()) {
+      const k = Math.min(1, Math.max(0, (flow.t - waveDelay(obj.userData.element)) / dur));
+      const s = out ? obj.userData.appearFrom * (1 - easeInCubic(k)) : easeOutBack(k);
+      obj.scale.setScalar(Math.max(s, 1e-3)); // nie ganz 0: sonst entartete Normalenmatrix
+    }
   }
   markShadowsDirty();
-  if (flow.t >= dur + waveLength()) {
+  if (!out && flow.zeiten.spielbar === null && flow.t >= (flow.plan?.spielbar ?? flow.dauer)) flow.zeiten.spielbar = performance.now();
+  if (flow.t >= flow.dauer) {
     if (out && story.holdEnter) story.sunk(); // Geschichte: das neue Level wächst erst nach ihrer Zwischenszene
-    else if (out) enterLevel(flow.next);
+    else if (out) enterLevel(flow.next, !!flow.plan);
     else {
       flow.state = 'play';
+      flow.zeiten.steht = performance.now();
       warmupShaders();
       fuehrung.start();
       // drehbare Elemente leuchten einmal kurz auf – als Welle wie beim Herauswachsen

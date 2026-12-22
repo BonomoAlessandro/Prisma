@@ -157,7 +157,10 @@ function dropPreparedLevel() {
   Object.assign(levelPrep, { level: null, board: null, objects: null, proxies: null, steps: null });
 }
 
-/** Baut ein Level auf; beamDelay = Sekunden, bis die Strahlen von den Quellen aus loswachsen. */
+/**
+ * Baut ein Level auf; beamDelay = Sekunden, bis die Strahlen von den Quellen aus loswachsen, oder eine Funktion, die sie
+ * aus dem neuen Brett rechnet (enterLevel).
+ */
 function loadLevel(index, beamDelay = 0) {
   game.levelIndex = index;
   // vorab gebaut (prepareLevel): den Rest jetzt; sonst alles jetzt
@@ -194,7 +197,7 @@ function loadLevel(index, beamDelay = 0) {
   // Schonfrist für die adaptive Auflösung (neue Shader kompilieren beim ersten Frame)
   requestAnimationFrame(() => adaptiveResolution.hold()); // im nächsten Frame: beim ersten Aufruf noch nicht definiert
   beamView.reset(); // Strahlen des alten Felds nicht über dem neuen ausblenden
-  recomputeBeams(false, beamDelay);
+  recomputeBeams(false, typeof beamDelay === 'function' ? beamDelay(board) : beamDelay);
 }
 
 function recomputeBeams(instant = false, delay = 0) {
