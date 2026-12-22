@@ -9,6 +9,7 @@ import { composer, finalPass } from './bildschritte.js';
 import { drag, fitCameraDistance } from './kamera.js';
 import { game } from './brett/feld.js';
 import { beamMaterial } from './brett/strahlen.js';
+import { STEINE } from './brett/elemente.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -132,6 +133,7 @@ const REFLECT_GLOW_DIM = 0.3; // Leuchtkörper erscheinen in der Spiegelung ged�
 const _reflectFrustum = new THREE.Frustum(), _reflectViewProj = new THREE.Matrix4();
 const _reflectPlate = new THREE.Box3(new THREE.Vector3(-PLATE / 2, -0.01, -PLATE / 2), new THREE.Vector3(PLATE / 2, 0.01, PLATE / 2));
 const _reflectDimmed = []; // gedämpfte Ziele (userData) dieses Bilds; ihre Werte in userData.reflectSave (ohne Allokation)
+const _reflectLinsen = []; // ebenso gedämpfte Lampen; ihre Farben in userData.lensSave
 
 /** Zeichnet renderReflection gerade etwas (eingeschaltet und die Platte im Bild)? */
 function reflectionInView() {
@@ -185,6 +187,18 @@ function renderReflection() {
     u.core.material.color.multiplyScalar(REFLECT_GLOW_DIM);
     u.gem.material.emissiveIntensity *= REFLECT_GLOW_DIM;
   }
+  // Ebenso Linse und Kern der Lampen (?steine=spiegelung): sonst steht unter jeder ein harter, weisser Balken
+  if (STEINE.has('spiegelung')) {
+    for (const obj of game.objects.values()) {
+      const u = obj.userData;
+      if (!u.lens) continue;
+      const save = u.lensSave ??= { lens: new THREE.Color(), kern: new THREE.Color() };
+      save.lens.copy(u.lens.material.color);
+      u.lens.material.color.multiplyScalar(REFLECT_GLOW_DIM);
+      if (u.lensKern) { save.kern.copy(u.lensKern.material.color); u.lensKern.material.color.multiplyScalar(REFLECT_GLOW_DIM); }
+      _reflectLinsen.push(u);
+    }
+  }
   // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
   // wird nur die Farbe, Kachel-GPUs sparen das Speichern und Kopieren der Tiefe (Ticket 11). Je Bild, weil setSize das
   // Ziel neu anlegt und dabei die Eigenschaften vergisst
@@ -196,6 +210,11 @@ function renderReflection() {
     u.gem.material.emissiveIntensity = u.reflectSave.emissive;
   }
   _reflectDimmed.length = 0;
+  for (const u of _reflectLinsen) {
+    u.lens.material.color.copy(u.lensSave.lens);
+    u.lensKern?.material.color.copy(u.lensSave.kern);
+  }
+  _reflectLinsen.length = 0;
   bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
   background.visible = backgroundVisible;
   for (const m of mirrors) m.visible = true;

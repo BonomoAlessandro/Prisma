@@ -1,8 +1,8 @@
 // Spielelemente: 3D-Modelle für Quelle, Spiegel, Prisma, Filter, Vereiniger, Blocker und Ziel (Ticket 04 von
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
-import { CELL, GRID, phasenZufall } from '../konfiguration.ts';
-import { LAYER_NO_REFLECT } from '../szene.js';
+import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
+import { LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
 import { beamView, spotTexture } from './strahlen.js';
@@ -49,7 +49,11 @@ import { alsGlobal } from '../testschnittstelle.ts';
    - weigern      { t, mat, rotY } solange es wackelt, sonst null oder fehlt. Setzt: feld.js. Liest: wackel-probe,
                   geschichte-probe.
    Quelle
-   - lens         Mesh der Linse, eigenes Material. Setzt: elemente.js. Schreibt die Farbe: geschichte.js (Taste C).
+   - lens         Mesh der Linse, eigenes Material. Setzt: elemente.js. Schreibt die Farbe: geschichte.js (Taste C),
+                  aufloesung.js dämpft sie in der Spiegelung (?steine=spiegelung) und stellt sie danach zurück.
+   - lensKern     Mesh des weissen Kerns der Linse, eigenes Material; fehlt ohne ?steine=linse und an der weissen Lampe.
+                  Setzt: elemente.js. aufloesung.js dämpft es ebenso.
+   - lensSave     { lens, kern }, die Farben vor dem Dämpfen. Setzt und liest: aufloesung.js.
    Prisma, Filter, Kombinator
    - events       Datensätze der Ereignisse (beamView.eventRecords), bei denen Licht weitergeht. Setzt: feld.js
                   (recomputeBeams), leert: levelfluss.js (changeLevel). Liest: elemente.js (activeColorOf).
@@ -73,12 +77,12 @@ import { alsGlobal } from '../testschnittstelle.ts';
    - wrongColor   Color dazu. Setzt: feld.js. Liest: elemente.js.
    - wrongGoal    0 | 1, falsches Licht sichtbar angekommen. Setzt: feld.js. Liest: elemente.js, szene.js.
    - wrong        0 … 1, wrongGoal nachgeführt. Setzt: elemente.js. Liest: szene.js, bildvergleich.
-   - flash        1 → 0, Aufblitzen. Setzt auf 1: levelfluss.js (Feier), geschichte.js; klingt in elemente.js ab. Liest:
+   - flash        1 → 0, Aufblitzen: Licht und Grösse; nach einem Aufruf von stoss nur noch Licht. Setzt auf 1: levelfluss.js (Feier), geschichte.js; klingt in elemente.js ab. Liest:
                   szene.js, bildvergleich.
    - stoss        (staerke = 1, { ring = true, antwort = false } = {}) => …: ohne antwort ein Treffer (Federung, mit ring
-                  der Sockelring), mit antwort die Antwort im Lösungsmoment (ohne Ring). Noch leer. Füllt: elemente.js
-                  (A). Ruft: feld.js (updateTargetGoals, B) für den Treffer, levelfluss.js (D) für die Antwort.
-   - zeigt        0 … 1, der Zeiger schwebt über dem Kristall. Steht noch auf 0. Schreibt: eingabe.js (C). Liest:
+                  der Sockelring), mit antwort die Antwort im Lösungsmoment (ohne Ring). Weckt die Schleife (Weckstelle
+                  «Stoss»); mit «weniger Bewegung» bleibt die Grösse. Keine Sperrzeit. Setzt: elemente.js. Ruft: feld.js (updateTargetGoals, B) für den Treffer, levelfluss.js (D) für die Antwort.
+   - zeigt        0 … 1, der Zeiger schwebt über dem Kristall: Der Farbring wird heller. Schreibt: eingabe.js (C). Liest:
                   elemente.js (A).
    - fall         Zahl ab 0, Welteinheiten über der Schwebe (0: wie immer). Setzt: levelfluss.js (D, Fall der Kristalle im
                   Aufbau). Liest: elemente.js (updateTarget).
@@ -395,7 +399,7 @@ function makeSource(el) {
  * helle Farben sind dazu bis zu daempfung schwächer (brightTame), weiss der Weissanteil. Kern: weisse Scheibe in der Mitte, damit die Lampe brennt. Die weisse Lampe bleibt, wie sie war.
  */
 const LINSE = { stark: { 1: 2, 2: 2.6, 3: 3, 4: 4, 5: 2.6, 6: 3 }, daempfung: 0.45, weiss: 0.01, kernRadius: 0.04, kern: 5.5 };
-/** Lampe mit farbiger Linse. Alles helle Metall ist ein Netz; das macht Platz für den Kern. Setzt u.lens. */
+/** Lampe mit farbiger Linse. Alles helle Metall ist ein Netz; das macht Platz für den Kern. Setzt u.lens, u.lensKern. */
 function lampeMitFarbe(root, head, maske) {
   const flach = !inCube();
   head.add(shadowed(new THREE.Mesh(geteilteGeometrie(flach ? 'lampe-hell' : 'lampe-hell-wuerfel', () => {
@@ -417,7 +421,7 @@ function lampeMitFarbe(root, head, maske) {
   const farbe = COLOR_RGB[maske];
   lens.material.color.copy(farbe).lerp(new THREE.Color(1, 1, 1), LINSE.weiss)
     .multiplyScalar(LINSE.stark[maske] * (1 - LINSE.daempfung * brightTame(farbe)));
-  scheibe(LINSE.kernRadius, 0.215, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(LINSE.kern) }));
+  root.userData.lensKern = scheibe(LINSE.kernRadius, 0.215, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(LINSE.kern) }));
 }
 
 /** Spiegel: schmaler schwarzer Rahmen, silbrige Fläche mit Lichtstreifen, auf Drehteller mit 45°-Markierungen (fest: Steinblock). */
@@ -624,8 +628,10 @@ function makeTarget(el) {
   root.userData.wrongMix = 0;
   root.userData.wrongColor = new THREE.Color();
   root.userData.flash = 0;      // kurzes Aufblitzen im Lösungsmoment (1 → 0)
-  root.userData.zeigt = 0;      // Zeiger schwebt über dem Kristall, 0..1 (noch ungenutzt)
-  root.userData.stoss = (staerke = 1, opt = {}) => {}; // Treffer oder Antwort: Federung, Sockelring (noch leer)
+  root.userData.zeigt = 0;      // Zeiger schwebt über dem Kristall, 0..1
+  root.userData.stossT = root.userData.ringT = -1; // s seit Beginn von Stoss und Sockelring (-1: keiner)
+  root.userData.stossNurLicht = false; // seit dem letzten Stoss: flash trägt nur Licht, die Grösse bestimmt der Stoss
+  root.userData.stoss = (staerke, opt) => stosse(root, staerke, opt);
   root.userData.fall = 0;       // Höhe über der Schwebe (Welteinheiten)
   root.userData.phase = phasenZufall() * Math.PI * 2;
   root.userData.update = (t, dt) => updateTarget(root, t, dt);
@@ -639,11 +645,12 @@ const TARGET_IDLE = { core: 0.8, emissive: 0.15, ring: 0.7, halo: 0.12 };
  * Farbring der Ziele: Radius (ausserhalb des Steins, Radius 0.26 – er schwebt höher und verdeckt von oben sonst die
  * Bögen; innerhalb des roten Sockelrands bei 0.30), Bogenmitte je Grundfarbe in Grad (0 = +x, 90 = zur Kamera; Rot
  * und Grün leicht nach vorne, damit sie auch im Hochformat neben dem Stein sichtbar bleiben), Bogenlänge, Dicke,
- * Farbe leerer Plätze und Zusatzhelligkeit eines gebrauchten Bogens, dessen Farbe schon ankommt.
+ * Farbe leerer Plätze, Zusatzhelligkeit eines gebrauchten Bogens, dessen Farbe schon ankommt (partial), und Zuwachs,
+ * solange der Zeiger über dem Kristall schwebt (zeigt).
  */
 const TARGET_RING = {
   radius: 0.27, slots: { 1: 190, 2: 350, 4: 90 }, arc: 90, tube: 0.017,
-  offColor: new THREE.Color(0.05, 0.05, 0.06), partial: 1.0,
+  offColor: new THREE.Color(0.05, 0.05, 0.06), partial: 1.0, zeigt: 0.3,
 };
 let targetArcGeo = null;
 /** Ein Bogen des Farbrings (geteilt von allen Zielen). */
@@ -655,6 +662,76 @@ function targetArcGeometry() {
   return targetArcGeo;
 }
 
+/**
+ * Stoss des Kristalls (u.stoss, Vertrag oben). treffer: federt um hub hoch und zurück; antwort: staucht sich, streckt
+ * sich, federt aus (Dauer in s, Höhe und Breite als Faktor); ring: läuft vom Sockel aus (Halbmesser) und verblasst.
+ */
+const STOSS = {
+  treffer: { dauer: 0.28, hub: 0.14 },
+  antwort: { stauchen: 0.06, strecken: 0.09, ausfedern: 0.25, flach: 0.85, breit: 1.1, hoch: 1.35 },
+  ring: { von: 0.3, bis: 0.75, dauer: 0.4, stark: 0.9 },
+};
+function stosse(obj, staerke = 1, { ring = true, antwort = false } = {}) {
+  const u = obj.userData;
+  if (!antwort && u.stossT >= 0 && u.stossAntwort) return; // eine laufende Antwort geht vor
+  u.stossNurLicht = true;
+  u.stossT = 0;
+  u.stossAntwort = antwort;
+  u.stossStaerke = wenigerBewegung() ? 0 : staerke;
+  if (ring && !antwort) {
+    u.ringT = 0;
+    if (!u.sockelring) { // erst beim ersten Treffer; Art des Materials wie der Lichthof (kein neues Programm)
+      u.sockelring = new THREE.Mesh(sockelringGeometry(), u.halo.material.clone());
+      u.sockelring.rotation.x = -Math.PI / 2;
+      u.sockelring.position.y = inCube() ? BEAM_Y : FIXED_BASE_TOP + 0.013; // über der roten Randleiste
+      u.sockelring.raycast = () => {};
+      u.sockelring.layers.set(LAYER_NO_REFLECT);
+      obj.add(u.sockelring);
+    }
+  }
+  sceneLoop.wake();
+}
+/** Ring mit Halbmesser 1, innen und aussen weich: Der Lichtfleck (spotTexture) liegt quer über seiner Breite. */
+function sockelringGeometry() {
+  return geteilteGeometrie('sockelring', () => {
+    const geo = new THREE.RingGeometry(0.8, 1.2, 48, 2), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (Math.hypot(pos.getX(i), pos.getY(i)) - 0.8) / 0.4, 0.5);
+    return geo;
+  });
+}
+/** Grösse des Steins und Sockelring einen Schritt weiter (updateTarget, nur nach einem Stoss). */
+function updateStoss(u, dt) {
+  let hoch = 0, breit = 0; // Zuwachs in der Höhe und in der Breite
+  if (u.stossT >= 0) {
+    const t = u.stossT += dt, a = STOSS.antwort, dauer = u.stossAntwort ? a.stauchen + a.strecken + a.ausfedern : STOSS.treffer.dauer;
+    if (t >= dauer) u.stossT = -1;
+    else if (!u.stossAntwort) hoch = breit = STOSS.treffer.hub * Math.sin(Math.PI * Math.pow(t / dauer, 0.7)); // schnell hoch, langsamer zurück
+    else if (t < a.stauchen) {
+      const k = Math.sin(t / a.stauchen * Math.PI / 2);
+      hoch = (a.flach - 1) * k; breit = (a.breit - 1) * k;
+    } else if (t < a.stauchen + a.strecken) {
+      const k = THREE.MathUtils.smoothstep((t - a.stauchen) / a.strecken, 0, 1);
+      hoch = THREE.MathUtils.lerp(a.flach, a.hoch, k) - 1; breit = (a.breit - 1) * (1 - k);
+    } else {
+      const k = (t - a.stauchen - a.strecken) / a.ausfedern;
+      hoch = (a.hoch - 1) * Math.cos(1.5 * Math.PI * k) * (1 - k) * (1 - k);
+    }
+  }
+  const s = u.stossStaerke;
+  u.gem.scale.set(1 + breit * s, 1 + hoch * s, 1 + breit * s);
+  if (u.sockelring) {
+    const r = STOSS.ring;
+    if (u.ringT >= 0) u.ringT += dt;
+    if (u.ringT >= r.dauer) u.ringT = -1;
+    u.sockelring.visible = u.ringT >= 0;
+    const k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
+    u.sockelring.scale.setScalar(THREE.MathUtils.lerp(r.von, r.bis, weit));
+    u.sockelring.material.color.copy(u.color).multiplyScalar(r.stark * (1 - k));
+  }
+  if (u.stossT < 0 && u.ringT < 0 && u.flash < 0.002) u.stossNurLicht = false;
+}
+sceneLoop.weckstelle('Stoss', () => game.targets.some(({ userData: u }) => u.stossT >= 0 || u.ringT >= 0));
+
 /** Ziel-Zustand weich nachführen (Glimmen ↔ hell leuchtend). */
 function updateTarget(obj, t, dt) {
   const u = obj.userData;
@@ -663,7 +740,8 @@ function updateTarget(obj, t, dt) {
   const h = u.hit, hl = h * u.litTame;
   u.flash *= Math.pow(0.04, dt);
   const f = u.flash;
-  u.gem.scale.setScalar(1 + f * 0.28);
+  if (u.stossNurLicht) updateStoss(u, dt);
+  else u.gem.scale.setScalar(1 + f * 0.28);
   u.gem.rotation.y = t * (0.25 + h * 0.6) + u.phase;
   u.gem.position.y = BEAM_Y + Math.sin(t * 1.1 + u.phase) * 0.018 + u.fall;
   const flicker = 1 + Math.sin(t * 13.0 + u.phase) * 0.03 * h;
@@ -682,6 +760,7 @@ function updateTarget(obj, t, dt) {
     s.arrive += (s.arriveGoal - s.arrive) * (1 - Math.pow(0.002, dt));
     if (s.on) seg.material.color.copy(s.color).multiplyScalar(ringLevel + s.arrive * (1 - h) * s.partial);
     else seg.material.color.copy(TARGET_RING.offColor).lerp(_wrongTint.copy(s.color).multiplyScalar(TARGET_WRONG.ring * unrest), s.arrive);
+    if (u.zeigt > 0) seg.material.color.multiplyScalar(1 + TARGET_RING.zeigt * u.zeigt);
   }
   // Falsche Farbe: Der Lichtfleck flackert zusätzlich in der Mischung, die ankommt; Stein und gebrauchte Bögen
   // zeigen weiter, welche Farbe gesucht ist.
@@ -712,6 +791,7 @@ function glassEdges(geometry, opacity = 0.28) {
   );
   lines.renderOrder = 6; // nach dem Glas (renderOrder 5), sonst deckt es die Kanten ab
   lines.raycast = () => {};
+  if (STEINE.has('spiegelung')) lines.layers.set(LAYER_NO_REFLECT); // zerfallen in der kleinen Spiegeltextur zu Treppen
   return lines;
 }
 
@@ -810,6 +890,57 @@ function makePrismMarks(fixed) {
 }
 
 /**
+ * Fächer im Glas (faecher): flacher Keil auf Strahlhöhe von der Glasmitte zur Austrittsfläche, füllt die 90° zwischen
+ * rotem und blauem Austritt mit dem Regenbogen. Es leuchten nur die Farben, die austreten: Jede Ecke trägt den Anteil
+ * jeder Grundfarbe an ihrem Winkel, die Farbe je Ecke wird nur neu gerechnet, wenn sich die Mischung ändert. Bleibt
+ * unter der Bloom-Schwelle; ruhe: ohne Licht, der ganze Regenbogen kaum sichtbar.
+ */
+const FAECHER = { teile: 12, licht: 0.9, ruhe: 0.08 };
+function makeFaecher(R) {
+  const n = FAECHER.teile, flaeche = R * 0.5 - 0.004, pos = [], uv = [], idx = [];
+  for (let i = 0; i <= n; i++) { // je Strahl des Fächers eine Ecke in der Mitte (weich, v = 0) und eine an der Fläche
+    const u = i / n, a = (u - 0.5) * Math.PI / 2;
+    pos.push(0, 0, 0, Math.tan(a) * flaeche, 0, -flaeche);
+    uv.push(u, 0, u, 0.5);
+    if (i < n) idx.push(2 * i, 2 * i + 1, 2 * i + 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  const farbe = new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3);
+  geo.setAttribute('color', farbe);
+  geo.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({
+    map: spectrumTexture, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    side: THREE.DoubleSide, fog: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = BEAM_Y;
+  mesh.renderOrder = 5.5; // nach dem Glas, sonst deckt es ihn zu
+  mesh.raycast = () => {};
+  mesh.layers.set(LAYER_NO_REFLECT);
+  let gezeigt = 0;
+  const zeige = (maske) => {
+    if (maske === gezeigt) return;
+    gezeigt = maske;
+    for (let i = 0; i <= n; i++) {
+      const w = [0, 1, 2].map((k) => (maske & (1 << k) ? Math.max(0, 1 - Math.abs(i / n * 2 - k)) : 0)); // Rot, Grün, Blau
+      const max = Math.max(...w, 0.5); // zwischen zwei Nachbarn gleich hell wie an ihnen
+      for (const j of [2 * i, 2 * i + 1]) farbe.setXYZ(j, w[0] / max, w[1] / max, w[2] / max);
+    }
+    farbe.needsUpdate = true;
+  };
+  zeige(7);
+  return {
+    mesh,
+    update(maske, glow) {
+      if (maske) zeige(maske); else if (glow < 0.01) zeige(7);
+      mat.color.setScalar(FAECHER.ruhe + glow * (FAECHER.licht - FAECHER.ruhe));
+    },
+  };
+}
+
+/**
  * Prisma: dreiseitiges Glasprisma zwischen zwei Metallplatten, Austrittsfläche (lokal −z) in Richtung rot·45°, auf dem
  * Sockel seine Zeichen (makePrismMarks).
  */
@@ -841,6 +972,24 @@ function makePrism(el) {
   post.position.y = 0.06 + (BEAM_Y - H / 2 - 0.07) / 2;
   if (!inCube()) pivot.add(post);
 
+  const u = root.userData;
+  const marks = makePrismMarks(el.fixed);
+  if (STEINE.has('faecher')) {
+    const faecher = makeFaecher(R);
+    pivot.add(faecher.mesh, marks.group);
+    u.pivot = pivot;
+    u.glow = 0;
+    u.orient = (e) => { pivot.rotation.y = -Math.PI / 2 - e.rot * Math.PI / 4; };
+    u.orient(el);
+    u.update = (t, dt) => {
+      const color = activeColorOf(u);
+      u.glow = easeToward(u.glow, color ? 1 : 0, dt);
+      faecher.update(color, u.glow);
+      marks.update(color, u.glow, dt);
+    };
+    return root;
+  }
+
   // Spektralfenster auf der Austrittsfläche: zeigt die Fächerrichtung und leuchtet, wenn Licht austritt.
   // (Bei Blick von aussen liegt Rot auf der Seite, zu der der rote Strahl abgelenkt wird.)
   const veilMat = new THREE.MeshBasicMaterial({
@@ -852,10 +1001,8 @@ function makePrism(el) {
   veil.raycast = () => {};
   pivot.add(veil);
 
-  const marks = makePrismMarks(el.fixed);
   pivot.add(marks.group);
 
-  const u = root.userData;
   u.pivot = pivot;
   u.veil = veil;
   u.glow = 0;
@@ -934,8 +1081,11 @@ function makeCombiner(el) {
   orb.add(glassEdges(orbGeo, 0.18));
 
   const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.15, 0.17) });
-  const core = new THREE.Mesh(new THREE.SphereGeometry(0.065, 20, 14), coreMat);
+  const mischung = neueForm('mischung'); // grösserer Kern in der Mischfarbe, unter der Bloom-Schwelle
+  const core = new THREE.Mesh(new THREE.SphereGeometry(mischung ? 0.1 : 0.065, 20, 14), coreMat);
   core.position.y = BEAM_Y;
+  // nach dem Glas zeichnen (renderOrder 5, ohne Tiefe), sonst bleicht es die Mischfarbe
+  if (mischung) { coreMat.transparent = true; core.renderOrder = 5.5; }
   pivot.add(core);
 
   // Kardanische Ringe
@@ -981,7 +1131,7 @@ function makeCombiner(el) {
     gimbal.rotation.y = t * 0.35;
     gimbal.rotation.x = Math.sin(t * 0.4) * 0.25;
     const tame = 1 - 0.45 * brightTame(COLOR_RGB[shown]); // weisse Mischung sonst eine weisse Scheibe
-    tmp.copy(COLOR_RGB[shown]).multiplyScalar(2.6 * tame);
+    tmp.copy(COLOR_RGB[shown]).multiplyScalar(mischung ? 0.9 : 2.6 * tame);
     coreMat.color.setRGB(0.15, 0.15, 0.17).lerp(tmp, u.glow);
     tmp.copy(COLOR_RGB[shown]).multiplyScalar(4.0 * tame);
     lensMat.color.copy(COMBINER_LENS_IDLE).lerp(tmp, u.glow);
