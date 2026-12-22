@@ -251,7 +251,7 @@ function einschlag(obj) {
   if (fuehrung.fuehrt(game.levelIndex)) u.stoss(1, { ring: false });
   else u.stoss(1);
   const letzter = u.arrivals.reduce((a, b) => (beamView.ankunft(b) > beamView.ankunft(a) ? b : a));
-  if (letzter.dir) sprueh(letzter.pos, letzter.dir, u.element.color, EINSCHLAG.funken, 0);
+  if (letzter.dir) sprueh(letzter.pos.clone(), letzter.dir.clone(), u.element.color, EINSCHLAG.funken, 0);
 }
 
 function updateTargetGoals() {
