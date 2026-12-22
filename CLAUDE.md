@@ -32,7 +32,11 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-Keines. Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
+**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Bewertung und Konzept sind fertig, Welle 1 ist
+vom Nutzer freigegeben, gebaut ist noch nichts. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
+nächste Schritte, Aufräumliste); das Konzept ist `.scratch/aussehen/spec.md`.
+
+Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
 Sprache ohne Neuladen, Liste beim Antippen, Kürzel DE/EN auf dem Smartphone; `.scratch/sprachwahl/`, zwei kleine
 offene Punkte oben in der Spec); davor PLAN 3a.1
 «Umbau für die Stores» (Tickets 01–09 am 18.11.2026 nach `main`, 08d3d80; `.scratch/umbau/`; Ticket 10 «Android mit

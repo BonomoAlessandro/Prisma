@@ -1,0 +1,141 @@
+# Übergabe «Aussehen auf Studio-Niveau» (Stand 22.12.2026)
+
+Diese Datei ist der Einstieg für eine neue Claude-Session, auch auf einem anderen Rechner. Der Nutzer ist am 21.12.2026 mit
+dem ganzen Projektordner auf einen neuen Rechner umgezogen (Abschnitt «Der neue Rechner»). Alles, was die Arbeit braucht, liegt in diesem
+Ordner; nichts Nötiges liegt mehr ausserhalb.
+
+## Worum es geht
+
+Der Nutzer will, dass Prisma wirkt wie von einem der renommiertesten Gamestudios: schöne Spielsteine, spektakuläre
+Animationen, ein Tutorial, das trägt, eine einfache und intuitive Steuerung. Bewertung, Konzept und gestalterische
+Prüfung macht **Fable 5.2**; alles Übrige, also die reine Umsetzung und Routine, macht **Opus** (Nutzer, 22.12.2026:
+«für die komplexen dinge noch immer fable 5.2, für den rest dann aber opus 5.6»; am 21.12. hiess es noch Opus 5.5).
+
+## Was fertig ist
+
+- **Bewertung:** sechs Gutachten mit Gegenprüfung in `gutachten/`.
+- **Konzept:** `spec.md` (zweite Fassung, nach drei Kritiken in `kritik/`). Enthält Leitbild, Ordnung der Farben,
+  Rangordnung der Effekte, die verbindlichen Zeitleisten für Drehung und Lösungsmoment, alle Pakete und was fest bleibt.
+- **Umsetzungsschnitt für Welle 1:** am Ende von `kritik/technik.md` (Vorarbeit, dann vier Aufträge nach Dateibesitz:
+  A «Steine», B «Licht», C «Drehen», D «Lösung und Wechsel», mit Tests je Auftrag und der Reihenfolge beim
+  Zusammenführen).
+- **Übersichtsseite für den Nutzer** (privates Artifact in seinem Konto): https://claude.ai/artifact/3MBnU8115FHbFh2DJyu3ut
+
+**Gebaut ist noch nichts.** Am Code des Spiels ist nichts geändert.
+
+## Entscheide des Nutzers vom 21.12.2026
+
+1. **Welle 1 wird gebaut.** Über Welle 2 und 3 entscheidet er, wenn Welle 1 steht.
+2. **Die Kantenglättung (MSAA 4) ist verworfen.** Sie lag uncommittet auf `feature/kantenglaettung`. Der Branch ist
+   gelöscht, der Stand liegt nur noch zur Sicherheit als `git stash` vor (siehe «Aufräumen»). Die Gutachten und
+   Kritiken gehen noch davon aus, dass MSAA kommt; das gilt nicht mehr. `docs/adr/0014` gibt es nicht.
+3. **Der farbige Saum** darf als Versuch neben dem gewählten dunklen Saum gebaut werden (Paket P2a, hinter Schalter).
+4. **Der Lösungsmoment wird geschützt** (Paket P3): Bis die Tafel steht, dreht ein Tippen nichts weg.
+5. **Am Ende muss das Verzeichnis wieder sauber sein** (Abschnitt «Aufräumen»).
+
+## Zustand des Ordners
+
+- Branch `feature/aussehen`, ausgecheckt in diesem Ordner. `main` steht auf 9770058 (neue Referenzen, ein Commit vor
+  `origin/main`, **nicht gepusht**; Push nur auf Ja des Nutzers). Es gibt keine weiteren Arbeitskopien.
+- Seit dem 22.12.2026 im Git (auf `feature/aussehen`, Wunsch des Nutzers, wie bei den anderen Vorhaben):
+  `.scratch/aussehen/` ohne `uebergabe/` und die Zeile «Laufendes Vorhaben» in `CLAUDE.md`.
+- `bilder/` gehört dem Nutzer (eigene Skizzen, nie in Git): nicht anfassen.
+- `uebergabe/` ignoriert sich selbst (eigene `.gitignore` mit `*`) und kann darum nie versehentlich in einen Commit
+  geraten. Inhalt:
+  - `werkzeug/`: Aufnahmewerkzeuge (unten).
+  - `material/nah/` (52 Nahaufnahmen aller Elemente je Welt), `material/boegen/` (46 Kontaktbögen der Filme),
+    `material/filme.md` (Marken der Filme), `sicht/` (Bögen, die sich die Gutachter selbst erstellt haben). Die
+    Gutachten nennen diese Bilder als Belege mit den Pfaden `material/…` und `sicht/…`.
+  - `seite/`: Quelle der Übersichtsseite.
+  - `memory/`: Kopie der Merkzettel der alten Session (unten).
+- Die 18 Filme selbst (2,8 GB Einzelbilder) sind nicht mitgekommen. Sie lassen sich in rund 15 Minuten neu aufnehmen.
+  Die 66 Standbilder sind die Referenzen unter `tests/bildvergleich/referenz-gpu/` (deutsch, `desktop-`, `handy-`,
+  `quer-`).
+
+## Der neue Rechner (eingerichtet am 22.12.2026)
+
+Intel Core Ultra 7 265H (16 Kerne), Intel Arc 140T (Treiber 32.0.101.8976), Chrome 159.0.8154.113, Node 24.24.0 über
+nvm (`%LOCALAPPDATA%\Author Software\nvm\.nodejs`). `npm ci` ist gemacht, die Merkzettel sind im Memory der Session,
+`CLAUDE-global.md` wird auf Wunsch des Nutzers ignoriert.
+
+- **Grafikkarte:** `tests/bildvergleich.mjs --gpu` prüft die Karte gegen `PRISMA_GPU` (Vorgabe `NVIDIA`). Auf diesem
+  Rechner steht `PRISMA_GPU=Intel` in `.claude/settings.local.json` (nicht versioniert). Am Code war nichts anzupassen.
+- **Referenzen neu** (Commit 9770058 auf `main`, Entscheid des Nutzers, einmalig auch die englischen): SwiftShader
+  24 deutsche und alle 77 englischen Bilder, GPU alle 154. Gegen die alten Referenzen waren in SwiftShader 11 deutsche
+  Bilder knapp rot (höchstens 0,085 %): Kantenglättung an HTML-Teilen (Knopfecken, Punkte der Schrittanzeige, Ecken
+  des Hinweisbands), dazu bei `poco-welt-2` rund 300 Pixel an der Brandungslinie (in drei Läufen bytegleich). Alle
+  Levelbilder von Desktop, Handy und quer waren bitgleich. Vermutete Ursache (nicht bewiesen): neuerer Chrome, wie
+  schon bei 44ccfe0 für Chrome 158.
+- **Laufzeiten hier:** Bildvergleich je Sprache in SwiftShader rund 14 bis 15 min (77 Bilder), auf der GPU knapp 7 min.
+- **Wackler im Dorf:** Die Übungsbilder im Dorf schwanken in SwiftShader von Lauf zu Lauf um wenige Pixel (meist 4 bis
+  7, innerhalb der Toleranz). Einmal war `en-quer-dorf-uebung-2` rot (69 Pixel, 0,021 %, eine Linie direkt über dem
+  Hinweisband), in vier Wiederholungen bitgleich. Auf der GPU schwanken `desktop-welt-3-nach` (16 Pixel) und einzelne
+  Übungsbilder (bis 24 Pixel, 0,007 %). Ein einzelnes rotes Dorf-Bild also erst wiederholen (Regel in `CLAUDE.md`).
+- **Standby bricht Läufe ab:** Ein Lauf blieb mit «keine Antwort auf Runtime.evaluate» stehen, als der Rechner in den
+  Standby ging. Während langer Läufe den Rechner wach lassen.
+- **Probeaufnahme:** `film.mjs welt-3` läuft (1473 Bilder in 26 s); der Film liegt unter
+  `uebergabe/material/film/welt-3`. Die übrigen 17 Filme sind noch neu aufzunehmen.
+- Für die Android-App fehlt noch, was der README unter «Android-App» nennt; der Upload-Schlüssel liegt ausserhalb des
+  Repos beim Nutzer. Nicht geprüft.
+
+Merkzettel in Kurzform:
+- Bildvergleich nur auf Deutsch (`--sprache de`); englische Läufe nicht laufen lassen.
+- Nur testen, was geändert wurde; keine kompletten Testläufe (Regel «Gezielt prüfen» in `CLAUDE.md`).
+- Dieses Vorhaben: siehe diese Datei.
+
+## Wie der Nutzer arbeitet (wichtig)
+
+- Er entscheidet an **Vorschauen mit Varianten** (private Artifact-Seite mit Bildern und Videos vorher und nachher) und
+  nimmt auf seinem Handy (Poco F4 GT) ab. Ein Agent ist nie die Abnahme, nur der Vorfilter.
+- **Alt bleibt Standard, bis er wählt:** Jede Änderung liegt hinter einem Schalter in der Adresse.
+- Was er schon gewählt hat, wird veredelt und nicht ersetzt (`spec.md`, «Was fest bleibt»). Eine frühere Überarbeitung
+  der Wellen am Strand hat er verworfen: «die Version vorher sieht besser aus».
+- Commit, Merge nach `main` und Push nur auf sein ausdrückliches Ja. Danach Branch und Reste aufräumen.
+- Antworten auf Hochdeutsch mit Schweizer Rechtschreibung («ss»). Seine Eingaben sind oft diktiert: nach dem Sinn deuten.
+
+## Nächste Schritte
+
+1. **Tickets schreiben** unter `issues/` (Konvention: `docs/agents/issue-tracker.md`), je Auftrag eines, mit einer
+   Wertetabelle (jede Zahl einmal, mit Quelle aus `spec.md` oder dem Gutachten), den betroffenen Tests und den
+   Beobachtungsfragen für das Handy. Die Zeitleisten in `spec.md` gelten vor allen Einzelwerten der Gutachten.
+2. **Vorarbeit** ohne sichtbare Änderung (Liste in `kritik/technik.md`, ohne den Schritt «MSAA einziehen»):
+   Vertrag der Felder am Modell, Stubs am Strahl, Funken-Schnittstelle, Register der Weckstellen, Weltwerte je Himmel,
+   ein Prädikat für alle Sperren der Eingabe. Der Bildvergleich muss danach ohne neue Referenzen grün sein.
+3. **Welle 1** in der Reihenfolge P1a, P2a, P3, P2b, P4a, P4b, P1b. Aufträge A bis D können in getrennten
+   Arbeitskopien parallel entstehen (`git worktree add` unter `../prisma.worktrees/<name>`, dort `npm ci`);
+   zusammengeführt wird in der Reihenfolge Vorarbeit, A, B, C, D. Kein Auftrag schreibt Referenzbilder.
+4. **Je Paket eine Vorschau** für den Nutzer mit Filmen vorher und nachher aus denselben Drehbüchern, in Handygrösse
+   und am Desktop, dazu der Schalter für das Poco.
+5. Nach Welle 1 benoten dieselben sechs Blickwinkel neu (Ziel: jede Note mindestens 8).
+
+## Werkzeuge (`uebergabe/werkzeug/`)
+
+Alle laufen aus dem Projektordner und bauen das Spiel selbst (`tools/spielserver.mjs`). Ausgabe nach
+`uebergabe/material/` (über `ZIEL=<ordner>` nach `uebergabe/<ordner>/`). Mit `WT=<pfad>` nehmen sie eine andere
+Arbeitskopie auf, etwa für «vorher» gegen «nachher».
+
+| Werkzeug | Zweck |
+|---|---|
+| `film.mjs <drehbuch> [desktop\|hoch\|quer]` | Echtzeit-Film als Einzelbilder mit `zeiten.json` und `marken.json`. Drehbücher: `einstieg`, `uebung-1` … `uebung-4`, `welt-1` … `welt-6`, `reise`, `bedienung` |
+| `nah.mjs [welten]` | Nahaufnahmen aller Elementtypen je Welt mit Pixeldichte 2 |
+| `blatt.mjs <filmordner> <aus.jpg> <von> <bis> <schritt> <spalten> <massstab> [x,y,w,h]` | Kontaktbogen aus einem Film, um Animationen Bild für Bild zu prüfen |
+| `boegen.mjs` | Übersichts-, Lösungs- und Wechselbögen für alle Filme unter `material/film/` |
+| `spiel.mjs` | gemeinsame Hilfen: Spiel starten, einen Stand setzen, echt antippen (CDP) |
+
+Immer über `tools/leise.sh` starten (`LEISE_ART=leicht`, höchstens zwei Filme gleichzeitig).
+
+## Aufräumen, wenn Welle 1 in `main` ist (Wunsch des Nutzers)
+
+Nach dem Merge nach `main`, den der Nutzer freigibt, soll das Verzeichnis wieder sauber sein:
+
+1. `.scratch/aussehen/uebergabe/` löschen (Werkzeuge, Material, Seite, Kopie der Merkzettel). Vorher fragen, falls
+   Welle 2 oder 3 unmittelbar folgen: Dann werden die Werkzeuge noch gebraucht.
+2. Den beiseitegelegten Stand der Kantenglättung löschen: `git stash list` zeigt ihn als «Kantenglättung MSAA 4 …
+   verworfen»; mit `git stash drop` entfernen (vorher kurz beim Nutzer bestätigen, es ist endgültig).
+3. Arbeitsbranches (`feature/aussehen` und die Branches der Aufträge) und ihre Arbeitskopien unter
+   `../prisma.worktrees/` entfernen, sobald sie in `main` enthalten sind; `git worktree prune`.
+4. Die Schalter in der Adresse und die jeweils nicht gewählten Varianten aus dem Code nehmen.
+5. `CLAUDE.md`, Abschnitt «Laufendes Vorhaben», auf den neuen Stand setzen; `PLAN.md`, `CONTEXT.md` und betroffene
+   ADRs nachführen; diese Datei auf «abgeschlossen» stellen und den Abschnitt «Der neue Rechner» entfernen.
+6. Prüfen: `git status` zeigt ausser `bilder/` (gehört dem Nutzer) nichts mehr, `git stash list` ist leer,
+   `git worktree list` zeigt nur den Projektordner, `git branch` nur `main`.
