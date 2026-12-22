@@ -620,6 +620,7 @@ const spotTexture = createSpotTexture(128);
 const SPOT_SIZE = 0.34;      // liegt sicher innerhalb der Glasfläche (0.87 × 0.55)
 const SPOT_OFFSET = 0.009;   // knapp vor der Glasoberfläche (Glas: ±0.006)
 const _spotTarget = new THREE.Vector3(), _spotNormal = new THREE.Vector3();
+const blitzZufall = mulberry32(5); // Phasen der Blitze, die es nur mit Schaltern gibt
 const spotGeometry = new THREE.PlaneGeometry(SPOT_SIZE, SPOT_SIZE);
 /**
  * Lichtblitze je Ereignis: Grösse und Helligkeit. weiss: Anteil Weiss (ohne: FLARE_WEISS). ruhe: Darauf tritt der Blitz
@@ -776,6 +777,8 @@ const beamView = {
   eventRecords: [],   // lebende Ereignisse
   dyingEvents: [],
   flares: [],
+  phasen: [],         // Phasen der Blitze aus phasenZufall
+  ohneSchalter: [],   // mit Schaltern: Sterbezeiten der Blitze, die ohne noch ausblendeten (siehe _syncFlares)
   spots: [],          // Lichtflecken auf Spiegelflächen
   dust: createDust(BEAM.dustCount),
   time: 0,
@@ -878,6 +881,10 @@ const beamView = {
     const nextEventKeys = new Set(nextEvents.map(r => r.key));
     const expire = (list) => list.filter(r => !vorbeiAt(r, now));
     const wegSegs = this.segRecords.filter(r => !nextSegKeys.has(r.key)), wegEvents = this.eventRecords.filter(r => !nextEventKeys.has(r.key));
+    if (LICHT.blitze || LICHT.abfluss) {
+      const sichtbar = wegEvents.filter(r => r.ev.kind !== 'mix' && FLARE_STYLE[r.ev.kind].scale > 0);
+      this.ohneSchalter = instant ? [] : this.ohneSchalter.filter(t => now - t < FRONT.ausblenden).concat(sichtbar.map(() => now));
+    }
     const sterben = (list) => list.map(r => ({ ...r, death: now }));
     let weg;
     if (LICHT.abfluss && nextSegs.length) {
@@ -911,6 +918,7 @@ const beamView = {
   reset() {
     this.segRecords = []; this.dyingSegs = [];
     this.eventRecords = []; this.dyingEvents = [];
+    this.ohneSchalter = [];
   },
 
   /** Ist ein Datensatz (Abschnittsende oder Ereignis) von seiner Front schon erreicht und noch nicht abgeflossen? */
@@ -967,9 +975,14 @@ const beamView = {
       this.group.add(s);
       return s;
     };
+    // phasenZufall ziehen auch die Elemente: Mit Schaltern (mehr Blitze, andere Zeiten) so oft ziehen wie ohne, sonst
+    // drehten sie sich mit ?t= anders. Überzählige Blitze ziehen aus ihrer eigenen Folge.
+    const ohne = LICHT.blitze || LICHT.abfluss ? this.ohneSchalter.length
+      + this.eventRecords.filter(r => r.ev.kind !== 'mix' && FLARE_STYLE[r.ev.kind].scale > 0).length : all.length;
+    while (this.phasen.length < ohne) this.phasen.push(phasenZufall() * 10);
     while (this.flares.length < all.length) {
       const s = sprite(flareTexture);
-      s.userData.phase = phasenZufall() * 10;
+      s.userData.phase = this.phasen[this.flares.length] ?? blitzZufall() * 10;
       s.userData.pop = 0;
       s.userData.ruhe = 0;    // so weit ist er zurückgetreten (FLARE_STYLE.ruhe), 0 … 1
       s.userData.fein = null; // seine Zeichnung danach, ein zweites Sprite
