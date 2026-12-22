@@ -13,7 +13,7 @@ import {
   SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
-import { flow } from '../levelfluss.js';
+import { celebration, flow } from '../levelfluss.js';
 import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
@@ -252,14 +252,32 @@ function updateTargetGoals() {
 }
 
 /**
- * Nimmt das Feld Eingaben an (Drehen, Weigerung, Anwählen), mit el für dieses Element? Heute genau, solange das Level
- * gespielt wird, nicht während eines Levelwechsels oder der Geschichte (flow.bedienbar). Die eine Stelle für diese
- * Sperre; die der Führung (fuehrung.darf) gilt zusätzlich und je Element. Hierher kommt der Schutz des Lösungsmoments: gesperrt ab der Drehung, mit der die Logik
- * gelöst meldet, bis die Tafel «Gelöst» steht; Neustart, Menü und «Überspringen» fragen hier nicht und bleiben frei.
+ * Schutz des Lösungsmoments (Schalter schutz, Entscheid des Nutzers vom 21.12.2026): gesperrt ab der Drehung, mit der die
+ * Logik gelöst meldet, bis die Tafel «Gelöst» dieses Bretts steht; mit schutz=zu, solange das Level gelöst ist (bis
+ * «Weiter» oder Neustart). Ein Zustand, keine Zeit, und ohne eigenen Speicher.
  */
-const eingabeFrei = (el) => flow.bedienbar(el);
-/** Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Heute nie. */
-const loesungBleibt = () => false;
+const geschuetzt = () => !!SCHALTER.schutz && !!game.result?.solved
+  && (SCHALTER.schutz === 'zu' || !(flow.solved && celebration.panelShown));
+
+/**
+ * Was das Feld mit einer Eingabe tut, mit el für dieses Element: 'frei' (Drehen, Weigerung), 'antwortet' (ein drehbares
+ * zeigt nur den Druckzustand: im geschützten Lösungsmoment, und mit dem Schalter drehen im Aufbau, sobald es zu wachsen
+ * begonnen hat) oder 'zu' (Levelwechsel, Geschichte). Ohne el: das Beste, was irgendein Element tut. Die eine Stelle für
+ * diese Sperre; die der Führung (fuehrung.darf) gilt zusätzlich. Neustart, Menü und «Überspringen» fragen hier nicht.
+ */
+function eingabeStand(el) {
+  if (flow.bedienbar(el)) return el && isRotatable(el) && geschuetzt() ? 'antwortet' : 'frei';
+  if (flow.state !== 'in' || !drehteil('druck')) return 'zu';
+  if (!el) return 'antwortet';
+  return isRotatable(el) && game.objects.get(el.id)?.scale.x > 2e-3 ? 'antwortet' : 'zu'; // 1e-3: wächst noch nicht
+}
+/** Nimmt das Feld Eingaben an (Drehen, Weigerung), mit el für dieses Element? */
+const eingabeFrei = (el) => eingabeStand(el) === 'frei';
+/**
+ * Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Mit schutz=frei: Tafel
+ * und «Weiter» bleiben stehen.
+ */
+const loesungBleibt = () => SCHALTER.schutz === 'frei';
 
 // Ohne Schalter drehen (und in Würfel-Leveln); mit Gewicht gilt DREHWERTE (src/drehwerte.js)
 const ROTATE = {
@@ -276,11 +294,12 @@ const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
  * ihren Pivot um −π/4 (siehe orient: Spiegel/Kombinator −a, Prisma −π/2 − a).
  * Mit Gewicht (mitFeder) nach der Zeitleiste in .scratch/aussehen/spec.md: Ein Folgeklick übernimmt Winkel und
  * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über. zeiger: pointerType der Eingabe
- * (unter dem Finger läuft der Ring weiter aus); ohne Angabe wie die Maus.
+ * (unter dem Finger läuft der Ring weiter aus). Ohne Angabe (__prismaDebug.loese, Proben) wie die Maus, und der Schutz des
+ * Lösungsmoments gilt nicht: Er sperrt nur die Eingabe.
  */
-function rotateElement(el, delta, zeiger = 'mouse') {
+function rotateElement(el, delta, zeiger = null) {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
-  if (!eingabeFrei(el)) return; // während eines Levelwechsels nicht drehen
+  if (!(zeiger ? eingabeFrei(el) : flow.bedienbar(el))) return; // während eines Levelwechsels nicht drehen
   const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay; // rast: s bis zum Einrasten
   if (drehteil('ton')) audio.drehpaar(delta > 0, rast, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1);
   else audio.rotate();
@@ -300,7 +319,7 @@ function rotateElement(el, delta, zeiger = 'mouse') {
     ueber: wenigerBewegung() ? 0 : SCHALTER.ueber * Math.PI / 180,
   }) : null;
   u.rotation = { from: current, to: goal, t: 0, kurve };
-  if (drehteil('einrasten') && game.board.dim !== 3) u.einrasten = { in: rast, zeiger };
+  if (drehteil('einrasten') && game.board.dim !== 3) u.einrasten = { in: rast, zeiger: zeiger ?? 'mouse' };
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
   const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
   if (verzug > 0) beamView.reset();
@@ -431,6 +450,6 @@ alsGlobal({
 });
 
 export {
-  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, game, loadLevel, loesungBleibt,
+  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, eingabeStand, game, loadLevel, loesungBleibt,
   prepareLevel, recomputeBeams, rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
 };

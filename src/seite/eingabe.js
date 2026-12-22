@@ -3,7 +3,7 @@ import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { cameraRig, drag } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
-import { CUBE, eingabeFrei, game, rotateElement, weigern } from './brett/feld.js';
+import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
@@ -42,7 +42,7 @@ const _pickPos = new THREE.Vector3();
  * dessen Mitte höchstens so weit entfernt liegt (Finger sind ungenau).
  */
 function pickElement(clientX, clientY, slop = 0) {
-  if (!eingabeFrei()) return null; // während eines Levelwechsels nichts anwählen
+  if (eingabeStand() === 'zu') return null; // während eines Levelwechsels nichts anwählen
   const rect = renderer.domElement.getBoundingClientRect();
   pointerNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointerNdc, camera);
@@ -56,7 +56,7 @@ function pickElement(clientX, clientY, slop = 0) {
       cands.push({ el: proxy.userData.element, hit: null, px });
     }
   }
-  return pickTapped(cands, slop * SEITE, fuehrung.vorrang());
+  return pickTapped(cands.filter((c) => eingabeStand(c.el) !== 'zu'), slop * SEITE, fuehrung.vorrang());
 }
 
 /**
@@ -88,7 +88,7 @@ function setZeigt(el) {
 
 /** Die Maus schwebt an diesem Punkt über dem Brett: Drehbares hebt sich, ein Kristall zeigt, dass er antwortet. */
 function schwebe(e) {
-  const picked = pickElement(e.clientX, e.clientY);
+  const picked = flow.state === 'play' ? pickElement(e.clientX, e.clientY) : null; // nicht im Aufbau
   setHovered(rotatableOnly(picked), true);
   if (drehteil('heben')) setZeigt(zeigtRezept(picked) ? picked : null);
 }
@@ -96,11 +96,12 @@ function schwebe(e) {
 /**
  * Druckzustand (Ticket 04 von .scratch/aussehen/, Schalter drehen): Liegt der Zeiger gerade auf el und hat noch nichts
  * ausgelöst? Aus dem Zeiger gelesen statt gemerkt: So endet er von selbst beim Loslassen, beim Auslösen des langen
- * Drückens und bei jedem Abbruch (Ziehen, zweiter Finger, Abbruch durch den Browser, Levelwechsel).
+ * Drückens und bei jedem Abbruch (Ziehen, zweiter Finger, Abbruch durch den Browser, Levelwechsel). nur: ein Element,
+ * das gerade bloss antwortet (eingabeStand).
  */
 function gedrueckt(el) {
   const p = input.pointer;
-  return !!p && !p.moved && !p.consumed && p.el === el;
+  return !!p && !p.moved && !p.consumed && (p.el === el || (p.nur === el && eingabeStand(el) !== 'zu'));
 }
 
 /** Fresnel-Lichtrand: additiv über den Flächen eines Elements, nur wenn es gehovert wird. */
@@ -477,7 +478,7 @@ function zoomCamera(f) {
 
 function endPointer() {
   clearTimeout(input.longPressTimer);
-  if (input.pointer?.el) sceneLoop.wake(); // der Druckzustand klingt ab
+  if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
   input.pinch = null;
@@ -508,17 +509,19 @@ canvasEl.addEventListener('pointerdown', (e) => {
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
   const picked = pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
-  const el = rotatableOnly(picked);
+  const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
+  const el = nur ? null : rotatableOnly(picked);
   // x, y: zuletzt fürs Drehen ausgewertet; cx, cy: wo der Zeiger gerade ist (für den Abstand beim Zoomen);
   // done: nach dem Zoomen mit zwei Fingern dreht der verbliebene nicht mehr (ein neuer zweiter zoomt wieder);
   // fest: angetipptes festes Element, es weigert sich beim Loslassen
   input.pointer = {
     id: e.pointerId, type: e.pointerType, button: e.button,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
-    el, fest: el ? null : picked, moved: false, consumed: false, done: false,
+    el, nur, fest: el || nur ? null : picked, moved: false, consumed: false, done: false,
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
-  if (el) { setHovered(el, e.pointerType === 'mouse'); sceneLoop.wake(); } // wecken: Mit der Maus schwebt der Zeiger schon darauf
+  if (el) setHovered(el, e.pointerType === 'mouse');
+  if (el || nur) sceneLoop.wake(); // wecken: Mit der Maus schwebt der Zeiger schon darauf
   // Langes Drücken (v. a. Touch): Gegenrichtung
   if (el && e.button === 0 && e.pointerType !== 'mouse') {
     if (drehteil('fuellring')) halten.an(el);
