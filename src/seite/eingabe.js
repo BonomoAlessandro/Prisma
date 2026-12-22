@@ -8,6 +8,7 @@ import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
+import { DREHWERTE, drehteil } from '../drehwerte.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -66,6 +67,16 @@ function setHovered(el) {
   input.hovered = el;
   sceneLoop.wake(); // Hover blendet weich ein und aus
   renderer.domElement.style.cursor = el ? 'pointer' : '';
+}
+
+/**
+ * Druckzustand (Ticket 04 von .scratch/aussehen/, Schalter drehen): Liegt der Zeiger gerade auf el und hat noch nichts
+ * ausgelöst? Aus dem Zeiger gelesen statt gemerkt: So endet er von selbst beim Loslassen, beim Auslösen des langen
+ * Drückens und bei jedem Abbruch (Ziehen, zweiter Finger, Abbruch durch den Browser, Levelwechsel).
+ */
+function gedrueckt(el) {
+  const p = input.pointer;
+  return !!p && !p.moved && !p.consumed && p.el === el;
 }
 
 /** Fresnel-Lichtrand: additiv über den Flächen eines Elements, nur wenn es gehovert wird. */
@@ -144,6 +155,8 @@ function mergeGeometries(parts) {
   return out;
 }
 
+const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
+
 /** Rüstet ein drehbares Element mit Trefferzylinder, Lichtrand, Boden-Lichtkreis und Leuchtring aus. */
 function makeInteractive(obj) {
   const u = obj.userData;
@@ -208,7 +221,9 @@ function makeInteractive(obj) {
   turnRing.layers.set(LAYER_NO_REFLECT);
   obj.add(turnRing);
 
+  const mitDruck = drehteil('druck'), W = DREHWERTE;
   u.hover = 0;
+  u.druck = 0; // 1: gedrückt (im selben Bild), danach in abbruchDauer auf 0
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
   u.startPulse = (delay = 0) => { u.pulseT = -delay; sceneLoop.wake(); };
   u.ringblitz = (verzug = 0) => {}; // nach verzug Sekunden blitzt der Leuchtring einmal kurz (noch leer)
@@ -228,10 +243,23 @@ function makeInteractive(obj) {
     for (const o of overlays) o.visible = on;
     ring.visible = u.hover > 0;
     ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
-    turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(0.85 + u.hover * 0.4 + pulse * 2.2); // kühles Weiss, so hell wie zuvor das Eisblau
+    let stufe = RING_RUHE + u.hover * 0.4 + pulse * 2.2;
+    if (mitDruck) {
+      u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
+      stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+      stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
+    }
+    turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
   };
+  /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
+  u.druckLaeuft = () => mitDruck && u.druck !== (gedrueckt(u.element) ? 1 : 0);
   u.warmup = (on) => { for (const o of overlays) o.visible = on; ring.visible = on; }; // siehe warmupShaders
 }
+
+sceneLoop.weckstelle('Druck', () => {
+  for (const obj of game.objects.values()) if (obj.userData.druckLaeuft?.()) return true;
+  return false;
+});
 
 /* ---------- Zeiger-Ereignisse ---------- */
 
@@ -269,6 +297,7 @@ function zoomCamera(f) {
 
 function endPointer() {
   clearTimeout(input.longPressTimer);
+  if (input.pointer?.el) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
   input.pinch = null;
@@ -309,7 +338,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     el, fest: el ? null : picked, moved: false, consumed: false, done: false,
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
-  if (el) setHovered(el);
+  if (el) { setHovered(el); sceneLoop.wake(); } // wecken: Mit der Maus schwebt der Zeiger schon darauf
   // Langes Drücken (v. a. Touch): Gegenrichtung
   if (el && e.button === 0 && e.pointerType !== 'mouse') {
     input.longPressTimer = setTimeout(() => {
