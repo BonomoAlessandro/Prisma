@@ -103,10 +103,26 @@ Merkzettel in Kurzform:
 - **Vorarbeit:** fertig und auf `feature/aussehen` committet (6b3781c, samt Nachtrag N1 bis N12; Tickets df39f8b).
   Von Opus 5.6 gebaut, von Fable geprüft: Bildvergleich `--nur dorf,welt-1-2` auf der GPU und in SwiftShader 40 von
   40 grün ohne neue Referenzen, `geschichte-probe --dorf` und die Bedienprobe `interaction` bestanden.
-- **Welle 1 läuft** (gestartet am 22.12.2026): vier Umsetzer (Opus 5.6) in den Arbeitskopien
-  `../prisma.worktrees/steine` (`feature/aussehen-steine`), `licht`, `drehen`, `loesung`, je mit seinem Ticket und
-  `00-nahtstellen.md`. Sie committen je Teil in ihrem Branch und legen Bilder und Filme unter
-  `uebergabe/material/<auftrag>/` ab. Zurück kommt je ein Bericht; nichts davon ist zusammengeführt oder abgenommen.
+- **Welle 1 ist gebaut und zusammengeführt** (22.12.2026, `feature/aussehen` @ 912b1b9, nichts in `main`, nichts
+  gepusht): Aufträge A «Steine» (1aa576f), C «Drehen» (0c3e167), D «Lösung und Wechsel» (46ee31d), B «Licht» (912b1b9),
+  je von Opus 5.6 gebaut, von Fable am Code geprüft (kein Muss-Fehler) und nachgearbeitet. Auf dem ganzen Stand:
+  Node-Tests grün (`drehkurve wechselplan loesungsplan logic strahlzeit testschnittstelle typecheck app`), Bildvergleich
+  **ohne Schalter** auf der GPU grün (31 Bilder, `dorf,welt-1-2,welt-3-4,welt-5-6`, `desktop,poco`) **ohne neue
+  Referenzen**; nach A allein auch in SwiftShader (Abweichung 0). **Abgenommen ist nichts:** Alt bleibt Standard.
+- **Noch nicht gelaufen:** die Zeitproben allein gegen die Basis (`ruhetakt-probe`, `leerlauf-probe`,
+  `geschichte-probe --dorf`, `brett-probe --nur mechanik` und `--nur reise`, `start-probe`, `spiegel-probe pruefe`,
+  je ohne Schalter und mit `PRISMA_SCHALTER`), die Messung «Weiter bis spielbar» unter Drosselung
+  (`werkzeug/loesung-zeiten.mjs 5 hoch 6`, dreimal, dazu Drossel 1 und ohne Schalter), Würfel-Level mit Schaltern,
+  Haptik (vom Nutzer zurückgestellt), Töne von C (hat niemand gehört).
+- **Bekannte Reste:** Taste C (Farbe der Lampen wechseln, `geschichte.js`) passt mit `steine=linse` Linse und Kern
+  nicht an. Im Würfel gelten die geteilten Materialien von A auch (Form bleibt alt). Mit `abfluss=neu` sind «zweite
+  Drehung, während verdrängtes Licht steht» und «zwei gleich lange Strahlen an einer Stelle» nur durch Node-Tests
+  belegt, nicht im Bild. Dem Umsetzer D ist das Raster in Welt 5 eher zu dezent, die Sterne in den Adern stehen vorn
+  links noch in Gruppen.
+- **Vorschau:** Werkzeug `werkzeug/video.mjs` (Filmordner → WebM über WebCodecs in Chrome, ohne ffmpeg; `--pruefe`).
+  Material und Seite unter `uebergabe/vorschau/` (`index.html`, `inhalt.json`, `clips/`, `bilder/`, `roh/`); die
+  Seite wird als private Artifact-Seite veröffentlicht. Fürs Poco: `npm run build`, `npm run preview -- --host`,
+  Schalter an die Adresse hängen.
 - **«Vorher»-Filme:** alle 18 neu aufgenommen (`uebergabe/material/film/`, 4 GB, Stand `main` 9770058).
 - **Arbeitskopie `../prisma.worktrees/basis`:** das unveränderte `main` (9770058) mit `npm ci`, für den Vergleich
   «kommt der Fehler auch auf der Basis?». Bleibt bis zum Ende von Welle 1 stehen (Aufräumliste).
@@ -118,13 +134,12 @@ Merkzettel in Kurzform:
 
 ## Nächste Schritte
 
-1. **Berichte der vier Umsetzer** lesen; je Branch prüft Fable als Vorfilter (Diff, gezielte Tests in SwiftShader,
-   die Bilder und Filme selbst ansehen). Was ein Umsetzer nicht geschafft hat, geht als Folgeauftrag an Opus 5.6.
-2. Die Arbeitskopien bleiben stehen, bis Welle 1 in `main` ist.
-3. **Zusammenführen** in `feature/aussehen`: A, B, C, D (B und C dürfen tauschen). Nach jedem Schritt gezielte Tests,
-   Fable prüft als Vorfilter, der Bildvergleich ohne Schalter bleibt ohne neue Referenzen grün (neue Referenzen erst für
-   das, was der Nutzer gewählt hat: Deutsch, erst SwiftShader, dann GPU), **Vorschau für den Nutzer** mit
-   Filmen vorher und nachher aus denselben Drehbüchern (Handygrösse und Desktop) und dem Schalter fürs Poco.
+1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
+   er wählt je Paket an der Seite und am Poco. Was er wählt, wird Standard; was er verwirft, kommt aus dem Code.
+2. Die Zeitproben oben allein laufen lassen (je drei Läufe gegen drei der Basis, siehe «Wackler»).
+3. Danach: Referenzen für das Gewählte neu schreiben (Deutsch, erst SwiftShader, dann GPU), README, CONTEXT und PLAN
+   nachführen (Schalter, neue Tests, Glossar «Lichtwelle»; CONTEXT «Drehteller und Sockel sehen überall gleich aus»
+   wird mit `welt` falsch). Die Arbeitskopien bleiben stehen, bis Welle 1 in `main` ist.
 4. Reihenfolge der Vorschauen nach Paket: P1a, P2a, P3, P2b, P4a, P4b, P1b.
 5. Nach Welle 1 benoten dieselben sechs Blickwinkel neu (Ziel: jede Note mindestens 8), einmal der ganze Testsatz.
 
