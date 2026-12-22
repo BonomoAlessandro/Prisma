@@ -73,6 +73,18 @@ const shockUniforms = {
   uShockColor: { value: new THREE.Color(1, 1, 1) },
   uShockT: { value: 99 },
 };
+/**
+ * Welle des Steinbretts im All (?steinwelle=…, Katalog in Ticket 05 von .scratch/aussehen/; ohne Schalter der Ring wie
+ * bisher): Wo der Ring ankommt, glühen Raster und Einlegelinie nach (gravur), dazu blitzen Sterne in den Adern (adern),
+ * dazu läuft über den Sternen ein Lichtkreis im Raum weiter (kreis, levelfluss.js). uSteinwelle: Stufe 0 … 3, uSteinGlut:
+ * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne Nachglühen).
+ */
+const STEINWELLE = { gravur: 1, adern: 2, kreis: 3 };
+const steinwelle = (() => {
+  const wert = new URLSearchParams(location.search).get('steinwelle') ?? '';
+  const stufe = Object.hasOwn(STEINWELLE, wert) ? STEINWELLE[wert] : 0;
+  return { stufe, glut: 1.2, uniforms: { uSteinwelle: { value: stufe }, uSteinGlut: { value: 0 } } }; // glut: s
+})();
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
  * Uhr der Lichtwelle (uShockT), je Bild nach Feier und Geschichte (animate): Solange der Ring läuft, ist sie genau seine
@@ -301,6 +313,48 @@ function boardBlend(group) {
 }
 
 /**
+ * Nachglühen des Steinbretts (steinwelle), vor dem Tonemapping, nach FLOOR_DETAIL_GLSL: ab der Ankunft des Rings, unter
+ * der Bloom-Schwelle ausser an seiner Front. Die gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um
+ * sie das Leuchten. Die Adern stehen in Farbe und Rauheit der Textur (stoneData): steinAder rechnet sie heraus.
+ */
+const STEIN_GLUT_DECL = `
+  uniform float uShockT, uSteinwelle, uSteinGlut, uWeltAll;
+  float steinGlocke(float x) { return exp(-x * x); }
+  vec3 steinHash(vec2 id) {
+    vec3 p = fract(vec3(id.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+  }
+  float steinAder(vec2 uv) {
+    float s = (1.055 * pow(max(texture2D(map, uv).g, 1e-5), 0.41667) - 0.055) * 255.0, ro = texture2D(roughnessMap, uv).g;
+    return (s - 13.0 - 44.0 * (ro - 0.175)) / 20.3;
+  }
+`;
+const STEIN_GLUT_GLSL = `
+      if (uSteinGlut * uWeltAll > 0.0) {
+        vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
+        float gt = uShockT - length(gp) / ${SHOCK_SPEED.toFixed(2)};
+        float gHalb = ${(BOARD / 2).toFixed(4)}, gBox = max(abs(gp.x), abs(gp.y));
+        vec2 gq2 = abs(fract((gp + gHalb) / ${CELL.toFixed(4)} + 0.5) - 0.5) * ${CELL.toFixed(4)};
+        float gHof = steinGlocke(min(gq2.x, gq2.y) / 0.035) * (1.0 - smoothstep(gHalb, gHalb + 0.03, gBox));
+        gHof = max(gHof, steinGlocke((gBox - gHalb - 0.16) / 0.04));
+        float gAb = smoothstep(-0.02, 0.03, gt) * pow(1.0 - clamp(gt / ${steinwelle.glut.toFixed(2)}, 0.0, 1.0), 2.0);
+        vec3 gFarbe = uShockColor / max(max(uShockColor.r, uShockColor.g), max(uShockColor.b, 1e-3));
+        float gLinie = max(floorGroove, floorInlay);
+        vec3 gLicht = gFarbe * (gLinie * 0.35 + gHof * 0.33) * (gAb + steinGlocke(gt / 0.05) * 1.2);
+        if (uSteinwelle > 1.5) { // einzelne Sterne in den Adern: je Zelle höchstens einer, zwei von fünf Zellen, verschieden gross
+          vec2 sz = gp / 0.15, sid = floor(sz);
+          vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);
+          vec2 sm = (sid + 0.18 + 0.64 * sh.xy) * 0.15, sd2 = abs(gp - sm) / (0.7 + 0.6 * sg.y);
+          float st = (uShockT - length(sm) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / 0.8;
+          float sAn = st > 0.0 && st < 1.0 ? sin(3.14159 * sqrt(st)) : 0.0;
+          float sForm = exp(-dot(sd2, sd2) / 0.0004) + 0.5 * exp(-sd2.x / 0.02 - sd2.y / 0.004) + 0.5 * exp(-sd2.x / 0.004 - sd2.y / 0.02);
+          gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(0.6, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));
+        }
+        gl_FragColor.rgb += gLicht * uSteinGlut * uWeltAll;
+      }`;
+
+/**
  * Steinbrett (Art stone, ohne Werte): dunkler, fein geäderter Schiefer (Texturen aus dem Hintergrund-Thread,
  * createStoneTextures) mit eingravierten Rasterlinien, heller Einlegelinie und Fase (FLOOR_DETAIL_GLSL), Spiegelung und
  * Lichtwelle auf der Oberfläche, dazu polierte dunkle Seiten und eine schmale Metallkante. Das Brett von Milchstrasse
@@ -319,10 +373,11 @@ function stoneBoard() {
     envMapIntensity: 0.22,
   });
   floorMaterial.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shockUniforms);
+    Object.assign(shader.uniforms, shockUniforms, steinwelle.uniforms, { uWeltAll: weltwerte.uWeltAll });
     addBoardReflection(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uShock;\nuniform vec3 uShockColor;')
+      .replace('void main() {', `${STEIN_GLUT_DECL}\nvoid main() {`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${FLOOR_DETAIL_GLSL}
       diffuseColor.rgb *= 1.0 - floorGroove * 0.6;
@@ -339,7 +394,7 @@ function stoneBoard() {
         float ring = exp(-pow((sd - uShock.x) / uShock.z, 2.0));
         float trail = (1.0 - smoothstep(0.0, max(uShock.x, 1e-3), sd)) * 0.04;
         gl_FragColor.rgb += uShockColor * (ring + trail) * uShock.y;
-      }
+      }${STEIN_GLUT_GLSL}
       #include <tonemapping_fragment>`);
     floorMaterial.userData.shader = shader;
   };
@@ -2002,12 +2057,12 @@ const WELT_SAETZE = {
   milky: weltSatz({
     boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
     hell: 0,                                                            // B «Licht»
-    all: 0,                                                             // D «Lösung»
+    all: 1,                                                             // D «Lösung»
   }),
   solar: weltSatz({
     boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
     hell: 0,                                                            // B «Licht»
-    all: 0,                                                             // D «Lösung»
+    all: 1,                                                             // D «Lösung»
   }),
   village: weltSatz({
     boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
@@ -2407,6 +2462,6 @@ alsGlobal({
 });
 
 export {
-  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, urlSky,
+  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
   weltwerte,
 };

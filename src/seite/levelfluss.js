@@ -4,7 +4,7 @@ import { haptik } from './haptik.js';
 import { audio } from './ton.js';
 import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { SHOCK_SPEED, shockUniforms, weltwerte } from './brett/brett.js';
+import { SHOCK_SPEED, shockUniforms, steinwelle, weltwerte } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
@@ -15,6 +15,7 @@ import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { ui } from './oberflaeche/ui.js';
 import { story } from './geschichte/geschichte.js';
+import { skyTheme } from './himmel/skybox.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
 import { LOESUNG, loesungsplan } from '../loesungsplan.js';
@@ -305,6 +306,46 @@ function createShockShell() {
   return shell;
 }
 
+/**
+ * ?steinwelle=kreis, über den Sternen: Der Ring läuft über den Rand des Steinbretts hinaus als feiner Lichtkreis im Raum
+ * weiter und verblasst nach 2 Einheiten. Nach der Uhr der Lichtwelle (uShockT); uSteinGlut 0: nichts. Ohne den Schalter
+ * null.
+ */
+function createRaumkreis() {
+  const WEIT = 2, seite = PLATE + 2 * WEIT + 0.4;
+  const mesh = ohneZufall(() => new THREE.Mesh(new THREE.PlaneGeometry(seite, seite).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { uShockT: shockUniforms.uShockT, uShockColor: shockUniforms.uShockColor, uSteinGlut: steinwelle.uniforms.uSteinGlut },
+    vertexShader: `
+      varying vec2 vOrt;
+      void main() {
+        vOrt = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uShockT, uSteinGlut;
+      uniform vec3 uShockColor;
+      varying vec2 vOrt;
+      void main() {
+        vec2 aussen = max(abs(vOrt) - ${(PLATE / 2).toFixed(4)}, 0.0);
+        float weg = length(aussen); // ab dem Rand des Bretts
+        if (weg <= 0.03) discard;
+        float d = length(vOrt) - uShockT * ${SHOCK_SPEED.toFixed(2)};
+        float ring = exp(-d * d / 0.002) + 0.22 * exp(-d * d / 0.048);
+        float blass = 1.0 - clamp(weg / ${WEIT.toFixed(1)}, 0.0, 1.0);
+        gl_FragColor = vec4(uShockColor * ring * blass * blass * 1.6 * uSteinGlut, 1.0);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+  })));
+  mesh.position.y = -0.01;
+  mesh.visible = false;
+  mesh.raycast = () => {};
+  mesh.layers.set(LAYER_NO_REFLECT);
+  scene.add(mesh);
+  return mesh;
+}
+/** Dauer des Wegs eines Rings (s) mit der Reichweite reach */
+const ringZeit = (reach) => reach / CELEBRATE.shockSpeed;
+
 const celebration = {
   active: false,
   plan: null,         // Zeitplan mit ?loesung=neu (loesungsplan), null: alter Ablauf
@@ -318,6 +359,7 @@ const celebration = {
   colors: [],
   rain: createSparkRain(CELEBRATE.particles),
   shell: createShockShell(),
+  raumkreis: steinwelle.stufe === 3 ? createRaumkreis() : null,
 
   start(targets) {
     // Reihenfolge: von links hinten nach rechts vorn – eine Welle wie beim Levelwechsel
@@ -369,6 +411,8 @@ const celebration = {
   endWave() {
     shockUniforms.uShock.value.y = 0;
     this.shell.visible = false;
+    steinwelle.uniforms.uSteinGlut.value = 0;
+    if (this.raumkreis) this.raumkreis.visible = false;
     cubeView.glow(0);
   },
 
@@ -418,6 +462,10 @@ const celebration = {
       } else if (cubeView.size) this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
       else this.rain.burst(this.colors);
       // Wellenfarbe: Mischung der Zielfarben, hell genug zum Blühen
+      if (steinwelle.stufe && !cubeView.size) {
+        steinwelle.uniforms.uSteinGlut.value = 1; // wirkt nur im All (uWeltAll)
+        if (this.raumkreis) this.raumkreis.visible = skyTheme.current === 'milky';
+      }
       const c = shockUniforms.uShockColor.value.setRGB(0, 0, 0);
       for (const k of this.colors) c.add(COLOR_RGB[k]);
       c.multiplyScalar(1 / this.colors.length).lerp(WHITE, 0.25).multiplyScalar(0.5);
@@ -455,7 +503,8 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats);
       }
-      if (fade <= 0 && env < 0.01 && this.panelShown) this.ende();
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.glut : 0; // Nachglühen am Rand
+      if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
 };
@@ -637,9 +686,12 @@ function warmupShaders() {
   const warm = () => {
     obj?.userData.warmup(true);
     celebration.rain.vorwaermen(true);
+    const kreis = celebration.raumkreis, kreisAn = !!kreis?.visible;
+    if (kreis) kreis.visible = true;
     return () => {
       obj?.userData.warmup(false);
       celebration.rain.vorwaermen(false);
+      if (kreis) kreis.visible = kreisAn;
     };
   };
   compileParallel([scene], { variants: [warm], slices: true, was: 'Level: Shader' });
