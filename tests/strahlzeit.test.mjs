@@ -115,6 +115,19 @@ test('Mischfall: Das freie Stück hinter einem verdrängten beginnt, wenn die Fr
     }
   }
 });
+test('Zweite Drehung anderswo: Stehendes verdrängtes Licht wartet weiter auf seine Front, die noch unterwegs ist', () => {
+  // B (ab 10) wartet auf die Front ab 4, dahinter hängt C frei; 0,05 s nach der ersten Drehung fällt anderswo A weg
+  const neu = { ...seg('B', 10, 16, 'p', 'q'), start: 4, birth: 5.17 };
+  const erst = abfliessen([seg('B', 10, 16, 'p', 'q'), seg('C', 16, 40, 'q', 'r')], [treffer(16, 'q'), treffer(40, 'r')], 5, 5.17, [neu]);
+  const anders = { ...seg('X', 60, 70, 'x', 'y'), start: 60, birth: 5.22 };
+  const zweit = abfliessen([seg('A', 50, 56, 'o', 'w'), ...erst.segs], erst.events, 5.05, 5.22, [neu, anders]);
+  const plan = ({ death, ende, tempo, belegt }) => ({ death, ende, tempo, belegt });
+  assert.deepEqual(zweit.segs.slice(1).map(plan), erst.segs.map(plan)); assert.deepEqual(zweit.events.map(plan), erst.events.map(plan));
+  assert.equal(zweit.segs[0].belegt, false); assert.equal(zweit.segs[0].death, 5.22);
+  for (let t = 5.38; t < 5.6; t += 0.01) nahe(endeAt(zweit.segs[1], t), frontAt(neu, t), `Ende gleich Front zur Zeit ${t}`);
+  // nimmt die zweite Drehung das neue Licht wieder weg, ist B verwaist
+  assert.equal(abfliessen(erst.segs, erst.events, 5.05, 5.22, [anders]).segs[0].death, 5.22);
+});
 test('Einschlag: der erste gleich, dann 0,4 s lang keiner; springt die Uhr zurück, wieder', () => {
   assert.equal(einschlagFrei(undefined, 0), true);
   for (const [zuletzt, jetzt, soll] of [[5, 5, false], [5, 5.39, false], [5, 5.41, true], [0, 0.2, false], [5, 1, true]]) {

@@ -47,7 +47,7 @@ const wegVon = (rec) => rec.worldDist ?? rec.end;
  *   alles nach ABFLUSS.frist fort ist. Sie beginnen bei death, hinter einem verdrängten Abschnitt erst, wenn die neue Front
  *   dessen Ende erreicht (dort gehen die Wege auseinander).
  * segs: Abschnitte mit anfang, end, pfad (Anfang und Richtung), von und nach (Orte als Text); events: Ereignisse mit
- * worldDist und ort; neue: Abschnitte, die jetzt loswachsen. Ergebnis: neue Datensätze { segs, events }.
+ * worldDist und ort; neue: Abschnitte, deren Front noch nicht an ihrem Anfang ist (jetzt neu oder noch unterwegs). Ergebnis: neue Datensätze { segs, events }.
  */
 function abfliessen(segs, events, jetzt, death, neue = []) {
   // stand gedeckelt (die Front ist oft weit voraus oder unendlich), aber so weit hinten, dass ihre weiche Kante vorbei ist
@@ -55,14 +55,18 @@ function abfliessen(segs, events, jetzt, death, neue = []) {
   const da = segs.filter((r) => frontAt(r, jetzt) > r.anfang).map(um);
   const dort = events.filter((r) => frontAt(r, jetzt) >= r.worldDist).map(um);
   const stelle = (ort, dist) => `${ort} ${Math.round(dist * 1e3)}`;
-  const wege = new Map(), hinter = new Map(); // Weg der neuen Front bis zu einem Pfad; was am Ende eines Abschnitts gilt
-  for (const r of neue) wege.set(r.pfad, Math.min(wege.get(r.pfad) ?? Infinity, r.anfang - r.start));
+  // Wann (da) und wo hinter seinem Anfang (vor) neues Licht auf einem Pfad erscheint; was am Ende eines Abschnitts gilt
+  const kommt = new Map(), hinter = new Map();
+  for (const r of neue) {
+    const da = Math.max(r.birth, ankunftAt(r, r.anfang));
+    if (!(kommt.get(r.pfad)?.da <= da)) kommt.set(r.pfad, { da, vor: Math.max(0, r.start - r.anfang) });
+  }
   const ast = (beginn) => ({ death: beginn, glieder: [] }), wurzel = ast(death), aeste = [wurzel];
   for (const r of [...da].sort((a, b) => a.anfang - b.anfang)) {
-    const w = wege.get(r.pfad);
-    r.belegt = w !== undefined;
+    const neu = kommt.get(r.pfad);
+    r.belegt = neu !== undefined;
     if (r.belegt) {
-      Object.assign(r, { death: death + Math.max(0, w) / FRONT.tempo, ende: r.anfang + Math.max(0, -w), tempo: FRONT.tempo });
+      Object.assign(r, { death: neu.da, ende: r.anfang + neu.vor, tempo: FRONT.tempo });
       const frei = ast(r.death + Math.max(0, r.end - r.ende) / FRONT.tempo);
       aeste.push(frei);
       hinter.set(stelle(r.nach, r.end), { frei, belegt: r });

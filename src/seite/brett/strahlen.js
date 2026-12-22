@@ -866,7 +866,7 @@ const beamView = {
       // Was noch steht (schnell weitergedreht, sein Ende lief noch nicht los), richtet sich nach dem jetzt neuen Licht
       const steht = (r) => r.tempo !== undefined && r.death > now, laeuft = (r) => !steht(r);
       weg = abfliessen(wegSegs.concat(this.dyingSegs.filter(steht)), wegEvents.concat(this.dyingEvents.filter(steht)), now, now + delay,
-        nextSegs.filter(r => !prevSegs.has(r.key) && !gekuerzt.has(r.key)));
+        nextSegs.filter(r => frontAt(r, now) <= r.anfang));
       this.dyingSegs = this.dyingSegs.filter(laeuft);
       this.dyingEvents = this.dyingEvents.filter(laeuft);
     } else weg = { segs: sterben(wegSegs), events: sterben(wegEvents) };
