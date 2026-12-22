@@ -289,7 +289,8 @@ function kantig(geo) {
 
 /**
  * Senkrechter Körper über einem konvexen Umriss ([x, z], …) von unten bis oben, die Kanten der beiden Deckflächen unter
- * 45° gefast (Breite der Fase). Flache Normalen, indiziert.
+ * 45° gefast (Breite der Fase). Flache Normalen, indiziert. uv.x: 1 auf den Schliffkanten (Fasen und Flächen des
+ * Umrisses, die schmaler sind als zwei Fasen), sonst 0 (glasShader).
  */
 function gefast(umriss, unten, oben, fase) {
   const n = umriss.length, d = fase * Math.SQRT1_2, mitte = [0, 1].map((k) => umriss.reduce((s, p) => s + p[k], 0) / n);
@@ -307,14 +308,14 @@ function gefast(umriss, unten, oben, fase) {
     .map(([p, y]) => p.map(([x, z]) => new THREE.Vector3(x, y, z)));
   const m = new THREE.Vector3(mitte[0], (unten + oben) / 2, mitte[1]), pos = [], uv = [];
   const ab = new THREE.Vector3(), ac = new THREE.Vector3();
-  const dreieck = (a, b, c) => { // Umlauf so, dass die Normale nach aussen zeigt
+  const dreieck = (a, b, c, schliff = 0) => { // Umlauf so, dass die Normale nach aussen zeigt
     const aussen = ab.subVectors(b, a).cross(ac.subVectors(c, a)).dot(ac.copy(a).sub(m)) > 0;
-    for (const p of aussen ? [a, b, c] : [a, c, b]) { pos.push(p.x, p.y, p.z); uv.push(p.x + p.z, p.y); }
+    for (const p of aussen ? [a, b, c] : [a, c, b]) { pos.push(p.x, p.y, p.z); uv.push(schliff, 0); }
   };
   for (let k = 0; k < 3; k++) for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    dreieck(ringe[k][i], ringe[k][j], ringe[k + 1][j]);
-    dreieck(ringe[k][i], ringe[k + 1][j], ringe[k + 1][i]);
+    const j = (i + 1) % n, schliff = k !== 1 || ringe[1][i].distanceTo(ringe[1][j]) < 2 * fase ? 1 : 0;
+    dreieck(ringe[k][i], ringe[k][j], ringe[k + 1][j], schliff);
+    dreieck(ringe[k][i], ringe[k + 1][j], ringe[k + 1][i], schliff);
   }
   for (const r of [ringe[0], ringe[3]]) for (let i = 1; i < n - 1; i++) dreieck(r[0], r[i], r[i + 1]);
   const geo = new THREE.BufferGeometry();
@@ -987,23 +988,35 @@ function makeGlassMaterial(color, opts = {}) {
 
 /**
  * Neues Glas (prisma, laterne, kugel): durchsichtig, wo man gerade hineinschaut (mitte), dicht am Rand (rand). Die
- * Spiegelung kommt dazu, statt mit der Deckkraft zu verblassen. Ein Text für alle Gläser, die Werte je Material.
+ * Spiegelung kommt dazu, statt mit der Deckkraft zu verblassen, höchstens bis glanz (die Deckenleuchte machte aus dem
+ * Deckel sonst weisses Papier). schliff: Farbe und Deckkraft der Schliffkanten (gefast), Deckkraft 0: keine. Ein Text für
+ * alle Gläser, die Werte je Material.
  */
 function glasShader(shader) {
-  shader.uniforms.uDeckung = this.userData.deckung;
-  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uDeckung;\nvoid main() {')
+  Object.assign(shader.uniforms, this.userData.glas);
+  shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vSchliff;\nvoid main() {\n  vSchliff = uv.x;');
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uDeckung;\nuniform float uGlanz;\nuniform vec4 uSchliff;\nvarying float vSchliff;\nvoid main() {')
     .replace('#include <output_fragment>', `
       float deckung = mix(uDeckung.x, uDeckung.y, pow(1.0 - abs(dot(geometry.normal, geometry.viewDir)), 3.0));
       vec3 matt = totalDiffuse + totalEmissiveRadiance;
-      gl_FragColor = vec4(matt + max(outgoingLight - matt, 0.0) / deckung, deckung);`);
+      vec4 glas = vec4(matt + min(max(outgoingLight - matt, 0.0), vec3(uGlanz)) / deckung, deckung);
+      gl_FragColor = mix(glas, vec4(uSchliff.rgb, max(deckung, uSchliff.a)), step(0.5, vSchliff) * step(0.01, uSchliff.a));`);
 }
 function neuesGlas(farbe, mitte, rand, opts = {}) {
-  const mat = makeGlassMaterial(farbe, Object.assign({ iridescence: 0 }, opts));
-  mat.userData.deckung = { value: new THREE.Vector2(mitte, rand) };
+  const { glanz = 1e3, schliff = [0, 0, 0, 0], ...rest } = opts, mat = makeGlassMaterial(farbe, { iridescence: 0, ...rest });
+  mat.userData.glas = { uDeckung: { value: new THREE.Vector2(mitte, rand) }, uGlanz: { value: glanz }, uSchliff: { value: new THREE.Vector4(...schliff) } };
   mat.onBeforeCompile = glasShader;
   return mat;
 }
-const PRISMENGLAS = { farbe: new THREE.Color(0.92, 0.96, 1.0), mitte: 0.12, rand: 0.9 };
+const KUGELGLAS = { farbe: new THREE.Color(0.92, 0.96, 1.0), mitte: 0.12, rand: 0.9 };
+/**
+ * Glas des Prismas: kühles Blaugrau wie die Spiegelfläche, dunkler als Sand und heller als ein dunkles Brett. hinten: die
+ * Rückseite des Körpers, durch das Glas gesehen; ihre Schliffkanten machen aus drei Flächen einen Körper.
+ */
+const PRISMENGLAS = {
+  farbe: new THREE.Color(0.11, 0.17, 0.28), mitte: 0.5, rand: 0.85, glanz: 0.05, schliff: [0.62, 0.7, 0.82, 0.75],
+  hinten: { mitte: 0.12, rand: 0.3, glanz: 0, schliff: [0.5, 0.58, 0.7, 0.4] },
+};
 
 /** Feine, helle Glaskanten: lassen den Schliff auch vor dunklem Grund erkennen. */
 function glassEdges(geometry, opacity = 0.28) {
@@ -1245,22 +1258,27 @@ function makePrism(el) {
 
 /**
  * Gefastes Prisma (prisma): dreiseitig wie bisher (Ecke lokal bei +z), alle Kanten 0,037 breit gefast; die Fasen sind die
- * hellen Schliffkanten. Fassung unten (ein Netz mit dem Fuss): flaches Dreieck mit drei Krallen an den Ecken.
+ * hellen Schliffkanten. Fassung unten (ein Netz mit dem Fuss): flaches, dunkles Dreieck mit drei Krallen an den Ecken.
  */
 function gefastesPrisma(pivot, R, H) {
   const fase = 0.037, unten = BEAM_Y - H / 2, richtung = [0, 1, 2].map((k) => k * 2 * Math.PI / 3);
-  const glass = new THREE.Mesh(geteilteGeometrie('prisma', () => {
+  const geo = geteilteGeometrie('prisma', () => {
     const ecken = richtung.map((a) => [Math.sin(a) * R, Math.cos(a) * R]), seite = R * Math.sqrt(3);
     const zu = ([ax, az], [bx, bz]) => [ax + (bx - ax) * fase / seite, az + (bz - az) * fase / seite];
     return gefast(ecken.flatMap((e, k) => [zu(e, ecken[(k + 2) % 3]), zu(e, ecken[(k + 1) % 3])]), unten, BEAM_Y + H / 2, fase);
-  }), neuesGlas(PRISMENGLAS.farbe, PRISMENGLAS.mitte, PRISMENGLAS.rand));
-  glass.renderOrder = 5;
-  pivot.add(glass);
+  });
+  const { farbe, hinten, ...vorn } = PRISMENGLAS;
+  for (const [werte, side, reihe] of [[hinten, THREE.BackSide, 4.9], [vorn, THREE.FrontSide, 5]]) {
+    const { mitte, rand, ...rest } = werte, glas = new THREE.Mesh(geo, neuesGlas(farbe, mitte, rand, { ...rest, side }));
+    glas.renderOrder = reihe;
+    if (side === THREE.BackSide) glas.raycast = () => {};
+    pivot.add(glas);
+  }
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('prisma-fassung', () => mergeGeometries([
-    kantig(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 3).translate(0, unten - 0.01, 0)),
+    kantig(new THREE.CylinderGeometry(0.35, 0.35, 0.02, 3).translate(0, unten - 0.015, 0)), // etwas unter dem Glas, sonst flimmert dessen Boden
     ...richtung.map((a) => new THREE.BoxGeometry(0.06, 0.05, 0.03).translate(0, unten + 0.025, 0.31).rotateY(a)),
     new THREE.CylinderGeometry(0.03, 0.04, unten - 0.07, 12).translate(0, 0.06 + (unten - 0.07) / 2, 0),
-  ])), MAT.satin)));
+  ])), MAT.metalDark)));
 }
 
 /** Farbfilter: schwebender, sechseckig geschliffener Kristall in seiner Durchlassfarbe. */
@@ -1357,7 +1375,7 @@ function makeCombiner(el) {
   // kugel (Variante): glatte Kugel im neuen Glas, dickere Ringe, Düse als Fernrohr. pfeil: zeigt auf dem Teller den Austritt.
   const kugel = neueForm('kugel'), pfeil = neueForm('pfeil') ? makePfeil(pivot, el.fixed) : null;
   const orbGeo = kugel ? geteilteGeometrie('kugel', () => new THREE.SphereGeometry(0.2, 32, 20)) : new THREE.IcosahedronGeometry(0.2, 1);
-  const orb = new THREE.Mesh(orbGeo, kugel ? neuesGlas(PRISMENGLAS.farbe, PRISMENGLAS.mitte, PRISMENGLAS.rand, { flatShading: false })
+  const orb = new THREE.Mesh(orbGeo, kugel ? neuesGlas(KUGELGLAS.farbe, KUGELGLAS.mitte, KUGELGLAS.rand, { flatShading: false })
     : makeGlassMaterial(new THREE.Color(0.9, 0.92, 1.0), { opacity: 0.38 }));
   orb.position.y = BEAM_Y;
   orb.renderOrder = 5;
