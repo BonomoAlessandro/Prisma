@@ -3,7 +3,7 @@
 import {
   COLOR_RGB, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase, gridToWorld, MAT, placeInCube,
 } from './elemente.js';
-import { CELL, FIXED_TIME } from '../konfiguration.ts';
+import { CELL, FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { arbeit, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
@@ -17,6 +17,8 @@ import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
 import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.js';
+import { drehKurve, drehLage } from '../../drehkurve.js';
+import { DREHWERTE, drehteil, SCHALTER } from '../../drehwerte.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -258,16 +260,21 @@ const eingabeFrei = (el) => flow.bedienbar(el);
 /** Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Heute nie. */
 const loesungBleibt = () => false;
 
+// Ohne Schalter drehen (und in Würfel-Leveln); mit Gewicht gilt DREHWERTE (src/drehwerte.js)
 const ROTATE = {
   duration: 0.26,   // Sekunden
   beamDelay: 0.17,  // neuer Strahl wächst, wenn die Drehung fast fertig ist
 };
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+/** Dreht das Brett mit Gewicht (drehKurve, Schalter drehen)? Würfel-Level drehen wie bisher. */
+const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
 
 /**
  * Dreht ein Element um ±45°: die Logik sofort, das Modell weich (Easing). Mehrere schnelle
  * Klicks addieren sich zum Zielwinkel, ohne Sprung. Alle drei drehbaren Typen drehen bei +1
  * ihren Pivot um −π/4 (siehe orient: Spiegel/Kombinator −a, Prisma −π/2 − a).
+ * Mit Gewicht (mitFeder) nach der Zeitleiste in .scratch/aussehen/spec.md: Ein Folgeklick übernimmt Winkel und
+ * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über.
  */
 function rotateElement(el, delta) {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
@@ -283,9 +290,17 @@ function rotateElement(el, delta) {
   const u = game.objects.get(el.id).userData;
   const current = u.pivot.rotation.y;
   const goal = (u.rotation ? u.rotation.to : current) - delta * Math.PI / 4;
-  u.rotation = { from: current, to: goal, t: 0 };
+  const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay;
+  // t: Anteil der Dauer (0 … 1), mit kurve Sekunden seit dem Klick
+  const kurve = feder ? drehKurve(current, goal, {
+    tempo: u.rotation?.kurve ? drehLage(u.rotation.kurve, u.rotation.t).tempo : 0,
+    ueber: wenigerBewegung() ? 0 : SCHALTER.ueber * Math.PI / 180,
+  }) : null;
+  u.rotation = { from: current, to: goal, t: 0, kurve };
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
-  recomputeBeams(false, ROTATE.beamDelay);
+  const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
+  if (verzug > 0) beamView.reset();
+  recomputeBeams(false, verzug > 0 ? verzug : rast);
   fuehrung.gedreht(el, delta);
 }
 
@@ -295,9 +310,15 @@ function animateRotations(dt) {
     const u = obj.userData;
     if (!u.rotation) continue;
     const r = u.rotation;
+    markShadowsDirty();
+    if (r.kurve) {
+      r.t += dt;
+      u.pivot.rotation.y = drehLage(r.kurve, r.t).winkel;
+      if (r.t >= r.kurve.ende) u.rotation = null;
+      continue;
+    }
     r.t = Math.min(1, r.t + dt / ROTATE.duration);
     u.pivot.rotation.y = r.from + (r.to - r.from) * easeOutCubic(r.t);
-    markShadowsDirty();
     if (r.t >= 1) u.rotation = null;
   }
 }
