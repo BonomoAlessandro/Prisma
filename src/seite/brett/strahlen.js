@@ -55,6 +55,13 @@ const LICHT = (() => {
  */
 const KOMET = { anstieg: 0.15, schweif: 0.75, hof: 1.6, kern: 1.4, rund: 6 };
 
+/**
+ * Komet und Lichtstoss auf hellem Grund (uWeltHell): Heller geht dort nicht, Sand ist schon fast weiss. Darum trägt sie der
+ * Saum statt des Lichts: Unter ihnen ist er dunkler (nicht breiter, das läse sich als Schatten), sein farbiger Anteil
+ * (LICHT.saum) satter und viel breiter, je als Zuschlag bei voller Stärke; der Kern wird nicht heller.
+ */
+const KOPF_HELL = { saum: 0.35, farbe: 0.25, breiteKomet: 1.3, breiteStoss: 1.9 };
+
 const BEAM = {
   coreWidth: 0.011,
   glowWidth: 0.054,
@@ -252,7 +259,8 @@ const beamMaterialParams = (extraUniforms, vertexMain, fragment) => ({
     uFadeOut: { value: FRONT.ausblenden },
     uHalfWidth: { value: BEAM.quadWidth },
     uCapSoft: { value: new THREE.Vector2(-0.006, 0.01) },
-  }, LICHT.saum && { uWeltHell: weltwerte.uWeltHell }, extraUniforms),
+    uWeltHell: weltwerte.uWeltHell,
+  }, extraUniforms),
   vertexShader: BEAM_VERTEX_COMMON + vertexMain,
   fragmentShader: fragment,
   transparent: true,
@@ -299,6 +307,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
   uniform float uIntensity;
   uniform float uCalm;
   uniform float uHalfWidth;
+  uniform float uWeltHell;
   void main() {
     // Pixelgrösse vor discard bestimmen (Ableitungen nur in einheitlichem Kontrollfluss verlässlich)
     float px = length(vec2(dFdx(vLocal.y), dFdy(vLocal.y)));
@@ -333,7 +342,8 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // pulsierte entlang schräger Strahlen und wirkte wellenförmig.
     float coreW = uCore * vEven.x;
     float cw = max(coreW, px * 1.5);
-    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z * (1.0 + ${(STOSS_LICHT.kern - 1).toFixed(3)} * paket)${LICHT.komet ? ` * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf)` : ''};
+    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z * (1.0 + ${(STOSS_LICHT.kern - 1).toFixed(3)} * paket * (1.0 - uWeltHell))${LICHT.komet ? `
+                 * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf * (1.0 - uWeltHell))` : ''};
     // Glow und Halo laufen vor Spiegelflächen und Enden aus: sonst legt sich der breite Saum
     // über die ganze Glasplatte bzw. den Edelstein und wirkt, als schiene Licht hindurch.
     // (den Lichtfleck auf der Glasfläche zeichnet beamView als eigenes, flaches Objekt)
@@ -363,24 +373,26 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
 // LICHT.saum: Unter dem Kern multipliziert ein schmaler Anteil den hellen Grund mit der Strahlfarbe, wie Licht durch
 // farbiges Glas (Ziel · Quellfarbe); der breite bleibt grau. Auf dunklen Brettern (uWeltHell 0) dasselbe Bild wie ohne.
 const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
-  { uShade: { value: BEAM.shade }, uShadeWidth: { value: BEAM.shadeWidth } },
+  { ...stossUniforms, uShade: { value: BEAM.shade }, uShadeWidth: { value: BEAM.shadeWidth } },
   BEAM_BILLBOARD_MAIN,
-  BEAM_FRAGMENT_COMMON + `
+  BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
   uniform float uShade;
   uniform float uShadeWidth;
-  uniform float uHalfWidth;${LICHT.saum ? `
-  uniform float uWeltHell;
+  uniform float uHalfWidth;
+  uniform float uWeltHell;${LICHT.saum ? `
   varying vec3 vTint;` : ''}
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
     ${LICHT.abfluss ? 'visible *= kernAnteil;\n    ' : ''}if (visible <= 0.001) discard;
     float nearCut = smoothstep(0.0, min(0.2, vDist.y * 0.3), cutDist);
+    stossHelligkeit(pathDist); // setzt paket
+    float k = uWeltHell * ${LICHT.komet ? 'max(paket, kopf)' : 'paket'}; // KOPF_HELL
     float sw = uShadeWidth * vEven.x;
     // am Rand der Billboard-Fläche auf null (breiter Saum bei Blau, siehe BEAM_EVEN: sonst eine feine Kante)
-    float a = uShade * exp(-(d * d) / (sw * sw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    ${LICHT.saum ? `float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x;
-    float tint = ${BEAM.tint.toFixed(3)} * uWeltHell * exp(-(d * d) / (tw * tw)) * nearCut * visible;
+    float a = uShade * (1.0 + ${KOPF_HELL.saum.toFixed(3)} * k) * exp(-(d * d) / (sw * sw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
+    ${LICHT.saum ? `float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x * (1.0 + uWeltHell * ${LICHT.komet ? `max(${KOPF_HELL.breiteStoss.toFixed(3)} * paket, ${KOPF_HELL.breiteKomet.toFixed(3)} * kopf)` : `${KOPF_HELL.breiteStoss.toFixed(3)} * paket`});
+    float tint = ${BEAM.tint.toFixed(3)} * (1.0 + ${KOPF_HELL.farbe.toFixed(3)} * k) * uWeltHell * exp(-(d * d) / (tw * tw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
     gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, tint), 1.0);` : 'gl_FragColor = vec4(0.0, 0.0, 0.0, a);'}
   }`
 ), {
