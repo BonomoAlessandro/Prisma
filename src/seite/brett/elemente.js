@@ -11,6 +11,80 @@ import { AXES, dirToRotationY, MIRROR_HALF_WIDTH } from '../../logik.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
+   VERTRAG DER FELDER AM MODELL — was andere Module und Proben in userData eines Elementmodells (game.objects) lesen
+   oder schreiben. Wer ein Feld umbenennt, seine Art ändert oder eines dazunimmt, führt es hier nach. Nicht genannte
+   Felder (phase, glow, litTame, veil …) gehören dieser Datei allein.
+
+   Jedes Element
+   - element      Element der Logik (board.elements). Setzt: feld.js (buildElements), schleife.js (Vorwärmen). Liest:
+                  fast jeder (feld, eingabe, levelfluss, aufloesung, szene, geschichte, Proben). Auch am Trefferzylinder
+                  (game.hitProxies): eingabe.js (makeInteractive), feld.js (makeRefusing); liest: pickElement, Proben.
+   - update       (t, dt) => …, je Bild, oder fehlt. Setzt: elemente.js. Ruft: schleife.js (animate).
+   - appearFrom   Zahl, Grösse beim Beginn des Versinkens. Setzt und liest: levelfluss.js.
+   Drehbare Elemente (Spiegel, Prisma, Kombinator)
+   - pivot        Object3D, dreht um y (auch an festen). Setzt: elemente.js. Dreht: feld.js (rotateElement,
+                  animateRotations). Liest: interaction-probe.
+   - orient       (el) => …, stellt pivot ohne Animation auf die Richtung von el (auch an festen). Setzt: elemente.js;
+                  ausserhalb ruft es heute niemand.
+   - teller       Object3D: Gruppe des Drehtellers: Scheibe, Zierring und die 45°-Marken des Spiegels; pivot und Leuchtring
+                  hängen am Modell. Null im Würfel und an festen. Was auf dem Teller liegt und nicht mitdreht, gehört
+                  hinein. Setzt: elemente.js (stelleAufSockel). Bewegt: später das Drehen, es hebt und senkt teller,
+                  pivot und den Leuchtring gemeinsam um denselben Betrag.
+   - tellerRadius Zahl: Radius der Scheibe oben, in 2D an jedem drehbaren Element gesetzt; sonst null wie teller. Setzt:
+                  elemente.js. Liest: eingabe.js (makeInteractive, Leuchtring).
+   - rotation     { from, to, t } während einer Drehung, sonst null oder fehlt. Setzt: feld.js. Liest: szene.js (pending),
+                  interaction-probe, ruhetakt-probe.
+   - hover        0 … 1, Leuchten unter dem Zeiger. Setzt: eingabe.js. Liest: szene.js, bildvergleich.
+   - pulseT       Sekunden seit Beginn des Pulses (negativ: wartet, -1000: keiner). Setzt: eingabe.js. Liest: szene.js,
+                  bildvergleich.
+   - startPulse   (Verzögerung) => …, einmal aufleuchten. Setzt: eingabe.js. Ruft: levelfluss.js (updateFlow).
+   - ringblitz    (verzug = 0) => …, nach verzug Sekunden blitzt der Leuchtring einmal kurz. Noch leer. Setzt: eingabe.js
+                  (C füllt). Ruft: levelfluss.js (D: mit der Lichtwelle und nach «Weiter»). Feste Elemente haben das
+                  Feld nicht.
+   - updateHover  (dt) => …, je Bild. Setzt: eingabe.js. Ruft: schleife.js (animate).
+   - warmup       (an) => …, Lichtrand und Lichtkreis zum Übersetzen zeigen. Setzt: eingabe.js. Ruft: levelfluss.js.
+   Weigerung (feste mit eckigem Sockel; unter der Sperre der Führung auch drehbare)
+   - sockelRand   am Modell das Mesh der roten Randleiste, an diesem Mesh selbst true. Setzt: elemente.js (Mesh), feld.js
+                  (Modell, makeRefusing). Liest: feld.js (weigern), wackel-probe.
+   - weigern      { t, mat, rotY } solange es wackelt, sonst null oder fehlt. Setzt: feld.js. Liest: wackel-probe,
+                  geschichte-probe.
+   Quelle
+   - lens         Mesh der Linse, eigenes Material. Setzt: elemente.js. Schreibt die Farbe: geschichte.js (Taste C).
+   Prisma, Filter, Kombinator
+   - events       Datensätze der Ereignisse (beamView.eventRecords), bei denen Licht weitergeht. Setzt: feld.js
+                  (recomputeBeams), leert: levelfluss.js (changeLevel). Liest: elemente.js (activeColorOf).
+   - mix          Farbmaske der Mischung im Kombinator (0: keine). Setzt: feld.js; liest heute niemand.
+   Kristall (Ziel)
+   - gem          Mesh des Steins (MeshPhysicalMaterial). Setzt: elemente.js. Liest: levelfluss.js, geschichte.js (Ort);
+                  aufloesung.js dämpft emissiveIntensity in der Spiegelung und stellt sie danach zurück.
+   - core         Mesh des Leuchtkerns (MeshBasicMaterial). Setzt: elemente.js. aufloesung.js dämpft die Farbe ebenso.
+   - reflectSave  { core, emissive }, die Werte vor dem Dämpfen. Setzt und liest: aufloesung.js.
+   - halo         Mesh des Lichthofs auf dem Sockel. Setzt und liest: elemente.js.
+   - ringSegs     drei Meshes, die Bögen des Farbrings, je mit userData { primary: Grundfarbe 1 | 2 | 4, on: gebraucht,
+                  color, partial, arrive: 0 … 1 animiert, arriveGoal: 0 | 1 }. Setzt: elemente.js, arriveGoal feld.js
+                  (updateTargetGoals). Liest: szene.js (pending).
+   - satisfied    die Logik meldet das Ziel erfüllt. Setzt: feld.js (recomputeBeams), levelfluss.js. Liest: feld.js.
+   - arrivals     Datensätze der Treffer (beamView.eventRecords). Setzt: feld.js, leert: levelfluss.js. Liest: feld.js.
+   - hitGoal      0 | 1, Licht sichtbar angekommen. Setzt: feld.js (updateTargetGoals). Liest: elemente.js, szene.js (sein
+                  Vorhandensein unterscheidet dort Ziele von den übrigen).
+   - hit          0 … 1, hitGoal nachgeführt. Setzt: elemente.js. Liest: levelfluss.js (gelöst ab 0,85), szene.js,
+                  bildvergleich.
+   - wrongMix     Farbmaske des falschen Lichts (0: keines). Setzt und liest: feld.js.
+   - wrongColor   Color dazu. Setzt: feld.js. Liest: elemente.js.
+   - wrongGoal    0 | 1, falsches Licht sichtbar angekommen. Setzt: feld.js. Liest: elemente.js, szene.js.
+   - wrong        0 … 1, wrongGoal nachgeführt. Setzt: elemente.js. Liest: szene.js, bildvergleich.
+   - flash        1 → 0, Aufblitzen. Setzt auf 1: levelfluss.js (Feier), geschichte.js; klingt in elemente.js ab. Liest:
+                  szene.js, bildvergleich.
+   - stoss        (staerke = 1, { ring = true, antwort = false } = {}) => …: ohne antwort ein Treffer (Federung, mit ring
+                  der Sockelring), mit antwort die Antwort im Lösungsmoment (ohne Ring). Noch leer. Füllt: elemente.js
+                  (A). Ruft: feld.js (updateTargetGoals, B) für den Treffer, levelfluss.js (D) für die Antwort.
+   - zeigt        0 … 1, der Zeiger schwebt über dem Kristall. Steht noch auf 0. Schreibt: eingabe.js (C). Liest:
+                  elemente.js (A).
+   - fall         Zahl ab 0, Welteinheiten über der Schwebe (0: wie immer). Setzt: levelfluss.js (D, Fall der Kristalle im
+                  Aufbau). Liest: elemente.js (updateTarget).
+   ===================================================================== */
+
+/* =====================================================================
    SPIELELEMENTE — 3D-Modelle für Quelle, Spiegel und Ziel
    ===================================================================== */
 
@@ -170,6 +244,18 @@ function makePedestal(radius = 0.34) {
 }
 
 /**
+ * Stellt ein Element mit Richtung auf seinen Sockel: drehbar auf den Drehteller (radius), fest auf den Steinblock. Setzt
+ * u.teller und u.tellerRadius (Vertrag oben): null, wo kein Drehteller ist (fest, Würfel).
+ */
+function stelleAufSockel(root, el, radius) {
+  const sockel = el.fixed ? makeFixedBase() : makePedestal(radius);
+  const drehteller = !el.fixed && !inCube();
+  root.add(sockel);
+  root.userData.teller = drehteller ? sockel : null;
+  root.userData.tellerRadius = drehteller ? radius : null;
+}
+
+/**
  * Fester Sockel für alles, was sich nicht drehen lässt (Quelle, Ziel, Filter, fester Spiegel; auch ein festes Prisma
  * oder ein fester Kombinator): eckiger, dunkler Steinblock mit schmalem rot leuchtendem Rand – kein Drehteller.
  * Formensprache: rund mit weissem Leuchtring = drehbar, eckig mit rotem Rand = fest (auf dem Handy waren die feinen
@@ -256,15 +342,16 @@ function makeSource(el) {
 /** Spiegel: schmaler schwarzer Rahmen, silbrige Fläche mit Lichtstreifen, auf Drehteller mit 45°-Markierungen (fest: Steinblock). */
 function makeMirror(el) {
   const root = new THREE.Group();
-  root.add(el.fixed ? makeFixedBase() : makePedestal(0.4));
+  stelleAufSockel(root, el, 0.4);
 
   // Gravierte 45°-Marken auf dem Teller (nur drehbare Spiegel – feste stehen auf dem eckigen Sockel)
-  for (let i = 0; i < 8 && !el.fixed && !inCube(); i++) {
+  const { teller } = root.userData;
+  for (let i = 0; i < 8 && teller; i++) {
     const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.004, 0.012), MAT.metalBright);
     const a = i * Math.PI / 4;
     tick.position.set(Math.cos(a) * 0.32, 0.063, Math.sin(a) * 0.32);
     tick.rotation.y = -a;
-    root.add(tick);
+    teller.add(tick);
   }
 
   const pivot = new THREE.Group();
@@ -406,6 +493,9 @@ function makeTarget(el) {
   root.userData.wrongMix = 0;
   root.userData.wrongColor = new THREE.Color();
   root.userData.flash = 0;      // kurzes Aufblitzen im Lösungsmoment (1 → 0)
+  root.userData.zeigt = 0;      // Zeiger schwebt über dem Kristall, 0..1 (noch ungenutzt)
+  root.userData.stoss = (staerke = 1, opt = {}) => {}; // Treffer oder Antwort: Federung, Sockelring (noch leer)
+  root.userData.fall = 0;       // Höhe über der Schwebe (Welteinheiten)
   root.userData.phase = phasenZufall() * Math.PI * 2;
   root.userData.update = (t, dt) => updateTarget(root, t, dt);
   return root;
@@ -444,7 +534,7 @@ function updateTarget(obj, t, dt) {
   const f = u.flash;
   u.gem.scale.setScalar(1 + f * 0.28);
   u.gem.rotation.y = t * (0.25 + h * 0.6) + u.phase;
-  u.gem.position.y = BEAM_Y + Math.sin(t * 1.1 + u.phase) * 0.018;
+  u.gem.position.y = BEAM_Y + Math.sin(t * 1.1 + u.phase) * 0.018 + u.fall;
   const flicker = 1 + Math.sin(t * 13.0 + u.phase) * 0.03 * h;
   // Wartend atmet das Ziel langsam in seiner Farbe – es "fragt" nach Licht.
   const breathe = (1 - h) * (0.5 + 0.5 * Math.sin(t * 1.8 + u.phase));
@@ -593,7 +683,7 @@ function makePrismMarks(fixed) {
  */
 function makePrism(el) {
   const root = new THREE.Group();
-  root.add(el.fixed ? makeFixedBase() : makePedestal(0.38));
+  stelleAufSockel(root, el, 0.38);
   const pivot = new THREE.Group();
   root.add(pivot);
 
@@ -698,7 +788,7 @@ function makeFilter(el) {
 /** Kombinator: Glaskugel in einer kardanischen Fassung, Austrittsdüse zeigt in Richtung dir. */
 function makeCombiner(el) {
   const root = new THREE.Group();
-  root.add(el.fixed ? makeFixedBase() : makePedestal(0.38));
+  stelleAufSockel(root, el, 0.38);
   const pivot = new THREE.Group();
   root.add(pivot);
 

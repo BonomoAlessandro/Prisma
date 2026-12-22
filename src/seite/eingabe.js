@@ -3,8 +3,7 @@ import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from './szene.js';
 import { cameraRig, drag } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
-import { CUBE, game, rotateElement, weigern } from './brett/feld.js';
-import { flow } from './levelfluss.js';
+import { CUBE, eingabeFrei, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { adaptiveResolution } from './aufloesung.js';
@@ -39,7 +38,7 @@ const _pickPos = new THREE.Vector3();
  * dessen Mitte höchstens so weit entfernt liegt (Finger sind ungenau).
  */
 function pickElement(clientX, clientY, slop = 0) {
-  if (flow.state !== 'play') return null; // während eines Levelwechsels nichts anwählen
+  if (!eingabeFrei()) return null; // während eines Levelwechsels nichts anwählen
   const rect = renderer.domElement.getBoundingClientRect();
   pointerNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointerNdc, camera);
@@ -197,8 +196,7 @@ function makeInteractive(obj) {
   // Leuchtring auf dem Drehteller: dauerhaftes Zeichen "drehbar" (alles Feste steht auf einem eckigen Sockel
   // mit rotem Leuchtrand, siehe makeFixedBase).
   // Grundhelligkeit unter der Bloom-Schwelle, damit er ruhig bleibt; zu Levelbeginn pulsiert er einmal.
-  const pedestalDisk = obj.children[0]?.children[0];
-  const turnR = inCube() ? CUBE_MOUNT.ring : (pedestalDisk?.geometry?.parameters?.radiusTop ?? 0.38) - 0.03;
+  const turnR = inCube() ? CUBE_MOUNT.ring : u.tellerRadius - 0.03;
   const turnMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   // gestrichelt (6 grobe Striche, halbe Lücken): Filter haben einen durchgehenden Ring in ihrer Farbe, Ziele drei
   // farbige Bögen auf eckigem Sockel – so ist "drehbar" eine eigene Form. Alle Striche in einer Geometrie
@@ -213,6 +211,7 @@ function makeInteractive(obj) {
   u.hover = 0;
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
   u.startPulse = (delay = 0) => { u.pulseT = -delay; sceneLoop.wake(); };
+  u.ringblitz = (verzug = 0) => {}; // nach verzug Sekunden blitzt der Leuchtring einmal kurz (noch leer)
   u.updateHover = (dt) => {
     const goal = input.hovered === u.element ? 1 : 0;
     u.hover += (goal - u.hover) * (1 - Math.pow(INPUT.hoverFade, dt));

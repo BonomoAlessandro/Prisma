@@ -17,6 +17,9 @@
 // - seiteAus(pfad): Optionen für spielServer zu einer Datei (--seite, --vorher der Proben).
 // - PRISMA_SPIEL=<url>: statt eines eigenen Servers diese Adresse, etwa der Dev-Server (npm run dev,
 //   http://localhost:5173/) oder npm run preview; ordner und bauen gelten dann nicht.
+// - PRISMA_SCHALTER='steine=1a&saum=farbig': seite() hängt diese Schalter der Adresse an jede Seite, hinter query (auch
+//   mit PRISMA_SPIEL). So laufen alle Proben und Werkzeuge mit einer Variante; ohne die Variable wie immer. Wer
+//   Parameter braucht, gibt sie seite() mit und hängt nichts selbst an.
 // - baue(ausgabe, { daten }): Build in einen Ordner (Vorgabe dist/), still ausser bei einem Fehler.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -65,7 +68,10 @@ export async function spielServer({ ordner = DIST, datei = 'index.html', bauen =
   ordner = resolve(ordner);
   const fertig = (base, close) => ({ base, close,
     url: (pfad) => new URL(pfad, base).href,
-    seite: (query = '') => new URL(datei, base).href + (query ? `?${query}` : '') });
+    seite: (query = '') => {
+      const alles = [query, process.env.PRISMA_SCHALTER].filter(Boolean).join('&');
+      return new URL(datei, base).href + (alles ? `?${alles}` : '');
+    } });
   if (process.env.PRISMA_SPIEL && Object.keys(seiten).length) throw new Error('PRISMA_SPIEL: ohne weitere Seiten');
   if (process.env.PRISMA_SPIEL) return fertig(new URL('./', process.env.PRISMA_SPIEL).href, async () => {});
   let eigen = null; // eigener Bau dieses Prozesses, beim Schliessen und am Ende des Prozesses weg

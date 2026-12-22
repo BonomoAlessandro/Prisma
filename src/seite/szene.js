@@ -90,6 +90,15 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 let markSceneReady;
 const sceneReady = new Promise((resolve) => { markSceneReady = resolve; });
 
+/** Erste der weckstellen ({ name, pruef }), bei der etwas ansteht: ihr Name, mit dem Text von pruef dahinter; sonst false */
+function anstehendeWeckstelle(weckstellen) {
+  for (const { name, pruef } of weckstellen) {
+    const was = pruef();
+    if (was) return was === true ? name : `${name} (${was})`;
+  }
+  return false;
+}
+
 /**
  * Hauptschleife (frame): Logik (animate) und Zeichnen getrennt. Deckt eine Ebene die Szene ganz zu (covered: der
  * Startbildschirm, die Bühne von Prolog und Epilog, sobald sie ganz eingeblendet ist), läuft nur die Logik, gezeichnet
@@ -134,6 +143,13 @@ const sceneLoop = {
     if (fades) Promise.all(fades.map((a) => a.finished.catch(() => {}))).then(done);
     else setTimeout(done, 1900); // ohne getAnimations: länger als das längste Einblenden
   },
+  weckstellen: [],    // { name, pruef } der Module (weckstelle)
+  /**
+   * Ein Modul trägt hier ein, was die Schleife wach hält: pruef() gibt true oder einen Text zurück, solange etwas ansteht
+   * (je Schritt gefragt, also billig und ohne Nebenwirkung), name nennt es im Protokoll (pending). Wer etwas beginnt,
+   * ruft weiter selbst wake().
+   */
+  weckstelle(name, pruef) { this.weckstellen.push({ name, pruef }); },
   /**
    * Steht Logik an, die fortschreiten muss: Tweens, Überblenden, Kamera, Feld, Feier, Strahlen, Drehen, Puls, dazu
    * alles, was in dt weich nachgeführt wird (Hover, Treffer und falsche Farbe der Ziele)?
@@ -160,7 +176,7 @@ const sceneLoop = {
       if (Math.abs(u.hitGoal - u.hit) > 1e-3 || Math.abs(u.wrongGoal - u.wrong) > 1e-3 || u.flash > 1e-3) return 'Ziel';
       for (const seg of u.ringSegs) if (Math.abs(seg.userData.arriveGoal - seg.userData.arrive) > 1e-3) return 'Ziel';
     }
-    return false;
+    return anstehendeWeckstelle(this.weckstellen);
   },
   /**
    * Bewegt sich in der sichtbaren Szene etwas von selbst (Bestandsaufnahme Ticket 06 der Leistung)? Solange die Uhr

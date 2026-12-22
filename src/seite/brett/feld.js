@@ -248,6 +248,16 @@ function updateTargetGoals() {
   if (flow.state === 'play' || flow.state === 'in') ui.showGoal(lit, total);
 }
 
+/**
+ * Nimmt das Feld Eingaben an (Drehen, Weigerung, Anwählen), mit el für dieses Element? Heute genau, solange das Level
+ * gespielt wird, nicht während eines Levelwechsels oder der Geschichte (flow.bedienbar). Die eine Stelle für diese
+ * Sperre; die der Führung (fuehrung.darf) gilt zusätzlich und je Element. Hierher kommt der Schutz des Lösungsmoments: gesperrt ab der Drehung, mit der die Logik
+ * gelöst meldet, bis die Tafel «Gelöst» steht; Neustart, Menü und «Überspringen» fragen hier nicht und bleiben frei.
+ */
+const eingabeFrei = (el) => flow.bedienbar(el);
+/** Bleibt ein gelöstes Level gelöst, wenn weitergedreht wird (updateFlow, Zweig «wieder verdreht»)? Heute nie. */
+const loesungBleibt = () => false;
+
 const ROTATE = {
   duration: 0.26,   // Sekunden
   beamDelay: 0.17,  // neuer Strahl wächst, wenn die Drehung fast fertig ist
@@ -261,7 +271,7 @@ const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
  */
 function rotateElement(el, delta) {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
-  if (flow.state !== 'play') return; // während eines Levelwechsels nicht drehen
+  if (!eingabeFrei(el)) return; // während eines Levelwechsels nicht drehen
   audio.rotate();
   const now = performance.now();
   game.stats.turns++;
@@ -321,7 +331,7 @@ function makeRefusing(obj) {
  */
 function weigern(el, blitz = true) {
   if (!el || (isRotatable(el) && fuehrung.darf(el)) || game.board.elements[el.id] !== el) return; // z. B. altes Level
-  if (flow.state !== 'play') return;
+  if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
@@ -359,6 +369,6 @@ alsGlobal({
 });
 
 export {
-  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, game, loadLevel, prepareLevel, recomputeBeams,
-  rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
+  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, game, loadLevel, loesungBleibt,
+  prepareLevel, recomputeBeams, rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
 };

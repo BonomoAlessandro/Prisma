@@ -52,13 +52,13 @@ async function until(expr, what, seconds = 120) {
   }
   throw new Error(`Zeitüberschreitung: ${what}`);
 }
-// die Seite ohne Parameter: dist/ über http, mit datei (--vorher) diese Kopie im Wurzelordner (die Server enden mit
-// process.exit)
+// die Seite mit den Parametern query: dist/ über http, mit datei (--vorher) diese Kopie im Wurzelordner (die
+// Server enden mit process.exit)
 const spiel = await spielServer(), alt = vorher ? await spielServer(seiteAus(join(root, vorher))) : null;
-const seite = (datei) => (datei ? alt : spiel).seite();
+const seite = (datei, query = '') => (datei ? alt : spiel).seite(query);
 
 async function oeffne(query, warte = 7000) {
-  await send('Page.navigate', { url: `${seite()}?nointro&noadapt&${query}` });
+  await send('Page.navigate', { url: seite(null, `nointro&noadapt&${query}`) });
   await until('window.__prisma?.ticks > 2 && window.__prisma.skyReady() && __prismaDebug.story.choosing', 'Menü');
   await ev(`__prismaDebug.zeige(${LEVEL})`);
   await until('window.__prisma.playing() && window.__prisma.skyReady()', 'Level');
@@ -278,7 +278,7 @@ const FOLGE = ['village', 'forest', 'beach', 'desert', 'volcano', 'solar', 'milk
 async function pruefeFolge(alle) {
   const name = alle ? '?spiegel=alle' : 'Standard';
   console.log(`${name}: Himmel ${FOLGE.join(' → ')}`);
-  await send('Page.navigate', { url: `${seite()}?nointro&noadapt&ruhetakt=aus&sky=milky${alle ? '&spiegel=alle' : ''}` });
+  await send('Page.navigate', { url: seite(null, `nointro&noadapt&ruhetakt=aus&sky=milky${alle ? '&spiegel=alle' : ''}`) });
   await until('window.__prisma?.ticks > 2 && window.__prisma.skyReady() && __prismaDebug.story.choosing', 'Menü');
   await ev(MITSCHRIFT);
   // Menü: Blick im Himmel, die Platte nicht im Bild, also keine Spiegelung (auch unter einem Himmel, der spiegelt)
@@ -391,7 +391,7 @@ try {
   if (modus === 'bilder') {
     mkdirSync(ordner, { recursive: true });
     ergebnis.bilder = {};
-    const url = (datei, welt, extra = '') => `${seite(datei)}?nointro&noadapt&t=12&sky=${welt}${extra}`;
+    const url = (datei, welt, extra = '') => seite(datei, `nointro&noadapt&t=12&sky=${welt}${extra}`);
     for (const welt of welten) {
       const basis = join(ordner, `${welt}-vorher`), datei = join(ordner, `${welt}-neu`);
       const fest = await bild(vorher ? url(vorher, welt) : url(undefined, welt, '&spiegel=alle'), basis, 'brett');

@@ -16,6 +16,9 @@ const APP_VERSION = '__APP_VERSION__';
 
 const IS_MOBILE = matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 
+/** Will der Nutzer weniger Bewegung (Einstellung des Systems)? Bei jedem Aufruf frisch gelesen. */
+const wenigerBewegung = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // ?t=12: Zeit der Animationen anhalten, Zufall fest (Vergleichsbilder: zwei Aufnahmen fallen gleich aus). Überblenden
 // und Einblenden laufen weiter, sie zählen dt.
 const FIXED_TIME = (() => {
@@ -81,5 +84,5 @@ alsGlobal({
 
 export {
   APP_VERSION, BOARD, CELL, FIXED_TIME, GRID, IS_MOBILE, LOOK, phasenZufall, PLATE, PLATE_RIM, PLATE_THICK, QUALITY,
-  SPIEGEL_ALLE,
+  SPIEGEL_ALLE, wenigerBewegung,
 };

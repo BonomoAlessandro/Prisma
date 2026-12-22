@@ -18,6 +18,7 @@ const ALLE = {
   testschnittstelle: 'testschnittstelle.test.mjs',
   texte: 'texte.test.mjs',
   rezept: 'rezept.test.mjs',
+  strahlzeit: 'strahlzeit.test.mjs',
   vorrat: 'vorrat.test.mjs',
   geschichte: 'geschichte.test.mjs',
   levelliste: 'levelliste.test.mjs',

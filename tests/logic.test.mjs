@@ -1340,6 +1340,61 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
   });
 }
 
+console.log('Schnittstellen für Welle 1 (Ticket 01 von .scratch/aussehen/)');
+{
+  const fn = (name) => html.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))?.[0] ?? assert.fail(`${name} nicht gefunden`);
+  test('Register der Weckstellen: der Name der ersten, bei der etwas ansteht, mit ihrem Text; sonst false', () => {
+    const anstehend = new Function(`${fn('anstehendeWeckstelle')}\nreturn anstehendeWeckstelle;`)();
+    const stelle = (name, wert) => ({ name, pruef: () => wert });
+    assert.equal(anstehend([]), false);
+    assert.equal(anstehend([stelle('A', false), stelle('B', 0), stelle('C', undefined)]), false);
+    assert.equal(anstehend([stelle('A', false), stelle('B', true), stelle('C', true)]), 'B');
+    assert.equal(anstehend([stelle('A', 'Puls'), stelle('B', true)]), 'A (Puls)');
+  });
+  test('Weltwerte: gemischt nach den Stücken der Bretter, auch umgelenkt, aus dem Nichts und ohne Brett', () => {
+    class Color {
+      constructor(r, g, b) { Object.assign(this, { r, g, b, isColor: true }); }
+      lerp(c, k) { for (const x of 'rgb') this[x] += (c[x] - this[x]) * k; return this; }
+    }
+    const src = html.match(/^const weltSatz = [\s\S]*?^const weltwerte = \{[\s\S]*?^\};/m)?.[0] ?? assert.fail('Weltwerte nicht gefunden');
+    const { folge, saetze, werte, satz } = new Function('THREE', `${src}\n${fn('weltwerteFolgen')}
+      return { folge: weltwerteFolgen, saetze: WELT_SAETZE, werte: weltwerte, satz: weltSatz };`)({ Color });
+    for (const k of Object.keys(saetze)) delete saetze[k];
+    Object.assign(saetze, { a: satz(), b: satz({ boden: [1, 0, 0], hell: 1, all: 1 }), c: satz({ hell: 0.5, anteil: 1 }) });
+    const pruefe = (hell, boden, ...args) => {
+      folge(...args);
+      assert.ok(Math.abs(werte.uWeltHell.value - hell) < 1e-9, `hell ${werte.uWeltHell.value} statt ${hell}`);
+      assert.ok(Math.abs(werte.uWeltBoden.value.r - boden) < 1e-9, `boden ${werte.uWeltBoden.value.r} statt ${boden}`);
+    };
+    const b = { sky: 'b', bis: 0.4 }, a = { sky: 'a', bis: 1 };
+    pruefe(0.4, 0.4, { sky: 'b' }, 0.4, [a], 'b');
+    pruefe(0.4, 0.4, { sky: 'c' }, 0, [b, a], 'c'); // umgelenkt: beginnt, wo das vorige stand
+    pruefe(0.3, 0.2, { sky: 'c' }, 0.2, [b, a], 'c');
+    assert.ok(Math.abs(werte.uWeltAnteil.value - 0.2) < 1e-9 && Math.abs(werte.uWeltAll.value - 0.2) < 1e-9, 'Anteil und All');
+    pruefe(0.5, 0, { sky: 'c' }, 1, [], 'c');
+    pruefe(1, 1, { sky: 'b' }, 0, [], 'b');
+    pruefe(0.5, 0, null, 1, [], 'c');
+    pruefe(0, 0, { sky: 'unbekannt' }, 1, [], 'unbekannt'); // neutral
+  });
+  test('Strahl: ankunft ist die Zeit, ab der revealed gilt (auch vergangen, sofort da, verzögert, ausblendend)', () => {
+    const { frontAt, ankunftAt } = new Function('BEAM',
+      `${fn('frontAt')}\n${fn('ankunftAt')}\nreturn { frontAt, ankunftAt };`)({ revealSpeed: 30 });
+    const pruefe = (rec, dist, soll) => {
+      const t = ankunftAt(rec, dist);
+      assert.ok(t === soll || Math.abs(t - soll) < 1e-9, `${t} statt ${soll}`);
+      for (const jetzt of [-1e5, 0, 9.9, 10, 10.05, 10.15, 10.25, 11, 1e5]) {
+        if (Math.abs(jetzt - t) > 1e-9) assert.equal(frontAt(rec, jetzt) >= dist, jetzt >= t, `zur Zeit ${jetzt}`);
+      }
+    };
+    pruefe({ start: 0, birth: 10, death: -1 }, 6, 10.2);
+    pruefe({ start: 3, birth: 10.17, death: -1 }, 6, 10.27);          // verzögerter Start mitten im Weg
+    pruefe({ start: 1e6, birth: 10, death: -1 }, 6, 10 + (6 - 1e6) / 30); // instant
+    pruefe({ start: Infinity, birth: 10, death: -1 }, 6, -Infinity);  // nichts mehr zu wachsen
+    pruefe({ start: 0, birth: 10, death: 10.1 }, 6, Infinity);        // stirbt vor der Ankunft
+    pruefe({ start: 0, birth: 10, death: 10.3 }, 6, 10.2);            // stirbt danach
+  });
+}
+
 console.log('Offline');
 {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');

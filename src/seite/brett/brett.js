@@ -1983,6 +1983,91 @@ function* boardTextureUpload(t, alive) {
 }
 
 /**
+ * Weltwerte: was die Elemente vom gezeigten Himmel wissen, als Uniforms, die alle Materialien teilen (das Objekt { value }
+ * selbst einsetzen, nicht kopieren; die Werte ändern sich an Ort und Stelle). WELT_SAETZE: je Himmel ein Satz, ein
+ * unbekannter bekommt den neutralen. Beim Überblenden mischt weltwerteFolgen die Sätze mit den Anteilen der Bretter
+ * (boardTheme.render).
+ * - uWeltBoden, uWeltHorizont, uWeltZenit: Farben (linear), Licht, das zum heutigen Raum dazukommt; Schwarz: nichts
+ * - uWeltAnteil: 0 … 1, wie stark die drei Farben wirken; 0: der heutige Raum
+ * - uWeltHell: 0 … 1, wie hell der Grund ist
+ * - uWeltAll: 0 … 1, Brett im All
+ * Noch sind alle Sätze neutral (0), und niemand liest sie. Je Zeile eines Satzes ein Besitzer (.scratch/aussehen/).
+ */
+const weltSatz = ({ boden = [0, 0, 0], horizont = [0, 0, 0], zenit = [0, 0, 0], anteil = 0, hell = 0, all = 0 } = {}) => ({
+  uWeltBoden: new THREE.Color(...boden), uWeltHorizont: new THREE.Color(...horizont), uWeltZenit: new THREE.Color(...zenit),
+  uWeltAnteil: anteil, uWeltHell: hell, uWeltAll: all,
+});
+const WELT_NEUTRAL = weltSatz();
+const WELT_SAETZE = {
+  milky: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  solar: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  village: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  forest: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  beach: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  volcano: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  desert: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  icecave: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+};
+const weltwerte = {
+  uWeltBoden: { value: new THREE.Color(0, 0, 0) }, uWeltHorizont: { value: new THREE.Color(0, 0, 0) },
+  uWeltZenit: { value: new THREE.Color(0, 0, 0) },
+  uWeltAnteil: { value: 0 }, uWeltHell: { value: 0 }, uWeltAll: { value: 0 },
+};
+/**
+ * Die Weltwerte dem gezeigten Brett nachführen: to das neue mit anteil, unter die bisherigen von innen nach aussen (wie
+ * boardTheme). Jeder Satz zählt so viel wie das Stück seines Bretts, so ist auch ein umgelenktes Überblenden stetig.
+ * Wächst to aus dem Nichts, gelten gleich seine Werte; steht kein Brett, die des Himmels sky.
+ */
+function weltwerteFolgen(to, anteil, unter, sky) {
+  const mische = (id, k) => {
+    const satz = Object.hasOwn(WELT_SAETZE, id) ? WELT_SAETZE[id] : WELT_NEUTRAL;
+    for (const [name, u] of Object.entries(weltwerte)) {
+      if (u.value.isColor) u.value.lerp(satz[name], k);
+      else u.value += (satz[name] - u.value) * k;
+    }
+  };
+  mische(to ? to.sky : sky, 1);
+  let rand = anteil;
+  for (const l of to ? unter : []) {
+    if (l.bis <= rand) continue;
+    mische(l.sky, (l.bis - rand) / l.bis); // sein Stück gegen alles, was weiter innen liegt
+    rand = l.bis;
+  }
+}
+
+/**
  * Der Brett-Teil (Spec .scratch/brett-je-himmel/). Er baut Bretter aus den Brett-Angaben der Himmel (board im Register:
  * { type, …Werte }; ohne Angabe, unter Milchstrasse und Sonnensystem das Steinbrett) und teilt eines unter allen
  * Himmeln mit gleicher Art und gleichen Werten (so liegt etwa das Steinbrett nur einmal im Grafikspeicher). Der Wechsel
@@ -2242,6 +2327,7 @@ const boardTheme = {
    */
   render() {
     const to = this.to, ganz = this.anteil >= 1 && !this.unter.length;
+    weltwerteFolgen(to, this.anteil, this.unter, skyTheme.current);
     // Stücke von innen nach aussen: to bis anteil, dann jedes bisherige bis zu seinem bis
     const stuecke = [];
     let rand = 0;
@@ -2317,8 +2403,10 @@ skyTheme.set(skyTheme.current, false);
 alsGlobal({
   boardReflection: () => boardReflection, boardTheme: () => boardTheme, reflector: () => reflector,
   shockUniforms: () => shockUniforms, spiegelHimmel: () => spiegelHimmel, stoneBoard: () => stoneBoard,
+  weltwerte: () => weltwerte,
 });
 
 export {
   boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, urlSky,
+  weltwerte,
 };

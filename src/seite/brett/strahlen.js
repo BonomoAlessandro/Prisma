@@ -44,6 +44,14 @@ function frontAt(rec, t) {
   const tt = rec.death >= 0 ? Math.min(t, rec.death) : t;
   return rec.start + BEAM.revealSpeed * (tt - rec.birth);
 }
+/**
+ * Zeit, zu der die Front eines Datensatzes seine Weglänge dist erreicht (Umkehrung von frontAt; -Infinity: war immer schon
+ * da). Infinity, wenn er vorher starb: Seine Front steht seither.
+ */
+function ankunftAt(rec, dist) {
+  const t = rec.birth + (dist - rec.start) / BEAM.revealSpeed;
+  return rec.death >= 0 && t > rec.death ? Infinity : t;
+}
 /** Ausblendfaktor 1 → 0 nach dem "Tod" eines Datensatzes. */
 function fadeAt(rec, t) {
   if (rec.death < 0) return 1;
@@ -554,6 +562,7 @@ const beamView = {
   dust: createDust(BEAM.dustCount),
   time: 0,
   settleAt: 0,        // Zeit, ab der keine Strahlen mehr wachsen oder ausblenden
+  atemFaktor: 1,      // zuletzt mit atem gesetzt (wirkt noch nicht)
   _toCam: new THREE.Vector3(),
 
   init() {
@@ -649,6 +658,23 @@ const beamView = {
   revealed(rec, dist) {
     return frontAt(rec, this.time) >= dist;
   },
+  /**
+   * Zeit auf der Uhr beamView.time, zu der die Front rec erreicht (Abschnitt: sein Ende, Ereignis: sein Ort), auch wenn sie
+   * vergangen ist: revealed(rec, …) gilt genau ab dann (auf die Rundung der Gleitkommazahlen genau).
+   */
+  ankunft(rec) { return ankunftAt(rec, rec.worldDist ?? rec.end); },
+  /**
+   * Helligkeit aller Strahlen mal k (1: wie ohne). Gilt bis zum nächsten Aufruf oder bis ein Puls ausläuft (dann 1);
+   * dämpft nur vor der Pulsfront. Noch ohne Wirkung: merkt sich nur k.
+   */
+  atem(k) { this.atemFaktor = k; },
+  /**
+   * Ein Lichtstoss läuft die Strahlen entlang: Er beginnt jetzt bei der Weglänge start (Welteinheiten ab der Quelle, wie
+   * die Wachstumsfront) und läuft mit tempo Einheiten je Sekunde. tempo > 0 startet, tempo ≤ 0 beendet sofort; endet von
+   * selbst, sobald das Paket den längsten Weg verlassen hat (stossDauer in src/strahlzeit.js), und stellt dabei den Atem
+   * auf 1; kein Rückgabewert. Noch leer.
+   */
+  puls(start, tempo) {},
 
   _syncFlares() {
     const all = this.eventRecords.concat(this.dyingEvents).filter(r => FLARE_STYLE[r.ev.kind].scale > 0);

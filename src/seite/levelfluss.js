@@ -1,5 +1,6 @@
 // Lösungsmoment und Levelfluss: Feier, Übergänge zwischen den Leveln (Ticket 04 von .scratch/umbau/, bis dahin in
 // index.html). Den Speicherstand (progress) hält seit Ticket 05 src/spielstand.js.
+import './haptik.js';
 import { audio } from './ton.js';
 import { BOARD, CELL, LOOK, PLATE } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
@@ -7,7 +8,7 @@ import { SHOCK_SPEED, shockUniforms } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
-import { boardGroup, cubeView, game, loadLevel, prepareLevel } from './brett/feld.js';
+import { boardGroup, cubeView, game, loadLevel, loesungBleibt, prepareLevel } from './brett/feld.js';
 import { beamView, WHITE } from './brett/strahlen.js';
 import { input, setHovered } from './eingabe.js';
 import { fuehrung } from './fuehrung.js';
@@ -150,6 +151,8 @@ function createSparkRain(count) {
       geo.attributes.aAlpha.needsUpdate = true;
       mat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
     },
+    /** siehe sprueh (unten); noch leer */
+    sprueh(ort, richtung, farbe, anzahl, verzug) {},
     stop() { for (const s of sparks) if (s.life < 0) s.life = s.max; }, // wartende Funken verwerfen
   };
 }
@@ -286,6 +289,21 @@ const celebration = {
   },
 };
 
+/**
+ * Funken aus einem Punkt sprühen (Einschlag am Kristall): ort Weltposition (Vector3), richtung Einheitsvektor oder null
+ * (alle Richtungen), farbe Schlüssel von COLOR_RGB, anzahl Funken, verzug Sekunden bis zum Start. Aus dem Vorrat des
+ * Funkenregens, ohne eigenes Points und ohne eigenen Shader. Noch leer.
+ * Alle Regeln stehen hier, der Aufrufer prüft nichts: nichts unter der Führung (fuehrung.fuehrt(game.levelIndex)), nichts
+ * mit wenigerBewegung(), nichts ab der lösenden Drehung (game.result.solved).
+ * Beim Füllen zu klären: Der Vorrat (CELEBRATE.particles) gehört heute burst und burstFrom, die beide alle Funken neu
+ * setzen und damit laufende abschneiden. Zu teilen sind er, alive (update zählt es, solange es 0 ist, läuft nichts) und
+ * drag (gilt für alle Funken zugleich); stop verwirft wartende (verzug) mit. Und ohne Feier muss jemand die Schleife
+ * wecken (sceneLoop.wake; pending sieht alive).
+ */
+function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
+  celebration.rain.sprueh(ort, richtung, farbe, anzahl, verzug);
+}
+
 /* =====================================================================
    LEVELFLUSS — Übergänge zwischen den Leveln.
    Beim Wechsel versinken die Elemente als Welle (diagonal über das Feld) im
@@ -343,6 +361,10 @@ const flow = {
   next: 0,        // Ziel-Level beim Versinken
   solved: false,  // Lösungsmoment für das aktuelle Feld schon ausgelöst
   record: null,   // neue Bestmarke beim Lösen ({ neueBestzeit, wenigerDrehungen }, story.markSolved) für «Gelöst»
+  /** Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Heute alle, sobald alles steht. */
+  bedienbar(el) { return this.state === 'play'; },
+  /** Sekunden, bis die Strahlen des Bretts wachsen dürfen, wenn ein Element schon im Aufbau dreht. Heute 0. */
+  strahlVerzug() { return 0; },
 };
 const waveDelay = (el) => (el.x + el.z + (el.y || 0)) * FLOW.wave; // Würfel: die Welle steigt auch nach oben
 /** Dauer der Welle über ein Feld (Level oder Board; Würfel: drei Achsen, in der Höhe so viele Ebenen wie height). */
@@ -435,7 +457,7 @@ function updateFlow(dt) {
       flow.solveStats = { turns: st.turns, seconds: st.startedAt === null ? 0 : (st.lastTurnAt - st.startedAt) / 1000 };
       flow.record = story.markSolved(game.levelIndex, flow.solveStats); // neue Bestmarke für «Gelöst»
       celebration.start(game.targets);
-    } else if (!game.result.solved && flow.solved) { // wieder verdreht
+    } else if (!game.result.solved && flow.solved && !loesungBleibt()) { // wieder verdreht
       flow.solved = false;
       celebration.cancel();
       ui.hideSolved();
@@ -470,5 +492,5 @@ alsGlobal({
 });
 
 export {
-  CELEBRATE, celebration, changeLevel, CUBE_START, enterLevel, fillTier, flow, restartLevel, updateFlow,
+  CELEBRATE, celebration, changeLevel, CUBE_START, enterLevel, fillTier, flow, restartLevel, sprueh, updateFlow,
 };
