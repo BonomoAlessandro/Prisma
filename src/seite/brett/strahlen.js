@@ -4,7 +4,9 @@ import { BOARD, CELL, IS_MOBILE, phasenZufall, PLATE, PLATE_RIM } from '../konfi
 import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
-import { ankunftAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt } from '../../strahlzeit.js';
+import {
+  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt, vorbeiZeit,
+} from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
@@ -28,6 +30,8 @@ import { alsGlobal } from '../testschnittstelle.ts';
  * - komet: ein heller Kopf an der Wachstumsfront (KOMET)
  * - blitze: Lichtblitze in der Farbe des Lichts, der Stern am Kristall tritt nach dem Aufblühen zurück, der Kombinator
  *   zeigt die Mischfarbe (FLARE_STYLE), der Kristall antwortet auf das Licht (einschlag in feld.js)
+ * - abfluss: Entfallenes Licht fliesst vom Schnittort her ab, statt überall zugleich auszublenden (abfliessen in
+ *   src/strahlzeit.js); beim Levelwechsel (kein Licht mehr) blendet es aus wie ohne
  */
 const LICHT = (() => {
   const q = new URLSearchParams(location.search), alles = q.get('licht') === 'neu';
@@ -37,6 +41,7 @@ const LICHT = (() => {
     saum: q.has('saum') ? stufe[q.get('saum')] ?? 0 : alles ? 2 : 0,
     komet: neu('komet'),
     blitze: neu('blitze'),
+    abfluss: neu('abfluss'),
   };
 })();
 
@@ -71,6 +76,8 @@ const BEAM = {
 // Weglänge gehört zum Schlüssel: derselbe Abschnitt über einen neuen Weg ist ein neuer Abschnitt.
 // Würfel-Level: mit Ebene y (im 2D-Feld undefined und damit gleich für alle)
 const segmentKey = (s) => `${s.x0},${s.y0},${s.z0},${s.x1},${s.y1},${s.z1},${s.color},${s.dist0.toFixed(3)}`;
+// Anfang und Richtung eines Abschnitts, ohne Farbe und Länge
+const wegKey = (s) => [s.x0, s.y0, s.z0, ...[s.x1 - s.x0, (s.y1 - s.y0) || 0, s.z1 - s.z0].map((v) => Math.round(v / s.length * 1e3) + 0)].join();
 const eventKey = (e) => `${e.kind},${e.x},${e.y},${e.z},${e.color},${e.dist.toFixed(3)}`;
 
 /*
@@ -118,7 +125,9 @@ const BEAM_VERTEX_COMMON = `
   attribute vec2 aCorner;   // x: -1 Anfang / +1 Ende · y: Seite
   attribute vec3 aColor;
   attribute vec2 aDist;     // x: Weglänge ab Quelle am Anfang · y: Länge
-  attribute vec3 aLife;     // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt)
+${LICHT.abfluss ? `  // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt) · w: −1; fliesst er ab: x: Ort der Front ·
+  // y: Tempo des Endes, negativ: ohne Nachglimmen · z: Zeit, zu der es losläuft · w: Schnittort
+  attribute vec4 aLife;` : `  attribute vec3 aLife;     // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt)`}
   attribute vec3 aCap0;     // Schnittnormale am Anfang (im 2D-Feld waagrecht, im Würfel beliebig)
   attribute vec3 aCap1;     // … und am Ende
   attribute float aFade;    // Ausblendstrecke vor dem Ende (Welt, ab Plattenkante; 0 = hartes Ende)
@@ -132,7 +141,7 @@ const BEAM_VERTEX_COMMON = `
   varying vec2 vLocal;      // x: entlang (Welt, 0..Länge, ausserhalb = Kappe) · y: quer
   varying vec3 vColor;
   varying vec2 vDist;
-  varying vec3 vLife;
+  varying ${LICHT.abfluss ? 'vec4' : 'vec3'} vLife;
   varying vec3 vWorld;
   varying vec2 vCut;        // Abstand vor den Schnittebenen an Anfang (x) und Ende (y)
   varying float vFade;
@@ -155,7 +164,7 @@ const BEAM_FRAGMENT_COMMON = `
   varying vec2 vLocal;
   varying vec3 vColor;
   varying vec2 vDist;
-  varying vec3 vLife;
+  varying ${LICHT.abfluss ? 'vec4' : 'vec3'} vLife;
   varying vec3 vWorld;
   varying vec2 vCut;
   varying float vFade;
@@ -168,14 +177,17 @@ const BEAM_FRAGMENT_COMMON = `
   }
   // Abstand zur Kapsel, Weglänge am nächsten Punkt und Sichtbarkeit (Front + Ausblenden)
   float cutDist; // Abstand zur nächsten Schnittebene (Spiegelfläche, Strahlende)${LICHT.komet ? `
-  float kopf;    // Komet an der Front, 0 … 1; entfallene Abschnitte haben keinen, ausgewachsene hat er verlassen` : ''}
+  float kopf;    // Komet an der Front, 0 … 1; entfallene Abschnitte haben keinen, ausgewachsene hat er verlassen` : ''}${LICHT.abfluss ? `
+  float kernAnteil; // 0, wo hinter dem Ende eines abfliessenden Abschnitts nur noch der Hof nachglimmt` : ''}
   void beamDistance(out float d, out float pathDist, out float visible) {
     float along = clamp(vLocal.x, 0.0, vDist.y);
     d = length(vec2(vLocal.x - along, vLocal.y));
     pathDist = vDist.x + along;
     bool dying = vLife.z >= 0.0;
     float t = dying ? min(uTime, vLife.z) : uTime;
-    float front = vLife.x + uSpeed * (t - vLife.y);
+    float front = vLife.x + uSpeed * (t - vLife.y);${LICHT.abfluss ? `
+    bool abfluss = vLife.w > -0.5;
+    if (abfluss) front = vLife.x;` : ''}
     ${LICHT.komet ? `float rand = min(d, 0.34), rueck = front - pathDist - ${KOMET.rund.toFixed(3)} * rand * rand;
     visible = smoothstep(0.0, ${KOMET.anstieg.toFixed(3)}, rueck);
     kopf = dying ? 0.0 : visible * exp(-max(rueck - ${KOMET.anstieg.toFixed(3)}, 0.0) / ${KOMET.schweif.toFixed(3)});`
@@ -190,7 +202,17 @@ const BEAM_FRAGMENT_COMMON = `
       float f = smoothstep(0.0, vFade, vDist.y - along);
       visible *= f * f;
     }
-    if (dying) {
+    ${LICHT.abfluss ? `kernAnteil = 1.0;
+    if (abfluss) {
+      if (uTime > vLife.z) {
+        float ende = vLife.w + abs(vLife.y) * (uTime - vLife.z);
+        float rest = smoothstep(ende - ${ABFLUSS.kante.toFixed(3)}, ende, pathDist);
+        float glimm = vLife.y < 0.0 ? 0.0 : clamp(1.0 - (ende - pathDist) / (vLife.y * ${ABFLUSS.glimmen.toFixed(3)}), 0.0, 1.0);
+        float hof = max(rest, ${ABFLUSS.rest.toFixed(3)} * glimm * glimm);
+        kernAnteil = rest / max(hof, 1e-4);
+        visible *= hof;
+      }
+    } else ` : ''}if (dying) {
       float f = clamp(1.0 - (uTime - vLife.z) / uFadeOut, 0.0, 1.0);
       visible *= f * f;
     }
@@ -327,7 +349,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float gain = mix(${BEAM.glowGain.toFixed(3)}, 1.0, whiteness) * vEven.y; // Weiss bleibt, wie es ist
     vec3 col = vColor * (glow * mix(0.95, 0.75, whiteness) + halo) * flow * (1.0 + packet) * mix(1.0, 0.72, bright)
                * gain * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket)
-             + hot * core * 3.0 * mix(1.0, 0.8, bright);
+             + hot * core * 3.0 * mix(1.0, 0.8, bright)${LICHT.abfluss ? ' * kernAnteil' : ''};
     col *= uIntensity * visible * stoss;
     gl_FragColor = vec4(col, 1.0);
   }`
@@ -350,7 +372,7 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    if (visible <= 0.001) discard;
+    ${LICHT.abfluss ? 'visible *= kernAnteil;\n    ' : ''}if (visible <= 0.001) discard;
     float nearCut = smoothstep(0.0, min(0.2, vDist.y * 0.3), cutDist);
     float sw = uShadeWidth * vEven.x;
     // am Rand der Billboard-Fläche auf null (breiter Saum bei Blau, siehe BEAM_EVEN: sonst eine feine Kante)
@@ -409,7 +431,7 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    if (visible <= 0.001) discard;
+    ${LICHT.abfluss ? 'visible *= kernAnteil;\n    ' : ''}if (visible <= 0.001) discard;
     // nie über die Plattenkante hinaus
     float edge = ${(PLATE / 2).toFixed(4)} - max(abs(vWorld.x), abs(vWorld.z));
     visible *= smoothstep(0.0, 0.3, edge) * exp(-max(vLift, 0.0) * 0.45);
@@ -439,7 +461,8 @@ function buildBeamGeometry(records) {
   const n = records.length;
   const start = new Float32Array(n * 12), end = new Float32Array(n * 12);
   const corner = new Float32Array(n * 8), color = new Float32Array(n * 12);
-  const dist = new Float32Array(n * 8), life = new Float32Array(n * 12);
+  const lw = LICHT.abfluss ? 4 : 3; // Werte je Ecke in aLife
+  const dist = new Float32Array(n * 8), life = new Float32Array(n * 4 * lw);
   const cap0 = new Float32Array(n * 12), cap1 = new Float32Array(n * 12), fade = new Float32Array(n * 4);
   const even = new Float32Array(n * 12), tint = LICHT.saum ? new Float32Array(n * 12) : null;
   const evenHell = tint && new Float32Array(n * 12);
@@ -461,7 +484,9 @@ function buildBeamGeometry(records) {
       corner[v * 2] = corners[k][0]; corner[v * 2 + 1] = corners[k][1];
       color[v * 3] = c.r; color[v * 3 + 1] = c.g; color[v * 3 + 2] = c.b;
       dist[v * 2] = s.dist0 * CELL; dist[v * 2 + 1] = s.length * CELL;
-      life[v * 3] = r.start; life[v * 3 + 1] = r.birth; life[v * 3 + 2] = r.death;
+      const ab = r.tempo !== undefined; // fliesst ab
+      life[v * lw] = ab ? r.stand : r.start; life[v * lw + 1] = ab ? (r.belegt ? -r.tempo : r.tempo) : r.birth; life[v * lw + 2] = r.death;
+      if (LICHT.abfluss) life[v * lw + 3] = ab ? r.ende : -1;
       fade[v] = fadeLen;
       even[v * 3] = ev[0]; even[v * 3 + 1] = ev[1]; even[v * 3 + 2] = ev[2];
       if (tint) { BEAM_TINT[s.color].toArray(tint, v * 3); evenHell.set(BEAM_EVEN_HELL[s.color], v * 3); }
@@ -478,7 +503,7 @@ function buildBeamGeometry(records) {
   geo.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2));
   geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3));
   geo.setAttribute('aDist', new THREE.BufferAttribute(dist, 2));
-  geo.setAttribute('aLife', new THREE.BufferAttribute(life, 3));
+  geo.setAttribute('aLife', new THREE.BufferAttribute(life, lw));
   geo.setAttribute('aCap0', new THREE.BufferAttribute(cap0, 3));
   geo.setAttribute('aCap1', new THREE.BufferAttribute(cap1, 3));
   geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
@@ -610,6 +635,27 @@ function richtungen(events, segs) {
       offen.delete(s); // zwei gleiche Strahlen von verschiedenen Seiten: jeder seinen
       break;
     }
+  }
+}
+
+/**
+ * Abfliessendes Licht, auf dessen Weg neues kommt (oft in anderer Farbe): Rot über Grün sähe gelb aus. Darum glimmt es
+ * nicht nach, und war sein Weg bis hierher länger als der des neuen, verlässt es diesen Abschnitt schon mit der Ankunft der
+ * neuen Front statt erst mit dem gemeinsamen Ende; das Ereignis am Ende des Abschnitts (Treffer, Spiegel) folgt ihm.
+ */
+function verdraengen(weg, neue) {
+  const wege = new Map();
+  for (const r of neue) { const k = wegKey(r.seg); wege.set(k, Math.min(wege.get(k) ?? Infinity, r.anfang)); }
+  for (const r of weg.segs) {
+    const neu = wege.get(wegKey(r.seg));
+    if (neu === undefined || r.tempo === undefined) continue;
+    r.belegt = true;
+    const frueher = r.anfang - Math.max(neu, r.ende);
+    if (frueher <= 0) continue;
+    for (const e of weg.events) {
+      if (e.ev.color === r.seg.color && Math.abs(e.worldDist - r.end) < 1e-6 && e.pos.distanceToSquared(r.b) < 1e-6) e.ende += frueher;
+    }
+    r.ende += frueher;
   }
 }
 
@@ -776,7 +822,7 @@ const beamView = {
       return {
         seg: s, key, start: life.start, birth: life.birth, death: -1,
         a: beamPointToWorld(s.x0, s.y0, s.z0), b: beamPointToWorld(s.x1, s.y1, s.z1),
-        end: (s.dist0 + s.length) * CELL,
+        anfang: s.dist0 * CELL, end: (s.dist0 + s.length) * CELL,
       };
     });
     const mix = LICHT.blitze ? [...result.mixes ?? []].map(([id, color]) => mischung(result, id, color)).filter(Boolean) : [];
@@ -788,14 +834,18 @@ const beamView = {
 
     if (LICHT.blitze) richtungen(nextEvents, nextSegs);
 
-    // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter).
+    // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter). LICHT.abfluss: Sie fliessen
+    // ab, sobald die neue Front loswächst, am selben Ort: Es wirkt, als schwenke der Strahl um.
     const nextSegKeys = new Set(nextSegs.map(r => r.key));
     const nextEventKeys = new Set(nextEvents.map(r => r.key));
     const expire = (list) => list.filter(r => !vorbeiAt(r, now));
-    this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(
-      this.segRecords.filter(r => !nextSegKeys.has(r.key)).map(r => ({ ...r, death: now })));
-    this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(
-      this.eventRecords.filter(r => !nextEventKeys.has(r.key)).map(r => ({ ...r, death: now })));
+    const wegSegs = this.segRecords.filter(r => !nextSegKeys.has(r.key)), wegEvents = this.eventRecords.filter(r => !nextEventKeys.has(r.key));
+    const sterben = (list) => list.map(r => ({ ...r, death: now }));
+    const weg = LICHT.abfluss && nextSegs.length ? abfliessen(wegSegs, wegEvents, now, now + delay)
+      : { segs: sterben(wegSegs), events: sterben(wegEvents) };
+    if (LICHT.abfluss) verdraengen(weg, nextSegs);
+    this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(weg.segs);
+    this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(weg.events);
 
     this.segRecords = nextSegs;
     this.eventRecords = nextEvents;
@@ -803,6 +853,7 @@ const beamView = {
     // bis hierhin wachsen Strahlen oder blenden aus (so lange bleibt die Hauptschleife wach, siehe sceneLoop.pending)
     const grow = instant ? 0 : Math.max(0, this.maxEnd - Math.min(freshStart, this.maxEnd)) / FRONT.tempo;
     this.settleAt = Math.max(this.settleAt, now + delay + grow + FRONT.ausblenden);
+    if (LICHT.abfluss) for (const r of this.dyingSegs.concat(this.dyingEvents)) this.settleAt = Math.max(this.settleAt, vorbeiZeit(r));
     this._rebuild();
     this._syncFlares();
   },
@@ -813,10 +864,12 @@ const beamView = {
     this.eventRecords = []; this.dyingEvents = [];
   },
 
-  /** Ist ein Datensatz (Abschnittsende oder Ereignis) von seiner Front schon erreicht? */
+  /** Ist ein Datensatz (Abschnittsende oder Ereignis) von seiner Front schon erreicht und noch nicht abgeflossen? */
   revealed(rec, dist) {
     return revealedAt(rec, dist, this.time);
   },
+  /** War seine Front schon da? Wie revealed, gilt aber weiter, wenn er abfliesst: Blitze blenden dann aus (fadeAt). */
+  erreicht(rec) { return frontAt(rec, this.time) >= rec.worldDist; },
   /**
    * Zeit auf der Uhr beamView.time, zu der die Front rec erreicht (Abschnitt: sein Ende, Ereignis: sein Ort), auch wenn sie
    * vergangen ist: revealed(rec, …) gilt genau ab dann (auf die Rundung der Gleitkommazahlen genau).
@@ -887,7 +940,7 @@ const beamView = {
       s.userData.rec = rec || null;
       // Gleicher Blitz an gleicher Stelle behält seinen Zustand, sonst neu aufblühen
       if (rec && prevKey !== rec.key) {
-        const da = this.revealed(rec, rec.worldDist) && rec.birth < this.time ? 1 : 0;
+        const da = this.erreicht(rec) && rec.birth < this.time ? 1 : 0;
         s.userData.pop = da;
         s.userData.ruhe = da;
         if (vorher) Object.assign(s.userData, vorher.get(rec.key));
@@ -898,8 +951,10 @@ const beamView = {
 
     // Auftreffpunkte: flach auf der getroffenen Seite der Spiegelfläche, nur von vorn sichtbar
     // und tiefengetestet – so wirkt das Glas angestrahlt, ohne dass Licht hindurchscheint.
-    // Nur lebende Treffer: ein ausblendender Spot behielte nach einer Drehung die alte Ausrichtung
-    const hits = this.eventRecords.filter(r => r.ev.kind === 'reflect');
+    // Nur lebende Treffer: ein ausblendender Spot behielte nach einer Drehung die alte Ausrichtung. Abfliessende nur
+    // hinter dem Schnittort: Der Spiegel dort dreht sich gerade.
+    const hits = this.eventRecords.concat(this.dyingEvents.filter(r => r.tempo !== undefined && r.worldDist > r.ende + 1e-3))
+      .filter(r => r.ev.kind === 'reflect');
     while (this.spots.length < hits.length) {
       const m = new THREE.Mesh(
         spotGeometry,
@@ -921,7 +976,7 @@ const beamView = {
       m.visible = !!rec;
       m.userData.rec = rec || null;
       if (!rec) return;
-      if (prevKey !== rec.key) m.userData.pop = this.revealed(rec, rec.worldDist) && rec.birth < this.time ? 1 : 0;
+      if (prevKey !== rec.key) m.userData.pop = this.erreicht(rec) && rec.birth < this.time ? 1 : 0;
       const n = normalToWorld(rec.ev.normal, _spotNormal);
       m.position.copy(rec.pos).addScaledVector(n, SPOT_OFFSET);
       // Blickt der Fleck senkrecht nach oben oder unten (Würfel), braucht lookAt ein anderes "oben"
@@ -954,7 +1009,7 @@ const beamView = {
       const rec = s.userData.rec;
       if (!rec) continue;
       const style = FLARE_STYLE[rec.ev.kind];
-      const on = this.revealed(rec, rec.worldDist);
+      const on = this.erreicht(rec);
       s.userData.pop = on ? Math.min(1, s.userData.pop + dt * 6) : 0;
       const p = s.userData.pop;
       const burst = p < 1 ? 1 + Math.sin(p * Math.PI) * 0.8 : 1; // kurzer Überschwinger
@@ -996,10 +1051,10 @@ const beamView = {
     for (const m of this.spots) {
       if (!m.visible) continue;
       const rec = m.userData.rec;
-      m.userData.pop = this.revealed(rec, rec.worldDist) ? Math.min(1, m.userData.pop + dt * 6) : 0;
+      m.userData.pop = this.erreicht(rec) ? Math.min(1, m.userData.pop + dt * 6) : 0;
       const flicker = 0.92 + 0.08 * Math.sin(t * 7.3 + rec.worldDist * 3.0);
       m.material.color.copy(COLOR_RGB[rec.ev.color]).lerp(WHITE, SPOT_WEISS)
-        .multiplyScalar(1.6 * m.userData.pop * flicker);
+        .multiplyScalar(1.6 * m.userData.pop * flicker * fadeAt(rec, t));
     }
 
     this._updateDust(t);
@@ -1017,10 +1072,11 @@ const beamView = {
         if (n >= BEAM.maxDustSegments) break;
         const d0 = r.seg.dist0 * CELL, len = r.seg.length * CELL;
         const visibleLen = Math.min(len, frontAt(r, t) - d0);
+        const von = Math.max(0, endeAt(r, t) - d0); // so viel ist schon abgeflossen
         const weight = fadeAt(r, t);
-        if (visibleLen <= 0 || weight <= 0) continue;
-        const f = visibleLen / len;
-        u.uSegA.value[n].set(r.a.x, r.a.y, r.a.z, r.seg.color);
+        if (visibleLen <= von || weight <= 0) continue;
+        const f = visibleLen / len, g = von / len;
+        u.uSegA.value[n].set(r.a.x + (r.b.x - r.a.x) * g, r.a.y, r.a.z + (r.b.z - r.a.z) * g, r.seg.color);
         u.uSegB.value[n].set(r.a.x + (r.b.x - r.a.x) * f, r.a.y, r.a.z + (r.b.z - r.a.z) * f, weight);
         n++;
       }

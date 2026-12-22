@@ -1,9 +1,11 @@
-// Zeitrechnung der Strahlen (src/strahlzeit.js): Front, Ankunft und Ausblenden eines Datensatzes rechnen wie der Shader. Der Lichtstoss läuft mit mindestens 40 Einheiten je Sekunde, braucht
-// für keinen Weg länger als 0,4 s und ist ein Dreissigstel einer Sekunde nach der Ankunft am Ende ganz vorbei. Läuft in
-// Node ohne Browser: node tests/strahlzeit.test.mjs
+// Zeitrechnung der Strahlen (src/strahlzeit.js): Front, Ankunft, Ausblenden und Abfliessen eines Datensatzes rechnen wie
+// der Shader. Der Lichtstoss läuft mit mindestens 40 Einheiten je Sekunde, braucht für keinen Weg länger als 0,4 s und ist
+// ein Dreissigstel einer Sekunde nach der Ankunft am Ende ganz vorbei. Läuft in Node ohne Browser:
+// node tests/strahlzeit.test.mjs
 import assert from 'node:assert/strict';
 import {
-  ankunftAt, einschlagFrei, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
+  abfliessen, ankunftAt, einschlagFrei, endeAt, fadeAt, frontAt, revealedAt, stossAnkunft, stossDauer, stossLaenge, stossTempo,
+  vorbeiAt, vorbeiZeit,
 } from '../src/strahlzeit.js';
 
 let passed = 0;
@@ -41,6 +43,50 @@ test('Front und Ausblenden: Tempo 30, die Front eines entfallenen steht, er ist 
     nahe(fadeAt(rec, t), Math.max(0, 1 - (t - death) / 0.22) ** 2, `Ausblenden ${death} ${t}`);
     assert.equal(vorbeiAt(rec, t), t - death >= 0.22);
   }
+});
+// ein Weg aus Abschnitten von je 3 Einheiten ab `von`, am Ende ein Treffer; gewachsen seit birth
+const weg = (von, bis, start, birth) => {
+  const segs = [];
+  for (let a = von; a < bis; a += 3) segs.push({ start, birth, death: -1, anfang: a, end: Math.min(bis, a + 3) });
+  return { segs, events: [{ start, birth, death: -1, worldDist: bis }] };
+};
+test('Abfliessen: ein Schnittort, nie langsamer als die Front, das Ende in 0,3 s überall, 0,15 s später alles fort', () => {
+  for (const [von, bis] of [[0, 3], [6, 9], [3, 12], [2, 40], [0, 200]]) {
+    const { segs, events } = weg(von, bis, 0, -100);
+    const ab = abfliessen(segs, events, 5, 5.17), alle = [...ab.segs, ...ab.events];
+    assert.equal(alle.length, segs.length + 1);
+    for (const r of alle) {
+      assert.equal(r.ende, von); assert.equal(r.tempo, alle[0].tempo); assert.ok(r.tempo >= 30);
+      const d = r.worldDist ?? r.end;
+      assert.equal(revealedAt(r, d, 5.169), true, 'steht bis zum Beginn');
+      assert.equal(revealedAt(r, d, 5.171 + 0.3), false, 'Frist');
+      assert.ok(vorbeiZeit(r) <= 5.17 + 0.45 + 1e-9);
+      assert.equal(vorbeiAt(r, vorbeiZeit(r) - 1e-6), false); assert.equal(vorbeiAt(r, vorbeiZeit(r)), true);
+      for (let t = 5; t < 6; t += 0.01) {
+        const f = fadeAt(r, t);
+        assert.ok(f >= 0 && f <= 1, `Ausblenden ${f}`);
+        if (revealedAt(r, d, t)) assert.ok(f > 1 - 1e-9, 'voll, bis das Ende da ist');
+        // die neue Front (ab demselben Ort zur selben Zeit) holt das Ende nie ein
+        if (t > 5.17) assert.ok(endeAt(r, t) >= frontAt({ start: von, birth: 5.17, death: -1 }, t) - 1e-9);
+      }
+    }
+  }
+});
+test('Abfliessen: Die Front bleibt stehen, was sie nie erreichte, fällt weg; auch nichts Sichtbares geht', () => {
+  const { segs, events } = weg(0, 12, 0, 10); // Front bei 6 zur Zeit 10,2
+  const ab = abfliessen(segs, events, 10.2, 10.37);
+  assert.equal(ab.segs.length, 2); assert.equal(ab.events.length, 0);
+  nahe(frontAt(ab.segs[1], 11), 6, 'Front'); assert.equal(revealedAt(ab.segs[1], 6.1, 10.3), false);
+  assert.equal(ankunftAt(ab.segs[1], 7), Infinity); nahe(ankunftAt(ab.segs[1], 3), 10.1, 'Ankunft');
+  assert.deepEqual(abfliessen([], [], 1, 1), { segs: [], events: [] });
+});
+test('Abfliessen, schneller Doppelklick: Verzögerungen summieren sich nicht', () => {
+  const { segs, events } = weg(3, 9, 0, -100);
+  const erst = abfliessen(segs, events, 5, 5.17);
+  // zweite Drehung 0,05 s später: der neue Weg war noch nicht geboren und fällt weg, der alte läuft nach seiner Zeit ab
+  const neu = weg(3, 9, 3, 5.17), zweit = abfliessen(neu.segs, neu.events, 5.05, 5.22);
+  assert.equal(zweit.segs.length + zweit.events.length, 0);
+  assert.ok(Math.max(...erst.segs.map(vorbeiZeit)) <= 5 + 0.17 + 0.45);
 });
 test('Einschlag: der erste gleich, dann 0,4 s lang keiner; springt die Uhr zurück, wieder', () => {
   assert.equal(einschlagFrei(undefined, 0), true);

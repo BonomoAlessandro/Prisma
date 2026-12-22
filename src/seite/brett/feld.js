@@ -207,12 +207,15 @@ function recomputeBeams(instant = false, delay = 0) {
   if (sceneLoop.started && sceneLoop.last === null && FIXED_TIME === null) beamView.time = sceneTime.at();
   game.result = traceBeams(game.board);
   beamView.update(game.result, instant, delay);
+  // LICHT.abfluss: Was noch abfliesst, hält Kristall und Elemente am Leuchten, bis sein Ende sie verlässt (revealed)
+  const nochDa = beamView.dyingEvents.filter(r => r.tempo !== undefined);
   // Ein Ziel leuchtet erst auf, wenn der letzte seiner Strahlen sichtbar angekommen ist.
   for (const el of game.board.elements) {
     if (el.type !== 'target') continue;
     const u = game.objects.get(el.id).userData;
     u.satisfied = game.result.satisfied.has(el.id);
     u.arrivals = beamView.eventRecords.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id);
+    abfliessende.set(u, nochDa.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id));
     // falsches Licht: eine Farbe, die das Ziel nicht enthält (0 = nichts Falsches). Eine erst halb fertige Mischung
     // (z. B. nur Rot auf Magenta) ist der richtige Weg und zählt nicht.
     const mix = game.result.hits.get(el.id) || 0;
@@ -223,11 +226,12 @@ function recomputeBeams(instant = false, delay = 0) {
     if (el.type !== 'prism' && el.type !== 'filter' && el.type !== 'combiner') continue;
     const u = game.objects.get(el.id).userData;
     // nur Ereignisse, bei denen Licht weitergeht (ein Prisma ohne Austritt bleibt dunkel)
-    u.events = beamView.eventRecords.filter(r => r.ev.element === el.id && r.ev.kind !== 'absorb');
+    u.events = beamView.eventRecords.concat(nochDa).filter(r => r.ev.element === el.id && r.ev.kind !== 'absorb');
     if (el.type === 'combiner') u.mix = game.result.mixes.get(el.id) || 0;
   }
 }
 
+const abfliessende = new WeakMap(); // userData eines Kristalls -> Treffer, deren Licht noch abfliesst (recomputeBeams)
 const einschlaege = new WeakMap(); // Modell eines Kristalls -> Zeit seines letzten Einschlags (beamView.time)
 /**
  * Einschlag (LICHT.blitze): Der Kristall antwortet, wenn das richtige Licht sichtbar ankommt. Er federt mit einem Ring auf
@@ -250,19 +254,26 @@ function updateTargetGoals() {
     const u = obj.userData;
     if (u.element.type !== 'target') continue;
     const arrived = u.arrivals.length > 0 && u.arrivals.every(r => beamView.revealed(r, r.worldDist));
-    const goal = u.satisfied && arrived ? 1 : 0;
+    let seen = 0;
+    for (const r of u.arrivals) if (beamView.revealed(r, r.worldDist)) seen |= r.ev.color;
+    // Abfliessendes Licht (LICHT.abfluss) hält den Zustand nur, es löst nichts aus; ab der Lösung nicht mehr, sonst
+    // begänne die Feier vor dem letzten Treffer
+    let alt = 0;
+    for (const r of abfliessende.get(u) ?? []) if (beamView.revealed(r, r.worldDist)) alt |= r.ev.color;
+    if (alt && game.result.solved) alt = 0;
+    seen |= alt;
+    const goal = (u.satisfied && arrived) || (alt && u.hitGoal && seen === u.element.color) ? 1 : 0;
     if (goal && !u.hitGoal) { // sobald das Licht sichtbar ankommt
       audio.hit(u.element.color);
       haptik.treffer();
       if (LICHT.blitze) einschlag(obj);
     }
     u.hitGoal = goal;
-    u.wrongGoal = u.wrongMix && arrived ? 1 : 0;
-    if (u.wrongGoal) u.wrongColor.copy(COLOR_RGB[u.wrongMix]); // erst wenn das Licht sichtbar ankommt
+    const falsch = u.wrongMix && arrived;
+    u.wrongGoal = falsch || (alt && u.wrongGoal && seen & ~u.element.color) ? 1 : 0;
+    if (falsch) u.wrongColor.copy(COLOR_RGB[u.wrongMix]); // erst wenn das Licht sichtbar ankommt
     // Farbring: je Strahl, sobald er sichtbar ankommt (ein schon liegender Bogen blendet nicht ab, während ein
     // weiterer Strahl noch wächst)
-    let seen = 0;
-    for (const r of u.arrivals) if (beamView.revealed(r, r.worldDist)) seen |= r.ev.color;
     for (const seg of u.ringSegs) seg.userData.arriveGoal = seen & seg.userData.primary ? 1 : 0;
     total++;
     lit += goal;

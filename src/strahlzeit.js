@@ -2,13 +2,16 @@
 // Ausblenden der Datensätze von beamView (brett/strahlen.js) und der Lichtstoss im Lösungsmoment, damit Shader und Zeitplan
 // der Feier dieselben Zahlen haben. Wege in Welteinheiten ab der Quelle, Zeiten in Sekunden, Tempo in Einheiten je Sekunde.
 // Ein Datensatz (Abschnitt oder Ereignis) hat start (Weglänge, bei der seine Front geboren wird), birth (wann) und death
-// (seit wann er entfallen ist, -1: lebt).
+// (seit wann er entfallen ist, -1: lebt). Er blendet dann aus. Fliesst er stattdessen ab (?abfluss=neu), hat er dazu stand
+// (Ort seiner Front, sie wächst nicht mehr), ende (Schnittort: Dort beginnt sein Ende zu laufen) und tempo (des Endes);
+// death darf in der Zukunft liegen. Seine eigene Weglänge steht in worldDist (Ereignis) oder end (Abschnitt).
 
 /** tempo: so schnell wächst die Front; ausblenden: so lange braucht ein entfallener Datensatz, bis er fort ist. */
 const FRONT = { tempo: 30, ausblenden: 0.22 };
 
 /** Position der Wachstumsfront eines Datensatzes zur Zeit t (Welteinheiten Weglänge). */
 function frontAt(rec, t) {
+  if (rec.stand !== undefined) return rec.stand;
   const tt = rec.death >= 0 ? Math.min(t, rec.death) : t;
   return rec.start + FRONT.tempo * (tt - rec.birth);
 }
@@ -18,18 +21,48 @@ function frontAt(rec, t) {
  */
 function ankunftAt(rec, dist) {
   const t = rec.birth + (dist - rec.start) / FRONT.tempo;
+  if (rec.stand !== undefined) return dist > rec.stand ? Infinity : t;
   return rec.death >= 0 && t > rec.death ? Infinity : t;
 }
-/** Hat die Front eines Datensatzes seine Weglänge dist zur Zeit t erreicht? */
-const revealedAt = (rec, dist, t) => frontAt(rec, t) >= dist;
-/** Ausblendfaktor 1 → 0 nach dem «Tod» eines Datensatzes. */
+/** Ort des Endes eines abfliessenden Datensatzes zur Zeit t; -Infinity, solange es noch steht, und bei allen anderen. */
+const endeAt = (rec, t) => (rec.tempo === undefined || t < rec.death ? -Infinity : rec.ende + rec.tempo * (t - rec.death));
+/** Hat die Front eines Datensatzes seine Weglänge dist zur Zeit t erreicht, und sein Ende sie noch nicht verlassen? */
+const revealedAt = (rec, dist, t) => frontAt(rec, t) >= dist && endeAt(rec, t) < dist;
+
+/**
+ * Abfliessen: Das Ende läuft mit dem Tempo der Front, bei langem Restweg so schnell, dass es nach frist angekommen ist.
+ * kante: weiche Kante des Endes; dahinter glimmt der Hof glimmen Sekunden lang nach, anfangs zum Anteil rest.
+ */
+const ABFLUSS = { frist: 0.3, kante: 0.25, glimmen: 0.15, rest: 0.3 };
+/** Eigene Weglänge eines Datensatzes: ein Ereignis sein Ort, ein Abschnitt sein Ende. */
+const wegVon = (rec) => rec.worldDist ?? rec.end;
+/**
+ * Datensätze, die zur Zeit jetzt entfallen, fliessen ab death (jetzt plus Verzögerung der neuen Front) gemeinsam ab: ein
+ * Schnittort, die kleinste Weglänge der entfallenen Abschnitte, und ein Tempo. Was noch nie zu sehen war, fällt weg.
+ * segs: Abschnitte mit anfang und end, events: Ereignisse mit worldDist. Ergebnis: neue Datensätze { segs, events }.
+ */
+function abfliessen(segs, events, jetzt, death) {
+  const da = segs.filter((r) => frontAt(r, jetzt) > r.anfang), dort = events.filter((r) => frontAt(r, jetzt) >= r.worldDist);
+  const ende = Math.min(...da.map((r) => r.anfang), ...(da.length ? [] : dort.map((r) => r.worldDist)));
+  const restweg = Math.max(0, ...da.map((r) => Math.min(r.end, frontAt(r, jetzt)) - ende), ...dort.map((r) => r.worldDist - ende));
+  const tempo = Math.max(FRONT.tempo, restweg / ABFLUSS.frist);
+  // stand gedeckelt (die Front ist oft weit voraus oder unendlich), aber so weit hinten, dass ihre weiche Kante vorbei ist
+  const um = (r) => ({ ...r, death, ende, tempo, stand: Math.min(frontAt(r, jetzt), wegVon(r) + 2) });
+  return { segs: da.map(um), events: dort.map(um) };
+}
+/** Zeit, zu der ein entfallener Datensatz ganz fort ist. */
+const vorbeiZeit = (rec) => (rec.tempo === undefined ? rec.death + FRONT.ausblenden
+  : rec.death + Math.max(0, Math.min(wegVon(rec), rec.stand) - rec.ende) / rec.tempo + ABFLUSS.glimmen);
+
+/** Ausblendfaktor 1 → 0 nach dem «Tod» eines Datensatzes; fliesst er ab, erst wenn ihn das Ende verlässt. */
 function fadeAt(rec, t) {
   if (rec.death < 0) return 1;
-  const f = Math.max(0, 1 - (t - rec.death) / FRONT.ausblenden);
+  const f = rec.tempo === undefined ? Math.max(0, 1 - (t - rec.death) / FRONT.ausblenden)
+    : Math.min(1, Math.max(0, (vorbeiZeit(rec) - t) / ABFLUSS.glimmen));
   return f * f;
 }
 /** Ist ein entfallener Datensatz zur Zeit t ganz fort? */
-const vorbeiAt = (rec, t) => t - rec.death >= FRONT.ausblenden;
+const vorbeiAt = (rec, t) => (rec.tempo === undefined ? t - rec.death >= FRONT.ausblenden : t >= vorbeiZeit(rec));
 
 /**
  * Einschlag am Kristall (einschlag in brett/feld.js): funken je Treffer; sperre: so lange nach einem löst derselbe Kristall
@@ -52,5 +85,6 @@ const stossAnkunft = (weg, tempo) => weg / tempo;
 const stossDauer = (laengsterWeg, tempo) => (laengsterWeg + stossLaenge(tempo)) / tempo;
 
 export {
-  ankunftAt, EINSCHLAG, einschlagFrei, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
+  ABFLUSS, abfliessen, ankunftAt, EINSCHLAG, einschlagFrei, endeAt, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft,
+  stossDauer, stossLaenge, stossTempo, vorbeiAt, vorbeiZeit,
 };
