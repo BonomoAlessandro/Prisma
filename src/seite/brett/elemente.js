@@ -88,6 +88,22 @@ import { alsGlobal } from '../testschnittstelle.ts';
    SPIELELEMENTE — 3D-Modelle für Quelle, Spiegel und Ziel
    ===================================================================== */
 
+/**
+ * Schalter ?steine=<name>,… (Welle 1 von .scratch/aussehen/, Auftrag A): neue Teile der Spielsteine, jeder für sich, einmal
+ * beim Laden gelesen; ohne Schalter die bisherigen Steine. Kürzel fassen Teile zusammen, laterne und kugel sind Varianten.
+ */
+const STEINE_KUERZEL = {
+  '1a': ['masse', 'schiene', 'deckel', 'linse', 'blocker', 'kristall'],
+  '2b': ['mischung', 'faecher', 'spiegelung'],
+  '1b': ['fase', 'glas', 'prisma', 'welt', 'pfeil', 'schauglas'],
+};
+const STEINE = new Set((new URLSearchParams(location.search).get('steine') ?? '').split(',').filter(Boolean)
+  .flatMap((n) => (n === 'neu' ? ['1a', '2b', '1b'] : [n])).flatMap((n) => (Object.hasOwn(STEINE_KUERZEL, n) ? STEINE_KUERZEL[n] : [n])));
+if (STEINE.has('prisma')) STEINE.add('deckel');
+if (STEINE.has('welt')) STEINE.add('masse');
+/** Neue Form eines Teils? Im Würfel nie: Seine Level behalten die bisherige (nur Materialwerte und Farben gelten auch dort). */
+const neueForm = (name) => STEINE.has(name) && !inCube();
+
 const BEAM_Y = 0.42; // Höhe, auf der die Strahlen über der Platte laufen
 const HALF_GRID = (GRID - 1) / 2;
 
@@ -156,7 +172,9 @@ brushedTex.repeat.set(2, 2);
 
 const MAT = {
   metalDark: new THREE.MeshStandardMaterial({
-    color: 0x2c2c33, metalness: 1, roughness: 0.42, roughnessMap: brushedTex, envMapIntensity: 1.1,
+    roughnessMap: brushedTex, envMapIntensity: 1.1,
+    // masse: brünierter Stahl. Mit mattem Anteil zeichnet das Hauptlicht die Form, statt dass sie schwarz bleibt
+    ...(STEINE.has('masse') ? { color: 0x4a4e5a, metalness: 0.35, roughness: 0.5 } : { color: 0x2c2c33, metalness: 1, roughness: 0.42 }),
   }),
   metalBright: new THREE.MeshStandardMaterial({
     color: 0xb9bac4, metalness: 1, roughness: 0.3, roughnessMap: brushedTex, envMapIntensity: 1.25,
@@ -168,10 +186,38 @@ const MAT = {
   // Rahmen des Spiegels: schwarz lackiert, leichter Glanz
   frameBlack: new THREE.MeshStandardMaterial({ color: 0x0a0a0d, metalness: 0.3, roughness: 0.32, envMapIntensity: 0.9 }),
   stone: new THREE.MeshStandardMaterial({
-    color: 0x111117, metalness: 0, roughness: 0.38, envMapIntensity: 0.7,
+    metalness: 0, envMapIntensity: 0.7,
+    ...(STEINE.has('masse') ? { color: 0x3a3d47, roughness: 0.6 } : { color: 0x111117, roughness: 0.38 }),
   }),
+  // satiniertes Silber: jede Kante und Fassung der neuen Teile. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
+  // Fläche nach oben den dunklen Raum (schwarz), eine geneigte die Deckenleuchte (blüht)
+  satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.4, envMapIntensity: 0.45 }),
+  // Stein des Blockers (blocker), flache Facetten
+  blockerStone: new THREE.MeshStandardMaterial({ color: 0x4b4f5a, roughness: 0.75, metalness: 0, envMapIntensity: 0.6, flatShading: true }),
+  // Streifen in der Kopfschiene drehbarer Spiegel: Farbe und Helligkeit des Leuchtrings (makeInteractive) in Ruhe
+  turnStripe: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.66, 0.7, 0.8).multiplyScalar(0.85), fog: false }),
   lens: new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.97, 0.92).multiplyScalar(5.5) }),
 };
+
+/** Einmal gebaute Geometrien, geteilt von allen Elementen (SHARED_GEOMETRIES: disposeTree lässt sie stehen). */
+const geteilt = new Map();
+function geteilteGeometrie(name, baue) {
+  let geo = geteilt.get(name);
+  if (!geo) {
+    geteilt.set(name, geo = baue());
+    SHARED_GEOMETRIES.add(geo);
+  }
+  return geo;
+}
+/** Kantig: eine Normale je Fläche statt der gerundeten (Zylinder mit wenigen Seiten); bleibt indiziert (mergeGeometries). */
+function kantig(geo) {
+  const flach = geo.toNonIndexed();
+  geo.dispose();
+  flach.clearGroups();
+  flach.computeVertexNormals();
+  flach.setIndex([...Array(flach.attributes.position.count).keys()]);
+  return flach;
+}
 
 function shadowed(mesh) {
   mesh.castShadow = true;
@@ -308,6 +354,11 @@ function makeSource(el) {
   head.rotation.y = dirToRotationY(el.dir);
   root.add(head);
 
+  if (STEINE.has('linse')) {
+    lampeMitFarbe(root, head, el.color);
+    return root;
+  }
+
   const column = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, BEAM_Y - 0.05, 24), MAT.metalBright));
   column.position.y = 0.06 + (BEAM_Y - 0.05) / 2 - 0.02;
   if (!inCube()) head.add(column);
@@ -339,6 +390,36 @@ function makeSource(el) {
   return root;
 }
 
+/**
+ * Linse in der Strahlfarbe (linse): stark ist die Helligkeit je Farbe (mit mehr kippt Rot ins Orange, Cyan ins Weisse),
+ * helle Farben sind dazu bis zu daempfung schwächer (brightTame), weiss der Weissanteil. Kern: weisse Scheibe in der Mitte, damit die Lampe brennt. Die weisse Lampe bleibt, wie sie war.
+ */
+const LINSE = { stark: { 1: 2, 2: 2.6, 3: 3, 4: 4, 5: 2.6, 6: 3 }, daempfung: 0.45, weiss: 0.01, kernRadius: 0.04, kern: 5.5 };
+/** Lampe mit farbiger Linse. Alles helle Metall ist ein Netz; das macht Platz für den Kern. Setzt u.lens. */
+function lampeMitFarbe(root, head, maske) {
+  const flach = !inCube();
+  head.add(shadowed(new THREE.Mesh(geteilteGeometrie(flach ? 'lampe-hell' : 'lampe-hell-wuerfel', () => {
+    const teile = [0, 1, 2, 3].map((i) => new THREE.TorusGeometry(0.15, 0.012, 8, 40).rotateY(Math.PI / 2).translate(-0.24 + i * 0.07, BEAM_Y, 0));
+    teile.push(new THREE.TorusGeometry(0.13, 0.022, 12, 48).rotateY(Math.PI / 2).translate(0.21, BEAM_Y, 0));
+    if (flach) teile.push(new THREE.CylinderGeometry(0.05, 0.065, BEAM_Y - 0.05, 24).translate(0, 0.06 + (BEAM_Y - 0.05) / 2 - 0.02, 0));
+    return mergeGeometries(teile);
+  }), MAT.metalBright)));
+  head.add(shadowed(new THREE.Mesh(geteilteGeometrie('lampe-gehaeuse', () => new THREE.CylinderGeometry(0.135, 0.15, 0.5, 40)
+    .rotateZ(Math.PI / 2).translate(-0.04, BEAM_Y, 0)), MAT.metalDark)));
+  const scheibe = (radius, x, mat) => {
+    const mesh = new THREE.Mesh(geteilteGeometrie(`lampe-scheibe-${radius}`, () => new THREE.CircleGeometry(radius, 40).rotateY(Math.PI / 2)), mat);
+    mesh.position.set(x, BEAM_Y, 0);
+    head.add(mesh);
+    return mesh;
+  };
+  const lens = root.userData.lens = scheibe(0.11, 0.212, MAT.lens.clone());
+  if (maske === 7) return;
+  const farbe = COLOR_RGB[maske];
+  lens.material.color.copy(farbe).lerp(new THREE.Color(1, 1, 1), LINSE.weiss)
+    .multiplyScalar(LINSE.stark[maske] * (1 - LINSE.daempfung * brightTame(farbe)));
+  scheibe(LINSE.kernRadius, 0.215, new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(LINSE.kern) }));
+}
+
 /** Spiegel: schmaler schwarzer Rahmen, silbrige Fläche mit Lichtstreifen, auf Drehteller mit 45°-Markierungen (fest: Steinblock). */
 function makeMirror(el) {
   const root = new THREE.Group();
@@ -346,7 +427,8 @@ function makeMirror(el) {
 
   // Gravierte 45°-Marken auf dem Teller (nur drehbare Spiegel – feste stehen auf dem eckigen Sockel)
   const { teller } = root.userData;
-  for (let i = 0; i < 8 && teller; i++) {
+  const schiene = neueForm('schiene');
+  for (let i = 0; i < 8 && teller && !schiene; i++) {
     const tick = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.004, 0.012), MAT.metalBright);
     const a = i * Math.PI / 4;
     tick.position.set(Math.cos(a) * 0.32, 0.063, Math.sin(a) * 0.32);
@@ -360,6 +442,13 @@ function makeMirror(el) {
 
   const W = MIRROR_HALF_WIDTH * 2 * CELL, H = 0.6, T = 0.03, P = 0.034; // Breite, Höhe, Rahmentiefe, Profil
   const bottom = BEAM_Y - H / 2;
+
+  if (schiene) {
+    spiegelMitSchiene(pivot, { W, H, T, P, bottom, drehbar: !el.fixed });
+    root.userData.pivot = pivot;
+    root.userData.orient = (e) => { pivot.rotation.y = dirToRotationY(e.rot); };
+    return root;
+  }
 
   const frame = new THREE.Group();
   const bar = (w, h, x, y) => {
@@ -389,20 +478,58 @@ function makeMirror(el) {
   return root;
 }
 
+/**
+ * Kopfschiene (schiene): Die Kamera steht über dem Stein, von oben ist der Spiegel sonst ein Haarstrich. T-Profil auf
+ * der Oberkante über die ganze Breite, an den Enden Knäufe; auf drehbaren Spiegeln darin ein leuchtender Streifen.
+ */
+const SCHIENE = { breit: 0.07, hoch: 0.02, streifen: 0.03, knauf: 0.04 };
+/** Rahmen samt Stützen (ein Netz), Glas, Schiene samt Knäufen (ein Netz), Streifen: im Drehkörper des Spiegels. */
+function spiegelMitSchiene(pivot, { W, H, T, P, bottom, drehbar }) {
+  const oben = bottom + H, s = SCHIENE;
+  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-rahmen', () => mergeGeometries([
+    ...[[W, P, 0, bottom + P / 2], [W, P, 0, oben - P / 2], [P, H, -W / 2 + P / 2, bottom + H / 2], [P, H, W / 2 - P / 2, bottom + H / 2]]
+      .map(([w, h, x, y]) => new THREE.BoxGeometry(w, h, T).translate(x, y, 0)),
+    ...[-0.22, 0.22].map((x) => new THREE.CylinderGeometry(0.012, 0.016, bottom - 0.06, 12).translate(x, 0.06 + (bottom - 0.06) / 2, 0)),
+  ])), MAT.frameBlack)));
+  const glass = shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-glas', () => new THREE.BoxGeometry(W - P * 1.4, H - P * 1.4, 0.012)), MAT.mirror));
+  glass.position.y = bottom + H / 2;
+  pivot.add(glass);
+  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-schiene', () => mergeGeometries([
+    new THREE.BoxGeometry(W, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0),
+    ...[-W / 2, W / 2].map((x) => new THREE.SphereGeometry(s.knauf, 16, 10).translate(x, oben + s.hoch / 2, 0)),
+  ])), MAT.satin)));
+  if (!drehbar) return;
+  const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(W - 2 * s.knauf, s.streifen)
+    .rotateX(-Math.PI / 2).translate(0, oben + s.hoch + 0.002, 0)), MAT.turnStripe);
+  streifen.raycast = () => {};
+  streifen.layers.set(LAYER_NO_REFLECT); // wie der Leuchtring
+  pivot.add(streifen);
+}
+
 /** Brillantschliff als Lathe-Profil (unten Spitze, oben Tafel), facettiert durch flatShading. */
 function makeGemGeometry(radius) {
-  const pts = [
+  const pts = (neueForm('kristall') ? KRISTALL.profil.map(([x, y]) => new THREE.Vector2(x, y)) : [
     new THREE.Vector2(0.0, -0.95),
     new THREE.Vector2(0.62, -0.28),
     new THREE.Vector2(1.0, 0.0),
     new THREE.Vector2(1.0, 0.08),
     new THREE.Vector2(0.62, 0.42),
     new THREE.Vector2(0.0, 0.42),
-  ].map(p => p.multiplyScalar(radius));
+  ]).map(p => p.multiplyScalar(radius));
   const geo = new THREE.LatheGeometry(pts, 8);
   geo.computeVertexNormals();
   return geo;
 }
+
+/**
+ * Kristall, erste Stufe (kristall): Ein Edelstein wirkt satt, weil er überwiegend dunkel-farbig ist und nur kleine
+ * Flächen blitzen. profil: Tafel 55 % des Radius, höhere Krone; koerper: Anteil der reinen Strahlfarbe; leuchten und
+ * treffer: Eigenleuchten wartend und Zuwachs getroffen (bisher TARGET_IDLE.emissive und 1,3).
+ */
+const KRISTALL = {
+  profil: [[0, -0.95], [0.62, -0.28], [1, 0], [1, 0.08], [0.55, 0.5], [0, 0.5]],
+  koerper: 0.6, leuchten: 0.25, treffer: 0.75,
+};
 
 /** Ziel: schwebender Edelstein in seiner Zielfarbe, mit Leuchtkern und glimmendem Ring. */
 function makeTarget(el) {
@@ -462,6 +589,10 @@ function makeTarget(el) {
     iridescence: THREE.MathUtils.lerp(0.15, 0.45, bt), iridescenceIOR: 1.8, // Schillern hellt dunkle Farben auf
     emissive: deep.clone(), emissiveIntensity: TARGET_IDLE.emissive,
     flatShading: true, envMapIntensity: 1.8,
+    ...(STEINE.has('kristall') && {
+      color: deep.clone().multiplyScalar(KRISTALL.koerper), opacity: 0.92, iridescence: 0, envMapIntensity: 0.8,
+      emissiveIntensity: KRISTALL.leuchten,
+    }),
   });
   // Kein Schattenwurf: der Stein dreht und schwebt, die Shadow-Map wird aber nur bei Änderungen
   // neu berechnet – und Transparenz kennt die Shadow-Map nicht (voll dunkler Schatten).
@@ -539,7 +670,8 @@ function updateTarget(obj, t, dt) {
   // Wartend atmet das Ziel langsam in seiner Farbe – es "fragt" nach Licht.
   const breathe = (1 - h) * (0.5 + 0.5 * Math.sin(t * 1.8 + u.phase));
   u.core.material.color.copy(u.color).multiplyScalar((TARGET_IDLE.core + breathe * 0.15 + hl * 6.9 + f * 14 * u.litTame) * flicker);
-  u.gem.material.emissiveIntensity = (TARGET_IDLE.emissive + breathe * 0.05) * u.glowBoost + h * 1.3 * u.emissiveTame;
+  const [idle, lit] = STEINE.has('kristall') ? [KRISTALL.leuchten, KRISTALL.treffer] : [TARGET_IDLE.emissive, 1.3];
+  u.gem.material.emissiveIntensity = (idle + breathe * 0.05) * u.glowBoost + h * lit * u.emissiveTame;
   u.halo.material.color.copy(u.color).multiplyScalar(TARGET_IDLE.halo + breathe * 0.05 + hl * 0.6 + f * 1.4);
   // Farbring: je Grundfarbe ein Bogen. Gebraucht: leuchtet, heller sobald seine Farbe ankommt (danach trägt hit).
   // Nicht gebraucht, kommt aber an: flackert unruhig im leeren Platz – z. B. "hier kommt zu viel Blau an".
@@ -698,8 +830,10 @@ function makePrism(el) {
   edges.position.y = BEAM_Y;
   pivot.add(edges);
 
-  for (const y of [BEAM_Y - H / 2 - 0.012, BEAM_Y + H / 2 + 0.012]) {
-    const cap = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.024, 3), MAT.metalBright));
+  // deckel: ohne die obere Platte, sie war aus jeder Spielkamera die grösste Fläche und dunkel
+  const platten = [BEAM_Y - H / 2 - 0.012, BEAM_Y + H / 2 + 0.012];
+  for (const y of neueForm('deckel') ? platten.slice(0, 1) : platten) {
+    const cap = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.024, 3), neueForm('deckel') ? MAT.satin : MAT.metalBright));
     cap.position.y = y;
     pivot.add(cap);
   }
@@ -860,6 +994,15 @@ const COMBINER_LENS_IDLE = new THREE.Color(0.55, 0.57, 0.66);
 /** Blocker: schwere, dunkle Steinsäule mit Metallband. */
 function makeBlocker() {
   const root = new THREE.Group();
+  if (STEINE.has('blocker')) {
+    // Säule in hellerem Stein, Kappe und Band in Silber: im All sichtbar, von oben ein helles Sechseck
+    const sechseck = (oben, unten, h, y) => kantig(new THREE.CylinderGeometry(oben, unten, h, 6).rotateY(Math.PI / 6).translate(0, y, 0));
+    root.add(shadowed(new THREE.Mesh(geteilteGeometrie('blocker-saeule', () => sechseck(0.27, 0.33, 0.92, 0.46)), MAT.blockerStone)));
+    root.add(shadowed(new THREE.Mesh(geteilteGeometrie('blocker-silber', () => mergeGeometries([
+      sechseck(0.2, 0.27, 0.06, 0.95), sechseck(0.335, 0.34, 0.035, 0.1),
+    ])), MAT.satin)));
+    return root;
+  }
   const stoneMat = new THREE.MeshStandardMaterial({
     color: 0x0c0c10, roughness: 0.62, metalness: 0, envMapIntensity: 0.6, flatShading: true,
   });
@@ -895,5 +1038,5 @@ alsGlobal({
 
 export {
   BEAM_Y, beamPointToWorld, COLOR_RGB, CUBE_FLOOR, CUBE_MOUNT, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase,
-  gridToWorld, inCube, MAT, normalToWorld, placeInCube,
+  gridToWorld, inCube, MAT, normalToWorld, placeInCube, STEINE,
 };
