@@ -2021,7 +2021,7 @@ const WELT_SAETZE = {
   }),
   beach: weltSatz({
     boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
-    hell: 0,                                                            // B «Licht»
+    hell: 1,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   volcano: weltSatz({
@@ -2031,7 +2031,7 @@ const WELT_SAETZE = {
   }),
   desert: weltSatz({
     boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
-    hell: 0,                                                            // B «Licht»
+    hell: 1,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   icecave: weltSatz({

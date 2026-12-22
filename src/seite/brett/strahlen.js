@@ -3,6 +3,7 @@ import { boardGroup } from './feld.js';
 import { BOARD, CELL, IS_MOBILE, phasenZufall, PLATE, PLATE_RIM } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, renderer } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
+import { weltwerte } from './brett.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
@@ -18,6 +19,20 @@ import { alsGlobal } from '../testschnittstelle.ts';
    modelMatrix korrekt mitgeführt.
    ===================================================================== */
 
+/**
+ * Schalter in der Adresse für das neue Licht (Ticket 03 von .scratch/aussehen/), einmal beim Laden gelesen; ohne sie und
+ * bei unbekanntem Wert gilt «alt». ?licht=neu schaltet alles ein, ein einzelner Schalter geht vor.
+ * - saum: 0 der dunkle Saum (10.11.2026), 1 (?saum=farbig) dazu ein schmaler farbiger Anteil, 2 (?saum=boden) dazu der
+ *   getönte Bodenschein; 1 und 2 wirken nur auf hellen Brettern (uWeltHell)
+ */
+const LICHT = (() => {
+  const q = new URLSearchParams(location.search), alles = q.get('licht') === 'neu';
+  const stufe = { farbig: 1, boden: 2 };
+  return {
+    saum: q.has('saum') ? stufe[q.get('saum')] ?? 0 : alles ? 2 : 0,
+  };
+})();
+
 const BEAM = {
   revealSpeed: 30,     // Welteinheiten pro Sekunde
   coreWidth: 0.011,
@@ -26,6 +41,11 @@ const BEAM = {
   coreWhite: 0.06,     // Weissanteil im Kern farbiger Strahlen (früher 0.32: der Kern wirkte fast weiss)
   shade: 0.4,          // dunkler Saum ums Leuchten (beamShadeMaterial), Deckkraft in der Mitte
   shadeWidth: 0.13,
+  tint: 0.8,           // farbiger Anteil des Saums (LICHT.saum) auf hellem Grund, Stärke in der Mitte
+  tintWidth: 0.05,
+  tintLum: 0.35,       // Helligkeit seiner Tönung (beamTint)
+  tintNeutral: 0.4,    // neutraler Anteil der Tönung bei Gelb und Weiss
+  floorTint: 0.25,     // getönter Bodenschein auf hellem Grund, Stärke in der Mitte
   quadWidth: 0.34,     // halbe Breite der Billboard-Fläche (Halo und Saum laufen an ihrem Rand auf null aus)
   floorWidth: 0.75,
   fadeOut: 0.22,       // Sekunden
@@ -75,6 +95,28 @@ const BEAM_EVEN = {
   6: [1.05, 1.03, 1],    // Cyan
   7: [1, 1, 1],          // Weiss
 };
+/*
+ * Dasselbe für LICHT.saum auf hellem Grund: Der farbige Anteil trägt dort Blau und Rot, mit dem Satz oben wirkten sie
+ * dicker als Grün. Gemessen an sieben Strahlen auf Strand und Wüste, Desktop und Handy (Breite auf halber Farbstärke).
+ * Der Shader mischt nach uWeltHell, dunkle Bretter behalten den Satz oben.
+ */
+const BEAM_EVEN_HELL = {
+  1: [1.2, 1.18, 1.12], 2: [1, 1, 1], 3: [1, 1, 1], 4: [1.15, 1.3, 1.25], 5: [1.05, 1.03, 1], 6: [1.05, 1.03, 1], 7: [1, 1, 1],
+};
+
+/**
+ * Tönung des Grunds unter einem Strahl (LICHT.saum): seine Farbe auf die Helligkeit BEAM.tintLum gebracht, helle Farben
+ * abgedunkelt, dunkle (Rot, Blau, Magenta) mit Weiss gemischt. Gelb und Weiss liegen nahe an der Farbe des Sands und
+ * dunkeln ihn erst mit einem neutralen Anteil ab.
+ */
+const beamTint = (color) => {
+  const c = COLOR_RGB[color], lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, ziel = BEAM.tintLum;
+  const tint = c.clone();
+  if (lum > ziel) tint.multiplyScalar(ziel / lum);
+  else tint.lerp(new THREE.Color(1, 1, 1), (ziel - lum) / (1 - lum));
+  return color === 3 || color === 7 ? tint.lerp(new THREE.Color(ziel, ziel, ziel), BEAM.tintNeutral) : tint;
+};
+const BEAM_TINT = LICHT.saum ? Object.fromEntries(Object.keys(COLOR_RGB).map((c) => [c, beamTint(+c)])) : null;
 
 const BEAM_VERTEX_COMMON = `
   attribute vec3 aStart;
@@ -87,7 +129,11 @@ const BEAM_VERTEX_COMMON = `
   attribute vec3 aCap1;     // … und am Ende
   attribute float aFade;    // Ausblendstrecke vor dem Ende (Welt, ab Plattenkante; 0 = hartes Ende)
   attribute vec3 aEven;     // Ausgleich der Farbe (BEAM_EVEN): Breite, Leuchten, Kern
-  varying vec3 vEven;
+  varying vec3 vEven;${LICHT.saum ? `
+  attribute vec3 aTint;     // Tönung des Grunds (beamTint)
+  attribute vec3 aEvenHell; // Ausgleich der Farbe auf hellem Grund (BEAM_EVEN_HELL)
+  uniform float uWeltHell;
+  varying vec3 vTint;` : ''}
   uniform float uHalfWidth;
   varying vec2 vLocal;      // x: entlang (Welt, 0..Länge, ausserhalb = Kappe) · y: quer
   varying vec3 vColor;
@@ -99,7 +145,9 @@ const BEAM_VERTEX_COMMON = `
   void passCaps(vec3 s, vec3 e, vec3 p) {
     vWorld = p;
     vFade = aFade;
-    vEven = aEven;
+    vEven = aEven;${LICHT.saum ? `
+    vTint = aTint;
+    vEven = mix(aEven, aEvenHell, uWeltHell);` : ''}
     // Der Abstand zu einer Ebene ist linear in p – über die flache Kapsel interpoliert bleibt er exakt.
     vCut = vec2(dot(p - s, mat3(modelMatrix) * aCap0), dot(p - e, mat3(modelMatrix) * aCap1));
   }
@@ -158,7 +206,7 @@ const beamMaterialParams = (extraUniforms, vertexMain, fragment) => ({
     uFadeOut: { value: BEAM.fadeOut },
     uHalfWidth: { value: BEAM.quadWidth },
     uCapSoft: { value: new THREE.Vector2(-0.006, 0.01) },
-  }, extraUniforms),
+  }, LICHT.saum && { uWeltHell: weltwerte.uWeltHell }, extraUniforms),
   vertexShader: BEAM_VERTEX_COMMON + vertexMain,
   fragmentShader: fragment,
   transparent: true,
@@ -262,13 +310,17 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
 // Dunkler Saum ums Leuchten, vor dem Strahl gezeichnet (Wunsch 10.11.2026, Variante «Dunkler Saum»). Additives Licht
 // kann einen hellen Grund (Sand, Wiese) nur aufhellen, die Farbe geht dort im Weiss unter; der Saum dunkelt den Grund
 // ums Leuchten ab (Ziel · (1 − a)), danach legt sich die Farbe darauf. Vor dunklem Himmel wirkt er kaum.
+// LICHT.saum: Unter dem Kern multipliziert ein schmaler Anteil den hellen Grund mit der Strahlfarbe, wie Licht durch
+// farbiges Glas (Ziel · Quellfarbe); der breite bleibt grau. Auf dunklen Brettern (uWeltHell 0) dasselbe Bild wie ohne.
 const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
   { uShade: { value: BEAM.shade }, uShadeWidth: { value: BEAM.shadeWidth } },
   BEAM_BILLBOARD_MAIN,
   BEAM_FRAGMENT_COMMON + `
   uniform float uShade;
   uniform float uShadeWidth;
-  uniform float uHalfWidth;
+  uniform float uHalfWidth;${LICHT.saum ? `
+  uniform float uWeltHell;
+  varying vec3 vTint;` : ''}
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
@@ -277,20 +329,26 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     float sw = uShadeWidth * vEven.x;
     // am Rand der Billboard-Fläche auf null (breiter Saum bei Blau, siehe BEAM_EVEN: sonst eine feine Kante)
     float a = uShade * exp(-(d * d) / (sw * sw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    gl_FragColor = vec4(0.0, 0.0, 0.0, a);
+    ${LICHT.saum ? `float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x;
+    float tint = ${BEAM.tint.toFixed(3)} * uWeltHell * exp(-(d * d) / (tw * tw)) * nearCut * visible;
+    gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, tint), 1.0);` : 'gl_FragColor = vec4(0.0, 0.0, 0.0, a);'}
   }`
 ), {
   blending: THREE.CustomBlending,
   blendEquation: THREE.AddEquation,
   blendSrc: THREE.ZeroFactor,
-  blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendDst: LICHT.saum ? THREE.SrcColorFactor : THREE.OneMinusSrcAlphaFactor,
   blendSrcAlpha: THREE.ZeroFactor, // Alpha des Bildes bleibt (0 markiert den Himmel für die Aberration, BRUSH_MARK die
                                    // gemalten Ebenen)
   blendDstAlpha: THREE.OneFactor,
 }));
 
 // Bodenschein: flache Kapsel auf der Platte – das Licht "streift" den Stein.
-const floorGlowMaterial = new THREE.ShaderMaterial(beamMaterialParams(
+// LICHT.saum 2: Auf hellen Brettern geht additives Licht im Sand unter, dort tönt der Schein den Grund (Ziel ·
+// Quellfarbe). Ein Zeichenaufruf kann nur eines von beiden: Bis zur halben Helligkeit des Grunds blendet der additive
+// aus, darüber der tönende ein (bodenscheinFolgen wechselt dort, wo beide null sind, nur den Mischmodus, kein Programm).
+const FLOOR_TINT = LICHT.saum === 2;
+const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
   // breiter Schein → weicherer Schnitt, sonst harte Kante quer zum Strahl
   { uFloorWidth: { value: BEAM.floorWidth }, uCapSoft: { value: new THREE.Vector2(-0.05, 0.15) } },
   `
@@ -318,7 +376,9 @@ const floorGlowMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`,
   BEAM_FRAGMENT_COMMON + `
-  varying float vLift;
+  varying float vLift;${FLOOR_TINT ? `
+  uniform float uWeltHell;
+  varying vec3 vTint;` : ''}
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
@@ -326,12 +386,25 @@ const floorGlowMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // nie über die Plattenkante hinaus
     float edge = ${(PLATE / 2).toFixed(4)} - max(abs(vWorld.x), abs(vWorld.z));
     visible *= smoothstep(0.0, 0.3, edge) * exp(-max(vLift, 0.0) * 0.45);
-    float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;
+    float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;${FLOOR_TINT ? `
+    if (uWeltHell > 0.5) {
+      float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * spill / 0.055 * visible; // 0.055: spill in der Mitte
+      gl_FragColor = vec4(mix(vec3(1.0), vTint, tint), 1.0);
+      return;
+    }
+    spill *= 1.0 - 2.0 * uWeltHell;` : ''}
     spill *= mix(1.0, 0.75, smoothstep(0.35, 0.95, dot(vColor, vec3(0.2126, 0.7152, 0.0722)))); // wie beim Strahl
     spill *= vEven.y; // Ausgleich der Farbe (BEAM_EVEN): dunkle Farben scheinen sonst kaum aufs Brett
     gl_FragColor = vec4(vColor * spill * visible, 1.0);
   }`
-));
+), FLOOR_TINT && { // gelten nur mit CustomBlending (bodenscheinFolgen)
+  blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+}));
+/** Mischmodus des Bodenscheins nach der Helligkeit des Bretts (je Bild; nur Zustand der Grafik, kein neues Programm) */
+function bodenscheinFolgen() {
+  if (FLOOR_TINT) floorGlowMaterial.blending = weltwerte.uWeltHell.value > 0.5 ? THREE.CustomBlending : THREE.AdditiveBlending;
+}
 
 /** Baut die Kapsel-Geometrie für eine Liste von Abschnitts-Datensätzen. */
 function buildBeamGeometry(records) {
@@ -340,7 +413,8 @@ function buildBeamGeometry(records) {
   const corner = new Float32Array(n * 8), color = new Float32Array(n * 12);
   const dist = new Float32Array(n * 8), life = new Float32Array(n * 12);
   const cap0 = new Float32Array(n * 12), cap1 = new Float32Array(n * 12), fade = new Float32Array(n * 4);
-  const even = new Float32Array(n * 12);
+  const even = new Float32Array(n * 12), tint = LICHT.saum ? new Float32Array(n * 12) : null;
+  const evenHell = tint && new Float32Array(n * 12);
   const c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
   const index = new Uint16Array(n * 6); // max. 256 Abschnitte × 4 Ecken < 65536
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -362,6 +436,7 @@ function buildBeamGeometry(records) {
       life[v * 3] = r.start; life[v * 3 + 1] = r.birth; life[v * 3 + 2] = r.death;
       fade[v] = fadeLen;
       even[v * 3] = ev[0]; even[v * 3 + 1] = ev[1]; even[v * 3 + 2] = ev[2];
+      if (tint) { BEAM_TINT[s.color].toArray(tint, v * 3); evenHell.set(BEAM_EVEN_HELL[s.color], v * 3); }
       c0.toArray(cap0, v * 3);
       c1.toArray(cap1, v * 3);
     }
@@ -380,6 +455,10 @@ function buildBeamGeometry(records) {
   geo.setAttribute('aCap1', new THREE.BufferAttribute(cap1, 3));
   geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
   geo.setAttribute('aEven', new THREE.BufferAttribute(even, 3));
+  if (tint) {
+    geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 3));
+    geo.setAttribute('aEvenHell', new THREE.BufferAttribute(evenHell, 3));
+  }
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   return geo;
 }
@@ -744,6 +823,7 @@ const beamView = {
     beamMaterial.uniforms.uTime.value = t;
     floorGlowMaterial.uniforms.uTime.value = t;
     beamShadeMaterial.uniforms.uTime.value = t;
+    bodenscheinFolgen();
 
     // Vollständig ausgeblendete Abschnitte/Blitze aufräumen
     if (this.dyingSegs.length && this.dyingSegs.every(r => t - r.death >= BEAM.fadeOut)) {
