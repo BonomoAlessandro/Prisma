@@ -10,7 +10,7 @@
   window.__prismaDebug.zeige(index);
   while (!(window.__prisma.playing() && game.levelIndex === index)) await wait(100);
   await wait(1500); // Kamera eingeschwenkt
-  const canvas = document.querySelector('canvas');
+  const canvas = renderer.domElement; // nicht das erste <canvas> der Seite: davor liegen andere
   const rect = canvas.getBoundingClientRect();
   const rotOf = (el) => (el.type === 'combiner' ? el.dir : el.rot);
   const out = [];
