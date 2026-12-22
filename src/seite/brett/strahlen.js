@@ -5,7 +5,8 @@ import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
 import {
-  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt, vorbeiZeit,
+  ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, verdraengen, vorbeiAt,
+  vorbeiZeit,
 } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
@@ -76,6 +77,7 @@ const BEAM = {
 // Weglänge gehört zum Schlüssel: derselbe Abschnitt über einen neuen Weg ist ein neuer Abschnitt.
 // Würfel-Level: mit Ebene y (im 2D-Feld undefined und damit gleich für alle)
 const segmentKey = (s) => `${s.x0},${s.y0},${s.z0},${s.x1},${s.y1},${s.z1},${s.color},${s.dist0.toFixed(3)}`;
+const ortKey = (x, y, z) => [x, y, z].map((v) => Math.round((v || 0) * 1e3) + 0).join();
 // Anfang und Richtung eines Abschnitts, ohne Farbe und Länge
 const wegKey = (s) => [s.x0, s.y0, s.z0, ...[s.x1 - s.x0, (s.y1 - s.y0) || 0, s.z1 - s.z0].map((v) => Math.round(v / s.length * 1e3) + 0)].join();
 const eventKey = (e) => `${e.kind},${e.x},${e.y},${e.z},${e.color},${e.dist.toFixed(3)}`;
@@ -125,7 +127,7 @@ const BEAM_VERTEX_COMMON = `
   attribute vec2 aCorner;   // x: -1 Anfang / +1 Ende · y: Seite
   attribute vec3 aColor;
   attribute vec2 aDist;     // x: Weglänge ab Quelle am Anfang · y: Länge
-${LICHT.abfluss ? `  // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt) · w: −1; fliesst er ab: x: Ort der Front ·
+${LICHT.abfluss ? `  // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt) · w: −1e6; fliesst er ab: x: Ort der Front ·
   // y: Tempo des Endes, negativ: ohne Nachglimmen · z: Zeit, zu der es losläuft · w: Schnittort
   attribute vec4 aLife;` : `  attribute vec3 aLife;     // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt)`}
   attribute vec3 aCap0;     // Schnittnormale am Anfang (im 2D-Feld waagrecht, im Würfel beliebig)
@@ -186,7 +188,7 @@ const BEAM_FRAGMENT_COMMON = `
     bool dying = vLife.z >= 0.0;
     float t = dying ? min(uTime, vLife.z) : uTime;
     float front = vLife.x + uSpeed * (t - vLife.y);${LICHT.abfluss ? `
-    bool abfluss = vLife.w > -0.5;
+    bool abfluss = vLife.w > -1e5;
     if (abfluss) front = vLife.x;` : ''}
     ${LICHT.komet ? `float rand = min(d, 0.34), rueck = front - pathDist - ${KOMET.rund.toFixed(3)} * rand * rand;
     visible = smoothstep(0.0, ${KOMET.anstieg.toFixed(3)}, rueck);
@@ -492,7 +494,7 @@ function buildBeamGeometry(records) {
       dist[v * 2] = s.dist0 * CELL; dist[v * 2 + 1] = s.length * CELL;
       const ab = r.tempo !== undefined; // fliesst ab
       life[v * lw] = ab ? r.stand : r.start; life[v * lw + 1] = ab ? (r.belegt ? -r.tempo : r.tempo) : r.birth; life[v * lw + 2] = r.death;
-      if (LICHT.abfluss) life[v * lw + 3] = ab ? r.ende : -1;
+      if (LICHT.abfluss) life[v * lw + 3] = ab ? r.ende : -1e6;
       fade[v] = fadeLen;
       even[v * 3] = ev[0]; even[v * 3 + 1] = ev[1]; even[v * 3 + 2] = ev[2];
       if (tint) { BEAM_TINT[s.color].toArray(tint, v * 3); evenHell.set(BEAM_EVEN_HELL[s.color], v * 3); }
@@ -641,27 +643,6 @@ function richtungen(events, segs) {
       offen.delete(s); // zwei gleiche Strahlen von verschiedenen Seiten: jeder seinen
       break;
     }
-  }
-}
-
-/**
- * Abfliessendes Licht, auf dessen Weg neues kommt (oft in anderer Farbe): Rot über Grün sähe gelb aus. Darum glimmt es
- * nicht nach, und war sein Weg bis hierher länger als der des neuen, verlässt es diesen Abschnitt schon mit der Ankunft der
- * neuen Front statt erst mit dem gemeinsamen Ende; das Ereignis am Ende des Abschnitts (Treffer, Spiegel) folgt ihm.
- */
-function verdraengen(weg, neue) {
-  const wege = new Map();
-  for (const r of neue) { const k = wegKey(r.seg); wege.set(k, Math.min(wege.get(k) ?? Infinity, r.anfang)); }
-  for (const r of weg.segs) {
-    const neu = wege.get(wegKey(r.seg));
-    if (neu === undefined || r.tempo === undefined) continue;
-    r.belegt = true;
-    const frueher = r.anfang - Math.max(neu, r.ende);
-    if (frueher <= 0) continue;
-    for (const e of weg.events) {
-      if (e.ev.color === r.seg.color && Math.abs(e.worldDist - r.end) < 1e-6 && e.pos.distanceToSquared(r.b) < 1e-6) e.ende += frueher;
-    }
-    r.ende += frueher;
   }
 }
 
@@ -826,7 +807,7 @@ const beamView = {
       const key = segmentKey(s);
       const life = carry(prevSegs, key);
       return {
-        seg: s, key, start: life.start, birth: life.birth, death: -1,
+        seg: s, key, pfad: wegKey(s), von: ortKey(s.x0, s.y0, s.z0), nach: ortKey(s.x1, s.y1, s.z1), start: life.start, birth: life.birth, death: -1,
         a: beamPointToWorld(s.x0, s.y0, s.z0), b: beamPointToWorld(s.x1, s.y1, s.z1),
         anfang: s.dist0 * CELL, end: (s.dist0 + s.length) * CELL,
       };
@@ -835,7 +816,7 @@ const beamView = {
     const nextEvents = result.events.concat(mix).map((e) => {
       const key = eventKey(e);
       const life = carry(prevEvents, key);
-      return { ev: e, key, start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
+      return { ev: e, key, ort: ortKey(e.x, e.y, e.z), start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
     });
 
     if (LICHT.blitze) richtungen(nextEvents, nextSegs);
@@ -847,9 +828,15 @@ const beamView = {
     const expire = (list) => list.filter(r => !vorbeiAt(r, now));
     const wegSegs = this.segRecords.filter(r => !nextSegKeys.has(r.key)), wegEvents = this.eventRecords.filter(r => !nextEventKeys.has(r.key));
     const sterben = (list) => list.map(r => ({ ...r, death: now }));
-    const weg = LICHT.abfluss && nextSegs.length ? abfliessen(wegSegs, wegEvents, now, now + delay)
-      : { segs: sterben(wegSegs), events: sterben(wegEvents) };
-    if (LICHT.abfluss) verdraengen(weg, nextSegs);
+    let weg;
+    if (LICHT.abfluss && nextSegs.length) {
+      // Was noch steht (schnell weitergedreht, sein Ende lief noch nicht los), wartet mit auf die neue Front
+      const steht = (r) => r.tempo !== undefined && r.death > now, laeuft = (r) => !steht(r);
+      weg = abfliessen(wegSegs.concat(this.dyingSegs.filter(steht)), wegEvents.concat(this.dyingEvents.filter(steht)), now, now + delay);
+      this.dyingSegs = this.dyingSegs.filter(laeuft);
+      this.dyingEvents = this.dyingEvents.filter(laeuft);
+      verdraengen(weg, nextSegs.filter(r => !prevSegs.has(r.key)));
+    } else weg = { segs: sterben(wegSegs), events: sterben(wegEvents) };
     this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(weg.segs);
     this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(weg.events);
 
