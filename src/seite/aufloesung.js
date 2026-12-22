@@ -199,25 +199,28 @@ function renderReflection() {
       _reflectLinsen.push(u);
     }
   }
-  // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
-  // wird nur die Farbe, Kachel-GPUs sparen das Speichern und Kopieren der Tiefe (Ticket 11). Je Bild, weil setSize das
-  // Ziel neu anlegt und dabei die Eigenschaften vergisst
-  renderer.properties.get(reflector.getRenderTarget()).__ignoreDepthValues = true;
-  limitReflectionMips();
-  reflector.onBeforeRender(renderer, scene, camera);
-  for (const u of _reflectDimmed) {
-    u.core.material.color.copy(u.reflectSave.core);
-    u.gem.material.emissiveIntensity = u.reflectSave.emissive;
+  try {
+    // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
+    // wird nur die Farbe, Kachel-GPUs sparen das Speichern und Kopieren der Tiefe (Ticket 11). Je Bild, weil setSize das
+    // Ziel neu anlegt und dabei die Eigenschaften vergisst
+    renderer.properties.get(reflector.getRenderTarget()).__ignoreDepthValues = true;
+    limitReflectionMips();
+    reflector.onBeforeRender(renderer, scene, camera);
+  } finally { // auch nach einem Wurf: sonst würden Kristalle und Linsen mit jedem Bild dunkler
+    for (const u of _reflectDimmed) {
+      u.core.material.color.copy(u.reflectSave.core);
+      u.gem.material.emissiveIntensity = u.reflectSave.emissive;
+    }
+    _reflectDimmed.length = 0;
+    for (const u of _reflectLinsen) {
+      u.lens.material.color.copy(u.lensSave.lens);
+      u.lensKern?.material.color.copy(u.lensSave.kern);
+    }
+    _reflectLinsen.length = 0;
+    bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
+    background.visible = backgroundVisible;
+    for (const m of mirrors) m.visible = true;
   }
-  _reflectDimmed.length = 0;
-  for (const u of _reflectLinsen) {
-    u.lens.material.color.copy(u.lensSave.lens);
-    u.lensKern?.material.color.copy(u.lensSave.kern);
-  }
-  _reflectLinsen.length = 0;
-  bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
-  background.visible = backgroundVisible;
-  for (const m of mirrors) m.visible = true;
 }
 
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
