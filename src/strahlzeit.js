@@ -1,6 +1,35 @@
-// Zeitrechnung der Strahlen: reine Rechnung ohne Szene und Dokument (tests/strahlzeit.test.mjs). Der Lichtstoss im
-// Lösungsmoment, damit Shader (brett/strahlen.js) und Zeitplan der Feier dieselben Zahlen haben. Wege in Welteinheiten ab
-// der Quelle, Zeiten in Sekunden, Tempo in Einheiten je Sekunde.
+// Zeitrechnung der Strahlen: reine Rechnung ohne Szene und Dokument (tests/strahlzeit.test.mjs). Front, Ankunft und
+// Ausblenden der Datensätze von beamView (brett/strahlen.js) und der Lichtstoss im Lösungsmoment, damit Shader und Zeitplan
+// der Feier dieselben Zahlen haben. Wege in Welteinheiten ab der Quelle, Zeiten in Sekunden, Tempo in Einheiten je Sekunde.
+// Ein Datensatz (Abschnitt oder Ereignis) hat start (Weglänge, bei der seine Front geboren wird), birth (wann) und death
+// (seit wann er entfallen ist, -1: lebt).
+
+/** tempo: so schnell wächst die Front; ausblenden: so lange braucht ein entfallener Datensatz, bis er fort ist. */
+const FRONT = { tempo: 30, ausblenden: 0.22 };
+
+/** Position der Wachstumsfront eines Datensatzes zur Zeit t (Welteinheiten Weglänge). */
+function frontAt(rec, t) {
+  const tt = rec.death >= 0 ? Math.min(t, rec.death) : t;
+  return rec.start + FRONT.tempo * (tt - rec.birth);
+}
+/**
+ * Zeit, zu der die Front eines Datensatzes seine Weglänge dist erreicht (Umkehrung von frontAt; -Infinity: war immer schon
+ * da). Infinity, wenn er vorher starb: Seine Front steht seither.
+ */
+function ankunftAt(rec, dist) {
+  const t = rec.birth + (dist - rec.start) / FRONT.tempo;
+  return rec.death >= 0 && t > rec.death ? Infinity : t;
+}
+/** Hat die Front eines Datensatzes seine Weglänge dist zur Zeit t erreicht? */
+const revealedAt = (rec, dist, t) => frontAt(rec, t) >= dist;
+/** Ausblendfaktor 1 → 0 nach dem «Tod» eines Datensatzes. */
+function fadeAt(rec, t) {
+  if (rec.death < 0) return 1;
+  const f = Math.max(0, 1 - (t - rec.death) / FRONT.ausblenden);
+  return f * f;
+}
+/** Ist ein entfallener Datensatz zur Zeit t ganz fort? */
+const vorbeiAt = (rec, t) => t - rec.death >= FRONT.ausblenden;
 
 /** tempoMin: so schnell läuft er mindestens; wegzeitMax: länger braucht er für keinen Weg; bilder: siehe stossLaenge. */
 const STOSS = { tempoMin: 40, wegzeitMax: 0.4, bilder: 30 };
@@ -14,4 +43,6 @@ const stossAnkunft = (weg, tempo) => weg / tempo;
 /** Zeit nach dem Start, bis das Paket den längsten Weg ganz verlassen hat. */
 const stossDauer = (laengsterWeg, tempo) => (laengsterWeg + stossLaenge(tempo)) / tempo;
 
-export { STOSS, stossAnkunft, stossDauer, stossLaenge, stossTempo };
+export {
+  ankunftAt, fadeAt, FRONT, frontAt, revealedAt, STOSS, stossAnkunft, stossDauer, stossLaenge, stossTempo, vorbeiAt,
+};

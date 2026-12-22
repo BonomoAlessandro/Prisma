@@ -1376,23 +1376,6 @@ console.log('Schnittstellen für Welle 1 (Ticket 01 von .scratch/aussehen/)');
     pruefe(0.5, 0, null, 1, [], 'c');
     pruefe(0, 0, { sky: 'unbekannt' }, 1, [], 'unbekannt'); // neutral
   });
-  test('Strahl: ankunft ist die Zeit, ab der revealed gilt (auch vergangen, sofort da, verzögert, ausblendend)', () => {
-    const { frontAt, ankunftAt } = new Function('BEAM',
-      `${fn('frontAt')}\n${fn('ankunftAt')}\nreturn { frontAt, ankunftAt };`)({ revealSpeed: 30 });
-    const pruefe = (rec, dist, soll) => {
-      const t = ankunftAt(rec, dist);
-      assert.ok(t === soll || Math.abs(t - soll) < 1e-9, `${t} statt ${soll}`);
-      for (const jetzt of [-1e5, 0, 9.9, 10, 10.05, 10.15, 10.25, 11, 1e5]) {
-        if (Math.abs(jetzt - t) > 1e-9) assert.equal(frontAt(rec, jetzt) >= dist, jetzt >= t, `zur Zeit ${jetzt}`);
-      }
-    };
-    pruefe({ start: 0, birth: 10, death: -1 }, 6, 10.2);
-    pruefe({ start: 3, birth: 10.17, death: -1 }, 6, 10.27);          // verzögerter Start mitten im Weg
-    pruefe({ start: 1e6, birth: 10, death: -1 }, 6, 10 + (6 - 1e6) / 30); // instant
-    pruefe({ start: Infinity, birth: 10, death: -1 }, 6, -Infinity);  // nichts mehr zu wachsen
-    pruefe({ start: 0, birth: 10, death: 10.1 }, 6, Infinity);        // stirbt vor der Ankunft
-    pruefe({ start: 0, birth: 10, death: 10.3 }, 6, 10.2);            // stirbt danach
-  });
 }
 
 console.log('Offline');

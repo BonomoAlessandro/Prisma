@@ -4,6 +4,7 @@ import { BOARD, CELL, IS_MOBILE, phasenZufall, PLATE, PLATE_RIM } from '../konfi
 import { camera, LAYER_NO_REFLECT, renderer } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
+import { ankunftAt, fadeAt, FRONT, frontAt, revealedAt, vorbeiAt } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
@@ -34,7 +35,6 @@ const LICHT = (() => {
 })();
 
 const BEAM = {
-  revealSpeed: 30,     // Welteinheiten pro Sekunde
   coreWidth: 0.011,
   glowWidth: 0.054,
   glowGain: 1.15,      // farbiges Leuchten (Weiss bleibt bei 1)
@@ -48,7 +48,6 @@ const BEAM = {
   floorTint: 0.25,     // getönter Bodenschein auf hellem Grund, Stärke in der Mitte
   quadWidth: 0.34,     // halbe Breite der Billboard-Fläche (Halo und Saum laufen an ihrem Rand auf null aus)
   floorWidth: 0.75,
-  fadeOut: 0.22,       // Sekunden
   dustCount: IS_MOBILE ? 700 : 1600,
   // 2 vec4 pro Segment + Palette + Matrizen müssen unter MAX_VERTEX_UNIFORM_VECTORS bleiben (WebGL1: min. 128)
   maxDustSegments: renderer.capabilities.maxVertexUniforms >= 160 ? 48 : 32,
@@ -58,26 +57,6 @@ const BEAM = {
 // Würfel-Level: mit Ebene y (im 2D-Feld undefined und damit gleich für alle)
 const segmentKey = (s) => `${s.x0},${s.y0},${s.z0},${s.x1},${s.y1},${s.z1},${s.color},${s.dist0.toFixed(3)}`;
 const eventKey = (e) => `${e.kind},${e.x},${e.y},${e.z},${e.color},${e.dist.toFixed(3)}`;
-
-/** Position der Wachstumsfront eines Datensatzes zur Zeit t (Welteinheiten Weglänge). */
-function frontAt(rec, t) {
-  const tt = rec.death >= 0 ? Math.min(t, rec.death) : t;
-  return rec.start + BEAM.revealSpeed * (tt - rec.birth);
-}
-/**
- * Zeit, zu der die Front eines Datensatzes seine Weglänge dist erreicht (Umkehrung von frontAt; -Infinity: war immer schon
- * da). Infinity, wenn er vorher starb: Seine Front steht seither.
- */
-function ankunftAt(rec, dist) {
-  const t = rec.birth + (dist - rec.start) / BEAM.revealSpeed;
-  return rec.death >= 0 && t > rec.death ? Infinity : t;
-}
-/** Ausblendfaktor 1 → 0 nach dem "Tod" eines Datensatzes. */
-function fadeAt(rec, t) {
-  if (rec.death < 0) return 1;
-  const f = Math.max(0, 1 - (t - rec.death) / BEAM.fadeOut);
-  return f * f;
-}
 
 /*
  * Ausgleich je Farbe [Breite, Leuchten, Kern], damit alle Strahlen gleich dick wirken (Wunsch 10.11.2026: Blau wirkte
@@ -202,8 +181,8 @@ const BEAM_FRAGMENT_COMMON = `
 const beamMaterialParams = (extraUniforms, vertexMain, fragment) => ({
   uniforms: Object.assign({
     uTime: { value: 0 },
-    uSpeed: { value: BEAM.revealSpeed },
-    uFadeOut: { value: BEAM.fadeOut },
+    uSpeed: { value: FRONT.tempo },
+    uFadeOut: { value: FRONT.ausblenden },
     uHalfWidth: { value: BEAM.quadWidth },
     uCapSoft: { value: new THREE.Vector2(-0.006, 0.01) },
   }, LICHT.saum && { uWeltHell: weltwerte.uWeltHell }, extraUniforms),
@@ -711,7 +690,7 @@ const beamView = {
     // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter).
     const nextSegKeys = new Set(nextSegs.map(r => r.key));
     const nextEventKeys = new Set(nextEvents.map(r => r.key));
-    const expire = (list) => list.filter(r => now - r.death < BEAM.fadeOut);
+    const expire = (list) => list.filter(r => !vorbeiAt(r, now));
     this.dyingSegs = instant ? [] : expire(this.dyingSegs).concat(
       this.segRecords.filter(r => !nextSegKeys.has(r.key)).map(r => ({ ...r, death: now })));
     this.dyingEvents = instant ? [] : expire(this.dyingEvents).concat(
@@ -721,8 +700,8 @@ const beamView = {
     this.eventRecords = nextEvents;
     this.maxEnd = Math.max(0, ...nextSegs.map(r => r.end));
     // bis hierhin wachsen Strahlen oder blenden aus (so lange bleibt die Hauptschleife wach, siehe sceneLoop.pending)
-    const grow = instant ? 0 : Math.max(0, this.maxEnd - Math.min(freshStart, this.maxEnd)) / BEAM.revealSpeed;
-    this.settleAt = Math.max(this.settleAt, now + delay + grow + BEAM.fadeOut);
+    const grow = instant ? 0 : Math.max(0, this.maxEnd - Math.min(freshStart, this.maxEnd)) / FRONT.tempo;
+    this.settleAt = Math.max(this.settleAt, now + delay + grow + FRONT.ausblenden);
     this._rebuild();
     this._syncFlares();
   },
@@ -735,7 +714,7 @@ const beamView = {
 
   /** Ist ein Datensatz (Abschnittsende oder Ereignis) von seiner Front schon erreicht? */
   revealed(rec, dist) {
-    return frontAt(rec, this.time) >= dist;
+    return revealedAt(rec, dist, this.time);
   },
   /**
    * Zeit auf der Uhr beamView.time, zu der die Front rec erreicht (Abschnitt: sein Ende, Ereignis: sein Ort), auch wenn sie
@@ -826,11 +805,11 @@ const beamView = {
     bodenscheinFolgen();
 
     // Vollständig ausgeblendete Abschnitte/Blitze aufräumen
-    if (this.dyingSegs.length && this.dyingSegs.every(r => t - r.death >= BEAM.fadeOut)) {
+    if (this.dyingSegs.length && this.dyingSegs.every(r => vorbeiAt(r, t))) {
       this.dyingSegs = [];
       this._rebuild();
     }
-    if (this.dyingEvents.length && this.dyingEvents.every(r => t - r.death >= BEAM.fadeOut)) {
+    if (this.dyingEvents.length && this.dyingEvents.every(r => vorbeiAt(r, t))) {
       this.dyingEvents = [];
       this._syncFlares();
     }
