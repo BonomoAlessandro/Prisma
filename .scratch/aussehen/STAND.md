@@ -119,10 +119,21 @@ Merkzettel in Kurzform:
   Drehung, während verdrängtes Licht steht» und «zwei gleich lange Strahlen an einer Stelle» nur durch Node-Tests
   belegt, nicht im Bild. Dem Umsetzer D ist das Raster in Welt 5 eher zu dezent, die Sterne in den Adern stehen vorn
   links noch in Gruppen.
-- **Vorschau:** Werkzeug `werkzeug/video.mjs` (Filmordner → WebM über WebCodecs in Chrome, ohne ffmpeg; `--pruefe`).
-  Material und Seite unter `uebergabe/vorschau/` (`index.html`, `inhalt.json`, `clips/`, `bilder/`, `roh/`); die
-  Seite wird als private Artifact-Seite veröffentlicht. Fürs Poco: `npm run build`, `npm run preview -- --host`,
-  Schalter an die Adresse hängen.
+- **Vorschau (Stand 22.12.2026, 16:45; hier geht es weiter):** private Artifact-Seite «Prisma Vorschau Welle 1» (Adresse
+  und Kennung im Merkzettel `aussehen-studio-niveau`, nicht hier). Quelle `uebergabe/vorschau/index.html` (Texte und Fragen
+  je Paket stehen in der Seite, die Vergleiche in `inhalt.json`), Material in `clips/`, `bilder/`, `roh/`, Bögen in `boegen/`.
+  Werkzeug `werkzeug/video.mjs` (Filmordner → WebM über WebCodecs in Chrome, ohne ffmpeg; `--pruefe`).
+  - **Auf der Seite:** Überblick «Alles zusammen», P3 Drehen, P2b Licht, P4b Lösungsmoment, P4a Levelwechsel (96 Dateien).
+  - **Fehlt noch auf der Seite:** P1a, P1b (Steine) und P2a (Farbe auf Sand). Die Filme sind alle aufgenommen (16:30), die
+    Standbilder entstanden zuletzt (Opus-Agent «Aufnahmen für die Vorschau»; sein Bericht über Auffälliges in den
+    Nachher-Aufnahmen stand beim Pausieren noch aus). Nachladen: `inhalt.json` ganz und die neuen Dateien mit
+    `publish_files` (je Aufruf höchstens 64 MiB), Seite im Patch-Modus.
+  - **Die Wahl des Nutzers** liegt im Speicher seines Browsers (Schlüssel `prisma-vorschau-welle-1`): Schlüssel und die
+    Kennungen der Fragen (`steine1`, `saum`, `drehen`, `weigern`, `schutz`, `licht`, `abfluss`, `wechsel`, `loesung`,
+    `steinwelle`, `ursprung`, `steine2`, `laterne`, `kugel`, `glitzern`) und ihre Werte **nicht ändern**.
+  - **Von mir angesehen** (nur verkleinerte Bögen): Lösungsmoment Meer und Milchstrasse («alles»), Licht am Meer, Abfliessen
+    in der Milchstrasse, Welle «Adern» bei den Planeten: nichts Kaputtes. Nicht Bild für Bild geprüft: Drehen, Levelwechsel.
+  - **Fürs Poco** (noch nicht gestartet): `npm run build`, `npm run preview -- --host`, Schalter an die Adresse hängen.
 - **«Vorher»-Filme:** alle 18 neu aufgenommen (`uebergabe/material/film/`, 4 GB, Stand `main` 9770058).
 - **Arbeitskopie `../prisma.worktrees/basis`:** das unveränderte `main` (9770058) mit `npm ci`, für den Vergleich
   «kommt der Fehler auch auf der Basis?». Bleibt bis zum Ende von Welle 1 stehen (Aufräumliste).
