@@ -25,14 +25,26 @@ import { alsGlobal } from '../testschnittstelle.ts';
  * bei unbekanntem Wert gilt «alt». ?licht=neu schaltet alles ein, ein einzelner Schalter geht vor.
  * - saum: 0 der dunkle Saum (10.11.2026), 1 (?saum=farbig) dazu ein schmaler farbiger Anteil, 2 (?saum=boden) dazu der
  *   getönte Bodenschein; 1 und 2 wirken nur auf hellen Brettern (uWeltHell)
+ * - komet: ein heller Kopf an der Wachstumsfront (KOMET)
  */
 const LICHT = (() => {
   const q = new URLSearchParams(location.search), alles = q.get('licht') === 'neu';
   const stufe = { farbig: 1, boden: 2 };
+  const neu = (name) => (q.has(name) ? q.get(name) === 'neu' : alles);
   return {
     saum: q.has('saum') ? stufe[q.get('saum')] ?? 0 : alles ? 2 : 0,
+    komet: neu('komet'),
   };
 })();
+
+/**
+ * Komet an der Front (LICHT.komet): Vorn steigt er über anstieg an, dahinter klingt er exponentiell ab (auf 1/e nach
+ * schweif Welteinheiten). So überlappen sich die Köpfe aufeinanderfolgender Bilder, auch bei 30 Bildern je Sekunde, wo die
+ * Front je Bild eine Einheit weit springt. hof: Breite des Leuchtens am Kopf, kern: Helligkeit des Kerns (mehr kippt bei
+ * Rot und Blau ins Weisse, siehe BEAM.coreWhite), je als Faktor. rund: So weit (mal Abstand zur Mitte im Quadrat) bleibt
+ * der Rand der Front zurück, sonst endete der breite Hof wie abgeschnitten.
+ */
+const KOMET = { anstieg: 0.15, schweif: 0.75, hof: 1.6, kern: 1.4, rund: 6 };
 
 const BEAM = {
   coreWidth: 0.011,
@@ -152,7 +164,8 @@ const BEAM_FRAGMENT_COMMON = `
     return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
   }
   // Abstand zur Kapsel, Weglänge am nächsten Punkt und Sichtbarkeit (Front + Ausblenden)
-  float cutDist; // Abstand zur nächsten Schnittebene (Spiegelfläche, Strahlende)
+  float cutDist; // Abstand zur nächsten Schnittebene (Spiegelfläche, Strahlende)${LICHT.komet ? `
+  float kopf;    // Komet an der Front, 0 … 1; entfallene Abschnitte haben keinen, ausgewachsene hat er verlassen` : ''}
   void beamDistance(out float d, out float pathDist, out float visible) {
     float along = clamp(vLocal.x, 0.0, vDist.y);
     d = length(vec2(vLocal.x - along, vLocal.y));
@@ -160,7 +173,10 @@ const BEAM_FRAGMENT_COMMON = `
     bool dying = vLife.z >= 0.0;
     float t = dying ? min(uTime, vLife.z) : uTime;
     float front = vLife.x + uSpeed * (t - vLife.y);
-    visible = 1.0 - smoothstep(front - 0.25, front, pathDist);
+    ${LICHT.komet ? `float rand = min(d, 0.34), rueck = front - pathDist - ${KOMET.rund.toFixed(3)} * rand * rand;
+    visible = smoothstep(0.0, ${KOMET.anstieg.toFixed(3)}, rueck);
+    kopf = dying ? 0.0 : visible * exp(-max(rueck - ${KOMET.anstieg.toFixed(3)}, 0.0) / ${KOMET.schweif.toFixed(3)});`
+    : 'visible = 1.0 - smoothstep(front - 0.25, front, pathDist);'}
     // Schnitt an Anfang und Ende: hinter Spiegelfläche bzw. jenseits des Endpunkts kein Leuchten
     float k0 = vCut.x;
     float k1 = vCut.y;
@@ -236,7 +252,8 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float px = length(vec2(dFdx(vLocal.y), dFdy(vLocal.y)));
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    if (visible <= 0.001) discard;
+    if (visible <= 0.001) discard;${LICHT.komet ? `
+    kopf *= 1.0 - uCalm; // nicht in der Spiegelung` : ''}
 
     // Fliessen: zwei gegenläufige Rauschbänder + seltene, wandernde Energiepakete
     float flow = 0.82
@@ -252,7 +269,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // Glow-Breite fest: Das frühere "Atmen" (Breite ±8 % entlang des Strahls, wandernd) wirkte auf scharfen
     // Bildschirmen wie Wellen – vor allem bei Strahlen quer zur Blickrichtung. Leicht schmaler als uGlow,
     // damit es im Mittel wie vorher aussieht.
-    float gw = uGlow * 0.95 * vEven.x;
+    float gw = uGlow * 0.95 * vEven.x${LICHT.komet ? ` * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf)` : ''};
 
     // Kern nie schmaler als etwa ein Bildpunkt: Auf kleinen Schirmen (Handy) war er dünner als ein Pixel und
     // zerfiel je nach Winkel in Treppen und Lücken, die der Bloom noch verstärkte. Breiter heisst hier
@@ -262,7 +279,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // pulsierte entlang schräger Strahlen und wirkte wellenförmig.
     float coreW = uCore * vEven.x;
     float cw = max(coreW, px * 1.5);
-    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z;
+    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z${LICHT.komet ? ` * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf)` : ''};
     // Glow und Halo laufen vor Spiegelflächen und Enden aus: sonst legt sich der breite Saum
     // über die ganze Glasplatte bzw. den Edelstein und wirkt, als schiene Licht hindurch.
     // (den Lichtfleck auf der Glasfläche zeichnet beamView als eigenes, flaches Objekt)
