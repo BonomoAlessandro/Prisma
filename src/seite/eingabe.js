@@ -606,7 +606,8 @@ canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.point
 
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
-  input: () => input, INPUT: () => INPUT, phiLimits: () => phiLimits,
+  DREHWERTE: () => DREHWERTE, input: () => input, INPUT: () => INPUT, phiLimits: () => phiLimits,
+  SCHALTER: () => SCHALTER,
 });
 
 export {

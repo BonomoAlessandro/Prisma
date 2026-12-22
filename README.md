@@ -348,6 +348,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     davon in ihrer Reihenfolge, auch wenn einer wirft; gleiche oder unbekannte Sprache tut nichts).
   - `node tests/rezept.test.mjs` prüft den Platz für das Rezept eines angetippten Kristalls (`src/rezeptlage.js`;
     unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus.
+  - `node tests/drehkurve.test.mjs` prüft «Drehen mit Gewicht» (`src/drehkurve.js`, `src/drehwerte.js`; unter 1 s): die
+    Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, das Rütteln der Weigerung,
+    den Ringblitz und die Schalter der Adresse (`drehen`, `drehteile`, `weigern`, `schutz`).
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung des Lichtstosses im Lösungsmoment (`src/strahlzeit.js`;
     unter 1 s): mindestens 40 Einheiten je Sekunde, für keinen Weg länger als 0,4 s.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
@@ -603,7 +606,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
-    Rechtsklick, Ziehen und Hover.
+    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und den gelösten Moment. Sie und die
+    Weigerung (`… wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"`) laufen ohne Schalter und mit denen von «Drehen
+    mit Gewicht» (`QUERY='drehen=5&weigern=ruetteln&schutz=frei'`, `src/drehwerte.js`).
   - `node tests/screenshot.mjs cube-click 1440 900 500 "$(cat tests/cube-click-probe.js)"` klickt im Würfel-Level
     „Zahnbürste“ jedes drehbare Element an und meldet, welches sich gedreht hat. `tests/cube-probe.js` stellt ein
     Würfel-Level für Screenshots ein (Aufruf im Kopf der Datei und in [3D-WUERFEL.md](3D-WUERFEL.md)). Seit Ticket 04
