@@ -1,6 +1,6 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
-import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from './szene.js';
+import { camera, LAYER_NO_REFLECT, renderer, scene, sceneLoop } from './szene.js';
 import { cameraRig, drag } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, game, rotateElement, weigern } from './brett/feld.js';
@@ -8,7 +8,8 @@ import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
-import { DREHWERTE, drehteil } from '../drehwerte.js';
+import { DREHWERTE, drehteil, SCHALTER } from '../drehwerte.js';
+import { blitzHelle } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -155,6 +156,64 @@ function mergeGeometries(parts) {
   return out;
 }
 
+/**
+ * Ringe, die am Boden auslaufen (Schalter drehen): Antwort auf einen angenommenen Zug, rasteEin. Netze an der Szene,
+ * nicht am Element (disposeTree gäbe sie beim Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues
+ * Programm; sichtbar nur, solange sie laufen. Ohne Schalter gibt es keine.
+ */
+const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
+const ringe = []; // { mesh, t, form, farbe }; t null: frei
+function neuerRing() {
+  const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
+    map: hoverRingTexture, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, fog: false, color: new THREE.Color(0, 0, 0),
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.006;
+  mesh.raycast = () => {};
+  mesh.visible = false;
+  mesh.layers.set(LAYER_NO_REFLECT);
+  mesh.userData.auslauf = true;
+  scene.add(mesh);
+  const ring = { mesh, t: null, form: null, farbe: new THREE.Color() };
+  ringe.push(ring);
+  return ring;
+}
+if (SCHALTER.an) for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
+
+function zeichneRing(r) {
+  const { von, bis, dauer } = r.form, k = Math.min(1, r.t / dauer), rest = 1 - k;
+  r.mesh.visible = k < 1;
+  if (k >= 1) { r.t = null; return; }
+  r.mesh.scale.setScalar((von + (bis - von) * (1 - rest * rest * rest)) / LICHTKREIS.radius);
+  r.mesh.material.color.copy(r.farbe).multiplyScalar(rest);
+}
+/** Ein Ring läuft um das Modell obj aus: form { von, bis, dauer }, farbe am Anfang (Color), seit t Sekunden. */
+function starteRing(obj, form, farbe, hell, t = 0) {
+  const r = ringe.find((q) => q.t === null) ?? neuerRing();
+  Object.assign(r, { t, form });
+  r.farbe.copy(farbe).multiplyScalar(hell);
+  r.mesh.position.x = obj.position.x;
+  r.mesh.position.z = obj.position.z;
+  zeichneRing(r);
+}
+/** Auslaufende Ringe fortschreiben (pro Frame, animateRotations). */
+function animateRinge(dt) {
+  for (const r of ringe) if (r.t !== null) { r.t += dt; zeichneRing(r); }
+}
+
+/**
+ * Das Drehteil von obj rastet ein: Der Strichring blitzt, am Boden läuft ein Ring aus, beides je Element höchstens alle
+ * folgeAbstand Sekunden. staerke: im Dorf halb. seit: so lange ist es her (Bruchteil des Bilds), dt: das Bild dazu.
+ */
+function rasteEin(obj, zeiger, staerke, dt, seit) {
+  const u = obj.userData, W = DREHWERTE;
+  if (u.rastZeit < W.folgeAbstand) return;
+  u.rastZeit = 0;
+  u.blitze.push({ t: seit - dt, stufe: W.stufeRuhe + (W.stufeEinrasten - W.stufeRuhe) * staerke }); // updateHover zählt dt noch dazu
+  starteRing(obj, zeiger === 'mouse' ? W.ringMaus : W.ringFinger, LICHTKREIS.farbe, LICHTKREIS.hell * staerke, seit);
+}
+
 const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
 
 /** Rüstet ein drehbares Element mit Trefferzylinder, Lichtrand, Boden-Lichtkreis und Leuchtring aus. */
@@ -226,7 +285,9 @@ function makeInteractive(obj) {
   u.druck = 0; // 1: gedrückt (im selben Bild), danach in abbruchDauer auf 0
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
   u.startPulse = (delay = 0) => { u.pulseT = -delay; sceneLoop.wake(); };
-  u.ringblitz = (verzug = 0) => {}; // nach verzug Sekunden blitzt der Leuchtring einmal kurz (noch leer)
+  u.blitze = [];         // laufende und wartende Blitze des Strichrings { t: s seit Beginn (negativ: wartet), stufe }
+  u.rastZeit = Infinity; // s seit dem letzten Lichtakzent des Einrastens
+  u.ringblitz = (verzug = 0) => { u.blitze.push({ t: -verzug, stufe: W.stufePuls }); sceneLoop.wake(); };
   u.updateHover = (dt) => {
     const goal = input.hovered === u.element ? 1 : 0;
     u.hover += (goal - u.hover) * (1 - Math.pow(INPUT.hoverFade, dt));
@@ -249,6 +310,14 @@ function makeInteractive(obj) {
       stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
       stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     }
+    u.rastZeit += dt;
+    if (u.blitze.length) {
+      for (const b of u.blitze) {
+        b.t += dt;
+        stufe += Math.max(0, RING_RUHE * b.stufe - stufe) * blitzHelle(b.t);
+      }
+      u.blitze = u.blitze.filter((b) => b.t < W.blitzDauer);
+    }
     turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
   };
   /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
@@ -258,6 +327,12 @@ function makeInteractive(obj) {
 
 sceneLoop.weckstelle('Druck', () => {
   for (const obj of game.objects.values()) if (obj.userData.druckLaeuft?.()) return true;
+  return false;
+});
+
+sceneLoop.weckstelle('Einrasten', () => {
+  if (ringe.some((r) => r.t !== null)) return 'Ring';
+  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length) return 'Blitz';
   return false;
 });
 
@@ -347,7 +422,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       p.consumed = true;
       rezept.aus();
       if (!fuehrung.darf(p.el)) { weigern(p.el); return; } // der Schritt wechselte während des Drückens
-      rotateElement(p.el, -1);
+      rotateElement(p.el, -1, p.type);
       if (navigator.vibrate) navigator.vibrate(12);
     }, INPUT.longPressMs);
   }
@@ -398,7 +473,7 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (!p.moved && !p.consumed) {
     const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
-    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1);
+    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort);
   }
   endPointer();
@@ -425,6 +500,6 @@ alsGlobal({
 });
 
 export {
-  canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits, setHovered,
-  SHARED_GEOMETRIES,
+  animateRinge, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
+  rasteEin, setHovered, SHARED_GEOMETRIES,
 };

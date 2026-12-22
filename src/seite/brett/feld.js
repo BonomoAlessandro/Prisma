@@ -9,7 +9,7 @@ import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
 import { beamView } from './strahlen.js';
 import {
-  hitProxyGeometry, hitProxyMaterial, input, makeInteractive, setHovered, SHARED_GEOMETRIES,
+  animateRinge, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, setHovered, SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
 import { flow } from '../levelfluss.js';
@@ -274,9 +274,10 @@ const mitFeder = () => drehteil('feder') && game.board.dim !== 3;
  * Klicks addieren sich zum Zielwinkel, ohne Sprung. Alle drei drehbaren Typen drehen bei +1
  * ihren Pivot um −π/4 (siehe orient: Spiegel/Kombinator −a, Prisma −π/2 − a).
  * Mit Gewicht (mitFeder) nach der Zeitleiste in .scratch/aussehen/spec.md: Ein Folgeklick übernimmt Winkel und
- * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über.
+ * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über. zeiger: pointerType der Eingabe
+ * (unter dem Finger läuft der Ring weiter aus); ohne Angabe wie die Maus.
  */
-function rotateElement(el, delta) {
+function rotateElement(el, delta, zeiger = 'mouse') {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
   if (!eingabeFrei(el)) return; // während eines Levelwechsels nicht drehen
   audio.rotate();
@@ -297,6 +298,7 @@ function rotateElement(el, delta) {
     ueber: wenigerBewegung() ? 0 : SCHALTER.ueber * Math.PI / 180,
   }) : null;
   u.rotation = { from: current, to: goal, t: 0, kurve };
+  if (drehteil('einrasten') && game.board.dim !== 3) u.einrasten = { in: rast, zeiger };
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
   const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
   if (verzug > 0) beamView.reset();
@@ -304,10 +306,21 @@ function rotateElement(el, delta) {
   fuehrung.gedreht(el, delta);
 }
 
-/** Weiche Drehungen fortschreiben (pro Frame). */
+/** Einrasten: der eine Lichtakzent einer Drehung (rasteEin), sobald das Drehteil zum ersten Mal im Ziel ist. */
+function animateEinrasten(obj, dt) {
+  const u = obj.userData, e = u.einrasten;
+  e.in -= dt;
+  if (e.in > 1e-9) return;
+  u.einrasten = null;
+  rasteEin(obj, e.zeiger, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1, dt, -e.in);
+}
+
+/** Weiche Drehungen fortschreiben (pro Frame), samt Einrasten und auslaufenden Ringen. */
 function animateRotations(dt) {
+  animateRinge(dt);
   for (const obj of game.objects.values()) {
     const u = obj.userData;
+    if (u.einrasten) animateEinrasten(obj, dt);
     if (!u.rotation) continue;
     const r = u.rotation;
     markShadowsDirty();
