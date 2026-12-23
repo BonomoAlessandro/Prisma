@@ -2,7 +2,7 @@
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
 import { weltwerte } from './brett.js';
-import { CELL, GRID, phasenZufall, SPIEGELKANTE, wenigerBewegung } from '../konfiguration.ts';
+import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
@@ -178,8 +178,11 @@ const MAT = {
   // satiniertes Silber: Kappe und Band des Blockers. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
   // Fläche nach oben den dunklen Raum (schwarz), eine geneigte die Deckenleuchte (blüht)
   satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.55, envMapIntensity: 0.45 }),
-  // Fase an Teller und Sockel, Kante des Spiegels: dunkler, sonst wird aus Teller und Kante eine helle Scheibe, und der Strichring geht unter
+  // Fase an Teller und Sockel: dunkler als satin, sonst wird aus dem Teller eine helle Scheibe, und der Strichring geht unter
   fase: new THREE.MeshStandardMaterial({ color: 0x7e828e, metalness: 0.4, roughness: 0.7, envMapIntensity: 0.35 }),
+  // Kante des Spiegels (Kopfschiene und Rahmenfase): halb so hell wie fase, damit sie ruhiger ist als die Kanten an
+  // Teller und Sockel und am Spiegel Glas und Streifen das Helle bleiben
+  spiegelkante: new THREE.MeshStandardMaterial({ color: 0x5a5d66, metalness: 0.4, roughness: 0.7, envMapIntensity: 0.35 }),
   // Stein des Blockers, flache Facetten
   blockerStone: new THREE.MeshStandardMaterial({ color: 0x4b4f5a, roughness: 0.75, metalness: 0, envMapIntensity: 0.6, flatShading: true }),
   // Streifen in der Kopfschiene drehbarer Spiegel: Farbe und Helligkeit des Leuchtrings (makeInteractive) in Ruhe
@@ -216,14 +219,7 @@ function steinShader(shader) {
       material.diffuseColor *= weltOben;
       reflectedLight.directDiffuse *= weltOben;`);
 }
-for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.blockerStone]) m.onBeforeCompile = steinShader;
-// Kante des Spiegels: wie MAT.fase, mit ?schiene= dunkler. Ohne Schalter dasselbe Material: Ein weiteres zöge für seine
-// UUID aus Math.random und verschöbe mit ?t= die Zufallsfolge
-MAT.spiegelkante = SPIEGELKANTE === 1 ? MAT.fase : MAT.fase.clone();
-if (SPIEGELKANTE !== 1) {
-  MAT.spiegelkante.color.multiplyScalar(SPIEGELKANTE);
-  MAT.spiegelkante.onBeforeCompile = steinShader; // clone lässt es weg; dasselbe Programm wie MAT.fase
-}
+for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.spiegelkante, MAT.blockerStone]) m.onBeforeCompile = steinShader;
 
 /**
  * Glas des Spiegels. Die Streifen gleiten waagrecht mit dem Blick (gleiten × Blickrichtung · Spiegelachse) und

@@ -34,10 +34,6 @@ const phasenZufall = FIXED_TIME !== null ? mulberry32(2) : () => Math.random();
 // ?spiegel=alle (Ticket 04 der Energie): Das Brett spiegelt in allen Welten wie bis energie-3 (spiegelHimmel, QUALITY)
 const SPIEGEL_ALLE = new URLSearchParams(location.search).get('spiegel') === 'alle';
 
-// ?schiene=1|2|3 (vorläufig, .scratch/aussehen/, bis der Nutzer gewählt hat): Kante der Spiegel (Kopfschiene und
-// Rahmenfase) dunkler, Faktor auf ihre Farbe; ohne Schalter 1
-const SPIEGELKANTE = new Map([['1', 0.8], ['2', 0.65], ['3', 0.5]]).get(new URLSearchParams(location.search).get('schiene') ?? '') ?? 1;
-
 // Feste Qualität (früher Stufe "Niedrig"): höhere Stufen kosteten auf Laptops sehr viele FPS,
 // ohne sichtbar besser auszusehen. pixelRatio ist die Obergrenze; adaptiveResolution regelt darunter.
 // Smartphones haben 2–3 Bildpunkte pro CSS-Pixel und kleine Schirme: mit nur 1 wirkte dort alles verpixelt.
@@ -88,5 +84,5 @@ alsGlobal({
 
 export {
   APP_VERSION, BOARD, CELL, FIXED_TIME, GRID, IS_MOBILE, LOOK, phasenZufall, PLATE, PLATE_RIM, PLATE_THICK, QUALITY,
-  SPIEGEL_ALLE, SPIEGELKANTE, wenigerBewegung,
+  SPIEGEL_ALLE, wenigerBewegung,
 };
