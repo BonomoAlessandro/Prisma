@@ -181,7 +181,7 @@ function renderReflection() {
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     if (u.element.type !== 'target') continue;
-    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0, glanz: 0 };
+    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0, glanz: 0, innen: 0 };
     save.core.copy(u.core.material.color);
     save.emissive = u.gem.material.emissiveIntensity;
     _reflectDimmed.push(u);
@@ -191,6 +191,8 @@ function renderReflection() {
     // Hauptlicht trifft, ein weisser Fleck vor dem Sockel auf. Dort gilt sie darum immer (der Stein im Würfel hat keine)
     const glanz = u.gem.material.userData.uGlanz;
     if (glanz) { save.glanz = glanz.value.x; glanz.value.x = u.art.glanz[0]; }
+    const innen = u.gem.material.userData.uInnen; // ?nach=kristall: das Licht im Stein ebenso
+    if (innen) { save.innen = innen.value.w; innen.value.w *= REFLECT_GLOW_DIM; }
   }
   // Ebenso Linse und Kern der Lampen: sonst steht unter jeder ein harter, weisser Balken
   for (const obj of game.objects.values()) {
@@ -214,6 +216,7 @@ function renderReflection() {
       u.core.material.color.copy(u.reflectSave.core);
       u.gem.material.emissiveIntensity = u.reflectSave.emissive;
       if (u.gem.material.userData.uGlanz) u.gem.material.userData.uGlanz.value.x = u.reflectSave.glanz;
+      if (u.gem.material.userData.uInnen) u.gem.material.userData.uInnen.value.w = u.reflectSave.innen;
     }
     _reflectDimmed.length = 0;
     for (const u of _reflectLinsen) {
