@@ -8,7 +8,7 @@ import { skyTheme, starsFromSin } from '../himmel/skybox.js';
 import { shockUniforms, urlSky } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
-import { BEAM_Y, COLOR_RGB } from '../brett/elemente.js';
+import { BEAM_Y, COLOR_RGB, faerbeLampe } from '../brett/elemente.js';
 import { game, prepareLevel, recomputeBeams } from '../brett/feld.js';
 import { WHITE } from '../brett/strahlen.js';
 import { setHovered } from '../eingabe.js';
@@ -2393,7 +2393,7 @@ window.addEventListener('keydown', (e) => {
     for (const el of game.board.elements) {
       if (el.type !== 'source') continue;
       el.color = cycle[(cycle.indexOf(el.color) + 1) % cycle.length];
-      game.objects.get(el.id).userData.lens.material.color.copy(COLOR_RGB[el.color]).multiplyScalar(5.5);
+      faerbeLampe(game.objects.get(el.id), el.color);
     }
     recomputeBeams();
   }
