@@ -3,7 +3,7 @@
 // Geschwindigkeit; die Lichtakzente und der Füllring. Läuft in Node ohne Browser: node tests/drehkurve.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage } from '../src/drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringHelle, stossGroesse } from '../src/drehkurve.js';
 import { DREHWERTE as W } from '../src/drehwerte.js';
 
 let passed = 0;
@@ -81,6 +81,18 @@ test('Ringblitz: gleich ganz hell, 120 ms lang', () => {
   assert.equal(blitzHelle(0), 1);
   assert.ok(blitzHelle(0.119) > 0);
   assert.equal(blitzHelle(W.blitzDauer), 0);
+});
+test('Grössenstoss: gleich ganz, stossVoll lang, dann stetig fallend auf genau 1', () => {
+  const ende = W.stossVoll + W.stossZurueck;
+  assert.ok(Math.abs(stossGroesse(0) - W.stoss) < 1e-9 && Math.abs(stossGroesse(W.stossVoll) - W.stoss) < 1e-9);
+  for (let t = 0.001; t < ende; t += 0.001) assert.ok(stossGroesse(t) <= stossGroesse(t - 0.001));
+  assert.equal(stossGroesse(ende), 1);
+  assert.equal(stossGroesse(1), 1);
+});
+test('Deckender Ring: voll, dann weich auf 0', () => {
+  const form = { voll: 0.1, dauer: 0.5 };
+  assert.deepEqual([0, 0.1, 0.5, 2].map((t) => ringHelle(t, form)), [1, 1, 0, 0]);
+  assert.ok(Math.abs(ringHelle(0.3, form) - 0.5) < 1e-9);
 });
 test('Akzente des Einrastens: der letzte einer Folge kommt immer, höchstens einer je 200 ms, keiner mitten in der Drehung', () => {
   /** Klicks bei diesen Zeiten (ms) in Bildern von 10 ms: Zeiten der Akzente (ms) und welches Einrasten sie zeigen */

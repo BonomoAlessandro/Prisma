@@ -7,10 +7,14 @@ import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from '.
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
+import { wenigerBewegung } from './konfiguration.ts';
+import { haptik } from './haptik.js';
+import { nacharbeit } from './nacharbeit.js';
+import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle } from '../drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -210,12 +214,22 @@ function zeichneRing(r) {
   r.mesh.visible = k < 1;
   if (k >= 1) { r.t = null; return; }
   r.mesh.scale.setScalar((von + (bis - von) * (1 - rest * rest * rest)) / LICHTKREIS.radius);
-  r.mesh.material.color.copy(r.farbe).multiplyScalar(rest);
+  if (r.form.deckt) {
+    r.mesh.material.color.copy(r.farbe);
+    r.mesh.material.opacity = r.form.deckt * ringHelle(r.t, r.form);
+  } else r.mesh.material.color.copy(r.farbe).multiplyScalar(rest);
 }
-/** Ein Ring läuft um das Modell obj aus: form { von, bis, dauer }, farbe am Anfang (Color), seit t Sekunden. */
+/** Liegt das Brett auf hellem Grund (Sand)? Additives Licht geht dort unter. */
+const hellerGrund = () => weltwerte.uWeltHell.value > 0.5;
+/**
+ * Ein Ring läuft um das Modell obj aus: form { von, bis, dauer }, farbe am Anfang (Color), seit t Sekunden. Mit form.deckt
+ * liegt er als Farbe auf dem Grund (so deckend), statt als Licht dazuzukommen, und steht form.voll Sekunden ganz da.
+ */
 function starteRing(obj, form, farbe, hell, t = 0) {
   const r = ringe.find((q) => q.t === null) ?? neuerRing();
   Object.assign(r, { t, form });
+  r.mesh.material.blending = form.deckt ? THREE.NormalBlending : THREE.AdditiveBlending;
+  r.mesh.material.opacity = 1;
   r.farbe.copy(farbe).multiplyScalar(hell);
   r.obj = obj;
   r.mesh.position.x = obj.position.x;
@@ -225,8 +239,19 @@ function starteRing(obj, form, farbe, hell, t = 0) {
 /** Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s. */
 function roteWelle(obj, farbe) {
   if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
+  if (nacharbeit('weigern') && hellerGrund()) { starteRing(obj, DREHWERTE.ringWeigernHell, WEIGERN_HELL, 1); return; }
   const hell = LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r;
   starteRing(obj, DREHWERTE.ringFinger, farbe, hell);
+}
+const WEIGERN_HELL = new THREE.Color(0.42, 0.004, 0.004);
+/** Antwort auf ein Tippen am gelösten Brett: ein heller Ring um das Element, ohne Zug, Rot und Wackeln. */
+const GELOEST = { hell: new THREE.Color(1.8, 1.6, 1.2), dunkel: new THREE.Color(1.7, 1.3, 0.7) };
+function geloestRing(el) {
+  const obj = game.objects.get(el.id);
+  if (!obj || ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
+  const hell = hellerGrund();
+  starteRing(obj, hell ? DREHWERTE.ringGeloestHell : DREHWERTE.ringGeloest, hell ? GELOEST.hell : GELOEST.dunkel, 1);
+  obj.userData.ringblitz();
 }
 /**
  * Füllring beim langen Drücken (Finger, Stift): Ein Ring um das Element füllt sich gegen den
@@ -302,6 +327,7 @@ function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
   const u = obj.userData, W = DREHWERTE;
   u.blitze.push({ t: seit - dt, stufe: W.stufeRuhe + (W.stufeEinrasten - W.stufeRuhe) * staerke }); // updateHover zählt dt noch dazu
   starteRing(obj, zeiger === 'mouse' ? W.ringMaus : W.ringFinger, LICHTKREIS.farbe, LICHTKREIS.hell * staerke, seit);
+  if (nacharbeit('einrasten') && !wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
 }
 
 const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
@@ -426,6 +452,13 @@ function makeInteractive(obj) {
       u.blitze = u.blitze.filter((b) => b.t < W.blitzDauer);
     }
     turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
+    if (u.stoss) {
+      u.stoss.t += dt;
+      const g = 1 + (stossGroesse(u.stoss.t) - 1) * u.stoss.staerke;
+      for (const { o } of gehoben ?? []) o.scale.setScalar(g);
+      markShadowsDirty();
+      if (g === 1) u.stoss = null;
+    }
   };
   /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
   u.druckLaeuft = () => u.druck !== (gedrueckt(u.element) ? 1 : 0)
@@ -441,7 +474,7 @@ sceneLoop.weckstelle('Druck', () => {
 sceneLoop.weckstelle('Zeigt', () => game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
 sceneLoop.weckstelle('Einrasten', () => {
   if (ringe.some((r) => r.t !== null)) return 'Ring';
-  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length || u.akzente?.wartet) return 'Blitz';
+  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length || u.akzente?.wartet || u.stoss) return 'Blitz';
   return false;
 });
 
@@ -537,6 +570,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       rezept.aus();
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
+      if (!haptik.geraet && navigator.vibrate) navigator.vibrate(12); // im Browser; in der App stösst das Einrasten (haptik.js)
     }, INPUT.longPressMs);
   }
 });
@@ -590,6 +624,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
     if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort, p.type);
+    else if (p.nur && flow.state === 'play' && game.result?.solved && nacharbeit('geloest')) geloestRing(p.nur);
   }
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);
