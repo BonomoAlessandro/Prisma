@@ -2,7 +2,7 @@
 // Ausblenden der Datensätze von beamView (brett/strahlen.js) und der Lichtstoss im Lösungsmoment, damit Shader und Zeitplan
 // der Feier dieselben Zahlen haben. Wege in Welteinheiten ab der Quelle, Zeiten in Sekunden, Tempo in Einheiten je Sekunde.
 // Ein Datensatz (Abschnitt oder Ereignis) hat start (Weglänge, bei der seine Front geboren wird), birth (wann) und death
-// (seit wann er entfallen ist, -1: lebt). Er blendet dann aus. Fliesst er stattdessen ab (?abfluss=neu), hat er dazu stand
+// (seit wann er entfallen ist, -1: lebt). Er blendet dann aus. Fliesst er stattdessen ab (abfliessen), hat er dazu stand
 // (Ort seiner Front, sie wächst nicht mehr), ende (Schnittort: Dort beginnt sein Ende zu laufen) und tempo (des Endes);
 // death darf in der Zukunft liegen. Seine eigene Weglänge steht in worldDist (Ereignis) oder end (Abschnitt).
 

@@ -1,6 +1,6 @@
 // Strahlen, Lichtschein, Staub und Lichtblitze (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { boardGroup } from './feld.js';
-import { BOARD, CELL, IS_MOBILE, phasenZufall, PLATE, PLATE_RIM } from '../konfiguration.ts';
+import { BOARD, CELL, IS_MOBILE, PLATE, PLATE_RIM } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
@@ -24,30 +24,7 @@ import { alsGlobal } from '../testschnittstelle.ts';
    ===================================================================== */
 
 /**
- * Schalter in der Adresse für das neue Licht (Ticket 03 von .scratch/aussehen/), einmal beim Laden gelesen; ohne sie und
- * bei unbekanntem Wert gilt «alt». ?licht=neu schaltet alles ein, ein einzelner Schalter geht vor.
- * - saum: 0 der dunkle Saum (10.11.2026), 1 (?saum=farbig) dazu ein schmaler farbiger Anteil, 2 (?saum=boden) dazu der
- *   getönte Bodenschein; 1 und 2 wirken nur auf hellen Brettern (uWeltHell)
- * - komet: ein heller Kopf an der Wachstumsfront (KOMET)
- * - blitze: Lichtblitze in der Farbe des Lichts, der Stern am Kristall tritt nach dem Aufblühen zurück, der Kombinator
- *   zeigt die Mischfarbe (FLARE_STYLE), der Kristall antwortet auf das Licht (einschlag in feld.js)
- * - abfluss: Entfallenes Licht fliesst vom Schnittort her ab, statt überall zugleich auszublenden (abfliessen in
- *   src/strahlzeit.js); beim Levelwechsel (kein Licht mehr) blendet es aus wie ohne
- */
-const LICHT = (() => {
-  const q = new URLSearchParams(location.search), alles = q.get('licht') === 'neu';
-  const stufe = { farbig: 1, boden: 2 };
-  const neu = (name) => (q.has(name) ? q.get(name) === 'neu' : alles);
-  return {
-    saum: q.has('saum') ? stufe[q.get('saum')] ?? 0 : alles ? 2 : 0,
-    komet: neu('komet'),
-    blitze: neu('blitze'),
-    abfluss: neu('abfluss'),
-  };
-})();
-
-/**
- * Komet an der Front (LICHT.komet): Vorn steigt er über anstieg an, dahinter klingt er exponentiell ab (auf 1/e nach
+ * Komet an der Front: Vorn steigt er über anstieg an, dahinter klingt er exponentiell ab (auf 1/e nach
  * schweif Welteinheiten). So überlappen sich die Köpfe aufeinanderfolgender Bilder, auch bei 30 Bildern je Sekunde, wo die
  * Front je Bild eine Einheit weit springt. hof: Breite des Leuchtens am Kopf, kern: Helligkeit des Kerns (mehr kippt bei
  * Rot und Blau ins Weisse, siehe BEAM.coreWhite), je als Faktor. rund: So weit (mal Abstand zur Mitte im Quadrat) bleibt
@@ -58,7 +35,7 @@ const KOMET = { anstieg: 0.15, schweif: 0.75, hof: 1.6, kern: 1.4, rund: 6 };
 /**
  * Komet und Lichtstoss auf hellem Grund (uWeltHell): Heller geht dort nicht, Sand ist schon fast weiss. Darum trägt sie der
  * Saum statt des Lichts: Unter ihnen ist er dunkler (nicht breiter, das läse sich als Schatten), sein farbiger Anteil
- * (LICHT.saum) satter und viel breiter, je als Zuschlag bei voller Stärke; der Kern wird nicht heller.
+ * (beamTint) satter und viel breiter, je als Zuschlag bei voller Stärke; der Kern wird nicht heller.
  */
 const KOPF_HELL = { saum: 0.35, farbe: 0.25, breiteKomet: 1.3, breiteStoss: 1.9 };
 
@@ -69,7 +46,7 @@ const BEAM = {
   coreWhite: 0.06,     // Weissanteil im Kern farbiger Strahlen (früher 0.32: der Kern wirkte fast weiss)
   shade: 0.4,          // dunkler Saum ums Leuchten (beamShadeMaterial), Deckkraft in der Mitte
   shadeWidth: 0.13,
-  tint: 0.8,           // farbiger Anteil des Saums (LICHT.saum) auf hellem Grund, Stärke in der Mitte
+  tint: 0.8,           // farbiger Anteil des Saums auf hellem Grund, Stärke in der Mitte
   tintWidth: 0.05,
   tintLum: 0.35,       // Helligkeit seiner Tönung (beamTint)
   tintNeutral: 0.4,    // neutraler Anteil der Tönung bei Gelb und Weiss
@@ -108,7 +85,7 @@ const BEAM_EVEN = {
   7: [1, 1, 1],          // Weiss
 };
 /*
- * Dasselbe für LICHT.saum auf hellem Grund: Der farbige Anteil trägt dort Blau und Rot, mit dem Satz oben wirkten sie
+ * Dasselbe auf hellem Grund: Der farbige Anteil des Saums trägt dort Blau und Rot, mit dem Satz oben wirkten sie
  * dicker als Grün. Gemessen an sieben Strahlen auf Strand und Wüste, Desktop und Handy (Breite auf halber Farbstärke).
  * Der Shader mischt nach uWeltHell, dunkle Bretter behalten den Satz oben.
  */
@@ -117,7 +94,7 @@ const BEAM_EVEN_HELL = {
 };
 
 /**
- * Tönung des Grunds unter einem Strahl (LICHT.saum): seine Farbe auf die Helligkeit BEAM.tintLum gebracht, helle Farben
+ * Tönung des Grunds unter einem Strahl: seine Farbe auf die Helligkeit BEAM.tintLum gebracht, helle Farben
  * abgedunkelt, dunkle (Rot, Blau, Magenta) mit Weiss gemischt. Gelb und Weiss liegen nahe an der Farbe des Sands und
  * dunkeln ihn erst mit einem neutralen Anteil ab.
  */
@@ -128,7 +105,7 @@ const beamTint = (color) => {
   else tint.lerp(new THREE.Color(1, 1, 1), (ziel - lum) / (1 - lum));
   return color === 3 || color === 7 ? tint.lerp(new THREE.Color(ziel, ziel, ziel), BEAM.tintNeutral) : tint;
 };
-const BEAM_TINT = LICHT.saum ? Object.fromEntries(Object.keys(COLOR_RGB).map((c) => [c, beamTint(+c)])) : null;
+const BEAM_TINT = Object.fromEntries(Object.keys(COLOR_RGB).map((c) => [c, beamTint(+c)]));
 
 const BEAM_VERTEX_COMMON = `
   attribute vec3 aStart;
@@ -136,32 +113,31 @@ const BEAM_VERTEX_COMMON = `
   attribute vec2 aCorner;   // x: -1 Anfang / +1 Ende · y: Seite
   attribute vec3 aColor;
   attribute vec2 aDist;     // x: Weglänge ab Quelle am Anfang · y: Länge
-${LICHT.abfluss ? `  // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt) · w: −1e6; fliesst er ab: x: Ort der Front ·
+  // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt) · w: −1e6; fliesst er ab: x: Ort der Front ·
   // y: Tempo des Endes, negativ: ohne Nachglimmen · z: Zeit, zu der es losläuft · w: Schnittort
-  attribute vec4 aLife;` : `  attribute vec3 aLife;     // x: Startweg der Front · y: Geburtszeit · z: Sterbezeit (−1 = lebt)`}
+  attribute vec4 aLife;
   attribute vec3 aCap0;     // Schnittnormale am Anfang (im 2D-Feld waagrecht, im Würfel beliebig)
   attribute vec3 aCap1;     // … und am Ende
   attribute float aFade;    // Ausblendstrecke vor dem Ende (Welt, ab Plattenkante; 0 = hartes Ende)
   attribute vec3 aEven;     // Ausgleich der Farbe (BEAM_EVEN): Breite, Leuchten, Kern
-  varying vec3 vEven;${LICHT.saum ? `
+  varying vec3 vEven;
   attribute vec3 aTint;     // Tönung des Grunds (beamTint)
   attribute vec3 aEvenHell; // Ausgleich der Farbe auf hellem Grund (BEAM_EVEN_HELL)
   uniform float uWeltHell;
-  varying vec3 vTint;` : ''}
+  varying vec3 vTint;
   uniform float uHalfWidth;
   varying vec2 vLocal;      // x: entlang (Welt, 0..Länge, ausserhalb = Kappe) · y: quer
   varying vec3 vColor;
   varying vec2 vDist;
-  varying ${LICHT.abfluss ? 'vec4' : 'vec3'} vLife;
+  varying vec4 vLife;
   varying vec3 vWorld;
   varying vec2 vCut;        // Abstand vor den Schnittebenen an Anfang (x) und Ende (y)
   varying float vFade;
   void passCaps(vec3 s, vec3 e, vec3 p) {
     vWorld = p;
     vFade = aFade;
-    vEven = aEven;${LICHT.saum ? `
     vTint = aTint;
-    vEven = mix(aEven, aEvenHell, uWeltHell);` : ''}
+    vEven = mix(aEven, aEvenHell, uWeltHell);
     // Der Abstand zu einer Ebene ist linear in p – über die flache Kapsel interpoliert bleibt er exakt.
     vCut = vec2(dot(p - s, mat3(modelMatrix) * aCap0), dot(p - e, mat3(modelMatrix) * aCap1));
   }
@@ -175,7 +151,7 @@ const BEAM_FRAGMENT_COMMON = `
   varying vec2 vLocal;
   varying vec3 vColor;
   varying vec2 vDist;
-  varying ${LICHT.abfluss ? 'vec4' : 'vec3'} vLife;
+  varying vec4 vLife;
   varying vec3 vWorld;
   varying vec2 vCut;
   varying float vFade;
@@ -187,22 +163,21 @@ const BEAM_FRAGMENT_COMMON = `
     return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
   }
   // Abstand zur Kapsel, Weglänge am nächsten Punkt und Sichtbarkeit (Front + Ausblenden)
-  float cutDist; // Abstand zur nächsten Schnittebene (Spiegelfläche, Strahlende)${LICHT.komet ? `
-  float kopf;    // Komet an der Front, 0 … 1; entfallene Abschnitte haben keinen, ausgewachsene hat er verlassen` : ''}${LICHT.abfluss ? `
-  float kernAnteil; // 0, wo hinter dem Ende eines abfliessenden Abschnitts nur noch der Hof nachglimmt` : ''}
+  float cutDist; // Abstand zur nächsten Schnittebene (Spiegelfläche, Strahlende)
+  float kopf;    // Komet an der Front, 0 … 1; entfallene Abschnitte haben keinen, ausgewachsene hat er verlassen
+  float kernAnteil; // 0, wo hinter dem Ende eines abfliessenden Abschnitts nur noch der Hof nachglimmt
   void beamDistance(out float d, out float pathDist, out float visible) {
     float along = clamp(vLocal.x, 0.0, vDist.y);
     d = length(vec2(vLocal.x - along, vLocal.y));
     pathDist = vDist.x + along;
     bool dying = vLife.z >= 0.0;
     float t = dying ? min(uTime, vLife.z) : uTime;
-    float front = vLife.x + uSpeed * (t - vLife.y);${LICHT.abfluss ? `
+    float front = vLife.x + uSpeed * (t - vLife.y);
     bool abfluss = vLife.w > -1e5;
-    if (abfluss) front = vLife.x;` : ''}
-    ${LICHT.komet ? `float rand = min(d, 0.34), rueck = front - pathDist - ${KOMET.rund.toFixed(3)} * rand * rand;
+    if (abfluss) front = vLife.x;
+    float rand = min(d, 0.34), rueck = front - pathDist - ${KOMET.rund.toFixed(3)} * rand * rand;
     visible = smoothstep(0.0, ${KOMET.anstieg.toFixed(3)}, rueck);
-    kopf = dying ? 0.0 : visible * exp(-max(rueck - ${KOMET.anstieg.toFixed(3)}, 0.0) / ${KOMET.schweif.toFixed(3)});`
-    : 'visible = 1.0 - smoothstep(front - 0.25, front, pathDist);'}
+    kopf = dying ? 0.0 : visible * exp(-max(rueck - ${KOMET.anstieg.toFixed(3)}, 0.0) / ${KOMET.schweif.toFixed(3)});
     // Schnitt an Anfang und Ende: hinter Spiegelfläche bzw. jenseits des Endpunkts kein Leuchten
     float k0 = vCut.x;
     float k1 = vCut.y;
@@ -213,7 +188,7 @@ const BEAM_FRAGMENT_COMMON = `
       float f = smoothstep(0.0, vFade, vDist.y - along);
       visible *= f * f;
     }
-    ${LICHT.abfluss ? `kernAnteil = 1.0;
+    kernAnteil = 1.0;
     if (abfluss) {
       if (uTime > vLife.z) {
         float ende = vLife.w + abs(vLife.y) * (uTime - vLife.z);
@@ -223,7 +198,7 @@ const BEAM_FRAGMENT_COMMON = `
         kernAnteil = rest / max(hof, 1e-4);
         visible *= hof;
       }
-    } else ` : ''}if (dying) {
+    } else if (dying) {
       float f = clamp(1.0 - (uTime - vLife.z) / uFadeOut, 0.0, 1.0);
       visible *= f * f;
     }
@@ -315,8 +290,8 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float px = length(vec2(dFdx(vLocal.y), dFdy(vLocal.y)));
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    if (visible <= 0.001) discard;${LICHT.komet ? `
-    kopf *= 1.0 - uCalm; // nicht in der Spiegelung` : ''}
+    if (visible <= 0.001) discard;
+    kopf *= 1.0 - uCalm; // nicht in der Spiegelung
 
     float stoss = stossHelligkeit(pathDist);
 
@@ -334,7 +309,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // Glow-Breite fest: Das frühere "Atmen" (Breite ±8 % entlang des Strahls, wandernd) wirkte auf scharfen
     // Bildschirmen wie Wellen – vor allem bei Strahlen quer zur Blickrichtung. Leicht schmaler als uGlow,
     // damit es im Mittel wie vorher aussieht.
-    float gw = uGlow * 0.95 * vEven.x * (1.0 + ${(STOSS_LICHT.breite - 1).toFixed(3)} * paket)${LICHT.komet ? ` * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf)` : ''};
+    float gw = uGlow * 0.95 * vEven.x * (1.0 + ${(STOSS_LICHT.breite - 1).toFixed(3)} * paket) * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf);
 
     // Kern nie schmaler als etwa ein Bildpunkt: Auf kleinen Schirmen (Handy) war er dünner als ein Pixel und
     // zerfiel je nach Winkel in Treppen und Lücken, die der Bloom noch verstärkte. Breiter heisst hier
@@ -344,8 +319,8 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // pulsierte entlang schräger Strahlen und wirkte wellenförmig.
     float coreW = uCore * vEven.x;
     float cw = max(coreW, px * 1.5);
-    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z * (1.0 + ${(STOSS_LICHT.kern - 1).toFixed(3)} * paket * (1.0 - uWeltHell))${LICHT.komet ? `
-                 * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf * (1.0 - uWeltHell))` : ''};
+    float core = exp(-(d * d) / (cw * cw)) * (coreW / cw) * vEven.z * (1.0 + ${(STOSS_LICHT.kern - 1).toFixed(3)} * paket * (1.0 - uWeltHell))
+                 * (1.0 + ${(KOMET.kern - 1).toFixed(3)} * kopf * (1.0 - uWeltHell));
     // Glow und Halo laufen vor Spiegelflächen und Enden aus: sonst legt sich der breite Saum
     // über die ganze Glasplatte bzw. den Edelstein und wirkt, als schiene Licht hindurch.
     // (den Lichtfleck auf der Glasfläche zeichnet beamView als eigenes, flaches Objekt)
@@ -363,7 +338,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float gain = mix(${BEAM.glowGain.toFixed(3)}, 1.0, whiteness) * vEven.y; // Weiss bleibt, wie es ist
     vec3 col = vColor * (glow * mix(0.95, 0.75, whiteness) + halo) * flow * (1.0 + packet) * mix(1.0, 0.72, bright)
                * gain * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket)
-             + hot * core * 3.0 * mix(1.0, 0.8, bright)${LICHT.abfluss ? ' * kernAnteil' : ''};
+             + hot * core * 3.0 * mix(1.0, 0.8, bright) * kernAnteil;
     col *= uIntensity * visible * stoss;
     gl_FragColor = vec4(col, 1.0);
   }`
@@ -371,9 +346,9 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
 
 // Dunkler Saum ums Leuchten, vor dem Strahl gezeichnet (Wunsch 10.11.2026, Variante «Dunkler Saum»). Additives Licht
 // kann einen hellen Grund (Sand, Wiese) nur aufhellen, die Farbe geht dort im Weiss unter; der Saum dunkelt den Grund
-// ums Leuchten ab (Ziel · (1 − a)), danach legt sich die Farbe darauf. Vor dunklem Himmel wirkt er kaum.
-// LICHT.saum: Unter dem Kern multipliziert ein schmaler Anteil den hellen Grund mit der Strahlfarbe, wie Licht durch
-// farbiges Glas (Ziel · Quellfarbe); der breite bleibt grau. Auf dunklen Brettern (uWeltHell 0) dasselbe Bild wie ohne.
+// ums Leuchten ab (Ziel · (1 − a)), danach legt sich die Farbe darauf. Vor dunklem Himmel wirkt er kaum. Unter dem Kern
+// multipliziert ein schmaler Anteil den hellen Grund mit der Strahlfarbe, wie Licht durch farbiges Glas (Ziel ·
+// Quellfarbe); der breite bleibt grau. Auf dunklen Brettern (uWeltHell 0) entfällt der farbige Anteil.
 const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
   { ...stossUniforms, uShade: { value: BEAM.shade }, uShadeWidth: { value: BEAM.shadeWidth } },
   BEAM_BILLBOARD_MAIN,
@@ -381,39 +356,39 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
   uniform float uShade;
   uniform float uShadeWidth;
   uniform float uHalfWidth;
-  uniform float uWeltHell;${LICHT.saum ? `
-  varying vec3 vTint;` : ''}
+  uniform float uWeltHell;
+  varying vec3 vTint;
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    ${LICHT.abfluss ? 'visible *= kernAnteil;\n    ' : ''}if (visible <= 0.001) discard;
+    visible *= kernAnteil;
+    if (visible <= 0.001) discard;
     float nearCut = smoothstep(0.0, min(0.2, vDist.y * 0.3), cutDist);
     stossHelligkeit(pathDist); // setzt paket
-    float k = uWeltHell * ${LICHT.komet ? 'max(paket, kopf)' : 'paket'}; // KOPF_HELL
+    float k = uWeltHell * max(paket, kopf); // KOPF_HELL
     float sw = uShadeWidth * vEven.x;
     // am Rand der Billboard-Fläche auf null (breiter Saum bei Blau, siehe BEAM_EVEN: sonst eine feine Kante)
     float a = uShade * (1.0 + ${KOPF_HELL.saum.toFixed(3)} * k) * exp(-(d * d) / (sw * sw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    ${LICHT.saum ? `float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x * (1.0 + uWeltHell * ${LICHT.komet ? `max(${KOPF_HELL.breiteStoss.toFixed(3)} * paket, ${KOPF_HELL.breiteKomet.toFixed(3)} * kopf)` : `${KOPF_HELL.breiteStoss.toFixed(3)} * paket`});
+    float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x * (1.0 + uWeltHell * max(${KOPF_HELL.breiteStoss.toFixed(3)} * paket, ${KOPF_HELL.breiteKomet.toFixed(3)} * kopf));
     float tint = ${BEAM.tint.toFixed(3)} * (1.0 + ${KOPF_HELL.farbe.toFixed(3)} * k) * uWeltHell * exp(-(d * d) / (tw * tw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, tint), 1.0);` : 'gl_FragColor = vec4(0.0, 0.0, 0.0, a);'}
+    gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, tint), 1.0);
   }`
 ), {
   blending: THREE.CustomBlending,
   blendEquation: THREE.AddEquation,
   blendSrc: THREE.ZeroFactor,
-  blendDst: LICHT.saum ? THREE.SrcColorFactor : THREE.OneMinusSrcAlphaFactor,
+  blendDst: THREE.SrcColorFactor,
   blendSrcAlpha: THREE.ZeroFactor, // Alpha des Bildes bleibt (0 markiert den Himmel für die Aberration, BRUSH_MARK die
                                    // gemalten Ebenen)
   blendDstAlpha: THREE.OneFactor,
 }));
 
 // Bodenschein: flache Kapsel auf der Platte – das Licht "streift" den Stein.
-// LICHT.saum 2: Auf hellen Brettern geht additives Licht im Sand unter, dort tönt der Schein den Grund (Ziel ·
-// Quellfarbe). Dort liegt er im Bild genau hinter dem Strahl statt senkrecht darunter: Senkrecht darunter sah man ihn von
+// Auf hellen Brettern geht additives Licht im Sand unter, dort tönt der Schein den Grund (Ziel · Quellfarbe) und liegt
+// im Bild genau hinter dem Strahl statt senkrecht darunter: Senkrecht darunter sah man ihn von
 // schräg oben versetzt neben dem Strahl, und eine Tönung liest sich dort als fremder Streifen, nicht als Schein.
 // Ein Zeichenaufruf kann nur eines von beiden: Bis zur halben Helligkeit des Grunds blendet der additive
 // aus, darüber der tönende ein (bodenscheinFolgen wechselt dort, wo beide null sind, nur den Mischmodus, kein Programm).
-const FLOOR_TINT = LICHT.saum === 2;
 const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialParams(
   // breiter Schein → weicherer Schnitt, sonst harte Kante quer zum Strahl
   { uFloorWidth: { value: BEAM.floorWidth }, uCapSoft: { value: new THREE.Vector2(-0.05, 0.15) },
@@ -439,43 +414,44 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     vDist = aDist;
     vLife = aLife;
     passCaps(s, e, p); // Schnitt am Strahl selbst, vor dem Absenken (Würfel: Normalen mit Höhenanteil)
-    ${FLOOR_TINT ? `// vom Auge durch den Strahl auf den Boden; nicht, wenn das Auge kaum höher liegt (Würfel)
+    // vom Auge durch den Strahl auf den Boden; nicht, wenn das Auge kaum höher liegt (Würfel)
     float ueber = cameraPosition.y - p.y;
     if (uWeltHell > 0.5 && ueber > 1.0) p = cameraPosition + (p - cameraPosition) * (cameraPosition.y - 0.004) / ueber;
     vWorld = p; // für die Plattenkante
-    ` : ''}p.y = 0.004;
+    p.y = 0.004;
     gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   }`,
   BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
-  varying float vLift;${FLOOR_TINT ? `
+  varying float vLift;
   uniform float uWeltHell;
-  varying vec3 vTint;` : ''}
+  varying vec3 vTint;
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
-    ${LICHT.abfluss ? 'visible *= kernAnteil;\n    ' : ''}if (visible <= 0.001) discard;
+    visible *= kernAnteil;
+    if (visible <= 0.001) discard;
     // nie über die Plattenkante hinaus
     float edge = ${(PLATE / 2).toFixed(4)} - max(abs(vWorld.x), abs(vWorld.z));
     visible *= smoothstep(0.0, 0.3, edge) * exp(-max(vLift, 0.0) * 0.45);
     visible *= stossHelligkeit(pathDist) * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket);
-    float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;${FLOOR_TINT ? `
+    float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;
     if (uWeltHell > 0.5) {
       float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * exp(-(d * d) / 0.05) * visible; // läuft vor dem Rand der Fläche weich aus
       gl_FragColor = vec4(mix(vec3(1.0), vTint, tint), 1.0);
       return;
     }
-    spill *= 1.0 - 2.0 * uWeltHell;` : ''}
+    spill *= 1.0 - 2.0 * uWeltHell;
     spill *= mix(1.0, 0.75, smoothstep(0.35, 0.95, dot(vColor, vec3(0.2126, 0.7152, 0.0722)))); // wie beim Strahl
     spill *= vEven.y; // Ausgleich der Farbe (BEAM_EVEN): dunkle Farben scheinen sonst kaum aufs Brett
     gl_FragColor = vec4(vColor * spill * visible, 1.0);
   }`
-), FLOOR_TINT && { // gelten nur mit CustomBlending (bodenscheinFolgen)
+), { // gelten nur mit CustomBlending (bodenscheinFolgen)
   blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
   blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
 }));
 /** Mischmodus des Bodenscheins nach der Helligkeit des Bretts (je Bild; nur Zustand der Grafik, kein neues Programm) */
 function bodenscheinFolgen() {
-  if (FLOOR_TINT) floorGlowMaterial.blending = weltwerte.uWeltHell.value > 0.5 ? THREE.CustomBlending : THREE.AdditiveBlending;
+  floorGlowMaterial.blending = weltwerte.uWeltHell.value > 0.5 ? THREE.CustomBlending : THREE.AdditiveBlending;
 }
 
 /** Baut die Kapsel-Geometrie für eine Liste von Abschnitts-Datensätzen. */
@@ -483,11 +459,9 @@ function buildBeamGeometry(records) {
   const n = records.length;
   const start = new Float32Array(n * 12), end = new Float32Array(n * 12);
   const corner = new Float32Array(n * 8), color = new Float32Array(n * 12);
-  const lw = LICHT.abfluss ? 4 : 3; // Werte je Ecke in aLife
-  const dist = new Float32Array(n * 8), life = new Float32Array(n * 4 * lw);
+  const dist = new Float32Array(n * 8), life = new Float32Array(n * 16);
   const cap0 = new Float32Array(n * 12), cap1 = new Float32Array(n * 12), fade = new Float32Array(n * 4);
-  const even = new Float32Array(n * 12), tint = LICHT.saum ? new Float32Array(n * 12) : null;
-  const evenHell = tint && new Float32Array(n * 12);
+  const even = new Float32Array(n * 12), evenHell = new Float32Array(n * 12), tint = new Float32Array(n * 12);
   const c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
   const index = new Uint16Array(n * 6); // max. 256 Abschnitte × 4 Ecken < 65536
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -507,11 +481,12 @@ function buildBeamGeometry(records) {
       color[v * 3] = c.r; color[v * 3 + 1] = c.g; color[v * 3 + 2] = c.b;
       dist[v * 2] = s.dist0 * CELL; dist[v * 2 + 1] = s.length * CELL;
       const ab = r.tempo !== undefined; // fliesst ab
-      life[v * lw] = ab ? r.stand : r.start; life[v * lw + 1] = ab ? (r.belegt ? -r.tempo : r.tempo) : r.birth; life[v * lw + 2] = r.death;
-      if (LICHT.abfluss) life[v * lw + 3] = ab ? r.ende : -1e6;
+      life[v * 4] = ab ? r.stand : r.start; life[v * 4 + 1] = ab ? (r.belegt ? -r.tempo : r.tempo) : r.birth;
+      life[v * 4 + 2] = r.death; life[v * 4 + 3] = ab ? r.ende : -1e6;
       fade[v] = fadeLen;
       even[v * 3] = ev[0]; even[v * 3 + 1] = ev[1]; even[v * 3 + 2] = ev[2];
-      if (tint) { BEAM_TINT[s.color].toArray(tint, v * 3); evenHell.set(BEAM_EVEN_HELL[s.color], v * 3); }
+      BEAM_TINT[s.color].toArray(tint, v * 3);
+      evenHell.set(BEAM_EVEN_HELL[s.color], v * 3);
       c0.toArray(cap0, v * 3);
       c1.toArray(cap1, v * 3);
     }
@@ -525,15 +500,13 @@ function buildBeamGeometry(records) {
   geo.setAttribute('aCorner', new THREE.BufferAttribute(corner, 2));
   geo.setAttribute('aColor', new THREE.BufferAttribute(color, 3));
   geo.setAttribute('aDist', new THREE.BufferAttribute(dist, 2));
-  geo.setAttribute('aLife', new THREE.BufferAttribute(life, lw));
+  geo.setAttribute('aLife', new THREE.BufferAttribute(life, 4));
   geo.setAttribute('aCap0', new THREE.BufferAttribute(cap0, 3));
   geo.setAttribute('aCap1', new THREE.BufferAttribute(cap1, 3));
   geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
   geo.setAttribute('aEven', new THREE.BufferAttribute(even, 3));
-  if (tint) {
-    geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 3));
-    geo.setAttribute('aEvenHell', new THREE.BufferAttribute(evenHell, 3));
-  }
+  geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 3));
+  geo.setAttribute('aEvenHell', new THREE.BufferAttribute(evenHell, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   return geo;
 }
@@ -595,8 +568,8 @@ function createFlareTexture(size, fein = false) {
 }
 
 const flareTexture = createFlareTexture(256);
-const flareFeinTexture = LICHT.blitze ? createFlareTexture(256, true) : null;
-if (flareFeinTexture) renderer.initTexture(flareFeinTexture); // sonst lüde sie der erste Treffer hoch
+const flareFeinTexture = createFlareTexture(256, true);
+renderer.initTexture(flareFeinTexture); // sonst lüde sie der erste Treffer hoch
 
 /** Weicher, runder Lichtfleck für den Auftreffpunkt auf einer Spiegelfläche. */
 function createSpotTexture(size) {
@@ -620,30 +593,26 @@ const spotTexture = createSpotTexture(128);
 const SPOT_SIZE = 0.34;      // liegt sicher innerhalb der Glasfläche (0.87 × 0.55)
 const SPOT_OFFSET = 0.009;   // knapp vor der Glasoberfläche (Glas: ±0.006)
 const _spotTarget = new THREE.Vector3(), _spotNormal = new THREE.Vector3();
-const blitzZufall = mulberry32(5); // Phasen der Blitze, die es nur mit Schaltern gibt
+const blitzZufall = mulberry32(5); // eigene Folge der Blitze: An ihrer Zahl hingen sonst mit ?t= die Phasen später gebauter Elemente
 const spotGeometry = new THREE.PlaneGeometry(SPOT_SIZE, SPOT_SIZE);
 /**
  * Lichtblitze je Ereignis: Grösse und Helligkeit. weiss: Anteil Weiss (ohne: FLARE_WEISS). ruhe: Darauf tritt der Blitz
  * nach dem Aufblühen in dauer Sekunden zurück, gezeichnet mit flareFeinTexture (Strahlen und Hof um den Stein); so stark,
- * dass ein getroffener Kristall auch auf dem Handy auf einen Blick von einem wartenden zu unterscheiden ist. versatz: so weit vor dem Ort, in Richtung des Eintritts.
+ * dass ein getroffener Kristall auch auf dem Handy auf einen Blick von einem wartenden zu unterscheiden ist.
+ * versatz: so weit vor dem Ort, in Richtung des Eintritts.
  */
 const FLARE_STYLE = {
   reflect: { scale: 0.3, intensity: 2.2 },
-  refract: { scale: 0.42, intensity: 2.4 },
+  refract: { scale: 0.26, intensity: 1.6 },
   filter:  { scale: 0.3,  intensity: 1.8 },
-  merge:   { scale: 0.45, intensity: 2.2 },
-  hit:     { scale: 0.95, intensity: 3.2 },
+  merge:   { scale: 0.16, intensity: 1.4, weiss: 0, versatz: 0.2 }, // je ankommende Farbe, rein, an ihrer Eintrittsseite
+  mix:     { scale: 0.3,  intensity: 1.4, weiss: 0.1 },             // der Kombinator selbst, in der Mischfarbe (mischung)
+  hit:     { scale: 0.95, intensity: 3.2, ruhe: { scale: 1.0, intensity: 2.6, dauer: 0.4 } },
   absorb:  { scale: 0.32, intensity: 1.0 },
   floor:   { scale: 0.32, intensity: 1.0 },
   edge:   { scale: 0.0,  intensity: 0.0 },
 };
-if (LICHT.blitze) Object.assign(FLARE_STYLE, {
-  refract: { scale: 0.26, intensity: 1.6 },
-  merge:   { scale: 0.16, intensity: 1.4, weiss: 0, versatz: 0.2 }, // je ankommende Farbe, rein, an ihrer Eintrittsseite
-  mix:     { scale: 0.3,  intensity: 1.4, weiss: 0.1 },             // der Kombinator selbst, in der Mischfarbe (mischung)
-  hit:     { scale: 0.95, intensity: 3.2, ruhe: { scale: 1.0, intensity: 2.6, dauer: 0.4 } },
-});
-const FLARE_WEISS = LICHT.blitze ? 0.12 : 0.35, SPOT_WEISS = LICHT.blitze ? 0.12 : 0.25;
+const FLARE_WEISS = 0.12, SPOT_WEISS = 0.12;
 const WHITE = new THREE.Color(1, 1, 1);
 
 /** Das Ereignis der Mischung am Kombinator id: dort, wo seine Farben ankommen, sobald jede Grundfarbe erstmals da ist. */
@@ -777,8 +746,6 @@ const beamView = {
   eventRecords: [],   // lebende Ereignisse
   dyingEvents: [],
   flares: [],
-  phasen: [],         // Phasen der Blitze aus phasenZufall
-  ohneSchalter: [],   // mit Schaltern: Sterbezeiten der Blitze, die ohne noch ausblendeten (siehe _syncFlares)
   spots: [],          // Lichtflecken auf Spiegelflächen
   dust: createDust(BEAM.dustCount),
   time: 0,
@@ -823,10 +790,10 @@ const beamView = {
     // Neue Abschnitte starten an der frühesten Änderung – aber nie vor einer noch
     // wachsenden Front, sonst würden sie sich vom Strahl lösen.
     let freshStart = Infinity;
-    // LICHT.abfluss: Endet ein Abschnitt nur anderswo (Spiegel längs gedreht: an seiner Kante statt in der Mitte), ist er
+    // Endet ein Abschnitt nur anderswo (Spiegel längs gedreht: an seiner Kante statt in der Mitte), ist er
     // dasselbe Licht und wächst nicht neu; sonst stünde alles dahinter, bis die Front ihn noch einmal durchlaufen hat.
     const gekuerzt = new Map(); // Schlüssel des Abschnitts -> derselbe vorher
-    if (LICHT.abfluss && !instant) {
+    if (!instant) {
       const licht = (s) => `${strahlKey(s)},${s.dist0.toFixed(3)}`, vorher = new Map(this.segRecords.map(r => [licht(r.seg), r]));
       for (const s of result.segments) {
         const key = segmentKey(s), r = vorher.get(licht(s));
@@ -861,7 +828,7 @@ const beamView = {
         anfang: s.dist0 * CELL, end: (s.dist0 + s.length) * CELL,
       };
     });
-    const mix = LICHT.blitze ? [...result.mixes ?? []].map(([id, color]) => mischung(result, id, color)).filter(Boolean) : [];
+    const mix = [...result.mixes ?? []].map(([id, color]) => mischung(result, id, color)).filter(Boolean);
     // Jeder Strahl der Logik gibt seinen Abschnitt und gleich danach sein Ereignis aus: So findet jedes seinen Abschnitt
     // (an derselben Stelle können mehrere enden); die Mischungen am Schluss haben keinen
     let k = 0;
@@ -873,21 +840,17 @@ const beamView = {
       return { ev: e, key, ort: ortKey(e.x, e.y, e.z), strahl: seins ? strahlKey(s) : null, farbe: e.color, start: life.start, birth: life.birth, death: -1, worldDist: e.dist * CELL, pos: beamPointToWorld(e.x, e.y, e.z) };
     });
 
-    if (LICHT.blitze) richtungen(nextEvents, nextSegs);
+    richtungen(nextEvents, nextSegs);
 
-    // Entfallene Datensätze sterben jetzt und blenden aus (bereits ausblendende laufen weiter). LICHT.abfluss: Sie fliessen
-    // ab, sobald die neue Front loswächst: Folgt ihnen neues Licht, genau mit ihm, sonst sind sie nach ABFLUSS.frist fort.
+    // Entfallene Datensätze fliessen ab, sobald die neue Front loswächst: Folgt ihnen neues Licht, genau mit ihm, sonst sind
+    // sie nach ABFLUSS.frist fort (bereits abfliessende laufen weiter). Ohne jedes Licht (Levelwechsel) blenden sie jetzt aus.
     const nextSegKeys = new Set(nextSegs.map(r => r.key).concat([...gekuerzt.values()].map(r => r.key)));
     const nextEventKeys = new Set(nextEvents.map(r => r.key));
     const expire = (list) => list.filter(r => !vorbeiAt(r, now));
     const wegSegs = this.segRecords.filter(r => !nextSegKeys.has(r.key)), wegEvents = this.eventRecords.filter(r => !nextEventKeys.has(r.key));
-    if (LICHT.blitze || LICHT.abfluss) {
-      const sichtbar = wegEvents.filter(r => r.ev.kind !== 'mix' && FLARE_STYLE[r.ev.kind].scale > 0);
-      this.ohneSchalter = instant ? [] : this.ohneSchalter.filter(t => now - t < FRONT.ausblenden).concat(sichtbar.map(() => now));
-    }
     const sterben = (list) => list.map(r => ({ ...r, death: now }));
     let weg;
-    if (LICHT.abfluss && nextSegs.length) {
+    if (nextSegs.length) {
       // Was noch steht (schnell weitergedreht, sein Ende lief noch nicht los), richtet sich nach dem jetzt neuen Licht
       const steht = (r) => r.tempo !== undefined && r.death > now, laeuft = (r) => !steht(r);
       weg = abfliessen(wegSegs.concat(this.dyingSegs.filter(steht)), wegEvents.concat(this.dyingEvents.filter(steht)), now, now + delay,
@@ -909,7 +872,7 @@ const beamView = {
     // bis hierhin wachsen Strahlen oder blenden aus (so lange bleibt die Hauptschleife wach, siehe sceneLoop.pending)
     const grow = instant ? 0 : Math.max(0, this.maxEnd - Math.min(freshStart, this.maxEnd)) / FRONT.tempo;
     this.settleAt = Math.max(this.settleAt, now + delay + grow + FRONT.ausblenden);
-    if (LICHT.abfluss) for (const r of this.dyingSegs.concat(this.dyingEvents)) this.settleAt = Math.max(this.settleAt, vorbeiZeit(r));
+    for (const r of this.dyingSegs.concat(this.dyingEvents)) this.settleAt = Math.max(this.settleAt, vorbeiZeit(r));
     this._rebuild();
     this._syncFlares();
   },
@@ -918,7 +881,6 @@ const beamView = {
   reset() {
     this.segRecords = []; this.dyingSegs = [];
     this.eventRecords = []; this.dyingEvents = [];
-    this.ohneSchalter = [];
   },
 
   /** Ist ein Datensatz (Abschnittsende oder Ereignis) von seiner Front schon erreicht und noch nicht abgeflossen? */
@@ -975,21 +937,16 @@ const beamView = {
       this.group.add(s);
       return s;
     };
-    // phasenZufall ziehen auch die Elemente: Mit Schaltern (mehr Blitze, andere Zeiten) so oft ziehen wie ohne, sonst
-    // drehten sie sich mit ?t= anders. Überzählige Blitze ziehen aus ihrer eigenen Folge.
-    const ohne = LICHT.blitze || LICHT.abfluss ? this.ohneSchalter.length
-      + this.eventRecords.filter(r => r.ev.kind !== 'mix' && FLARE_STYLE[r.ev.kind].scale > 0).length : all.length;
-    while (this.phasen.length < ohne) this.phasen.push(phasenZufall() * 10);
     while (this.flares.length < all.length) {
       const s = sprite(flareTexture);
-      s.userData.phase = this.phasen[this.flares.length] ?? blitzZufall() * 10;
+      s.userData.phase = blitzZufall() * 10;
       s.userData.pop = 0;
       s.userData.ruhe = 0;    // so weit ist er zurückgetreten (FLARE_STYLE.ruhe), 0 … 1
       s.userData.fein = null; // seine Zeichnung danach, ein zweites Sprite
       this.flares.push(s);
     }
     // Zustand je Datensatz: Ein Blitz, der bei einer Änderung das Sprite wechselt, blüht und tritt weiter zurück
-    const vorher = LICHT.blitze && new Map(this.flares.filter((s) => s.userData.rec)
+    const vorher = new Map(this.flares.filter((s) => s.userData.rec)
       .map(({ userData: u }) => [u.rec.key, { pop: u.pop, ruhe: u.ruhe }]));
     const perPlace = new Map(); // Blitze am selben Ort (z. B. drei Farben in einen Kombinator)
     const placeKey = (ev) => ev.x + ',' + ev.y + ',' + ev.z + ',' + ev.kind;
@@ -1005,7 +962,7 @@ const beamView = {
         const da = this.erreicht(rec) && rec.birth < this.time ? 1 : 0;
         s.userData.pop = da;
         s.userData.ruhe = da;
-        if (vorher) Object.assign(s.userData, vorher.get(rec.key));
+        Object.assign(s.userData, vorher.get(rec.key));
       }
       if (style?.ruhe) s.userData.fein ??= sprite(flareFeinTexture);
       if (s.userData.fein) s.userData.fein.visible = false; // tick zeigt es
@@ -1153,4 +1110,4 @@ alsGlobal({
   beamView: () => beamView,
 });
 
-export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, LICHT, spotTexture, STOSS_AUS, WHITE };
+export { beamMaterial, beamShadeMaterial, beamView, buildBeamGeometry, floorGlowMaterial, spotTexture, STOSS_AUS, WHITE };
