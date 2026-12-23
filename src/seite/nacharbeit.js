@@ -4,4 +4,4 @@
 const liste = (new URLSearchParams(globalThis.location?.search ?? '').get('nach') ?? '').split(',').filter(Boolean);
 
 /** Ist die Nacharbeit `name` eingeschaltet? */
-export const nach = (name) => liste.includes('neu') || liste.includes(name);
+export const nacharbeit = (name) => liste.includes('neu') || liste.includes(name);
