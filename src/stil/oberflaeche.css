@@ -223,6 +223,8 @@
   z-index: 4;
   transition: opacity 0.9s ease;
 }
+/* weg, bevor die ersten Elemente des nächsten Levels stehen (src/wechselplan.js) */
+#solved.hidden { transition-duration: 0.25s; }
 #solved .msg { font-size: 12px; text-shadow: 0 0 12px rgba(3, 3, 8, 0.9); letter-spacing: 0.6em; text-transform: uppercase; padding-left: 0.6em; }
 /* weicher dunkler Hof hinter Meldung, Statistik und Button: lesbar auch vor hellen Hintergründen (Strand, Wald) */
 #solved::before {
