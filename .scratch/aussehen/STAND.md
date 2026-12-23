@@ -247,6 +247,23 @@ der Sockel roter Kristalle in Handygrösse fast wie ein rotes Quadrat; `weltlich
 zwischen Lichtstoss und Funken bleibt eine kurze Lücke. Nicht beauftragt: grössere Funken (Gutachten Licht), Brett im
 Wechsel nie ganz leer, Startpuls färbt Steine auf Sand milchig.
 
+## Nach der Wahl der Nacharbeit (23.12.2026, Nachmittag)
+
+- Die elf Punkte sind Standard, `?nach=` und `src/seite/nacharbeit.js` sind weg (4c2b6f0; 117 Bilder im Handyformat ohne
+  Schalter gegen vorher mit `?nach=neu`: 116 mit Abweichung 0, «Wüste gelöst» hängt an einer Animation nach der echten Uhr).
+- Der Nutzer hat den Stand am Handy über Render getestet («es sieht super aus»). Render: Static Site vom Branch
+  `feature/aussehen`, Build `npm ci && npm run build`, Publish Directory `dist`, `NODE_VERSION=22`.
+  `feature/aussehen` ist auf sein Wort gepusht (Stand 4c2b6f0); spätere Commits sind nur lokal, bis er es wieder sagt.
+- **Kante am Spiegel dunkler:** Der Nutzer wollte den oberen Rand der Spiegel noch dunkler und hat aus drei Stufen die
+  dunkelste gewählt (Farbe ×0,5 gegenüber `MAT.fase`; eigenes Material `MAT.spiegelkante` für Schiene und Rahmenfase,
+  Teller und Sockel bleiben). Der helle Streifen der drehbaren Spiegel ist unverändert.
+- **Prüfbilder vorerst weglassen** (Nutzer, wörtlich: «lasse die prüfbilder vorerst noch weg. das werden wir dann alles
+  durchspielen wenn welle 2 und 3 ebenfalls durch sind»). Die Referenzen in `tests/bildvergleich/referenz*/` sind
+  seit der Nacharbeit veraltet; der Bildvergleich gegen sie ist bis dahin rot und kein Massstab. Umbauten belegen die
+  Umsetzer mit einem Pixelvergleich vorher gegen nachher. Der ganze Satz (Referenzen, Testsatz) folgt nach Welle 3.
+- Das Konzept für Welle 2 und 3 ist aufs Handy hin überarbeitet (`spec.md`, a5a78b4): neuer Zuschnitt, zwölf
+  Entscheide für den Nutzer, Erwartung der Noten. Über den Bau hat er noch nicht entschieden.
+
 ## Nächste Schritte
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
