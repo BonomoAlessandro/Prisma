@@ -696,12 +696,26 @@ function makeGemGeometry(radius) {
 /**
  * Kristall, erste Stufe (kristall): Ein Edelstein wirkt satt, weil er überwiegend dunkel-farbig ist und nur kleine
  * Flächen blitzen. profil: Tafel 55 % des Radius, höhere Krone; koerper: Anteil der reinen Strahlfarbe; leuchten und
- * treffer: Eigenleuchten wartend und Zuwachs getroffen (bisher TARGET_IDLE.emissive und 1,3).
+ * treffer: Eigenleuchten wartend und Zuwachs getroffen (bisher TARGET_IDLE.emissive und 1,3); glanz: siehe kristallShader.
  */
 const KRISTALL = {
   profil: [[0, -0.95], [0.62, -0.28], [1, 0], [1, 0.08], [0.55, 0.5], [0, 0.5]],
-  koerper: 0.6, leuchten: 0.25, treffer: 0.75,
+  koerper: 0.6, leuchten: 0.25, treffer: 0.75, glanz: [0.1, 0.5],
 };
+/**
+ * Glanz des wartenden Kristalls (kristall). Die steilere Krone spiegelt alle 3,1 s (ein Achtel seiner Drehung) das
+ * Hauptlicht mit einer ganzen Facette in die Kamera: weiss und mit Lichthof, wie ein Treffer. Was über uGlanz.x liegt,
+ * kommt darum in der Farbe des Steins und höchstens mit uGlanz.y dazu. Getroffen gilt die Grenze nicht (updateTarget).
+ */
+function kristallShader(shader) {
+  shader.uniforms.uGlanz = this.userData.uGlanz;
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uGlanz;\nvoid main() {')
+    .replace('#include <output_fragment>', `
+      vec3 matt = totalDiffuse + totalEmissiveRadiance, glanz = outgoingLight - matt;
+      float glanzStark = max(glanz.r, max(glanz.g, glanz.b));
+      if (glanzStark > uGlanz.x) outgoingLight = matt + glanz * (uGlanz.x / glanzStark) + diffuse * min(glanzStark - uGlanz.x, uGlanz.y);
+      #include <output_fragment>`);
+}
 
 /** Ziel: schwebender Edelstein in seiner Zielfarbe, mit Leuchtkern und glimmendem Ring. */
 function makeTarget(el) {
@@ -766,6 +780,10 @@ function makeTarget(el) {
       emissiveIntensity: KRISTALL.leuchten,
     }),
   });
+  if (neueForm('kristall')) {
+    gemMat.userData.uGlanz = { value: new THREE.Vector2(...KRISTALL.glanz) };
+    gemMat.onBeforeCompile = kristallShader;
+  }
   // Kein Schattenwurf: der Stein dreht und schwebt, die Shadow-Map wird aber nur bei Änderungen
   // neu berechnet – und Transparenz kennt die Shadow-Map nicht (voll dunkler Schatten).
   const gem = new THREE.Mesh(makeGemGeometry(0.26), gemMat);
@@ -974,6 +992,7 @@ function updateTarget(obj, t, dt) {
   u.core.material.color.copy(u.color).multiplyScalar((TARGET_IDLE.core + breathe * 0.15 + hl * 6.9 + f * 14 * u.litTame) * flicker);
   const [idle, lit] = u.satt ? [KRISTALL.leuchten, KRISTALL.treffer] : [TARGET_IDLE.emissive, 1.3];
   u.gem.material.emissiveIntensity = (idle + breathe * 0.05) * u.glowBoost + h * lit * u.emissiveTame;
+  if (u.satt) u.gem.material.userData.uGlanz.value.x = KRISTALL.glanz[0] / Math.max(1 - h, 1e-4); // getroffen ohne Grenze
   u.halo.material.color.copy(u.color).multiplyScalar(TARGET_IDLE.halo + breathe * 0.05 + hl * 0.6 + f * 1.4);
   // Farbring: je Grundfarbe ein Bogen. Gebraucht: leuchtet, heller sobald seine Farbe ankommt (danach trägt hit).
   // Nicht gebraucht, kommt aber an: flackert unruhig im leeren Platz – z. B. "hier kommt zu viel Blau an".
