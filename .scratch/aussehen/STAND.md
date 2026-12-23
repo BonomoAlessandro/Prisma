@@ -214,6 +214,39 @@ Lücke um 500 ms unter Drossel 6 im Lösungsmoment/Wechsel, Tafel-Geist, Tick be
 Für Welle 2/3 aus den Gutachten: Glasleiste «Gelöst» geht am Handy in einer Zeile nicht auf; Kopfzeile fürs Handy
 steht erst in P9; P7b (Prolog mit Lampe) vorziehen; P5 braucht die Hand zuerst auf 80 %.
 
+## Nacharbeit zu Welle 1: gebaut und gewählt (23.12.2026)
+
+Elf Punkte hinter `?nach=<liste>`, alle auf `feature/aussehen` (04df656). Der Nutzer hat an der zweiten Vorschauseite
+(Artifact «Prisma Vorschau Nacharbeit», Quelle `uebergabe/vorschau-nach/`, nur Handy, 86 Vergleiche) **alle elf
+übernommen**, ohne Bemerkung:
+
+| Name | Was |
+|---|---|
+| `treffer` | auf hellem Grund ein deckender Ring in der Lichtfarbe unter dem additiven (0,3 → 0,95 in 0,45 s) |
+| `komet` | Kopf grösser und heller, längerer Schweif, Nachlauf am Lichtstoss (nur auf hellem Grund) |
+| `farbe` | Rot und Blau auf Sand satter (additives Licht zurückgenommen) |
+| `schein` | getönter Bodenring um erfüllte Kristalle auf hellem Grund |
+| `kristall` | wartend dunkler, Weiss als Glas, halb erfüllter Mischkristall zeigt die angekommene Farbe |
+| `fest` | rote Linie breiter und satter, Silberkante am festen Sockel auf hellem Grund zurückgenommen |
+| `weltlicht` | Anteile je Welt angehoben, am Vulkan Oberseiten dunkler (`uWeltOben`) |
+| `kante` | Rahmentiefe der Spiegel 0,042 → 0,084 |
+| `weigern` | rote Welle auf hellem Grund deckend dunkelrot, Halbmesser 1,1, 0,55 s |
+| `einrasten` | Grössenstoss 112 % für 50 ms, 150 ms zurück (im Dorf halb, bei «weniger Bewegung» und im Würfel nicht) |
+| `geloest` | heller, warmer Ring beim Tipp auf ein Element des gelösten Bretts |
+
+Ohne Schalter schon drin: Tafel «Gelöst» blendet in 0,25 s aus (nach «Weiter» in 0,24 s weg), Kopfzeile bleibt im
+Wechsel stehen, Tick `navigator.vibrate(12)` beim langen Drücken im Browser wieder da.
+
+**Die «Lücke um 500 ms» war kein Fehler im Spiel:** Sie kam vom modernen Standby des Rechners während der Messung
+(GPU-Thread wartet rund 460 ms in einem Flush; im Standby 4 von 8 Läufen, bei wachem Rechner 0 von 21). Zeitproben nur
+bei wachem Rechner; Werkzeug `loesung-luecke.mjs` (Uhrzeit je Lauf, `SPUR=1`).
+
+Bekannte Reste, vom Nutzer mit der Wahl hingenommen bzw. noch nicht besprochen: mit `kante` ist ein schon vorhandener
+heller Fleck im Spiegelbild neben einem frontal stehenden festen Spiegel (Milchstrasse) etwas grösser; mit `fest` wirkt
+der Sockel roter Kristalle in Handygrösse fast wie ein rotes Quadrat; `weltlicht` ist an Meer und Wüste kaum zu sehen;
+zwischen Lichtstoss und Funken bleibt eine kurze Lücke. Nicht beauftragt: grössere Funken (Gutachten Licht), Brett im
+Wechsel nie ganz leer, Startpuls färbt Steine auf Sand milchig.
+
 ## Nächste Schritte
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
