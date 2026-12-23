@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createBoard, isRotatable, LEVELS } from '../src/logik.js';
 import {
-  abbauplan, aufbauplan, easeOutBack, fallhoehe, ROLLEN, SCHEITEL, strecken, versinken, WECHSEL, WECHSEL_ALT,
+  abbauplan, aufbauplan, easeOutBack, fallhoehe, ROLLEN, SCHEITEL, strecken, versinken, WECHSEL,
 } from '../src/wechselplan.js';
 
 let passed = 0;
@@ -42,11 +42,6 @@ test('Ungünstigstes Brett (alle Rollen, volle Diagonale): 0,466 s, spielbar 0,9
   nahe(aufbauplan(voll).spielbar, 0.906, 'spielbar');
   nahe(aufbauplan(voll).dauer, 0.966, 'ganz');
 });
-test('Alte Werte: 0,82 s und 1,02 s', () => {
-  const ecken = [el('source', 0, 0), el('target', 6, 6)];
-  nahe(abbauplan(ecken, WECHSEL_ALT).dauer, 0.82, 'Abbau');
-  nahe(aufbauplan(ecken, WECHSEL_ALT).dauer, 1.02, 'Aufbau');
-});
 test('Rollen: Lampen und Blocker, Spiegel, Prismen, Filter, Kombinatoren, Kristalle; eine leere belegt keinen Platz', () => {
   const alle = ROLLEN.flat().map((type) => el(type, 3, 3)), p = aufbauplan(alle);
   ROLLEN.forEach((arten, i) => {
@@ -77,7 +72,7 @@ test('Versinken: im ersten Bild sichtbar, kurz 104 Prozent, am Ende 0, ohne Spru
     for (let k = 0; k < 1; k += 0.001) assert.ok(Math.abs(versinken(k + 0.001, anlauf) - versinken(k, anlauf)) < 0.004, `${k}`);
   }
 });
-test('Wachsen «voll»: am Scheitel 112 zu 94 Prozent, am Anfang und am Ende genau wie ohne; der Fall endet genau auf 0', () => {
+test('Wachsen: am Scheitel 112 zu 94 Prozent, am Anfang und am Ende genau wie ohne; der Fall endet genau auf 0', () => {
   for (let k = 0; k <= 1; k += 0.01) assert.ok(easeOutBack(k) <= easeOutBack(SCHEITEL) + 1e-12, `Scheitel ${k}`);
   const s = strecken(SCHEITEL);
   nahe(s.hoch, 1.12, 'hoch');

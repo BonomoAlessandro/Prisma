@@ -4,9 +4,7 @@ import { haptik } from './haptik.js';
 import { audio } from './ton.js';
 import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import {
-  boardTheme, SHOCK_MITTE_ARTEN, SHOCK_REST_S, SHOCK_SPEED, shockUniforms, steinwelle, weltwerte,
-} from './brett/brett.js';
+import { SHOCK_SPEED, shockUniforms, steinwelle, weltwerte } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
@@ -21,43 +19,27 @@ import { skyTheme } from './himmel/skybox.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
 import { LOESUNG, loesungsplan } from '../loesungsplan.js';
-import {
-  abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken, WECHSEL_ALT,
-} from '../wechselplan.js';
+import { abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken } from '../wechselplan.js';
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
-/**
- * Schalter der Adresse für den Vergleich alt gegen neu (.scratch/aussehen/, Ticket 05), einmal beim Laden gelesen; ohne
- * Schalter oder mit unbekanntem Wert läuft alles wie bisher. wechsel=rollen: kürzerer Levelwechsel, der im ersten Bild
- * antwortet, der Aufbau in Rollen (src/wechselplan.js); wechsel=voll: dazu Stauchen, Strecken und der Fall der Kristalle.
- * loesung=neu: der Lösungsmoment nach der Zeitleiste in src/loesungsplan.js. ursprung=kristall: Die Lichtwelle entspringt am
- * Kristall, der zuletzt antwortet, statt in der Brettmitte (nur auf den Brettern in SHOCK_MITTE_ARTEN).
- */
-const SCHALTER = (() => {
-  const q = new URLSearchParams(location.search), wahl = (name, ...werte) => (werte.includes(q.get(name)) ? q.get(name) : null);
-  return { wechsel: wahl('wechsel', 'rollen', 'voll'), loesung: wahl('loesung', 'neu'),
-    ursprung: wahl('ursprung', 'kristall') };
-})();
-
 /* =====================================================================
-   LÖSUNGSMOMENT — die Ziele leuchten nacheinander auf (mit ihren Tönen),
-   dann erklingt der Akkord: Bloom pulsiert, eine Lichtwelle läuft über die
-   Platte und es regnet Funken in den Zielfarben. Danach "Level gelöst".
-   Im Würfel ist die Welle eine Kugelschale aus der Würfelmitte (der Rahmen
-   leuchtet auf, wenn sie ihn durchquert) und die Funken sprühen aus den Zielen.
-   Mit ?loesung=neu (nicht im Würfel) beginnt er, sobald der letzte Strahl ankommt (T):
-   Strahlen und Bloom atmen ein, ein Lichtstoss läuft von den Lampen los, und jeder
-   Kristall antwortet mit Ton und Funken, wenn der Stoss ihn erreicht. Dann Akkord und
-   Lichtwelle wie bisher (celebration.plan, src/loesungsplan.js).
+   LÖSUNGSMOMENT — er beginnt, sobald der letzte Strahl ankommt (T): Strahlen und
+   Bloom atmen ein, ein Lichtstoss läuft von den Lampen los, und jeder Kristall
+   antwortet mit Ton und Funken, wenn der Stoss ihn erreicht. Dann erklingt der
+   Akkord: Bloom pulsiert, und eine Lichtwelle läuft über die Platte. Danach
+   «Gelöst». Den Zeitplan rechnet src/loesungsplan.js (celebration.plan).
+   Im Würfel ohne Zeitplan: Die Ziele leuchten nacheinander auf, beim Akkord
+   sprühen die Funken aus ihnen, und die Welle ist eine Kugelschale aus der
+   Würfelmitte (der Rahmen leuchtet auf, wenn sie ihn durchquert).
    ===================================================================== */
 
 const CELEBRATE = {
-  step: 0.2,          // Sekunden zwischen dem Aufleuchten zweier Ziele
-  chordPause: 0.12,   // nach dem letzten Ziel bis zum Akkord
-  panelDelay: 1.2,    // nach dem Akkord bis "Level gelöst"
-  bloomBoost: 1.1,    // Bloom-Stärke steigt kurz um diesen Faktor
+  step: 0.2,          // Würfel: Sekunden zwischen dem Aufleuchten zweier Ziele
+  chordPause: 0.12,   // Würfel: nach dem letzten Ziel bis zum Akkord
+  panelDelay: 1.2,    // Würfel: nach dem Akkord bis «Gelöst»
+  bloomBoost: 1.1,    // Würfel: Bloom-Stärke steigt kurz um diesen Faktor
   shockSpeed: SHOCK_SPEED, // Welteinheiten pro Sekunde
   shockWidth: 0.16,
   shockReach: PLATE * 0.72, // läuft bis über die Plattenecken
@@ -311,15 +293,13 @@ function createShockShell() {
 }
 
 /**
- * ?steinwelle=kreis, über den Sternen: Der Ring läuft über den Rand des Steinbretts hinaus als feiner Lichtkreis im Raum
- * weiter und verblasst nach 2 Einheiten. Nach der Uhr der Lichtwelle (uShockT); uSteinGlut 0: nichts. Ohne den Schalter
- * null.
+ * Über den Sternen läuft der Ring über den Rand des Steinbretts hinaus als feiner Lichtkreis im Raum weiter und verblasst
+ * nach 2 Einheiten. Nach der Uhr der Lichtwelle (uShockT); uSteinGlut 0: nichts.
  */
 function createRaumkreis() {
   const WEIT = 2, seite = PLATE + 2 * WEIT + 0.4;
   const mesh = ohneZufall(() => new THREE.Mesh(new THREE.PlaneGeometry(seite, seite).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { uShockT: shockUniforms.uShockT, uShockColor: shockUniforms.uShockColor, uShockMitte: shockUniforms.uShockMitte,
-      uSteinGlut: steinwelle.uniforms.uSteinGlut },
+    uniforms: { uShockT: shockUniforms.uShockT, uShockColor: shockUniforms.uShockColor, uSteinGlut: steinwelle.uniforms.uSteinGlut },
     vertexShader: `
       varying vec2 vOrt;
       void main() {
@@ -329,13 +309,12 @@ function createRaumkreis() {
     fragmentShader: `
       uniform float uShockT, uSteinGlut;
       uniform vec3 uShockColor;
-      uniform vec2 uShockMitte;
       varying vec2 vOrt;
       void main() {
         vec2 aussen = max(abs(vOrt) - ${(PLATE / 2).toFixed(4)}, 0.0);
         float weg = length(aussen); // ab dem Rand des Bretts
         if (weg <= 0.03) discard;
-        float d = length(vOrt - uShockMitte) - uShockT * ${SHOCK_SPEED.toFixed(2)};
+        float d = length(vOrt) - uShockT * ${SHOCK_SPEED.toFixed(2)};
         float ring = exp(-d * d / 0.002) + 0.22 * exp(-d * d / 0.048);
         float blass = 1.0 - clamp(weg / ${WEIT.toFixed(1)}, 0.0, 1.0);
         gl_FragColor = vec4(uShockColor * ring * blass * blass * 1.6 * uSteinGlut, 1.0);
@@ -349,16 +328,15 @@ function createRaumkreis() {
   scene.add(mesh);
   return mesh;
 }
-/** Dauer des Wegs eines Rings (s) mit der Reichweite reach */
-const ringZeit = (reach) => reach / CELEBRATE.shockSpeed;
+/** Sekunden, bis die Lichtwelle den Abstand weg von der Brettmitte erreicht */
+const ringZeit = (weg) => weg / CELEBRATE.shockSpeed;
 
 const celebration = {
   active: false,
-  plan: null,         // Zeitplan mit ?loesung=neu (loesungsplan), null: alter Ablauf
+  plan: null,         // Zeitplan (loesungsplan), im Würfel null
   zeiten: { t0: null, stoss: null, akkord: null, tafel: null }, // Messpunkte der letzten Feier (performance.now)
   t: 0,
   chordAt: 0,
-  reach: CELEBRATE.shockReach,      // der Lichtwelle (Bodenring)
   panelDelay: CELEBRATE.panelDelay, // nach dem Akkord bis «Gelöst»
   steps: [],          // [{ obj, at, done, funken }]
   chordDone: false,
@@ -366,13 +344,13 @@ const celebration = {
   colors: [],
   rain: createSparkRain(CELEBRATE.particles),
   shell: createShockShell(),
-  raumkreis: steinwelle.stufe === 3 ? createRaumkreis() : null,
+  raumkreis: createRaumkreis(),
 
   start(targets) {
     // Reihenfolge: von links hinten nach rechts vorn – eine Welle wie beim Levelwechsel
     const order = [...targets].sort((a, b) => waveDelay(a.userData.element) - waveDelay(b.userData.element));
-    this.plan = neueLoesung() ? loesungsplan(order.map((o) => Math.max(0, ...o.userData.arrivals.map((a) => a.worldDist))),
-      beamView.maxEnd, { ruhig: wenigerBewegung() }) : null;
+    this.plan = cubeView.size ? null : loesungsplan(order.map((o) => Math.max(0, ...o.userData.arrivals.map((a) => a.worldDist))),
+      beamView.maxEnd, { ruhig: wenigerBewegung() });
     if (this.plan) {
       const funken = !fuehrung.fuehrt(game.levelIndex); // im Dorf leiser
       this.steps = this.plan.antworten.map((a) => ({ obj: order[a.kristall], at: a.zeit, done: false, funken: funken ? a.funken : 0 }));
@@ -417,14 +395,13 @@ const celebration = {
   /** Lichtwelle aus: Bodenring, Kugelschale und Leuchten des Würfelrahmens. */
   endWave() {
     shockUniforms.uShock.value.y = 0;
-    this.reach = CELEBRATE.shockReach;
     this.shell.visible = false;
     steinwelle.uniforms.uSteinGlut.value = 0;
-    if (this.raumkreis) this.raumkreis.visible = false;
+    this.raumkreis.visible = false;
     cubeView.glow(0);
   },
 
-  /** ?loesung=neu, bis zum Akkord: Einatmen, dann startet der Lichtstoss, und der Bloom kommt bis zum Akkord zurück. */
+  /** Bis zum Akkord: Einatmen, dann startet der Lichtstoss, und der Bloom kommt bis zum Akkord zurück. */
   vorspiel() {
     const L = LOESUNG, ein = THREE.MathUtils.smoothstep(this.t, 0, L.einatmen);
     if (this.zeiten.stoss === null) {
@@ -438,24 +415,7 @@ const celebration = {
     const aus = THREE.MathUtils.smoothstep(this.t, L.einatmen, this.chordAt);
     bloomPass.strength = LOOK.bloomStrength * (1 - (1 - L.bloom) * (ein - aus));
   },
-  /** Mittelpunkt der Lichtwelle zum Akkord: die Brettmitte, mit ?ursprung=kristall der Kristall, der zuletzt antwortet. */
-  setzeUrsprung() {
-    const mitte = shockUniforms.uShockMitte.value.set(0, 0);
-    if (SCHALTER.ursprung && !cubeView.size && SHOCK_MITTE_ARTEN.includes(boardTheme.info().art)) {
-      const { x, z } = this.steps.at(-1).obj.position;
-      mitte.set(x, z);
-    }
-    this.reach = CELEBRATE.shockReach + mitte.length(); // auch die ferne Ecke
-  },
-  /**
-   * Nach der Feier zurück zur Brettmitte: erst, wenn die Welle auf dem Brett nicht mehr nachwirkt (sonst spränge etwa der
-   * verwehende Sand), spätestens mit dem Ring der Geschichte (story.shock), der wieder aus der Mitte kommt.
-   */
-  mitteZurueck() {
-    const mitte = shockUniforms.uShockMitte.value;
-    if ((mitte.x || mitte.y) && (shockUniforms.uShock.value.y > 0 || shockUniforms.uShockT.value >= SHOCK_REST_S)) mitte.set(0, 0);
-  },
-  /** ?loesung=neu: Der Lichtstoss erreicht einen Kristall. */
+  /** Der Lichtstoss erreicht einen Kristall. */
   antwort(s) {
     s.obj.userData.stoss?.(1, { antwort: true });
     if (s.funken) {
@@ -466,7 +426,7 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
-    if (!this.active) { this.mitteZurueck(); return; }
+    if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
     for (const s of this.steps) {
@@ -480,17 +440,13 @@ const celebration = {
       this.zeiten.akkord = performance.now();
       arbeit.merke('Lichtwelle');
       haptik.geloest();
-      this.setzeUrsprung();
-      if (this.plan) { // die Ringe der drehbaren Elemente blitzen, wo die Welle ankommt
-        const { x, y } = shockUniforms.uShockMitte.value;
-        for (const obj of game.objects.values()) obj.userData.ringblitz?.(ringZeit(Math.hypot(obj.position.x - x, obj.position.z - y)));
-      } else if (cubeView.size) this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
-      else this.rain.burst(this.colors);
-      // Wellenfarbe: Mischung der Zielfarben, hell genug zum Blühen
-      if (steinwelle.stufe && !cubeView.size) {
+      if (this.plan) {
+        // die Ringe der drehbaren Elemente blitzen, wo die Welle ankommt
+        for (const obj of game.objects.values()) obj.userData.ringblitz?.(ringZeit(Math.hypot(obj.position.x, obj.position.z)));
         steinwelle.uniforms.uSteinGlut.value = 1; // wirkt nur im All (uWeltAll)
-        if (this.raumkreis) this.raumkreis.visible = skyTheme.current === 'milky';
-      }
+        this.raumkreis.visible = skyTheme.current === 'milky';
+      } else this.rain.burstFrom(this.steps.map(s => s.obj.userData.gem.getWorldPosition(new THREE.Vector3())), this.colors);
+      // Wellenfarbe: Mischung der Zielfarben, hell genug zum Blühen
       const c = shockUniforms.uShockColor.value.setRGB(0, 0, 0);
       for (const k of this.colors) c.add(COLOR_RGB[k]);
       c.multiplyScalar(1 / this.colors.length).lerp(WHITE, 0.25).multiplyScalar(0.5);
@@ -520,7 +476,7 @@ const celebration = {
         shockUniforms.uShock.value.set(foot, r > h ? fade * fade : 0, CELEBRATE.shockWidth * (1 + foot * 0.12));
         cubeView.glow(THREE.MathUtils.smoothstep(r, ext * 0.4, ext * 0.5) * (1 - THREE.MathUtils.smoothstep(r, ext * 0.6, ext * 0.95)));
       } else {
-        fade = Math.max(0, 1 - r / this.reach);
+        fade = Math.max(0, 1 - r / CELEBRATE.shockReach);
         shockUniforms.uShock.value.set(r, fade * fade, CELEBRATE.shockWidth * (1 + r * 0.12));
       }
       if (!this.panelShown && tc >= this.panelDelay) {
@@ -528,7 +484,7 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats);
       }
-      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(this.reach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
@@ -547,23 +503,23 @@ function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
   celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug);
 }
 
-/** Gilt für das gezeigte Brett der neue Lösungsmoment (?loesung=neu)? Im Würfel nie. */
-const neueLoesung = () => !!SCHALTER.loesung && !cubeView.size;
-/** T des neuen Lösungsmoments: Der letzte Strahl hat den letzten Kristall erreicht. */
+/** T des Lösungsmoments: Der letzte Strahl hat den letzten Kristall erreicht. */
 const letzterStrahlDa = () => beamView.time >= Math.max(...game.targets.flatMap((o) => o.userData.arrivals.map((a) => beamView.ankunft(a))));
 
 /* =====================================================================
    LEVELFLUSS — Übergänge zwischen den Leveln.
    Beim Wechsel versinken die Elemente als Welle (diagonal über das Feld) im
-   Stein, das neue Feld wächst in derselben Welle heraus, dann wachsen die Strahlen.
-   Mit ?wechsel=… gilt der Zeitplan aus src/wechselplan.js (flow.plan), für «Weiter»,
-   Übung zu Übung und Neustart; in der Geschichte und im Würfel bleibt der alte Ablauf.
+   Stein, das neue Feld wächst heraus, dann wachsen die Strahlen. Für «Weiter»,
+   Übung zu Übung und Neustart gilt der Zeitplan aus src/wechselplan.js (flow.plan):
+   Er antwortet im ersten Bild, und der Aufbau kommt in Rollen, von der Lampe bis zum
+   Kristall. In der Geschichte (Reise, Einstieg) und im Würfel ohne Zeitplan: eine
+   ruhigere Welle für alle Elemente (FLOW).
    ===================================================================== */
 
-const FLOW = {
-  outDuration: WECHSEL_ALT.abbau,  // Versinken eines Elements
-  inDuration: WECHSEL_ALT.wachsen, // Herauswachsen eines Elements
-  wave: WECHSEL_ALT.diagonale,     // Versatz je Diagonalschritt (x + z) der Welle
+const FLOW = { // ohne Zeitplan (Geschichte, Würfel), in Sekunden
+  outDuration: 0.4, // Versinken eines Elements
+  inDuration: 0.6,  // Herauswachsen eines Elements
+  wave: 0.035,      // Versatz je Diagonalschritt (x + z) der Welle
 };
 const easeInCubic = (x) => x * x * x;
 const NO_LIGHT = { segments: [], events: [] }; // leeres Strahlergebnis: alles blendet aus
@@ -610,15 +566,15 @@ const flow = {
   next: 0,        // Ziel-Level beim Versinken
   solved: false,  // Lösungsmoment für das aktuelle Feld schon ausgelöst
   record: null,   // neue Bestmarke beim Lösen ({ neueBestzeit, wenigerDrehungen }, story.markSolved) für «Gelöst»
-  plan: null,     // Zeitplan des laufenden Übergangs (?wechsel=…, abbauplan oder aufbauplan), null: alter Ablauf
+  plan: null,     // Zeitplan des laufenden Übergangs (abbauplan oder aufbauplan), in der Geschichte und im Würfel null
   ruhig: false,   // «weniger Bewegung» beim Beginn des Übergangs: ohne Anlauf, Strecken und Fall
   dauer: 0,       // des laufenden Übergangs (s)
   waechst: false, // ein Aufbau mit Zeitplan läuft
   reste: new Map(), // Objekt → { hoch, fall }: Strecken und Fall, mitten in denen der Abbau begann (auslaufen)
   zeiten: { weiter: null, spielbar: null, steht: null }, // Messpunkte des letzten Wechsels (performance.now)
   /**
-   * Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Alle, sobald alles steht; mit ?wechsel=…
-   * jedes, sobald es selbst steht. Unter der Führung nie vor ihrem Beginn (fuehrung.start).
+   * Darf das Element el jetzt bedient werden (eingabeFrei; ohne el: irgendeines)? Mit Zeitplan jedes, sobald
+   * es selbst steht, sonst alle, sobald alles steht. Unter der Führung nie vor ihrem Beginn (fuehrung.start).
    */
   bedienbar(el) {
     if (this.state === 'play') return true;
@@ -632,8 +588,8 @@ const waveDelay = (el) => (el.x + el.z + (el.y || 0)) * FLOW.wave; // Würfel: d
 /** Dauer der Welle über ein Feld (Level oder Board; Würfel: drei Achsen, in der Höhe so viele Ebenen wie height). */
 const waveLength = (b = game.board) => (2 * ((b.size || 7) - 1)
   + (b.dim === 3 ? (b.height || b.size || 7) - 1 : 0)) * FLOW.wave;
-/** Gilt der neue Wechsel (?wechsel=…) für das Brett oder Level b? Im Würfel nie. */
-const neuerWechsel = (b) => !!SCHALTER.wechsel && b.dim !== 3;
+/** Gilt für das Brett oder Level b der Zeitplan des Wechsels (src/wechselplan.js)? Im Würfel nie. */
+const mitPlan = (b) => b.dim !== 3;
 
 /** Level wechseln: altes Feld versinkt, danach wächst das neue heraus. */
 function changeLevel(index) {
@@ -646,8 +602,8 @@ function changeLevel(index) {
   flow.state = 'out';
   flow.t = 0;
   flow.solved = false;
-  // in der Geschichte (sinkTo) versinkt das Feld wie bisher: Reise und Einstieg bleiben, wie sie sind
-  flow.plan = !story.holdEnter && neuerWechsel(game.board) && neuerWechsel(LEVELS[index]) ? abbauplan(game.board.elements) : null;
+  // in der Geschichte (sinkTo: Reise, Einstieg) versinkt das Feld in der ruhigeren Welle, ohne Zeitplan
+  flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index]) ? abbauplan(game.board.elements) : null;
   flow.waechst = false;
   flow.ruhig = wenigerBewegung();
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
@@ -683,7 +639,7 @@ function restartLevel() {
   changeLevel(flow.state === 'out' ? flow.next : game.levelIndex);
 }
 
-/** Neues Level aufbauen und als Welle herauswachsen lassen; rollen: mit dem neuen Zeitplan (nur nach dem neuen Abbau). */
+/** Neues Level aufbauen und als Welle herauswachsen lassen; rollen: mit Zeitplan (nach einem Abbau mit Zeitplan). */
 function enterLevel(index, rollen = false) {
   sceneLoop.wake();
   flow.state = 'in';
@@ -692,7 +648,7 @@ function enterLevel(index, rollen = false) {
   flow.record = null;
   flow.plan = null;
   loadLevel(index, (board) => { // Strahlen erst, wenn alles steht
-    if (rollen && neuerWechsel(board)) flow.plan = aufbauplan(board.elements);
+    if (rollen && mitPlan(board)) flow.plan = aufbauplan(board.elements);
     return flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
   });
   flow.waechst = !!flow.plan;
@@ -716,12 +672,12 @@ function warmupShaders() {
   const warm = () => {
     obj?.userData.warmup(true);
     celebration.rain.vorwaermen(true);
-    const kreis = celebration.raumkreis, kreisAn = !!kreis?.visible;
-    if (kreis) kreis.visible = true;
+    const kreis = celebration.raumkreis, kreisAn = kreis.visible;
+    kreis.visible = true;
     return () => {
       obj?.userData.warmup(false);
       celebration.rain.vorwaermen(false);
-      if (kreis) kreis.visible = kreisAn;
+      kreis.visible = kreisAn;
     };
   };
   compileParallel([scene], { variants: [warm], slices: true, was: 'Level: Shader' });
@@ -737,16 +693,16 @@ function auslaufen(obj, w) {
   return 1 + (rest.hoch - 1) * w;
 }
 
-/** Ein Bild des neuen Wechsels (flow.plan): Grösse jedes Elements und, mit wechsel=voll, Strecken und Fall. */
+/** Ein Bild des Wechsels mit Zeitplan (flow.plan): Grösse jedes Elements, im Aufbau dazu Strecken und Fall. */
 function wechselBild(out) {
-  const { verzug, je } = flow.plan, voll = SCHALTER.wechsel === 'voll' && !flow.ruhig;
+  const { verzug, je } = flow.plan, bewegt = !out && !flow.ruhig;
   for (const obj of game.objects.values()) {
     const u = obj.userData, k = Math.min(1, Math.max(0, (flow.t - verzug.get(u.element)) / je));
     const sinkt = out ? versinken(k, !flow.ruhig) : 1;
     const s = Math.max(out ? u.appearFrom * sinkt : easeOutBack(k), 1e-3); // nie ganz 0, wie unten
-    const { hoch, breit } = !out && voll ? strecken(k) : { hoch: out ? auslaufen(obj, Math.min(1, sinkt)) : 1, breit: 1 };
+    const { hoch, breit } = bewegt ? strecken(k) : { hoch: out ? auslaufen(obj, Math.min(1, sinkt)) : 1, breit: 1 };
     obj.scale.set(s * breit, s * hoch, s * breit);
-    if (!out && voll && u.element.type === 'target') u.fall = fallhoehe(k);
+    if (bewegt && u.element.type === 'target') u.fall = fallhoehe(k);
   }
 }
 
@@ -767,7 +723,7 @@ function updateFlow(dt) {
   if (flow.state === 'intro' || flow.state === 'story') return; // story: die Geschichte führt (Zwischenszene, Karte)
   if (flow.state === 'play') {
     const lit = game.result.solved && !flow.solved
-      && (neueLoesung() ? letzterStrahlDa() : game.targets.every(o => o.userData.hit > 0.85));
+      && (cubeView.size ? game.targets.every(o => o.userData.hit > 0.85) : letzterStrahlDa());
     if (lit) {
       flow.solved = true;
       rezept.aus();

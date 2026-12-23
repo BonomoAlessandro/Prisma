@@ -72,29 +72,14 @@ const shockUniforms = {
   uShock: { value: new THREE.Vector3(0, 0, 0.4) },
   uShockColor: { value: new THREE.Color(1, 1, 1) },
   uShockT: { value: 99 },
-  // Mittelpunkt des Rings (Welt, x und z): die Brettmitte, mit ?ursprung=kristall der letzte Kristall (celebration). Nur
-  // die Bretter in SHOCK_MITTE_ARTEN lesen ihn
-  uShockMitte: { value: new THREE.Vector2(0, 0) },
 };
-const SHOCK_MITTE_ARTEN = ['stone', 'moss', 'clay'];
-/** Bausteine dafür in den Shadern, ohne den Schalter leer: so bleiben sie Zeichen für Zeichen wie bisher. uv: v läuft gegen z. */
-const MITTE = new URLSearchParams(location.search).get('ursprung') === 'kristall'
-  ? { decl: '\nuniform vec2 uShockMitte;', xz: ' - uShockMitte', uv: ' - uShockMitte * vec2(1.0, -1.0)', weg: ' + length(uShockMitte)' }
-  : { decl: '', xz: '', uv: '', weg: '' };
 /**
- * Welle des Steinbretts im All (?steinwelle=…, Katalog in Ticket 05 von .scratch/aussehen/; ohne Schalter der Ring wie
- * bisher): Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie (gravur), dazu blitzen Sterne in den Adern (adern),
- * dazu läuft über den Sternen ein Lichtkreis im Raum weiter (kreis, levelfluss.js). uSteinwelle: Stufe 0 … 3, uSteinGlut:
+ * Welle des Steinbretts im All: Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie, dahinter blitzen Sterne
+ * in den Adern, und über den Sternen läuft ein Lichtkreis im Raum weiter (createRaumkreis, levelfluss.js). uSteinGlut:
  * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
  * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (die Sterne).
  */
-const STEINWELLE = { gravur: 1, adern: 2, kreis: 3 };
-const steinwelle = (() => {
-  const wert = new URLSearchParams(location.search).get('steinwelle') ?? '';
-  const stufe = Object.hasOwn(STEINWELLE, wert) ? STEINWELLE[wert] : 0;
-  const band = 0.15;
-  return { stufe, band, nach: stufe > 1 ? 1 : band, uniforms: { uSteinwelle: { value: stufe }, uSteinGlut: { value: 0 } } };
-})();
+const steinwelle = { band: 0.15, nach: 1, uniforms: { uSteinGlut: { value: 0 } } };
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
  * Uhr der Lichtwelle (uShockT), je Bild nach Feier und Geschichte (animate): Solange der Ring läuft, ist sie genau seine
@@ -324,12 +309,12 @@ function boardBlend(group) {
 
 /**
  * Licht in den Linien des Steinbretts (steinwelle), vor dem Tonemapping, nach FLOOR_DETAIL_GLSL: nur im Band an der Front
- * des Rings und höchstens halb so hell wie ein Strahlkern, damit Strahlen und Kristalle das Hellste bleiben. Die gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um
- * sie das Leuchten. Ohne den Schalter fehlt der Zusatz im Shader (schon die blosse Abfrage verschob einzelne Pixel um
- * bis zu 4 Stufen). Die Adern stehen in Farbe und Rauheit der Textur (stoneData): steinAder rechnet sie heraus.
+ * des Rings und höchstens halb so hell wie ein Strahlkern, damit Strahlen und Kristalle das Hellste bleiben. Die
+ * gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um sie das Leuchten. Die Adern stehen in Farbe und
+ * Rauheit der Textur (stoneData): steinAder rechnet sie heraus.
  */
 const STEIN_GLUT_DECL = `
-  uniform float uShockT, uSteinwelle, uSteinGlut, uWeltAll;
+  uniform float uShockT, uSteinGlut, uWeltAll;
   float steinGlocke(float x) { return exp(-x * x); }
   vec3 steinHash(vec2 id) {
     vec3 p = fract(vec3(id.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -344,7 +329,7 @@ const STEIN_GLUT_DECL = `
 const STEIN_GLUT_GLSL = `
       if (uSteinGlut * uWeltAll > 0.0) {
         vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
-        float gWeg = length(gp${MITTE.uv}), gt = uShockT - gWeg / ${SHOCK_SPEED.toFixed(2)};
+        float gWeg = length(gp), gt = uShockT - gWeg / ${SHOCK_SPEED.toFixed(2)};
         float gHalb = ${(BOARD / 2).toFixed(4)}, gBox = max(abs(gp.x), abs(gp.y));
         vec2 gq2 = abs(fract((gp + gHalb) / ${CELL.toFixed(4)} + 0.5) - 0.5) * ${CELL.toFixed(4)};
         float gHof = steinGlocke(min(gq2.x, gq2.y) / 0.035) * (1.0 - smoothstep(gHalb, gHalb + 0.03, gBox));
@@ -355,15 +340,14 @@ const STEIN_GLUT_GLSL = `
         // nicht auf den Ring drauf, sondern das Hellere von beiden: sonst käme die Linie im Ring an die Strahlen heran
         vec3 gRing = uShockColor * steinGlocke((gWeg - uShock.x) / uShock.z) * uShock.y;
         vec3 gLicht = max(gFarbe * (gLinie * 0.05 + gHof * 0.16) * gBand - gRing, 0.0);
-        if (uSteinwelle > 1.5) { // einzelne Sterne in den Adern: je Zelle höchstens einer, zwei von fünf Zellen, verschieden gross
-          vec2 sz = gp / 0.15, sid = floor(sz);
-          vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);
-          vec2 sm = (sid + 0.18 + 0.64 * sh.xy) * 0.15, sd2 = abs(gp - sm) / (0.7 + 0.6 * sg.y);
-          float st = (uShockT - length(sm${MITTE.uv}) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / 0.8;
-          float sAn = st > 0.0 && st < 1.0 ? sin(3.14159 * sqrt(st)) : 0.0;
-          float sForm = exp(-dot(sd2, sd2) / 0.0004) + 0.5 * exp(-sd2.x / 0.02 - sd2.y / 0.004) + 0.5 * exp(-sd2.x / 0.004 - sd2.y / 0.02);
-          gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(0.6, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));
-        }
+        // einzelne Sterne in den Adern: je Zelle höchstens einer, zwei von fünf Zellen, verschieden gross
+        vec2 sz = gp / 0.15, sid = floor(sz);
+        vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);
+        vec2 sm = (sid + 0.18 + 0.64 * sh.xy) * 0.15, sd2 = abs(gp - sm) / (0.7 + 0.6 * sg.y);
+        float st = (uShockT - length(sm) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / 0.8;
+        float sAn = st > 0.0 && st < 1.0 ? sin(3.14159 * sqrt(st)) : 0.0;
+        float sForm = exp(-dot(sd2, sd2) / 0.0004) + 0.5 * exp(-sd2.x / 0.02 - sd2.y / 0.004) + 0.5 * exp(-sd2.x / 0.004 - sd2.y / 0.02);
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(0.6, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));
         gl_FragColor.rgb += gLicht * uSteinGlut * uWeltAll;
       }`;
 
@@ -389,8 +373,8 @@ function stoneBoard() {
     Object.assign(shader.uniforms, shockUniforms, steinwelle.uniforms, { uWeltAll: weltwerte.uWeltAll });
     addBoardReflection(shader);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uShock;\nuniform vec3 uShockColor;' + MITTE.decl)
-      .replace('void main() {', steinwelle.stufe ? `${STEIN_GLUT_DECL}\nvoid main() {` : 'void main() {')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uShock;\nuniform vec3 uShockColor;')
+      .replace('void main() {', `${STEIN_GLUT_DECL}\nvoid main() {`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${FLOOR_DETAIL_GLSL}
       diffuseColor.rgb *= 1.0 - floorGroove * 0.6;
@@ -403,11 +387,11 @@ function stoneBoard() {
       .replace('#include <tonemapping_fragment>', `${boardReflectGlsl('0.42')}
       if (uShock.y > 0.0) {
         // Ring um die Feldmitte, dahinter ein schwacher Nachschein
-        float sd = length((vUv - 0.5) * ${PLATE.toFixed(4)}${MITTE.uv});
+        float sd = length((vUv - 0.5) * ${PLATE.toFixed(4)});
         float ring = exp(-pow((sd - uShock.x) / uShock.z, 2.0));
         float trail = (1.0 - smoothstep(0.0, max(uShock.x, 1e-3), sd)) * 0.04;
         gl_FragColor.rgb += uShockColor * (ring + trail) * uShock.y;
-      }${steinwelle.stufe ? STEIN_GLUT_GLSL : ''}
+      }${STEIN_GLUT_GLSL}
       #include <tonemapping_fragment>`);
     floorMaterial.userData.shader = shader;
   };
@@ -746,7 +730,7 @@ function clayGrains(rows, vertex, uniforms) {
   g.instanceCount = rows.length;
   const material = new THREE.ShaderMaterial({
     uniforms,
-    vertexShader: `uniform vec4 uWave;${MITTE.decl}
+    vertexShader: `uniform vec4 uWave;
       uniform float uK;
       attribute vec4 a0, a1;
       varying vec2 vC;
@@ -808,8 +792,7 @@ function clayBoard(v) {
     if (s.y > 0) waveStart = now - s.x / speed;
     const age = waveStart === null ? 99 : Math.min(99, now - waveStart);
     uWave.value.set(age, now % 600, 1 / speed, 0);
-    // wirkt ab dem nächsten Bild; ihre ersten Körner kommen später
-    grains.visible = falls.visible = age < CLAY.waveEnd + shockUniforms.uShockMitte.value.length() / speed;
+    grains.visible = falls.visible = age < CLAY.waveEnd; // wirkt ab dem nächsten Bild; ihre ersten Körner kommen später
   };
 
   // Oberfläche: Putz mit Rillen und Kalklinie, Sandzungen und Fahne der Lichtwelle
@@ -823,7 +806,7 @@ function clayBoard(v) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
       uniform vec3 uShock, uShockColor, uInlay, uSand;
-      uniform vec4 uWave;${MITTE.decl}
+      uniform vec4 uWave;
       ${CLAY_NOISE_GLSL}`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${FLOOR_DETAIL_GLSL.replace('float iw = 0.011;', 'float iw = 0.02;')}
@@ -832,9 +815,9 @@ function clayBoard(v) {
       // Lichtwelle: Wo der Ring ankam (vor wAge s), bleiben Sandzungen in Windrichtung liegen, in den Rillen länger, und
       // wehen fleckig fort
       vec2 wp = (vUv - 0.5) * ${PLATE.toFixed(4)};
-      float wd = length(wp${MITTE.uv}), wAge = uWave.x - wd * uWave.z;
-      vec2 wDir = ${MITTE.uv ? `(wp${MITTE.uv})` : 'wp'} / max(wd, 1e-3);
-      if (uWave.x < 3.6${MITTE.weg && MITTE.weg + ' * uWave.z'} && wAge > -0.05 && wAge < 2.5) { // spätestens 2,5 s nach der Ankunft ist der Sand fort
+      float wd = length(wp), wAge = uWave.x - wd * uWave.z;
+      vec2 wDir = wp / max(wd, 1e-3);
+      if (uWave.x < 3.6 && wAge > -0.05 && wAge < 2.5) { // spätestens 2,5 s nach der Ankunft ist der Sand fort
         float gone = 0.8 + wFbm(wp * 1.1 + 3.0) + floorGroove * 0.7;
         float tongue = smoothstep(0.4, 0.62, ${clayStreak('wp', 5, 0.09, 9)});
         float sand = smoothstep(0.0, 0.1, wAge) * (1.0 - smoothstep(gone - 0.45, gone, wAge)) * (0.25 + 0.75 * tongue);
@@ -850,7 +833,7 @@ function clayBoard(v) {
         gl_FragColor.rgb += (uShockColor * 0.5 + vec3(0.4, 0.26, 0.12)) * ring * 0.5 * min(1.0, uShock.y * 3.0);
       }
       // Fahne an der Front: Schlieren, die etwas schneller als der Ring nach aussen treiben (~1,2 m lang), hell im Licht
-      if (uWave.x < 1.5${MITTE.weg && MITTE.weg + ' * uWave.z'} && wAge > -0.05 && wAge < 0.4) {
+      if (uWave.x < 1.5 && wAge > -0.05 && wAge < 0.4) {
         vec2 q = wp - wDir * uWave.x * 7.6;
         float st = smoothstep(0.38, 0.66, ${clayStreak('q', 6, 0.07, 14)});
         float band = smoothstep(-0.03, 0.005, wAge) * (1.0 - smoothstep(0.05, 0.22, wAge));
@@ -903,13 +886,13 @@ function clayBoard(v) {
     } while (bx < 0.3);
     rows.push([x, z, r2() * 0.05, 0.25 + r2() * 0.35, 6.5 * (0.6 + r2() * 0.5), 0.02 + r2() * 0.1, 18 + r2() * 20, r2()]);
   }
-  const uniforms = { uWave, uK, uShockMitte: shockUniforms.uShockMitte };
+  const uniforms = { uWave, uK };
   // a0: x, z, Verzug, Lebenszeit (s); a1: Tempo (m/s), Sprunghöhe (m), Sprungtakt, Zufall
   const grains = clayGrains(rows, `
-        float age = uWave.x - (length(a0.xy${MITTE.xz}) * uWave.z + a0.z);
+        float age = uWave.x - (length(a0.xy) * uWave.z + a0.z);
         if (age > 0.0 && age < a0.w) {
           float u = age / a0.w;
-          vec2 dir = normalize(a0.xy${MITTE.xz} + 1e-4), side = vec2(-dir.y, dir.x);
+          vec2 dir = normalize(a0.xy + 1e-4), side = vec2(-dir.y, dir.x);
           vec2 xz = a0.xy + dir * a1.x * age * (1.0 - 0.5 * u) + side * (a1.w - 0.5) * 0.3 * age;
           float hop = abs(sin(age * a1.z + a1.w * 6.28)) * a1.y * (1.0 - u);
           pos = vec3(xz.x, 0.015 + hop, xz.y);
@@ -935,7 +918,7 @@ function clayBoard(v) {
   }
   // a0: x, z, Verzug, Lebenszeit (s); a1: Richtung nach aussen (x, z), Tempo nach aussen (m/s), Zufall
   const falls = clayGrains(fallRows, `
-        float age = uWave.x - (length(a0.xy${MITTE.xz}) * uWave.z + 0.05 + a0.z);
+        float age = uWave.x - (length(a0.xy) * uWave.z + 0.05 + a0.z);
         if (age > 0.0 && age < a0.w) {
           vec2 xz = a0.xy + a1.xy * (0.03 + a1.z * age);
           pos = vec3(xz.x, 0.005 - 4.905 * age * age, xz.y);
@@ -1440,15 +1423,15 @@ function mossFlowers(list, petal, heart) {
   g.setAttribute('a1', new THREE.InstancedBufferAttribute(a1, 3));
   g.instanceCount = list.length;
   const material = new THREE.ShaderMaterial({
-    uniforms: { uShockT: shockUniforms.uShockT, uShockMitte: shockUniforms.uShockMitte, uPetal: { value: petal }, uHeart: { value: heart } },
+    uniforms: { uShockT: shockUniforms.uShockT, uPetal: { value: petal }, uHeart: { value: heart } },
     vertexShader: `
-      uniform float uShockT;${MITTE.decl}
+      uniform float uShockT;
       attribute vec4 a0; // x, y, z, Halbmass (m)
       attribute vec3 a1; // Drehung, Verzug (s), Zufall
       varying vec2 vC;
       varying float vWilt, vFresh, vRot;
       void main() {
-        float age = uShockT - (length(a0.xz${MITTE.xz}) / ${SHOCK_SPEED.toFixed(2)} + a1.y);
+        float age = uShockT - (length(a0.xz) / ${SHOCK_SPEED.toFixed(2)} + a1.y);
         float open = smoothstep(-0.08, 0.06, age);
         vWilt = smoothstep(0.14 + a1.z * 0.1, 0.45 + a1.z * 0.2, age);
         vFresh = 1.0 - smoothstep(0.0, 0.25, age);
@@ -1524,14 +1507,14 @@ function mossBoard(v) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
       uniform vec3 uShockColor, uSilver;
-      uniform float uShockT;${MITTE.decl}
+      uniform float uShockT;
       float wBell(float x) { return exp(-x * x); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${detail}
       diffuseColor.rgb = mix(diffuseColor.rgb, uSilver, floorGroove * 0.6);`)
       .replace('#include <tonemapping_fragment>', `
-      if (uShockT < 3.0${MITTE.weg && MITTE.weg + ' / ' + SHOCK_SPEED.toFixed(2)}) {
-        vec2 wp = (vUv - 0.5) * ${PLATE.toFixed(4)}${MITTE.uv};
+      if (uShockT < 3.0) {
+        vec2 wp = (vUv - 0.5) * ${PLATE.toFixed(4)};
         float wAge = uShockT - length(wp) / ${SHOCK_SPEED.toFixed(2)};
         float front = wBell((wAge - 0.03) / 0.06), after = smoothstep(0.0, 0.08, wAge) * exp(-max(wAge, 0.0) * 2.2);
         gl_FragColor.rgb += (uShockColor * 0.2 + vec3(0.25, 0.5, 0.12)) * (front * 0.4 + after * 0.1);
@@ -1595,15 +1578,15 @@ function mossBoard(v) {
   // Rings an der Instanz), dann klingt es ab
   const capMat = new THREE.MeshStandardMaterial({ color: lin(v.cap), roughness: 0.6, emissive: lin(v.glow) });
   capMat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uShockT: shockUniforms.uShockT, uShockMitte: shockUniforms.uShockMitte });
+    Object.assign(shader.uniforms, { uShockT: shockUniforms.uShockT });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>' + MITTE.decl + '\nvarying float vMossD;')
+      .replace('#include <common>', '#include <common>\nvarying float vMossD;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         { vec4 o4 = vec4(0.0, 0.0, 0.0, 1.0);
         #ifdef USE_INSTANCING
           o4 = instanceMatrix * o4;
         #endif
-        vMossD = length((modelMatrix * o4).xz${MITTE.xz}); }`);
+        vMossD = length((modelMatrix * o4).xz); }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uShockT;\nvarying float vMossD;')
       .replace('#include <tonemapping_fragment>', `
@@ -1702,7 +1685,7 @@ function mossBoard(v) {
     setFade(k) {
       group.visible = k > 0;
       // je Bild (boardTheme.render): Blumen nur zeichnen, solange die Lichtwelle sie blühen lässt
-      flowers.visible = k >= 1 && shockUniforms.uShockT.value < MOSS.flowerEnd + shockUniforms.uShockMitte.value.length() / SHOCK_SPEED;
+      flowers.visible = k >= 1 && shockUniforms.uShockT.value < MOSS.flowerEnd;
     },
     dispose() {
       group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
@@ -2476,6 +2459,6 @@ alsGlobal({
 });
 
 export {
-  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_MITTE_ARTEN, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
+  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
   weltwerte,
 };
