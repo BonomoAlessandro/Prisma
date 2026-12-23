@@ -177,8 +177,23 @@ Alles zusammen: `?steine=1a,2b,1b&glitzern=stern&saum=boden&komet=neu&blitze=neu
 **Verworfen** (kommt aus dem Code): `saum=farbig`, `weigern=ruetteln`, `schutz=frei`, `drehen=0|3`, `wechsel=rollen`,
 `steinwelle=gravur|adern`, `ursprung=kristall`, `steine=laterne`, `steine=kugel` und überall das heutige Aussehen.
 
-**Offen, Bemerkung des Nutzers zu P1a (wörtlich):** «mit der Kopfschiene der Spiegel bin ich noch nicht zufrieden, die
-ist zu hell und wirkt nicht sauber.» Dazu entstehen Varianten hinter `schiene=…`, die der Nutzer an der Vorschau wählt.
+**Bemerkung des Nutzers zu P1a (wörtlich):** «mit der Kopfschiene der Spiegel bin ich noch nicht zufrieden, die ist zu
+hell und wirkt nicht sauber.» Dazu gab es zwei Varianten (`schiene=dunkel|schmal`). **Gewählt am 23.12.2026 (wörtlich):
+«kopfschiene: schmal»**, und zur silbernen Kante seitlich am Spiegelrahmen: «ja die soll auch ruhiger werden».
+
+**Nur Handy** (Nutzer, 23.12.2026): Das Spiel ist in erster Linie fürs Handy gedacht; vorerst keine Aufnahmen und keine
+Tests für den Desktop. Die Referenzbilder werden darum nur in der Grösse `poco` neu geschrieben, der Bildvergleich
+für `desktop` bleibt rot, bis der Nutzer den Desktop wieder dazunimmt.
+
+**Stand des Umbaus zum Standard (23.12.2026):** zusammengeführt in `feature/aussehen` sind Drehen (5fe3905), Licht
+(042e2e9) und Steine (d582415), je mit Beleg «ohne Schalter gleich wie vorher mit der Wahl» (Abweichung 0, Format
+Handy). Offen: Levelwechsel und Lösungsmoment (Umsetzer D, `../prisma.worktrees/loesung`), Kopfschiene «schmal» als
+Standard samt ruhigerer Rahmenkante (Umsetzer A). Danach: Referenzen `poco` neu, README/CONTEXT/PLAN, Neubenotung,
+Testsatz fürs Handy.
+
+**Zeitproben (23.12.2026, Wahl gegen Basis, am Rechner im Handyformat):** Bildtakt nirgends klar schlechter; «Weiter» bis
+spielbar unter Drossel 6 im Median 1290 ms (alt 2210 ms). Offen: eine einzelne Lücke von 459 ms im neuen Wechsel (1 von
+3 Läufen) und 4–8 % mehr GPU-Zeit (ein Lauf je Seite). Tabellen: `uebergabe/material/zeitproben/ergebnis.md`.
 
 ## Nächste Schritte
 
