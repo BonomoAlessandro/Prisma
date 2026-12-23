@@ -264,6 +264,51 @@ Wechsel nie ganz leer, Startpuls färbt Steine auf Sand milchig.
 - Das Konzept für Welle 2 und 3 ist aufs Handy hin überarbeitet (`spec.md`, a5a78b4): neuer Zuschnitt, zwölf
   Entscheide für den Nutzer, Erwartung der Noten. Über den Bau hat er noch nicht entschieden.
 
+## Pause am 23.12.2026, Abend: Welle 2 ist angelaufen
+
+Der Nutzer hat Welle 2 im neuen Zuschnitt freigegeben («ja baue welle 2 im neuen zuschnitt») und am Abend alles
+anhalten lassen. Es läuft nichts mehr (Agenten und Vorschau-Server gestoppt, kein Chrome, kein Node von uns).
+`feature/aussehen` ist bis 536c3c9 gepusht; alles danach ist nur lokal. **Morgen hier weiter.**
+
+**Fertig**
+- Kante am Spiegel in der dunkelsten Stufe ist Standard (536c3c9, gepusht; Render zeigt den Stand).
+- Tickets `issues/06-welle-2-nahtstellen.md`, `07-p6a-…`, `08-p6b-…` (038aa59). Schalter der Welle: `?w2=<liste>` über
+  `src/seite/welle2.js`, Stil je Paket in `src/stil/w2-<paket>.css`, Bausteine in `baustein.css`.
+- **Texte gewählt:** `texte-welle-2-wahl.md` (3dd9989), wörtlich mit dem, was daraus folgt. Abweichend von der
+  Empfehlung: Prolog mit fünf Tafeln, Titel von Übung 4 bleibt «Mischung». Die Textseite ist ein privates Artifact
+  (Adresse im Merkzettel), Quelle `uebergabe/texte-welle-2/index.html`.
+- «Vorher»-Aufnahmen vom Handy am Stand 536c3c9: `uebergabe/welle-2/vorher/` (`filme.md`, Filme, Bögen, Kopfzeile).
+  Das Werkzeug hält je Tipp 100 ms und drückt lang echt (`werkzeug/spiel.mjs`, `film.mjs`; neu `welle2-*.sh/.mjs`).
+
+**Mitten in der Arbeit angehalten**
+- **P6a «Knöpfe und unterer Rand»** (Opus, Ticket 07): Arbeitskopie `../prisma.worktrees/p6a`, Branch
+  `feature/aussehen-p6a` auf 038aa59, **nichts committet**. Im Arbeitsbaum liegen `welle2.js`, `oberflaeche/knopf.js`,
+  `baustein.css`, `w2-p6a.css` und Änderungen an `szene.js`, `sprachliste.js`, `ton.js`, `index.css`, den Textdateien
+  und `tests/logic.test.mjs`. Unter `uebergabe/` stehen schon `werkzeug/p6a-*.mjs` und `welle-2/p6a/` (`masse.json`,
+  `bilder/`, `gleich/`); die Filme waren erst in der Schlange. Ungeprüft: kein Bericht, kein Review, Tests und
+  Pixelvergleich nicht bestätigt. Fortsetzen: denselben Auftrag neu geben (Ticket 06 und 07, «sieh zuerst an, was im
+  Arbeitsbaum steht»), danach Review, Vorschau, Wahl.
+- **Tickets für P7, P5, P6c** (Fable): beauftragt mit der Textwahl und den Befunden der «Vorher»-Aufnahmen, noch
+  keine Datei geschrieben. Neu beauftragen: `09-p7-einstieg.md`, `10-p5-dorf.md`, `11-p6c-kopfzeile.md`, dazu `06`
+  nachführen. Zu prüfen ist dabei, ob jeder gewählte Satz zum Brett passt, und die Zielzahlen des Einstiegs sind für
+  fünf Tafeln neu zu rechnen (heute ab «Beginnen»: Lampe 19,2 s, Angebot 49,7 s, erste Drehung 70,3 s und 11 Tipps).
+
+**Noch offen beim Nutzer**
+- Hörprobe der Töne von Welle 1 am Poco (vor Tastenton und Glockenton).
+- An den Vorschauen der Pakete: Entscheid 8 (dreht im Schritt «langes Drücken» nur langes Drücken), Entscheid 6 für
+  die Übersicht, Entscheid 7 (Kopfzeile); Entscheid 9 (Test mit einer fremden Person) ist als Abnahmebedingung von
+  P5 vorgesehen. Die Vorschau soll als eine Seite wachsen, je Paket eine Ansicht.
+
+**Zu klären**
+- In zwei von fünf «Vorher»-Aufnahmen auf dem Vulkan stand das Bild 3,0 s still, jeweils vor dem Aufsetzen des
+  Fingers (Belege in `uebergabe/welle-2/vorher/verworfen/`). Spiel oder Rechner ist offen; beim Review von P6a auf
+  dem Vulkan gezielt nachmessen.
+- Der Film `einstieg` hat beim Laden Lücken über 150 ms (bis 3,8 s nach Beginn), danach keine.
+- Die Sperre `/tmp/prisma-leise.lock` stammt von einem gestoppten Lauf; `tools/leise.sh` räumt sie beim nächsten Lauf.
+- Vorschau fürs Poco: Der Server ist gestoppt; neu starten mit `npm run preview -- --host` (Port 4173, serviert `dist/`).
+- Arbeitskopien: `loesung` heisst jetzt `p6a`; `steine`, `licht`, `drehen` stehen auf alten Ständen und sind frei für
+  P6b, P7, P5 (vorher auf `feature/aussehen` bringen und einen neuen Branch anlegen).
+
 ## Nächste Schritte
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
