@@ -4,6 +4,7 @@ import { BOARD, CELL, IS_MOBILE, PLATE, PLATE_RIM } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
 import { weltwerte } from './brett.js';
+import { nacharbeit } from '../nacharbeit.js';
 import {
   abbrechen, ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt,
   vorbeiZeit,
@@ -37,7 +38,15 @@ const KOMET = { anstieg: 0.15, schweif: 0.75, hof: 1.6, kern: 1.4, rund: 6 };
  * Saum statt des Lichts: Unter ihnen ist er dunkler (nicht breiter, das läse sich als Schatten), sein farbiger Anteil
  * (beamTint) satter und viel breiter, je als Zuschlag bei voller Stärke; der Kern wird nicht heller.
  */
-const KOPF_HELL = { saum: 0.35, farbe: 0.25, breiteKomet: 1.3, breiteStoss: 1.9 };
+const KOPF_HELL = nacharbeit('komet') ? { saum: 0.6, farbe: 0.45, breiteKomet: 2.8, breiteStoss: 3 }
+  : { saum: 0.35, farbe: 0.25, breiteKomet: 1.3, breiteStoss: 1.9 };
+/**
+ * ?nach=komet: Hinter dem Lichtstoss klingt der breite farbige Saum auf hellem Grund über diese Strecke ab (auf 1/e,
+ * Welteinheiten): Das Paket allein ist am Handy so kurz, dass es zwischen zwei Bildern verloren geht. 0: ohne.
+ */
+const STOSS_SPUR = nacharbeit('komet') ? 2.5 : 0;
+/** ?nach=komet: Zuschlag des weissen Lichts auf hellem Grund am Kopf, am Stoss und in seiner Spur; der Saum bleibt dort. */
+const KOPF_WEISS = { breite: 0.6, hof: 0.45 };
 
 const BEAM = {
   coreWidth: 0.011,
@@ -51,6 +60,12 @@ const BEAM = {
   tintLum: 0.35,       // Helligkeit seiner Tönung (beamTint)
   tintNeutral: 0.4,    // neutraler Anteil der Tönung bei Gelb und Weiss
   floorTint: 0.25,     // getönter Bodenschein auf hellem Grund, Stärke in der Mitte
+  // ?nach=farbe: Rot und Blau auf hellem Grund satter: tint, lum und floor statt tint, tintLum und floorTint, dazu Kern und
+  // Leuchten als Faktor (additives Licht kippt über dem Sand ins Orange und ins helle Violett, die Tönung trägt die Farbe)
+  satt: nacharbeit('farbe') ? {
+    1: { tint: 0.95, lum: 0.24, floor: 0.4, kern: 0.35, hof: 0.6 },
+    4: { tint: 0.95, lum: 0.2, floor: 0.4, kern: 0.4, hof: 0.6 },
+  } : {},
   quadWidth: 0.34,     // halbe Breite der Billboard-Fläche (Halo und Saum laufen an ihrem Rand auf null aus)
   floorWidth: 0.75,
   dustCount: IS_MOBILE ? 700 : 1600,
@@ -99,12 +114,14 @@ const BEAM_EVEN_HELL = {
  * dunkeln ihn erst mit einem neutralen Anteil ab.
  */
 const beamTint = (color) => {
-  const c = COLOR_RGB[color], lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, ziel = BEAM.tintLum;
+  const c = COLOR_RGB[color], lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, ziel = BEAM.satt[color]?.lum ?? BEAM.tintLum;
   const tint = c.clone();
   if (lum > ziel) tint.multiplyScalar(ziel / lum);
   else tint.lerp(new THREE.Color(1, 1, 1), (ziel - lum) / (1 - lum));
   return color === 3 || color === 7 ? tint.lerp(new THREE.Color(ziel, ziel, ziel), BEAM.tintNeutral) : tint;
 };
+/** Auf hellem Grund je Farbe, als Faktor: Stärke von Tönung und Bodenschein, Kern, Leuchten (BEAM.satt) */
+const BEAM_SATT = (color) => { const s = BEAM.satt[color]; return s ? [s.tint / BEAM.tint, s.floor / BEAM.floorTint, s.kern, s.hof] : [1, 1, 1, 1]; };
 const BEAM_TINT = Object.fromEntries(Object.keys(COLOR_RGB).map((c) => [c, beamTint(+c)]));
 
 const BEAM_VERTEX_COMMON = `
@@ -122,6 +139,8 @@ const BEAM_VERTEX_COMMON = `
   attribute vec3 aEven;     // Ausgleich der Farbe (BEAM_EVEN): Breite, Leuchten, Kern
   varying vec3 vEven;
   attribute vec3 aTint;     // Tönung des Grunds (beamTint)
+  attribute vec4 aSatt;     // auf hellem Grund: Tönung, Bodenschein, Kern, Leuchten (BEAM_SATT)
+  varying vec4 vSatt;
   attribute vec3 aEvenHell; // Ausgleich der Farbe auf hellem Grund (BEAM_EVEN_HELL)
   uniform float uWeltHell;
   varying vec3 vTint;
@@ -137,6 +156,7 @@ const BEAM_VERTEX_COMMON = `
     vWorld = p;
     vFade = aFade;
     vTint = aTint;
+    vSatt = aSatt;
     vEven = mix(aEven, aEvenHell, uWeltHell);
     // Der Abstand zu einer Ebene ist linear in p – über die flache Kapsel interpoliert bleibt er exakt.
     vCut = vec2(dot(p - s, mat3(modelMatrix) * aCap0), dot(p - e, mat3(modelMatrix) * aCap1));
@@ -220,11 +240,14 @@ const stossUniforms = {
 const STOSS_GLSL = `
   uniform float uAtem;
   uniform vec2 uPuls;
-  float paket; // 0 … 1, Lichtpaket an dieser Weglänge
+  uniform float uWeltHell;
+${STOSS_SPUR ? '  float stossRand = 0.0; // Abstand zur Mitte des Strahls\n' : ''}  float paket; // 0 … 1, Lichtpaket an dieser Weglänge
+  float spur;  // 0 … 1, dasselbe mit dem Nachlauf dahinter (STOSS_SPUR)
   float stossHelligkeit(float pathDist) {
-    float x = (uPuls.x - pathDist) / uPuls.y;
+${STOSS_SPUR ? `    pathDist += uWeltHell * ${KOMET.rund.toFixed(3)} * stossRand * stossRand; // vorn rund wie der Komet, sonst endet das breite Band wie abgeschnitten\n` : ''}    float x = (uPuls.x - pathDist) / uPuls.y;
     float da = smoothstep(0.0, 0.2, x);
     paket = da * (1.0 - smoothstep(0.4, 1.0, x));
+    spur = ${STOSS_SPUR ? `max(paket, da * exp(-max(x * uPuls.y, 0.0) / ${STOSS_SPUR.toFixed(3)}))` : 'paket'};
     return mix(uAtem, 1.0, da);
   }
 `;
@@ -284,7 +307,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
   uniform float uIntensity;
   uniform float uCalm;
   uniform float uHalfWidth;
-  uniform float uWeltHell;
+  varying vec4 vSatt;
   void main() {
     // Pixelgrösse vor discard bestimmen (Ableitungen nur in einheitlichem Kontrollfluss verlässlich)
     float px = length(vec2(dFdx(vLocal.y), dFdy(vLocal.y)));
@@ -293,7 +316,7 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     if (visible <= 0.001) discard;
     kopf *= 1.0 - uCalm; // nicht in der Spiegelung
 
-    float stoss = stossHelligkeit(pathDist);
+${STOSS_SPUR ? '    stossRand = min(d, 0.34); kopf = mix(kopf, sqrt(kopf), uWeltHell); // längerer Schweif auf hellem Grund\n' : ''}    float stoss = stossHelligkeit(pathDist);
 
     // Fliessen: zwei gegenläufige Rauschbänder + seltene, wandernde Energiepakete
     float flow = 0.82
@@ -309,7 +332,11 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     // Glow-Breite fest: Das frühere "Atmen" (Breite ±8 % entlang des Strahls, wandernd) wirkte auf scharfen
     // Bildschirmen wie Wellen – vor allem bei Strahlen quer zur Blickrichtung. Leicht schmaler als uGlow,
     // damit es im Mittel wie vorher aussieht.
-    float gw = uGlow * 0.95 * vEven.x * (1.0 + ${(STOSS_LICHT.breite - 1).toFixed(3)} * paket) * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf);
+${STOSS_SPUR ? `
+    // Weisses Licht kann den Grund nicht tönen, dort trägt das Licht selbst: breiter und mit dem Nachlauf (KOPF_WEISS)
+    float weissHell = uWeltHell * min(min(vColor.r, vColor.g), vColor.b);
+    float zusatz = weissHell * max(spur, kopf);` : ''}
+    float gw = uGlow * 0.95 * vEven.x * ${STOSS_SPUR ? `(1.0 + ${KOPF_WEISS.breite.toFixed(3)} * zusatz) * ` : ''}(1.0 + ${(STOSS_LICHT.breite - 1).toFixed(3)} * paket) * (1.0 + ${(KOMET.hof - 1).toFixed(3)} * kopf);
 
     // Kern nie schmaler als etwa ein Bildpunkt: Auf kleinen Schirmen (Handy) war er dünner als ein Pixel und
     // zerfiel je nach Winkel in Treppen und Lücken, die der Bloom noch verstärkte. Breiter heisst hier
@@ -337,9 +364,9 @@ const beamMaterial = new THREE.ShaderMaterial(beamMaterialParams(
     float bright = smoothstep(0.35, 0.95, dot(vColor, vec3(0.2126, 0.7152, 0.0722)));
     float gain = mix(${BEAM.glowGain.toFixed(3)}, 1.0, whiteness) * vEven.y; // Weiss bleibt, wie es ist
     vec3 col = vColor * (glow * mix(0.95, 0.75, whiteness) + halo) * flow * (1.0 + packet) * mix(1.0, 0.72, bright)
-               * gain * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket)
-             + hot * core * 3.0 * mix(1.0, 0.8, bright) * kernAnteil;
-    col *= uIntensity * visible * stoss;
+               * gain${nacharbeit('farbe') ? ' * mix(1.0, vSatt.w, uWeltHell)' : ''} * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket)
+             + hot * core * 3.0 * mix(1.0, 0.8, bright) * kernAnteil${nacharbeit('farbe') ? ' * mix(1.0, vSatt.z, uWeltHell)' : ''};
+${STOSS_SPUR ? `    col += vColor * glow * ${KOPF_WEISS.hof.toFixed(3)} * zusatz;\n` : ''}    col *= uIntensity * visible * stoss;
     gl_FragColor = vec4(col, 1.0);
   }`
 ));
@@ -356,22 +383,22 @@ const beamShadeMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
   uniform float uShade;
   uniform float uShadeWidth;
   uniform float uHalfWidth;
-  uniform float uWeltHell;
   varying vec3 vTint;
+  varying vec4 vSatt;
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
     visible *= kernAnteil;
     if (visible <= 0.001) discard;
     float nearCut = smoothstep(0.0, min(0.2, vDist.y * 0.3), cutDist);
-    stossHelligkeit(pathDist); // setzt paket
-    float k = uWeltHell * max(paket, kopf); // KOPF_HELL
+${STOSS_SPUR ? '    stossRand = min(d, 0.34); kopf = mix(kopf, sqrt(kopf), uWeltHell); // längerer Schweif auf hellem Grund\n' : ''}    stossHelligkeit(pathDist); // setzt spur
+${STOSS_SPUR ? '    float bunt = 1.0 - min(min(vColor.r, vColor.g), vColor.b); spur *= bunt; kopf *= bunt; // Weiss: KOPF_WEISS\n' : ''}    float k = uWeltHell * max(spur, kopf); // KOPF_HELL
     float sw = uShadeWidth * vEven.x;
     // am Rand der Billboard-Fläche auf null (breiter Saum bei Blau, siehe BEAM_EVEN: sonst eine feine Kante)
     float a = uShade * (1.0 + ${KOPF_HELL.saum.toFixed(3)} * k) * exp(-(d * d) / (sw * sw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x * (1.0 + uWeltHell * max(${KOPF_HELL.breiteStoss.toFixed(3)} * paket, ${KOPF_HELL.breiteKomet.toFixed(3)} * kopf));
-    float tint = ${BEAM.tint.toFixed(3)} * (1.0 + ${KOPF_HELL.farbe.toFixed(3)} * k) * uWeltHell * exp(-(d * d) / (tw * tw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
-    gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, tint), 1.0);
+    float tw = ${BEAM.tintWidth.toFixed(3)} * vEven.x * (1.0 + uWeltHell * max(${KOPF_HELL.breiteStoss.toFixed(3)} * spur, ${KOPF_HELL.breiteKomet.toFixed(3)} * kopf));
+    float tint = ${BEAM.tint.toFixed(3)}${nacharbeit('farbe') ? ' * vSatt.x' : ''} * (1.0 + ${KOPF_HELL.farbe.toFixed(3)} * k) * uWeltHell * exp(-(d * d) / (tw * tw)) * smoothstep(uHalfWidth, uHalfWidth * 0.8, d) * nearCut * visible;
+    gl_FragColor = vec4((1.0 - a) * mix(vec3(1.0), vTint, min(tint, 1.0)), 1.0);
   }`
 ), {
   blending: THREE.CustomBlending,
@@ -423,8 +450,8 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
   }`,
   BEAM_FRAGMENT_COMMON + STOSS_GLSL + `
   varying float vLift;
-  uniform float uWeltHell;
   varying vec3 vTint;
+  varying vec4 vSatt;
   void main() {
     float d, pathDist, visible;
     beamDistance(d, pathDist, visible);
@@ -436,7 +463,7 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
     visible *= stossHelligkeit(pathDist) * (1.0 + ${(STOSS_LICHT.hof - 1).toFixed(3)} * paket);
     float spill = exp(-(d * d) / 0.03) * 0.045 + exp(-d / 0.3) * 0.01;
     if (uWeltHell > 0.5) {
-      float tint = ${BEAM.floorTint.toFixed(3)} * (2.0 * uWeltHell - 1.0) * exp(-(d * d) / 0.05) * visible; // läuft vor dem Rand der Fläche weich aus
+      float tint = ${BEAM.floorTint.toFixed(3)}${nacharbeit('farbe') ? ' * vSatt.y' : ''} * (2.0 * uWeltHell - 1.0) * exp(-(d * d) / 0.05) * visible; // läuft vor dem Rand der Fläche weich aus
       gl_FragColor = vec4(mix(vec3(1.0), vTint, tint), 1.0);
       return;
     }
@@ -461,7 +488,7 @@ function buildBeamGeometry(records) {
   const corner = new Float32Array(n * 8), color = new Float32Array(n * 12);
   const dist = new Float32Array(n * 8), life = new Float32Array(n * 16);
   const cap0 = new Float32Array(n * 12), cap1 = new Float32Array(n * 12), fade = new Float32Array(n * 4);
-  const even = new Float32Array(n * 12), evenHell = new Float32Array(n * 12), tint = new Float32Array(n * 12);
+  const even = new Float32Array(n * 12), evenHell = new Float32Array(n * 12), tint = new Float32Array(n * 12), satt = new Float32Array(n * 16);
   const c0 = new THREE.Vector3(), c1 = new THREE.Vector3();
   const index = new Uint16Array(n * 6); // max. 256 Abschnitte × 4 Ecken < 65536
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -486,6 +513,7 @@ function buildBeamGeometry(records) {
       fade[v] = fadeLen;
       even[v * 3] = ev[0]; even[v * 3 + 1] = ev[1]; even[v * 3 + 2] = ev[2];
       BEAM_TINT[s.color].toArray(tint, v * 3);
+      satt.set(BEAM_SATT(s.color), v * 4);
       evenHell.set(BEAM_EVEN_HELL[s.color], v * 3);
       c0.toArray(cap0, v * 3);
       c1.toArray(cap1, v * 3);
@@ -506,6 +534,7 @@ function buildBeamGeometry(records) {
   geo.setAttribute('aFade', new THREE.BufferAttribute(fade, 1));
   geo.setAttribute('aEven', new THREE.BufferAttribute(even, 3));
   geo.setAttribute('aTint', new THREE.BufferAttribute(tint, 3));
+  geo.setAttribute('aSatt', new THREE.BufferAttribute(satt, 4));
   geo.setAttribute('aEvenHell', new THREE.BufferAttribute(evenHell, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   return geo;
@@ -918,7 +947,7 @@ const beamView = {
     const s = this.stoss;
     if (!s) return;
     s.t += dt;
-    if (s.t < stossDauer(Math.max(0, this.maxEnd - s.start), s.tempo)) { stossUniforms.uPuls.value.x = s.start + s.tempo * s.t; return; }
+    if (s.t < stossDauer(Math.max(0, this.maxEnd - s.start), s.tempo) + 4 * STOSS_SPUR / s.tempo) { stossUniforms.uPuls.value.x = s.start + s.tempo * s.t; return; }
     this.puls(0, 0);
     this.atem(1);
   },
