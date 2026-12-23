@@ -181,12 +181,16 @@ function renderReflection() {
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     if (u.element.type !== 'target') continue;
-    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0 };
+    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0, glanz: 0 };
     save.core.copy(u.core.material.color);
     save.emissive = u.gem.material.emissiveIntensity;
     _reflectDimmed.push(u);
     u.core.material.color.multiplyScalar(REFLECT_GLOW_DIM);
     u.gem.material.emissiveIntensity *= REFLECT_GLOW_DIM;
+    // Getroffen ist die Glanzgrenze des Steins aufgehoben: im Spiegelbild blitzte sonst bei jeder Facette, die das
+    // Hauptlicht trifft, ein weisser Fleck vor dem Sockel auf. Dort gilt sie darum immer (der Stein im Würfel hat keine)
+    const glanz = u.gem.material.userData.uGlanz;
+    if (glanz) { save.glanz = glanz.value.x; glanz.value.x = u.art.glanz[0]; }
   }
   // Ebenso Linse und Kern der Lampen: sonst steht unter jeder ein harter, weisser Balken
   for (const obj of game.objects.values()) {
@@ -209,6 +213,7 @@ function renderReflection() {
     for (const u of _reflectDimmed) {
       u.core.material.color.copy(u.reflectSave.core);
       u.gem.material.emissiveIntensity = u.reflectSave.emissive;
+      if (u.gem.material.userData.uGlanz) u.gem.material.userData.uGlanz.value.x = u.reflectSave.glanz;
     }
     _reflectDimmed.length = 0;
     for (const u of _reflectLinsen) {
