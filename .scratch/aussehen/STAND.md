@@ -195,6 +195,25 @@ Testsatz fürs Handy.
 spielbar unter Drossel 6 im Median 1290 ms (alt 2210 ms). Offen: eine einzelne Lücke von 459 ms im neuen Wechsel (1 von
 3 Läufen) und 4–8 % mehr GPU-Zeit (ein Lauf je Seite). Tabellen: `uebergabe/material/zeitproben/ergebnis.md`.
 
+## Neubenotung nach Welle 1 (23.12.2026, nur Handy)
+
+Gutachten in `gutachten/welle-1/`, Aufnahmen des fertigen Stands (e04ec31) in `uebergabe/neu/` (`filme.md`).
+
+| Blickwinkel | 21.12. | 23.12. | Kern |
+|---|---|---|---|
+| Spielsteine | 5 | 6,5 | lesbar und einheitlich; Spiegel von der Kante dünn, Kristall bleicht im Treffer auf Sand aus, Weltlicht kaum sichtbar |
+| Licht und Strahlen | 6 | 7,5 | dunkle Bretter 8 bis 8,5; auf Sand gehen Komet, Trefferring und Lichtstoss am Handy fast unter |
+| Animation | 6 | 7 | Drehung, Lösungsmoment und Wechsel haben Aufbau; Akzente auf Sand blass, Überschwingen am Handy nicht zu sehen |
+| Spielfluss | 6 | 6 | Welle 1 hat den Einstieg nicht berührt (Welle 2/3); nach dem Tutorial ist der Rhythmus schneller |
+| Steuerung | 6 | 7 | Antwort neben dem Finger; Haptik und Töne ungeprüft, Weigerung auf Sand schwach |
+| Oberfläche | 6,5 | 6,5 | nicht Teil von Welle 1; Tafel hängt nach «Weiter» als Geist über dem neuen Level |
+
+**Nacharbeit zu Welle 1** (meine Auswahl aus den Gutachten, Schwerpunkt «auf Sand am Handy»): sichtbare Änderungen hinter
+`?nach=<liste>` (`src/seite/nacharbeit.js`, `neu` = alle), der Nutzer wählt am Handy. Ohne Schalter: Fehler (einzelne
+Lücke um 500 ms unter Drossel 6 im Lösungsmoment/Wechsel, Tafel-Geist, Tick beim langen Drücken im Browser).
+Für Welle 2/3 aus den Gutachten: Glasleiste «Gelöst» geht am Handy in einer Zeile nicht auf; Kopfzeile fürs Handy
+steht erst in P9; P7b (Prolog mit Lampe) vorziehen; P5 braucht die Hand zuerst auf 80 %.
+
 ## Nächste Schritte
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
