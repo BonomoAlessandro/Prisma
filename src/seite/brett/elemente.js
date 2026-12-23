@@ -61,9 +61,10 @@ import { alsGlobal } from '../testschnittstelle.ts';
    - mix          Farbmaske der Mischung im Kombinator (0: keine). Setzt: feld.js; liest heute niemand.
    Kristall (Ziel)
    - gem          Mesh des Steins (MeshPhysicalMaterial). Setzt: elemente.js. Liest: levelfluss.js, geschichte.js (Ort);
-                  aufloesung.js dämpft emissiveIntensity in der Spiegelung und stellt sie danach zurück.
+                  aufloesung.js dämpft emissiveIntensity in der Spiegelung, begrenzt dort den Glanz (uGlanz)
+                  und stellt beides danach zurück.
    - core         Mesh des Leuchtkerns (MeshBasicMaterial). Setzt: elemente.js. aufloesung.js dämpft die Farbe ebenso.
-   - reflectSave  { core, emissive }, die Werte vor dem Dämpfen. Setzt und liest: aufloesung.js.
+   - reflectSave  { core, emissive, glanz }, die Werte vor dem Dämpfen. Setzt und liest: aufloesung.js.
    - halo         Mesh des Lichthofs auf dem Sockel. Setzt und liest: elemente.js.
    - ringSegs     drei Meshes, die Bögen des Farbrings, je mit userData { primary: Grundfarbe 1 | 2 | 4, on: gebraucht,
                   color, partial, arrive: 0 … 1 animiert, arriveGoal: 0 | 1 }. Setzt: elemente.js, arriveGoal feld.js
@@ -646,7 +647,8 @@ const WUERFELKRISTALL = {
 /**
  * Glanz des wartenden Kristalls. Die steile Krone spiegelt alle 3,1 s (ein Achtel seiner Drehung) das
  * Hauptlicht mit einer ganzen Facette in die Kamera: weiss und mit Lichthof, wie ein Treffer. Was über uGlanz.x liegt,
- * kommt darum in der Farbe des Steins und höchstens mit uGlanz.y dazu. Getroffen gilt die Grenze nicht (updateTarget).
+ * kommt darum in der Farbe des Steins und höchstens mit uGlanz.y dazu. Getroffen gilt die Grenze nicht (updateTarget),
+ * ausser im Spiegelbild am Boden (renderReflection).
  */
 function kristallShader(shader) {
   shader.uniforms.uGlanz = this.userData.uGlanz;
