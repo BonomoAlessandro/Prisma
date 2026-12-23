@@ -225,6 +225,12 @@ Android-Chromium.
   viel dünner als Grün). Ausgleich je Farbe in `BEAM_EVEN` (Breite, Leuchten, Kern), abgeglichen an sieben parallelen
   Strahlen auf drei Himmeln, Desktop und Handy. Offen: auf hellem Sand bleiben die Farben heller als vor dem
   Sternenhimmel.
+  - **Nachtrag 23.12.2026** (Welle 1 von `.scratch/aussehen/`, vom Nutzer gewählt, Branch `feature/aussehen`, noch nicht
+    in `main`): Auf hellem Grund (Strand, Wüste) ist der Saum jetzt **farbig mit Bodenschein**: Unter dem Kern tönt er den
+    Sand in der Strahlfarbe (`BEAM.tint`), ebenso der Schein auf dem Brett (`BEAM.floorTint`); auf dunklen Brettern
+    bleibt der dunkle Saum allein. Dazu reist das Licht: ein Komet an der Front wachsender Strahlen (`KOMET`), altes
+    Licht fliesst ab, statt auszublenden (`src/strahlzeit.js`), und die Blitze sind farbiger (höchstens 12 % weiss), am
+    Kristall mit Einschlag, am Kombinator in der Mischfarbe.
 - [x] **1.6 Wüste: Pyramiden auf den Ecken** (10.11.2026, Branch `feature/wueste-pyramiden`; Vergleich der Varianten
   https://claude.ai/artifact/529JqRzUk5eCZwx7U3c4pS): Auf den Ecken der Lehmterrasse stehen kleine Pyramiden statt
   der Spitztürmchen mit Straussenei. Aus drei Varianten (glatt, helle Spitze, Stufen) gewählt: **helle Spitze** wie

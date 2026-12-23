@@ -2043,7 +2043,7 @@ function* boardTextureUpload(t, alive) {
  * - uWeltAnteil: 0 … 1, wie stark die drei Farben wirken; 0: der heutige Raum
  * - uWeltHell: 0 … 1, wie hell der Grund ist
  * - uWeltAll: 0 … 1, Brett im All
- * Ohne Schalter liest sie niemand; je Zeile eines Satzes ein Besitzer (.scratch/aussehen/issues/00-nahtstellen.md).
+ * Gelesen von den Steinen (elemente.js) und den Strahlen (strahlen.js).
  */
 const weltSatz = ({ boden = [0, 0, 0], horizont = [0, 0, 0], zenit = [0, 0, 0], anteil = 0, hell = 0, all = 0 } = {}) => ({
   uWeltBoden: new THREE.Color(...boden), uWeltHorizont: new THREE.Color(...horizont), uWeltZenit: new THREE.Color(...zenit),

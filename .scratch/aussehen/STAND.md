@@ -182,7 +182,7 @@ hell und wirkt nicht sauber.» Dazu gab es zwei Varianten (`schiene=dunkel|schma
 «kopfschiene: schmal»**, und zur silbernen Kante seitlich am Spiegelrahmen: «ja die soll auch ruhiger werden».
 
 **Nur Handy** (Nutzer, 23.12.2026): Das Spiel ist in erster Linie fürs Handy gedacht; vorerst keine Aufnahmen und keine
-Tests für den Desktop. Die Referenzbilder werden darum nur in der Grösse `poco` neu geschrieben, der Bildvergleich
+Tests für den Desktop. Die Referenzbilder werden darum nur in den Handygrössen `handy`, `poco` und `quer` (Deutsch) neu geschrieben, der Bildvergleich
 für `desktop` bleibt rot, bis der Nutzer den Desktop wieder dazunimmt.
 
 **Stand des Umbaus zum Standard (23.12.2026):** zusammengeführt in `feature/aussehen` sind Drehen (5fe3905), Licht

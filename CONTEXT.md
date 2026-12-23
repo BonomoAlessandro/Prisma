@@ -36,9 +36,10 @@ schwebt in jeder Welt und folgt dem Himmel: Jeder Himmel aus Blender nennt sein 
 (Brett-Angabe in `skybox.json`: Art und Werte); ohne Angabe gilt das Steinbrett. Die Bretter der Welten:
 Gezeitenbecken am Strand (`tidePool`), Lehmterrasse in der Wüste (`clay`), Moospolster im Bergwald (`moss`), Hochbeet
 im Dorf (`raisedBed`; nicht das Hochbeet in Noas Garten im Himmel des Dorfs) und Basaltsäulen am Vulkan (`basalt`).
-Jedes hat seine eigene Lichtwelle beim Lösen. Drehteller, Sockel und der Teller des Prismas gehören nicht dazu, sie
-sehen überall gleich aus. Im Code `boardTheme`, die Arten in `BOARD_TYPES`; an älteren Stellen heisst es noch Platte
-(`PLATE`).
+Jedes hat seine eigene Lichtwelle beim Lösen. Drehteller, Sockel und der Teller des Prismas gehören nicht dazu: Ihre
+Form ist überall gleich, ihre Farbe folgt dem Licht der Welt (am Strand und in der Wüste etwa warm vom Sand, am Vulkan
+von der Glut; ihre Oberseiten bleiben dunkel). Im Code `boardTheme`, die Arten in `BOARD_TYPES`; an älteren Stellen
+heisst es noch Platte (`PLATE`).
 _Vermeiden_: Plattform, Steinplatte (für jedes Brett), Spielfeld (das ist nur das 7×7-Feld)
 
 **Steinbrett**:
@@ -50,12 +51,13 @@ _Vermeiden_: Steinplatte, Plattform
 
 **Weigerung**:
 Ein festes Element auf eckigem Sockel (Quelle, Ziel, Filter, fester Spiegel, festes Prisma, fester Kombinator) wackelt
-beim Antippen kurz, sein roter Rand blitzt auf. Ohne Text, ohne Zug; Strahlen und Speicherstand bleiben. Es gilt im
-ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel); Elemente ohne Sockel (Blocker) reagieren nicht.
-Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt immer das drehbare (unter der Sperre der Führung
-gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne Blitz). Rund heisst drehbar, eckig heisst fest.
-Ein Kristall (Ziel) wackelt ohne Blitz, wo er mit seinem Rezept antwortet. Im Code `weigern`, die Auswahl
-`pickTapped`.
+beim Antippen kurz, sein roter Rand blitzt auf; dazu klingt ein trockener Doppelschlag, und unter dem Finger läuft eine
+rote Welle am Boden aus (nicht mit der Maus). Schlag und Welle fehlen in den Übungen mit Führung. Ohne Text, ohne Zug;
+Strahlen und Speicherstand bleiben. Es gilt im ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel);
+Elemente ohne Sockel (Blocker) reagieren nicht. Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt
+immer das drehbare (unter der Sperre der Führung gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne
+Blitz). Rund heisst drehbar, eckig heisst fest. Ein Kristall (Ziel) wackelt ohne Blitz, Schlag und Welle, wo er mit
+seinem Rezept antwortet. Im Code `weigern`, die Auswahl `pickTapped`.
 _Vermeiden_: Fehlklick, Ablehnung
 
 **Rezept**:
@@ -66,6 +68,36 @@ an und kostet keinen Zug. Die Übung «Mischung» beginnt damit: Der Spieler tip
 Mischung und das Rezept. Unter der Sperre der Führung zeigt es sonst kein Ziel, ebenso in einem gelösten Level; dort
 weigert es sich wie jedes feste Element. Im Code `rezept`, sein Platz `besterPlatz`.
 _Vermeiden_: Tooltip, Hinweis, Formel
+
+**Abfliessen**:
+Wie altes Licht nach einer Drehung geht: Es schaltet nicht ab, sondern läuft von der Drehstelle her leer, nach
+höchstens 0,3 s. Nimmt neues Licht denselben Weg, bleibt das alte stehen, bis die neue Front da ist, und weicht mit ihr.
+Abfliessendes Licht hält einen Kristall noch hell, löst aber nie ein Level. Bei Levelwechsel und Neustart blendet das
+Licht aus, statt abzufliessen. Im Code `abfliessen` (`src/strahlzeit.js`).
+_Vermeiden_: Ausblenden (für das Licht nach einer Drehung)
+
+**Komet** (am Strahl):
+Der helle Kopf an der Front eines wachsenden Strahls, mit kurzem Schweif; ist der Strahl ausgewachsen, ist er weg. Im
+Code `KOMET`, im Shader `kopf`. Abgrenzung: Der Komet der Geschichte ist ein Träger (siehe dort), er bringt das Licht von
+Welt zu Welt.
+
+**Lösungsmoment**:
+Was geschieht, sobald der letzte Strahl den letzten Kristall erreicht: Das Licht atmet ein (Strahlen und Leuchten werden
+kurz schwächer), ein Lichtstoss läuft von allen Lampen die Strahlen entlang, jeder Kristall antwortet mit Ton und Funken,
+wenn er ihn erreicht (im Dorf ohne Funken), dann der Akkord mit der Lichtwelle, zuletzt «Gelöst». Ein gelöstes Level ist
+geschützt: Von der lösenden Drehung bis «Weiter» oder Neustart lässt sich kein Element verdrehen. In Würfel-Leveln ohne
+Einatmen und Lichtstoss, die Ziele leuchten dort nacheinander auf. Im Code `celebration`, der Zeitplan `loesungsplan`,
+der Schutz `geschuetzt`.
+_Vermeiden_: Sperre (für den Schutz; das ist die der Führung), Erwachen (das ist ein Stern)
+
+**Lichtwelle**:
+Der Ring aus Licht in der Mischung der Zielfarben, der mit dem Akkord des Lösungsmoments aus der Brettmitte über das
+Brett läuft; wo er ein drehbares Element erreicht, blitzt dessen Ring. Jedes Brett antwortet auf seine Art (siehe
+Brett). Auf dem Steinbrett im All (Planeten und Sterne) leuchten die Rasterlinien auf, und in den Adern blitzen Sterne;
+über den Sternen läuft der Ring als Lichtkreis über den Rand hinaus in den Raum weiter. Im Code `shockUniforms`, der
+Zusatz im All `steinwelle`, der Lichtkreis `raumkreis`. Den einfachen Ring lässt auch die Geschichte laufen, wenn das
+Licht aufs Brett fällt (`story.shock`).
+_Vermeiden_: Schockwelle, rote Welle (die gehört zur Weigerung)
 
 ## Noas Geschichte
 

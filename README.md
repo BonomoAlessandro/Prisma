@@ -62,7 +62,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `skybox.js` Skyboxen aus Blender und `skyTheme`), `brett/brett.js` (Bretter je Himmel, Spiegelung),
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
     Elemente), `brett/feld.js` (`game`: Logik und Darstellung verbunden, Laden, Drehen, Würfel), `brett/strahlen.js`,
-    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, nur in der App; still, bis `@capacitor/haptics` eingebunden ist), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt; die Zeitrechnung des Lichtstosses in `src/strahlzeit.js`),
+    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, nur in der App; still, bis `@capacitor/haptics` eingebunden ist), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt),
     `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `rezept.js` (Rezept eines angetippten Kristalls, sein
     Platz in `src/rezeptlage.js`), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
     Startbildschirm; `sprachliste.js` Liste der Sprachen am Schalter im Menü; `menue.js`; `uebersicht.js`),
@@ -70,7 +70,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `story`), `aufloesung.js` (Grösse, Uhr, adaptive Auflösung, Spiegelung je Bild),
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
-    `testschnittstelle.ts`.
+    `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
+    (Drehung), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
+    `wechselplan.js` (Levelwechsel).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -238,7 +240,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Chrome nie zusammenstossen, und meldet Deutsch als Sprache des Geräts (`--lang=de`, Option `sprache`; seit Ticket
     07 des Umbaus wählt das Spiel danach seine Sprache, Headless-Chrome meldete sonst die des Rechners). Der
     Bildvergleich prüft, dass er das deutsche Spiel sieht (`navigator.language`, `lang` des Dokuments).
-    `PRISMA_OHNE_BAU=1` nimmt das vorhandene `dist/`, `PRISMA_SPIEL=<url>` eine laufende Adresse (etwa den Dev-Server). `PRISMA_SCHALTER='steine=1a&saum=farbig'` hängt diese Schalter an jede Adresse, die `seite()` aus `tools/spielserver.mjs` bildet (alle Proben, der Bildvergleich, die Aufnahmewerkzeuge), damit sie mit einer Variante hinter einem Schalter laufen; `tests/offline.mjs` kennt sie nicht. `--seite`/`--vorher` der Messproben liefern eine Kopie einer früheren
+    `PRISMA_OHNE_BAU=1` nimmt das vorhandene `dist/`, `PRISMA_SPIEL=<url>` eine laufende Adresse (etwa den Dev-Server). `PRISMA_SCHALTER='spiegel=alle'` hängt diese Schalter an jede Adresse, die `seite()` aus `tools/spielserver.mjs` bildet (alle Proben, der Bildvergleich, die Aufnahmewerkzeuge), damit sie mit einer Variante hinter einem Schalter laufen; `tests/offline.mjs` kennt sie nicht. `--seite`/`--vorher` der Messproben liefern eine Kopie einer früheren
     `index.html` ungebaut aus ihrem Ordner (eine Fassung ab Ticket 03 braucht den Build). Bei `npm test` prüft
     `tests/typecheck.mjs` auch die Typen (`npm run typecheck`). Spiellogik und Hall
     importieren die Tests als Module aus `src/`; die Level und die Reise stehen seit Ticket 06 in den Leveldaten
@@ -307,9 +309,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Referenzen neu, aber nur bei einer bewussten Änderung des Aussehens (im Umbau nie; auch nach einer neuen Fassung von
     Chrome, wenn der Vergleich davon rot wird, und dann begründet). `--diag` gibt
     je Bild den Zustand aus (Kamera, Uhren, Ziele), wenn zwei Läufe voneinander abweichen. Das Spiel kommt seit den Tickets
-    03 und 13 des Umbaus aus `dist/` über http (`tools/spielserver.mjs`, wie die Proben); die Referenzen stammen noch aus der
-    `index.html` über file:// und gelten unverändert (erster Lauf gegen `dist/`: alle 66 Bilder grün, grösste
-    Abweichung 3).
+    03 und 13 des Umbaus aus `dist/` über http (`tools/spielserver.mjs`, wie die Proben); die Referenzen sind von
+    diesem Weg aufgenommen. Vorerst wird nur fürs Handy geprüft (Entscheid des Nutzers vom 23.12.2026): Die Referenzen der Grösse
+    `desktop` und die englischen sind nicht nachgeführt, sie zeigen noch das Aussehen vor Welle 1 von `.scratch/aussehen/`.
   - `node tests/hall.test.mjs` prüft die Impulsantwort des Halls (`hallImpulse` im Modul `src/hall.js`; Ticket 05 von
     `.scratch/leistung/`): Für 44,1, 48 und 96 kHz ist sie bitgleich mit der alten Berechnung beim ersten Klick
     (Prüfsumme und Stichproben aus dem Stand `963177d`; das Rauschen kommt aus `mulberry32` mit festem Samen),
@@ -349,10 +351,19 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/rezept.test.mjs` prüft den Platz für das Rezept eines angetippten Kristalls (`src/rezeptlage.js`;
     unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus.
   - `node tests/drehkurve.test.mjs` prüft «Drehen mit Gewicht» (`src/drehkurve.js`, `src/drehwerte.js`; unter 1 s): die
-    Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, das Rütteln der Weigerung,
-    den Ringblitz und die Schalter der Adresse (`drehen`, `drehteile`, `weigern`, `schutz`).
-  - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung des Lichtstosses im Lösungsmoment (`src/strahlzeit.js`;
-    unter 1 s): mindestens 40 Einheiten je Sekunde, für keinen Weg länger als 0,4 s.
+    Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
+    Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
+    langen Drückens (nie bei einem kurzen Tipp).
+  - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
+    Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
+    neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
+    Einheiten je Sekunde, für keinen Weg länger als 0,4 s).
+  - `node tests/loesungsplan.test.mjs` prüft den Zeitplan des Lösungsmoments (`src/loesungsplan.js`; unter 1 s): Akkord
+    spätestens 0,77 s und «Gelöst» 1,67 s nach dem letzten Strahl, jeder Kristall antwortet zur Ankunft des
+    Lichtstosses, Töne mindestens 80 ms auseinander, höchstens 90 Funken, dazu «weniger Bewegung».
+  - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
+    flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
+    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -606,16 +617,21 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
-    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und den gelösten Moment. Sie und die
-    Weigerung (`… wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"`) laufen ohne Schalter und mit denen von «Drehen
-    mit Gewicht» (`QUERY='drehen=5&weigern=ruetteln&schutz=frei'`, `src/drehwerte.js`).
+    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks und
+    den Schutz des gelösten Levels (dreht weder gleich danach noch nach «Gelöst»). Als Handy: `MOBILE=1 DPR=3 node
+    tests/screenshot.mjs interaction 393 852 800 …` (Finger statt Maus, langes Drücken statt Rechtsklick, ohne Hover).
+  - `node tests/screenshot.mjs wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"` prüft die Weigerung: Ein festes
+    Element wackelt, nur sein Rand blitzt, Züge, Strahlen und Speicherstand bleiben; ein drehbares daneben dreht
+    weiterhin, ein Levelwechsel mitten im Wackeln räumt auf. Als Handy (`MOBILE=1 DPR=3`, `393 852`) dazu die rote
+    Welle unter dem Finger und die Toleranz beim Tippen.
   - `node tests/screenshot.mjs cube-click 1440 900 500 "$(cat tests/cube-click-probe.js)"` klickt im Würfel-Level
     „Zahnbürste“ jedes drehbare Element an und meldet, welches sich gedreht hat. `tests/cube-probe.js` stellt ein
     Würfel-Level für Screenshots ein (Aufruf im Kopf der Datei und in [3D-WUERFEL.md](3D-WUERFEL.md)). Seit Ticket 04
     liegen die Würfel-Level im Vorrat: vorher zurückholen (`tools/vorrat.mjs`); die Proben zeigen Level über die
     Testschnittstelle (`__prismaDebug.zeige(index)`, ausserhalb der Geschichte), die Probe der Bedienung das erste
     Tutorial-Level.
-- **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück, Ziehen dreht die Kamera rund ums Feld.
+- **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
+  sich dabei ein Ring um das Element), Ziehen dreht die Kamera rund ums Feld.
   Schaltflächen unten rechts: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der Geschichte), Menü.
   Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in der Übersicht
   schliesst L sie wieder), Enter weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab, Pfeile, Pos1/Ende und
@@ -672,8 +688,14 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   stehen seit dem 09.11.2026 nicht mehr da). Der Ring am Ziel hat einen festen Platz je Grundfarbe
   (Rot links, Grün rechts, Blau vorne) und zeigt, aus welchen die gesuchte Farbe besteht. Kommt eine gebrauchte
   Grundfarbe an, wird ihr Bogen heller; kommt eine an, die das Ziel nicht braucht, flackert sie in ihrem leeren
-  Platz. Beim Lösen leuchten die Ziele nacheinander auf, ein Akkord erklingt, eine Lichtwelle läuft über die
-  Platte und es regnen Funken; danach "Level gelöst" mit Weiter-Button. Ton komplett per Web Audio erzeugt.
+  Platz. Ist der letzte Strahl angekommen, folgt der Lösungsmoment (Zeiten in `src/loesungsplan.js`): Strahlen und
+  Bloom atmen 0,25 s ein, dann läuft ein Lichtstoss von den Lampen die Strahlen entlang, und jeder Kristall antwortet mit
+  Ton und Funken seiner Farbe, wenn er ihn erreicht (im Dorf ohne Funken). Spätestens nach 0,77 s erklingt der Akkord,
+  und eine Lichtwelle läuft aus der Brettmitte über die Platte; 0,9 s danach "Level gelöst" mit Weiter-Button. Von der
+  lösenden Drehung bis «Weiter» oder Neustart lässt sich nichts verdrehen. Beim Wechsel versinkt das alte Feld, das neue
+  wächst in Rollen heraus, zuerst die Lampen, zuletzt die Kristalle, die in ihre Schwebe fallen; ein Element ist
+  bedienbar, sobald es steht, im Dorf erst, wenn alles steht (`src/wechselplan.js`; in der Geschichte zwischen den
+  Welten eine ruhigere Welle). Ton komplett per Web Audio erzeugt.
   `?nointro` überspringt den Startbildschirm (nutzen die Screenshot-Tests; `INTRO=1` zeigt ihn), `?sky=<id>` zeigt
   einen Hintergrund statt dem der Welt (Tests). Testschnittstelle für Werkzeuge und Proben (`__prismaDebug`, das Spiel
   ruft sie nie auf): `zeige(index)` zeigt ein Level ausserhalb der Geschichte (ohne Speicherstand), `loese()` löst das
