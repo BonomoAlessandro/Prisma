@@ -1,5 +1,5 @@
-// Zeitplan des Lösungsmoments (?loesung=neu): reine Rechnung ohne Szene und Dokument (tests/loesungsplan.test.mjs). Was
-// der Feier gehört: Antworten der Kristalle mit Tönen und Funken, Akkord, Tafel. Den Lichtstoss selbst rechnet
+// Zeitplan des Lösungsmoments: reine Rechnung ohne Szene und Dokument (tests/loesungsplan.test.mjs).
+// Was der Feier gehört: Antworten der Kristalle mit Tönen und Funken, Akkord, Tafel. Den Lichtstoss selbst rechnet
 // src/strahlzeit.js. Zeiten in Sekunden ab T (der letzte Strahl erreicht den letzten Kristall).
 import { stossAnkunft, stossTempo } from './strahlzeit.js';
 
