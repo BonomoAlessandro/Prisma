@@ -2,7 +2,7 @@
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
 import { weltwerte } from './brett.js';
-import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
+import { CELL, GRID, phasenZufall, SPIEGELKANTE, wenigerBewegung } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
@@ -217,6 +217,13 @@ function steinShader(shader) {
       reflectedLight.directDiffuse *= weltOben;`);
 }
 for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.blockerStone]) m.onBeforeCompile = steinShader;
+// Kante des Spiegels: wie MAT.fase, mit ?schiene= dunkler. Ohne Schalter dasselbe Material: Ein weiteres zöge für seine
+// UUID aus Math.random und verschöbe mit ?t= die Zufallsfolge
+MAT.spiegelkante = SPIEGELKANTE === 1 ? MAT.fase : MAT.fase.clone();
+if (SPIEGELKANTE !== 1) {
+  MAT.spiegelkante.color.multiplyScalar(SPIEGELKANTE);
+  MAT.spiegelkante.onBeforeCompile = steinShader; // clone lässt es weg; dasselbe Programm wie MAT.fase
+}
 
 /**
  * Glas des Spiegels. Die Streifen gleiten waagrecht mit dem Blick (gleiten × Blickrichtung · Spiegelachse) und
@@ -638,7 +645,7 @@ function flacherSpiegel(pivot, drehbar) {
   pivot.add(glass);
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-kante', () => mergeGeometries([
     new THREE.BoxGeometry(aussen, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0), rahmenFase(aussen, H + 2 * rand, mitte),
-  ])), MAT.fase)));
+  ])), MAT.spiegelkante)));
   if (!drehbar) return;
   const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(aussen - 2 * s.rand, s.streifen)
     .rotateX(-Math.PI / 2).translate(0, oben + s.hoch + 0.002, 0)), MAT.turnStripe);
