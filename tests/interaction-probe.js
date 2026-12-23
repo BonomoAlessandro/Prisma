@@ -1,9 +1,9 @@
 // Aufruf: node tests/screenshot.mjs interaction 1440 900 500 "$(cat tests/interaction-probe.js)"
 // Simuliert Klick, Rechtsklick, Ziehen und Hover auf das erste drehbare Element. Prüft den Druckzustand (nach dem
 // Drücken, vor dem Loslassen; ein Ziehen nimmt ihn zurück), den Winkel nach der Ruhe und nach drei schnellen Klicks
-// (genau das Ziel) und den gelösten Moment. Läuft ohne Schalter (wie bisher: kein Druckzustand, kein Schutz) und mit
-// denen von «Drehen mit Gewicht» (src/drehwerte.js), etwa QUERY='drehen=5&schutz=frei'. Wirft bei einem Fehler
-// (screenshot.mjs meldet FEHLGESCHLAGEN).
+// (genau das Ziel) und den gelösten Moment (geschützt bis «Weiter»). Handy: MOBILE=1 DPR=3 … 393 852 (Finger statt Maus,
+// ohne Schweben und Rechtsklick; das lange Drücken dreht zurück). Wirft bei einem Fehler (screenshot.mjs meldet
+// FEHLGESCHLAGEN).
 (async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const check = (ok, text) => { if (!ok) throw new Error('Bedienung: ' + text); };
@@ -29,16 +29,17 @@
   p.project(camera);
   const rect = canvas.getBoundingClientRect();
   const x = rect.left + (p.x + 1) / 2 * rect.width, y = rect.top + (1 - p.y) / 2 * rect.height;
+  const touch = IS_MOBILE;
   const ev = (type, opts) => canvas.dispatchEvent(new PointerEvent(type, Object.assign({
-    clientX: x, clientY: y, pointerId: 7, pointerType: 'mouse', button: 0, buttons: 1, bubbles: true, isPrimary: true,
+    clientX: x, clientY: y, pointerId: 7, pointerType: touch ? 'touch' : 'mouse', button: 0, buttons: 1, bubbles: true, isPrimary: true,
   }, opts)));
   const rotOf = () => (el.type === 'combiner' ? el.dir : el.rot);
-  const u = obj.userData, druck = SCHALTER.teile.has('druck');
+  const u = obj.userData;
   const ruht = () => bis(() => !u.rotation && !u.einrasten && !u.blitze.length && !u.akzente.wartet && u.druck === 0, 'das Element ruht');
-  const out = { type: el.type, start: rotOf(), schalter: `${SCHALTER.an ? SCHALTER.ueber : '-'} ${SCHALTER.schutz ?? '-'}` };
+  const out = { touch, type: el.type, start: rotOf() };
   /**
    * Die Programme, sobald ihre Zahl 20 Bilder lang gleich bleibt (nach dem Laden, dem ersten Schweben und dem ersten Klick
-   * kommen auch ohne die Schalter welche dazu, in SwiftShader spät)
+   * kommen noch welche dazu, in SwiftShader spät)
    */
   const programme = async () => {
     let n = -1, gleich = 0;
@@ -57,13 +58,11 @@
   check(haptik.geraet === null, 'Haptik mit Gerät im Browser');
   haptik.geraet = { impact: (o) => stoesse.push(o.style), notification: (o) => stoesse.push(o.type) };
 
-  ev('pointermove', { buttons: 0 });
-  out.hover = input.hovered === el;
+  if (!touch) { ev('pointermove', { buttons: 0 }); out.hover = input.hovered === el; }
   const vorKlick = await programme();
   const vorher = u.pivot.rotation.y;
   ev('pointerdown');
-  if (druck) await bis(() => u.druck === 1, 'gedrückt');
-  else { await wait(100); check(u.druck === 0, 'Druckzustand ohne Schalter'); }
+  await bis(() => u.druck === 1, 'gedrückt');
   check(rotOf() === out.start && !u.rotation, 'dreht schon beim Drücken');
   ev('pointerup', { buttons: 0 });
   out.nachKlick = rotOf();
@@ -73,17 +72,22 @@
   check(u.pivot.rotation.y === vorher - Math.PI / 4, `nach der Ruhe ${u.pivot.rotation.y} statt ${vorher - Math.PI / 4}`);
 
   // Der erste Ring braucht kein eigenes Programm; was der Klick sonst bringt (neue Strahlen), zählt nicht
-  if (SCHALTER.teile.has('einrasten')) check(ringProgramme().length > 0, 'kein Ring am Boden gezeichnet');
+  check(ringProgramme().length > 0, 'kein Ring am Boden gezeichnet');
   check(ringProgramme().every((q) => vorKlick.has(q)), 'eigenes Programm für den Ring am Boden');
   const nachKlick = await programme();
   out.programme = `${vorKlick.size} ${nachKlick.size}`;
 
-  ev('pointerdown', { button: 2, buttons: 2 }); ev('pointerup', { button: 2, buttons: 0 });
-  out.nachRechtsklick = rotOf();
+  if (touch) {
+    ev('pointerdown');
+    await bis(() => rotOf() !== out.nachKlick, 'das lange Drücken dreht zurück');
+    ev('pointerup', { buttons: 0 });
+  } else { ev('pointerdown', { button: 2, buttons: 2 }); ev('pointerup', { button: 2, buttons: 0 }); }
+  out.zurueck = rotOf();
+  check(out.zurueck === out.start, `Rechtsklick oder langes Drücken: ${out.zurueck} statt ${out.start}`);
 
   await ruht();
   ev('pointerdown');
-  if (druck) await bis(() => u.druck === 1, 'gedrückt vor dem Ziehen');
+  await bis(() => u.druck === 1, 'gedrückt vor dem Ziehen');
   ev('pointermove', { clientX: x + 40, clientY: y + 10 });
   await bis(() => u.druck === 0, 'das Ziehen nimmt den Druck zurück');
   check(input.pointer?.moved && !u.rotation && !u.einrasten, 'das Ziehen dreht oder rastet ein');
@@ -100,8 +104,7 @@
   await ruht();
   haptik.geraet = null;
   out.stoesse = stoesse.join(' ');
-  check(stoesse.filter((s) => s === 'LIGHT').length === (SCHALTER.teile.has('haptik') ? 5 : 0),
-    `Haptik (fünf Drehungen): ${out.stoesse}`);
+  check(stoesse.filter((s) => s === 'LIGHT').length === 5, `Haptik (fünf Drehungen): ${out.stoesse}`);
   check(Math.abs(u.pivot.rotation.y - (before - 3 * Math.PI / 4)) < 1e-9, `nach drei Klicks ${u.pivot.rotation.y}`);
   const neu = renderer.info.programs.filter((q) => !nachKlick.has(q));
   check(!neu.length, `neue Programme nach dem ersten Klick: ${neu.map((q) => q.name).join(', ')}`);
@@ -115,15 +118,13 @@
   const geloest = rotOf();
   klick();
   out.gleichNachDemLoesen = rotOf() === geloest ? 'geschützt' : 'dreht';
-  check((rotOf() === geloest) === !!SCHALTER.schutz, `gleich nach dem Lösen: ${out.gleichNachDemLoesen}`);
-  if (SCHALTER.schutz) {
-    await bis(() => window.__prisma.solvedPanel(), 'die Tafel');
-    klick();
-    out.nachDerTafel = rotOf() === geloest ? 'geschützt' : 'dreht';
-    check((rotOf() === geloest) === (SCHALTER.schutz === 'zu'), `nach der Tafel: ${out.nachDerTafel}`);
-    await wait(700);
-    check(window.__prisma.solvedPanel() && flow.solved, 'Tafel oder «Weiter» nach dem Weiterdrehen weg');
-  }
+  check(rotOf() === geloest, 'dreht gleich nach dem Lösen');
+  await bis(() => window.__prisma.solvedPanel(), 'die Tafel');
+  klick();
+  out.nachDerTafel = rotOf() === geloest ? 'geschützt' : 'dreht';
+  check(rotOf() === geloest, 'dreht nach der Tafel');
+  await wait(700);
+  check(window.__prisma.solvedPanel() && flow.solved, 'Tafel oder «Weiter» nach dem Antippen weg');
   out.bilder = bilder;
   return JSON.stringify(out);
 })()

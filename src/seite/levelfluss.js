@@ -10,7 +10,7 @@ import {
 import { bloomPass } from './bildschritte.js';
 import { cameraGoHome } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
-import { boardGroup, cubeView, game, loadLevel, loesungBleibt, prepareLevel } from './brett/feld.js';
+import { boardGroup, cubeView, game, loadLevel, prepareLevel } from './brett/feld.js';
 import { beamShadeMaterial, beamView, WHITE } from './brett/strahlen.js';
 import { input, setHovered } from './eingabe.js';
 import { fuehrung } from './fuehrung.js';
@@ -776,7 +776,7 @@ function updateFlow(dt) {
       flow.solveStats = { turns: st.turns, seconds: st.startedAt === null ? 0 : (st.lastTurnAt - st.startedAt) / 1000 };
       flow.record = story.markSolved(game.levelIndex, flow.solveStats); // neue Bestmarke für «Gelöst»
       celebration.start(game.targets);
-    } else if (!game.result.solved && flow.solved && !loesungBleibt()) { // wieder verdreht
+    } else if (!game.result.solved && flow.solved) { // wieder verdreht
       flow.solved = false;
       celebration.cancel();
       ui.hideSolved();
