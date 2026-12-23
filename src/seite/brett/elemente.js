@@ -174,10 +174,10 @@ const MAT = {
   // Rahmen des Spiegels: schwarz lackiert, leichter Glanz
   frameBlack: new THREE.MeshStandardMaterial({ color: 0x0a0a0d, metalness: 0.3, roughness: 0.32, envMapIntensity: 0.9 }),
   stone: new THREE.MeshStandardMaterial({ color: 0x34373f, metalness: 0, roughness: 0.6, envMapIntensity: 0.7 }),
-  // satiniertes Silber: Kanten und Fassungen. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
+  // satiniertes Silber: Kappe und Band des Blockers. Zur Hälfte matt: Mit Metallwert 1 spiegelt eine
   // Fläche nach oben den dunklen Raum (schwarz), eine geneigte die Deckenleuchte (blüht)
   satin: new THREE.MeshStandardMaterial({ color: 0xb9bac4, metalness: 0.5, roughness: 0.55, envMapIntensity: 0.45 }),
-  // Fase an Teller und Sockel: dunkler, sonst wird aus Teller und Kante eine helle Scheibe, und der Strichring geht unter
+  // Fase an Teller und Sockel, Kante des Spiegels: dunkler, sonst wird aus Teller und Kante eine helle Scheibe, und der Strichring geht unter
   fase: new THREE.MeshStandardMaterial({ color: 0x7e828e, metalness: 0.4, roughness: 0.7, envMapIntensity: 0.35 }),
   // Stein des Blockers, flache Facetten
   blockerStone: new THREE.MeshStandardMaterial({ color: 0x4b4f5a, roughness: 0.75, metalness: 0, envMapIntensity: 0.6, flatShading: true }),
@@ -570,19 +570,11 @@ function wuerfelSpiegel(pivot) {
 }
 
 /**
- * Kopfschiene: Die Kamera steht über dem Stein, von oben ist der Spiegel sonst ein Haarstrich. T-Profil auf
- * der Oberkante über die ganze Breite, an den Enden Knäufe; auf drehbaren Spiegeln darin ein leuchtender Streifen.
- * ?schiene=dunkel|schmal: Varianten ohne Knäufe, bündig mit dem Rahmen: dunkel im Grau des Sockels, schmal in dem seiner Fase.
- * Abgestimmt am Handy: Eine Linie unter 0,026 zerfällt dort (deshalb auch keine Fase an der Schiene), und das Schwarz
- * des Rahmens geht auf der Milchstrasse unter. rand: Abstand des Streifens von den Enden.
+ * Kopfschiene: Die Kamera steht über dem Stein, von oben ist der Spiegel sonst ein Haarstrich. T-Profil auf der Oberkante,
+ * bündig mit dem Rahmen; auf drehbaren Spiegeln darin ein leuchtender Streifen (rand: Abstand von den Enden). Abgestimmt
+ * am Handy: Eine Linie unter 0,026 zerfällt dort.
  */
-const SCHIENEN = {
-  silber: { breit: 0.07, streifen: 0.03, knauf: 0.04, rand: 0.04, mat: MAT.satin },
-  dunkel: { breit: 0.08, streifen: 0.028, rand: 0.03, mat: MAT.stone },
-  schmal: { breit: 0.06, streifen: 0.026, rand: 0.03, mat: MAT.fase },
-};
-const SCHIENE_WAHL = new URLSearchParams(location.search).get('schiene') ?? '';
-const SCHIENE = { hoch: 0.02, ...(Object.hasOwn(SCHIENEN, SCHIENE_WAHL) ? SCHIENEN[SCHIENE_WAHL] : SCHIENEN.silber) };
+const SCHIENE = { breit: 0.06, hoch: 0.02, streifen: 0.026, rand: 0.03 };
 /**
  * Fase aussen am Rahmen, beidseits unter 45°: tief ist ihr Mass in Tiefe und Breite, schräg gemessen so breit wie
  * die des Sockels. Der Rahmen wird dafür um rand grösser und doppelt so tief wie die Fase; das Glas behält seine Grösse.
@@ -603,16 +595,15 @@ function rahmenFase(b, h, y) {
   geo.setIndex([...Array(pos.length / 3).keys()]);
   return geo;
 }
-/** Rahmen samt Stützen, Glas, Silber (Fase, Schiene samt Knäufen), Schiene der Varianten, Streifen: je ein Netz im Drehkörper. */
+/**
+ * Rahmen samt Stützen, Glas, Kante (Fase und Schiene), Streifen: je ein Netz im Drehkörper. Die Kante ist matt und dunkler
+ * als das Glas: Hell am Spiegel sind nur Glas und Streifen.
+ */
 function flacherSpiegel(pivot, drehbar) {
   const { W, H, P, bottom } = SPIEGEL, oben = bottom + H, mitte = bottom + H / 2, s = SCHIENE, { tief, rand } = RAHMENFASE;
   // schwarze Leisten: aussen bis zum Beginn der Fase
   const b = W + 2 * (rand - tief), h = H + 2 * (rand - tief), p = P + rand - tief;
-  const laenge = s.knauf ? W : W + 2 * rand; // Knäufe sitzen auf den Enden, sonst bündig
-  const kopf = () => [
-    new THREE.BoxGeometry(laenge, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0),
-    ...(s.knauf ? [-W / 2, W / 2] : []).map((x) => new THREE.SphereGeometry(s.knauf, 16, 10).translate(x, oben + s.hoch / 2, 0)),
-  ];
+  const aussen = W + 2 * rand;
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-rahmen', () => mergeGeometries([
     ...[[b, p, 0, mitte - h / 2 + p / 2], [b, p, 0, mitte + h / 2 - p / 2], [p, h, -b / 2 + p / 2, mitte], [p, h, b / 2 - p / 2, mitte]]
       .map(([w, hoch, x, y]) => new THREE.BoxGeometry(w, hoch, 2 * tief).translate(x, y, 0)),
@@ -621,12 +612,11 @@ function flacherSpiegel(pivot, drehbar) {
   const glass = shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-glas', () => new THREE.BoxGeometry(W - P * 1.4, H - P * 1.4, 0.012)), MAT.mirror));
   glass.position.y = mitte;
   pivot.add(glass);
-  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-silber', () => mergeGeometries([
-    ...(s.mat === MAT.satin ? kopf() : []), rahmenFase(W + 2 * rand, H + 2 * rand, mitte),
-  ])), MAT.satin)));
-  if (s.mat !== MAT.satin) pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-schiene', () => mergeGeometries(kopf())), s.mat)));
+  pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-kante', () => mergeGeometries([
+    new THREE.BoxGeometry(aussen, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0), rahmenFase(aussen, H + 2 * rand, mitte),
+  ])), MAT.fase)));
   if (!drehbar) return;
-  const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(laenge - 2 * s.rand, s.streifen)
+  const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(aussen - 2 * s.rand, s.streifen)
     .rotateX(-Math.PI / 2).translate(0, oben + s.hoch + 0.002, 0)), MAT.turnStripe);
   streifen.raycast = () => {};
   streifen.layers.set(LAYER_NO_REFLECT); // wie der Leuchtring
