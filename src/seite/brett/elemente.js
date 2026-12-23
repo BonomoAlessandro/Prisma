@@ -1066,7 +1066,7 @@ function glassEdges(geometry, opacity = 0.28) {
   );
   lines.renderOrder = 6; // nach dem Glas (renderOrder 5), sonst deckt es die Kanten ab
   lines.raycast = () => {};
-  if (STEINE.has('spiegelung')) lines.layers.set(LAYER_NO_REFLECT); // zerfallen in der kleinen Spiegeltextur zu Treppen
+  lines.layers.set(LAYER_NO_REFLECT); // zerfallen in der kleinen Spiegeltextur zu Treppen
   return lines;
 }
 
@@ -1165,7 +1165,7 @@ function makePrismMarks(fixed) {
 }
 
 /**
- * Fächer im Glas (faecher): flacher Keil auf Strahlhöhe von der Glasmitte zur Austrittsfläche, füllt die 90° zwischen
+ * Fächer im Glas (nicht im Würfel): flacher Keil auf Strahlhöhe von der Glasmitte zur Austrittsfläche, füllt die 90° zwischen
  * rotem und blauem Austritt mit dem Regenbogen. Es leuchten nur die Farben, die austreten: Jede Ecke trägt den Anteil
  * jeder Grundfarbe an ihrem Winkel, die Farbe je Ecke wird nur neu gerechnet, wenn sich die Mischung ändert. Bleibt
  * unter der Bloom-Schwelle; ruhe: ohne Licht, der ganze Regenbogen kaum sichtbar.
@@ -1252,7 +1252,7 @@ function makePrism(el) {
 
   const u = root.userData;
   const marks = makePrismMarks(el.fixed);
-  if (neueForm('faecher')) {
+  if (!inCube()) {
     const faecher = makeFaecher(R);
     pivot.add(faecher.mesh, marks.group);
     u.pivot = pivot;
@@ -1424,7 +1424,7 @@ function makeCombiner(el) {
   if (!kugel) orb.add(glassEdges(orbGeo, 0.18));
 
   const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.15, 0.15, 0.17) });
-  const mischung = neueForm('mischung'); // grösserer Kern in der Mischfarbe, unter der Bloom-Schwelle
+  const mischung = !inCube(); // grösserer Kern in der Mischfarbe, unter der Bloom-Schwelle
   const core = new THREE.Mesh(new THREE.SphereGeometry(mischung ? 0.1 : 0.065, 20, 14), coreMat);
   core.position.y = BEAM_Y;
   // nach dem Glas zeichnen (renderOrder 5, ohne Tiefe), sonst bleicht es die Mischfarbe

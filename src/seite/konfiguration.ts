@@ -26,7 +26,7 @@ const FIXED_TIME = (() => {
   return v !== null && Number.isFinite(+v) ? +v : null;
 })();
 if (FIXED_TIME !== null) Math.random = mulberry32(1);
-// Phasen, mit denen Ziele und Filter atmen und Lichtblitze flackern: mit ?t= aus einer eigenen festen Folge
+// Phasen, mit denen Ziele und Filter atmen: mit ?t= aus einer eigenen festen Folge
 // (Bildvergleich, Ticket 01 von .scratch/umbau/). Aus Math.random hingen sie davon ab, wie viel Laden und three (UUIDs)
 // davor gezogen hatten, und das hängt vom Zeitpunkt ab. Ohne ?t= wie bisher Math.random.
 const phasenZufall = FIXED_TIME !== null ? mulberry32(2) : () => Math.random();

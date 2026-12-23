@@ -7,7 +7,7 @@ import { CELL, FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { arbeit, camera, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
-import { beamView, LICHT } from './strahlen.js';
+import { beamView } from './strahlen.js';
 import {
   animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, roteWelle, setHovered,
   SHARED_GEOMETRIES,
@@ -213,7 +213,7 @@ function recomputeBeams(instant = false, delay = 0) {
   if (sceneLoop.started && sceneLoop.last === null && FIXED_TIME === null) beamView.time = sceneTime.at();
   game.result = traceBeams(game.board);
   beamView.update(game.result, instant, delay);
-  // LICHT.abfluss: Was noch abfliesst, hält Kristall und Elemente am Leuchten, bis sein Ende sie verlässt (revealed)
+  // Was noch abfliesst, hält Kristall und Elemente am Leuchten, bis sein Ende sie verlässt (revealed)
   const nochDa = beamView.dyingEvents.filter(r => r.tempo !== undefined);
   // Ein Ziel leuchtet erst auf, wenn der letzte seiner Strahlen sichtbar angekommen ist.
   for (const el of game.board.elements) {
@@ -224,7 +224,7 @@ function recomputeBeams(instant = false, delay = 0) {
     abfliessende.set(u, nochDa.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id));
     // Altes Licht hält den Kristall hell, löst aber nie: Gelöst (updateFlow, u.hit über 0,85, noch vor updateTargetGoals)
     // zählt erst mit der Ankunft des neuen
-    if (LICHT.abfluss && game.result.solved && !u.arrivals.every(r => beamView.revealed(r, r.worldDist))) {
+    if (game.result.solved && !u.arrivals.every(r => beamView.revealed(r, r.worldDist))) {
       u.hitGoal = 0;
       u.hit = Math.min(u.hit, 0.85);
     }
@@ -246,7 +246,7 @@ function recomputeBeams(instant = false, delay = 0) {
 const abfliessende = new WeakMap(); // userData eines Kristalls -> Treffer, deren Licht noch abfliesst (recomputeBeams)
 const einschlaege = new WeakMap(); // Modell eines Kristalls -> Zeit seines letzten Einschlags (beamView.time)
 /**
- * Einschlag (LICHT.blitze): Der Kristall antwortet, wenn das richtige Licht sichtbar ankommt. Er federt mit einem Ring auf
+ * Einschlag: Der Kristall antwortet, wenn das richtige Licht sichtbar ankommt. Er federt mit einem Ring auf
  * dem Sockel (u.stoss, unter der Führung ohne Ring), Funken fliegen in Richtung des Strahls weiter, der ihn zuletzt
  * erreichte (ob sie dürfen, entscheidet sprueh).
  */
@@ -268,8 +268,8 @@ function updateTargetGoals() {
     const arrived = u.arrivals.length > 0 && u.arrivals.every(r => beamView.revealed(r, r.worldDist));
     let seen = 0;
     for (const r of u.arrivals) if (beamView.revealed(r, r.worldDist)) seen |= r.ev.color;
-    // Abfliessendes Licht (LICHT.abfluss; ohne tempo blendet es nur noch aus) hält den Zustand nur, es löst nichts aus; ab der Lösung nicht mehr, sonst
-    // begänne die Feier vor dem letzten Treffer
+    // Abfliessendes Licht (ohne tempo blendet es nur noch aus) hält den Zustand nur, es löst nichts aus; ab der Lösung
+    // nicht mehr, sonst begänne die Feier vor dem letzten Treffer
     let alt = 0;
     for (const r of abfliessende.get(u) ?? []) if (r.tempo !== undefined && beamView.revealed(r, r.worldDist)) alt |= r.ev.color;
     if (alt && game.result.solved) alt = 0;
@@ -278,7 +278,7 @@ function updateTargetGoals() {
     if (goal && !u.hitGoal) { // sobald das Licht sichtbar ankommt
       audio.hit(u.element.color);
       haptik.treffer();
-      if (LICHT.blitze) einschlag(obj);
+      einschlag(obj);
     }
     u.hitGoal = goal;
     const falsch = u.wrongMix && arrived;

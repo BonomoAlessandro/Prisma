@@ -9,7 +9,6 @@ import { composer, finalPass } from './bildschritte.js';
 import { drag, fitCameraDistance } from './kamera.js';
 import { game } from './brett/feld.js';
 import { beamMaterial, STOSS_AUS } from './brett/strahlen.js';
-import { STEINE } from './brett/elemente.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -189,17 +188,15 @@ function renderReflection() {
     u.core.material.color.multiplyScalar(REFLECT_GLOW_DIM);
     u.gem.material.emissiveIntensity *= REFLECT_GLOW_DIM;
   }
-  // Ebenso Linse und Kern der Lampen (?steine=spiegelung): sonst steht unter jeder ein harter, weisser Balken
-  if (STEINE.has('spiegelung')) {
-    for (const obj of game.objects.values()) {
-      const u = obj.userData;
-      if (!u.lens) continue;
-      const save = u.lensSave ??= { lens: new THREE.Color(), kern: new THREE.Color() };
-      save.lens.copy(u.lens.material.color);
-      u.lens.material.color.multiplyScalar(REFLECT_GLOW_DIM);
-      if (u.lensKern) { save.kern.copy(u.lensKern.material.color); u.lensKern.material.color.multiplyScalar(REFLECT_GLOW_DIM); }
-      _reflectLinsen.push(u);
-    }
+  // Ebenso Linse und Kern der Lampen: sonst steht unter jeder ein harter, weisser Balken
+  for (const obj of game.objects.values()) {
+    const u = obj.userData;
+    if (!u.lens) continue;
+    const save = u.lensSave ??= { lens: new THREE.Color(), kern: new THREE.Color() };
+    save.lens.copy(u.lens.material.color);
+    u.lens.material.color.multiplyScalar(REFLECT_GLOW_DIM);
+    if (u.lensKern) { save.kern.copy(u.lensKern.material.color); u.lensKern.material.color.multiplyScalar(REFLECT_GLOW_DIM); }
+    _reflectLinsen.push(u);
   }
   try {
     // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
