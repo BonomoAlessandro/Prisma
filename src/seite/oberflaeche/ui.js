@@ -161,6 +161,16 @@ const ui = {
     this.goal.classList.toggle('done', lit === total); // hellt nur die Ziele auf, der Grad hat seine eigene Farbe
   },
   hideHud() { this.hud.classList.add('hidden'); fuehrung.verbergen(); rezept.aus(); },
+  /**
+   * «Gelöst» weg und die Kopfzeile im Levelwechsel, der gleich wieder eine zeigt (changeLevel mit Zeitplan):
+   * Sie bleibt stehen, und showHud schreibt sie um. Nur mit dem Band der Führung blendet sie aus und ein, und auf dem
+   * Handy quer, wo «Gelöst» sie ersetzt hat (CSS, is-solved): Sonst erschiene dort kurz noch der alte Titel.
+   */
+  wechsel() {
+    const ersetzt = this.solvedVisible() && matchMedia('(max-height: 500px)').matches;
+    this.hideSolved();
+    if (ersetzt || fuehrung.fuehrt(game.levelIndex)) this.hideHud(); else rezept.aus();
+  },
 
   /**
    * Meldung nach dem Lösen, mit Zeit und Drehungen. In der Geschichte sagt sie, wie es weitergeht (story.solvedText),
