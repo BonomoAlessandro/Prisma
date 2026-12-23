@@ -2,7 +2,6 @@
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
 import { weltwerte } from './brett.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
