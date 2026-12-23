@@ -17,7 +17,7 @@
 // - seiteAus(pfad): Optionen für spielServer zu einer Datei (--seite, --vorher der Proben).
 // - PRISMA_SPIEL=<url>: statt eines eigenen Servers diese Adresse, etwa der Dev-Server (npm run dev,
 //   http://localhost:5173/) oder npm run preview; ordner und bauen gelten dann nicht.
-// - PRISMA_SCHALTER='steine=1a&saum=farbig': seite() hängt diese Schalter der Adresse an jede Seite, hinter query (auch
+// - PRISMA_SCHALTER='schiene=dunkel': seite() hängt diese Schalter der Adresse an jede Seite, hinter query (auch
 //   mit PRISMA_SPIEL). So laufen alle Proben und Werkzeuge mit einer Variante; ohne die Variable wie immer. Wer
 //   Parameter braucht, gibt sie seite() mit und hängt nichts selbst an.
 // - baue(ausgabe, { daten }): Build in einen Ordner (Vorgabe dist/), still ausser bei einem Fehler.
