@@ -7,7 +7,6 @@ import {
 import { boardTextures, createStoneTextures } from '../texturen.js';
 import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -2042,7 +2041,7 @@ function* boardTextureUpload(t, alive) {
  * (boardTheme.render).
  * - uWeltBoden, uWeltHorizont, uWeltZenit: Farben (linear), Licht, das zum heutigen Raum dazukommt; Schwarz: nichts
  * - uWeltAnteil: 0 … 1, wie stark die drei Farben wirken; 0: der heutige Raum
- * - uWeltOben: 0 … 1, Helligkeit der Oberseiten von Teller und Sockel (nur ?nach=weltlicht)
+ * - uWeltOben: 0 … 1, Helligkeit der Oberseiten von Teller und Sockel (unter 1: abgedunkelt)
  * - uWeltHell: 0 … 1, wie hell der Grund ist
  * - uWeltAll: 0 … 1, Brett im All
  * Gelesen von den Steinen (elemente.js) und den Strahlen (strahlen.js).
@@ -2069,22 +2068,22 @@ const WELT_SAETZE = {
     all: 0,                                                             // D «Lösung»
   }),
   forest: weltSatz({
-    boden: [0.03, 0.08, 0.09], horizont: [0, 0, 0], zenit: [0.1, 0.16, 0.28], anteil: 1, // A «Steine»
+    boden: [0.03, 0.08, 0.09], horizont: [0.03, 0.6, 0.5], zenit: [0.06, 0.4, 0.42], anteil: 1, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   beach: weltSatz({
-    boden: [0.55, 0.42, 0.28], horizont: [0.75, 0.45, 0.35], zenit: [0.35, 0.45, 0.65], anteil: 1, // A «Steine»
+    boden: [0.55, 0.42, 0.28], horizont: [2.1, 1.05, 0.45], zenit: [0.35, 0.45, 0.65], anteil: 1, // A «Steine»
     hell: 1,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   volcano: weltSatz({
-    boden: [0.5, 0.14, 0.02], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
+    boden: [1.6, 0.5, 0.03], horizont: [1.5, 0.5, 0.02], zenit: [0.12, 0.05, 0.02], anteil: 1, oben: 0.4, // A «Steine»
     hell: 0,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
   desert: weltSatz({
-    boden: [0.6, 0.4, 0.2], horizont: [0.8, 0.6, 0.35], zenit: [0.45, 0.55, 0.75], anteil: 1, // A «Steine»
+    boden: [0.6, 0.4, 0.2], horizont: [2.1, 1.1, 0.35], zenit: [0.45, 0.55, 0.75], anteil: 1, // A «Steine»
     hell: 1,                                                            // B «Licht»
     all: 0,                                                             // D «Lösung»
   }),
@@ -2099,20 +2098,6 @@ const weltwerte = {
   uWeltZenit: { value: new THREE.Color(0, 0, 0) },
   uWeltAnteil: { value: 0 }, uWeltOben: { value: 1 }, uWeltHell: { value: 0 }, uWeltAll: { value: 0 },
 };
-// ?nach=weltlicht: Licht der Welt an den Steinen kräftiger (steinShader in elemente.js); ersetzt die Farben der Sätze oben
-if (nacharbeit('weltlicht')) {
-  const farben = (id, { boden, horizont, zenit, oben = 1 }) => {
-    const satz = WELT_SAETZE[id];
-    if (boden) satz.uWeltBoden.setRGB(...boden);
-    if (horizont) satz.uWeltHorizont.setRGB(...horizont);
-    if (zenit) satz.uWeltZenit.setRGB(...zenit);
-    satz.uWeltOben = oben;
-  };
-  farben('forest', { horizont: [0.03, 0.6, 0.5], zenit: [0.06, 0.4, 0.42] });
-  farben('beach', { horizont: [2.1, 1.05, 0.45] });
-  farben('volcano', { boden: [1.6, 0.5, 0.03], horizont: [1.5, 0.5, 0.02], zenit: [0.12, 0.05, 0.02], oben: 0.4 });
-  farben('desert', { horizont: [2.1, 1.1, 0.35] });
-}
 /**
  * Die Weltwerte dem gezeigten Brett nachführen: to das neue mit anteil, unter die bisherigen von innen nach aussen (wie
  * boardTheme). Jeder Satz zählt so viel wie das Stück seines Bretts, so ist auch ein umgelenktes Überblenden stetig.
