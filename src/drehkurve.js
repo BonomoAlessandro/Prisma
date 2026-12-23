@@ -41,6 +41,17 @@ function blitzHelle(t) {
   return 1 - s * s * (3 - 2 * s);
 }
 
+/** Stärke eines deckenden Rings zur Zeit t, 0 … 1: form.voll Sekunden ganz, dann weich auf 0 bei form.dauer. */
+function ringHelle(t, { voll = 0, dauer }) {
+  const s = Math.min(1, Math.max(0, (t - voll) / (dauer - voll)));
+  return 1 - s * s * (3 - 2 * s);
+}
+
+/** Grösse des Elements beim Einrasten, t Sekunden danach: gleich W.stoss, stossVoll lang, dann weich auf genau 1. */
+function stossGroesse(t) {
+  return 1 + (W.stoss - 1) * ringHelle(t, { voll: W.stossVoll, dauer: W.stossVoll + W.stossZurueck });
+}
+
 /**
  * Takt der Lichtakzente des Einrastens je Element: höchstens einer alle folgeAbstand Sekunden, aber der letzte einer Folge
  * geht nicht verloren. seit: s seit dem letzten Akzent, wartet: der unterdrückte, der noch nachkommt (höchstens einer).
@@ -66,4 +77,4 @@ function akzentWeiter(takt, dt, dreht) {
   return akzent;
 }
 
-export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage };
+export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringHelle, stossGroesse };

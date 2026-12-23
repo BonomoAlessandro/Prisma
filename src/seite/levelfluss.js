@@ -610,8 +610,11 @@ function changeLevel(index) {
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
   cameraGoHome(); // das neue Feld erscheint wieder aus der Ausgangsansicht
   celebration.cancel();
-  ui.hideSolved();
-  ui.hideHud();
+  if (flow.plan) ui.wechsel();
+  else {
+    ui.hideSolved();
+    ui.hideHud();
+  }
   // Elemente versinken aus ihrer aktuellen Höhe (auch mitten im Herauswachsen, dann gestreckt und mit dem Stein im Fall)
   flow.reste.clear();
   for (const obj of game.objects.values()) {

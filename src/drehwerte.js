@@ -19,6 +19,12 @@ const DREHWERTE = {
   einrasten: 0.07, scheitel: 0.09, ueberschwingen: 5, ruhe: 0.34,
   // Ring, der am Boden ausläuft (W19, W20): Halbmesser von, bis; W21: Blitz und Ring je Element höchstens so oft
   ringMaus: { von: 0.5, bis: 0.8, dauer: 0.2 }, ringFinger: { von: 0.5, bis: 1.1, dauer: 0.35 },
+  // Nacharbeit (?nach=): Ringe, die als Farbe decken (deckt: Deckkraft, mal 0,55 der Textur; voll: s in ganzer Stärke)
+  ringWeigernHell: { von: 0.7, bis: 1.1, dauer: 0.55, voll: 0.15, deckt: 1.6 },
+  ringGeloest: { von: 0.6, bis: 0.95, dauer: 0.5 },
+  ringGeloestHell: { von: 0.6, bis: 0.95, dauer: 0.5, voll: 0.15, deckt: 1.1 },
+  // Grössenstoss beim Einrasten: Faktor, so lange ganz, so lange zurück
+  stoss: 1.12, stossVoll: 0.05, stossZurueck: 0.15,
   folgeAbstand: 0.2,
   dorf: 0.5,                 // W32: so stark ist das Einrasten unter der Führung
 };
