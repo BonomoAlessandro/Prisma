@@ -9,7 +9,7 @@ import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
-import { DREHWERTE, drehteil, SCHALTER } from '../drehwerte.js';
+import { DREHWERTE } from '../drehwerte.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -78,7 +78,7 @@ function setHovered(el, maus = false) {
 const zeigtRezept = (el) => el?.type === 'target' && flow.state === 'play' && !flow.solved
   && game.board.elements[el.id] === el && fuehrung.darf(el);
 
-/** Schalter drehen: der Kristall unter der Maus (u.zeigt), mit der Hand als Mauszeiger. */
+/** Der Kristall unter der Maus (u.zeigt), mit der Hand als Mauszeiger. */
 function setZeigt(el) {
   if (input.zeigt === el) return;
   input.zeigt = el;
@@ -90,11 +90,11 @@ function setZeigt(el) {
 function schwebe(e) {
   const picked = flow.state === 'play' ? pickElement(e.clientX, e.clientY) : null; // nicht im Aufbau
   setHovered(rotatableOnly(picked), true);
-  if (drehteil('heben')) setZeigt(zeigtRezept(picked) ? picked : null);
+  setZeigt(zeigtRezept(picked) ? picked : null);
 }
 
 /**
- * Druckzustand (Ticket 04 von .scratch/aussehen/, Schalter drehen): Liegt der Zeiger gerade auf el und hat noch nichts
+ * Druckzustand (Ticket 04 von .scratch/aussehen/): Liegt der Zeiger gerade auf el und hat noch nichts
  * ausgelöst? Aus dem Zeiger gelesen statt gemerkt: So endet er von selbst beim Loslassen, beim Auslösen des langen
  * Drückens und bei jedem Abbruch (Ziehen, zweiter Finger, Abbruch durch den Browser, Levelwechsel). nur: ein Element,
  * das gerade bloss antwortet (eingabeStand).
@@ -181,10 +181,9 @@ function mergeGeometries(parts) {
 }
 
 /**
- * Ringe, die am Boden auslaufen (Schalter drehen, weigern): Antwort auf einen angenommenen Zug (rasteEin), in Rot auf
+ * Ringe, die am Boden auslaufen: Antwort auf einen angenommenen Zug (rasteEin), in Rot auf
  * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
  * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
- * Ohne Schalter gibt es keine.
  */
 const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
 const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei
@@ -204,7 +203,7 @@ function neuerRing() {
   ringe.push(ring);
   return ring;
 }
-if (SCHALTER.an || SCHALTER.weigern) for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
+for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
 
 function zeichneRing(r) {
   const { von, bis, dauer } = r.form, k = Math.min(1, r.t / dauer), rest = 1 - k;
@@ -219,9 +218,8 @@ function starteRing(obj, form, farbe, hell, t = 0) {
   Object.assign(r, { t, form });
   r.farbe.copy(farbe).multiplyScalar(hell);
   r.obj = obj;
-  const u = obj.userData; // rüttelt es gerade, um seine Lage in Ruhe
-  r.mesh.position.x = u.weigern?.x ?? obj.position.x;
-  r.mesh.position.z = u.weigern?.z ?? obj.position.z;
+  r.mesh.position.x = obj.position.x;
+  r.mesh.position.z = obj.position.z;
   zeichneRing(r);
 }
 /** Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s. */
@@ -231,7 +229,7 @@ function roteWelle(obj, farbe) {
   starteRing(obj, DREHWERTE.ringFinger, farbe, hell);
 }
 /**
- * Füllring beim langen Drücken (Finger, Stift; Schalter drehen): Ein Ring um das Element füllt sich gegen den
+ * Füllring beim langen Drücken (Finger, Stift): Ein Ring um das Element füllt sich gegen den
  * Uhrzeigersinn; ist er voll, dreht es zurück. Eine Ebene über dem Canvas wie #fuehrung (#halten). Er geht mit dem
  * Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie weit er war.
  */
@@ -275,22 +273,18 @@ const halten = {
   },
 };
 
-if (drehteil('fuellring')) {
-  // Schon beim Laden einmal zeichnen, fast durchsichtig: Ebene und Schatten kosteten sonst beim ersten Drücken zwei Bilder
-  halten.baue();
-  halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
-}
+// Schon beim Laden einmal zeichnen, fast durchsichtig: Ebene und Schatten kosteten sonst beim ersten Drücken zwei Bilder
+halten.baue();
+halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
 /** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
 function animateEingabe(dt) {
   if (input.zeigt && !zeigtRezept(input.zeigt)) setZeigt(null); // gelöst, anderes Brett, Schritt der Führung
-  if (drehteil('heben')) {
-    for (const { userData: u } of game.targets) {
-      const ziel = input.zeigt === u.element ? 1 : 0;
-      if (u.zeigt === ziel) continue;
-      u.zeigt += (ziel - u.zeigt) * (1 - Math.pow(INPUT.hoverFade, dt));
-      if (Math.abs(ziel - u.zeigt) < 0.002) u.zeigt = ziel;
-    }
+  for (const { userData: u } of game.targets) {
+    const ziel = input.zeigt === u.element ? 1 : 0;
+    if (u.zeigt === ziel) continue;
+    u.zeigt += (ziel - u.zeigt) * (1 - Math.pow(INPUT.hoverFade, dt));
+    if (Math.abs(ziel - u.zeigt) < 0.002) u.zeigt = ziel;
   }
   for (const r of ringe) if (r.t !== null) { r.t += dt; zeichneRing(r); }
   halten.platziere();
@@ -377,10 +371,10 @@ function makeInteractive(obj) {
   turnRing.layers.set(LAYER_NO_REFLECT);
   obj.add(turnRing);
 
-  const mitDruck = drehteil('druck'), W = DREHWERTE;
+  const W = DREHWERTE;
   // Heben unter der Maus, Senken beim Drücken: Teller, Drehteil und Strichring gemeinsam um dieselbe Höhe über ihrer Lage
   // vom Bau. Eigene Kurve mit festem Ende (u.hover braucht fast 1 s bis zur Ruhe)
-  const gehoben = drehteil('heben') && u.teller ? [u.teller, u.pivot, turnRing].map((o) => ({ o, y: o.position.y })) : null;
+  const gehoben = u.teller ? [u.teller, u.pivot, turnRing].map((o) => ({ o, y: o.position.y })) : null;
   const heben = { h: 0, von: 0, nach: 0, t: 1, dauer: 1 };
   const hebeZiel = () => (input.schwebtMaus && input.hovered === u.element && !gedrueckt(u.element) ? W.hebenHoehe : 0);
   const hebe = (dt) => {
@@ -419,12 +413,9 @@ function makeInteractive(obj) {
     ring.visible = u.hover > 0;
     ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
     if (gehoben) hebe(dt);
-    let stufe = RING_RUHE + u.hover * 0.4 + pulse * 2.2;
-    if (mitDruck) {
-      u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
-      stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
-      stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
-    }
+    u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
+    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
     if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
     if (u.blitze.length) {
@@ -437,7 +428,7 @@ function makeInteractive(obj) {
     turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
   };
   /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
-  u.druckLaeuft = () => (mitDruck && u.druck !== (gedrueckt(u.element) ? 1 : 0))
+  u.druckLaeuft = () => u.druck !== (gedrueckt(u.element) ? 1 : 0)
     || (!!gehoben && (heben.t < 1 || heben.nach !== hebeZiel()));
   u.warmup = (on) => { for (const o of overlays) o.visible = on; ring.visible = on; }; // siehe warmupShaders
 }
@@ -447,8 +438,7 @@ sceneLoop.weckstelle('Druck', () => {
   return false;
 });
 
-sceneLoop.weckstelle('Zeigt', () => drehteil('heben')
-  && game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
+sceneLoop.weckstelle('Zeigt', () => game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
 sceneLoop.weckstelle('Einrasten', () => {
   if (ringe.some((r) => r.t !== null)) return 'Ring';
   for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length || u.akzente?.wartet) return 'Blitz';
@@ -539,7 +529,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
   if (el || nur) sceneLoop.wake(); // wecken: Mit der Maus schwebt der Zeiger schon darauf
   // Langes Drücken (v. a. Touch): Gegenrichtung
   if (el && e.button === 0 && e.pointerType !== 'mouse') {
-    if (drehteil('fuellring')) halten.an(el);
+    halten.an(el);
     input.longPressTimer = setTimeout(() => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
@@ -547,7 +537,6 @@ canvasEl.addEventListener('pointerdown', (e) => {
       rezept.aus();
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
-      if (!SCHALTER.an && navigator.vibrate) navigator.vibrate(12); // sonst ein Impuls je Drehung, beim Einrasten
     }, INPUT.longPressMs);
   }
 });
@@ -623,7 +612,6 @@ canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.point
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
   DREHWERTE: () => DREHWERTE, input: () => input, INPUT: () => INPUT, phiLimits: () => phiLimits,
-  SCHALTER: () => SCHALTER,
 });
 
 export {

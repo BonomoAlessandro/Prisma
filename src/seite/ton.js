@@ -242,8 +242,8 @@ const audio = {
   },
 
   /**
-   * Drehen mit Gewicht (Schalter drehen): zwei Glastöne im Klang von rotate, der zweite beim Einrasten (rast s später),
-   * eine Stufe höher (vorwärts) oder tiefer (rückwärts). halb: der zweite leiser (im Dorf).
+   * Drehen mit Gewicht: zwei Glastöne im Klang von rotate, der zweite beim Einrasten (rast s später),
+   * eine Stufe höher (vorwärts) oder tiefer (rückwärts). zweiter: Anteil der Lautstärke des zweiten (im Dorf leiser).
    */
   drehpaar(vorwaerts, rast, zweiter = 1) {
     const schritt = vorwaerts ? 1 : -1, i = Math.floor(Math.random() * (GLASS_HZ.length - 1)) + (vorwaerts ? 0 : 1);
@@ -252,7 +252,7 @@ const audio = {
     this._bell(GLASS_HZ[i + schritt], { ...glas, when: rast, gain: glas.gain * zweiter });
   },
 
-  /** Ein Element weigert sich (Schalter weigern): ein trockener Doppelschlag wie auf Holz, fast ohne Hall. */
+  /** Ein Element weigert sich: ein trockener Doppelschlag wie auf Holz, fast ohne Hall. */
   weigern() {
     const schlag = { gain: 0.05, attack: 0.002, decay: 0.058, partials: [[1, 1], [2.42, 0.22]], wet: 0.04 };
     this._bell(640, schlag);

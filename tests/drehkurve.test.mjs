@@ -1,11 +1,10 @@
 // Drehen mit Gewicht (src/drehkurve.js, src/drehwerte.js): Die Feder erreicht das Ziel bei 70 ms, steht bei 90 ms im
 // Scheitel und ruht ab 340 ms genau auf dem Ziel, auch in Schritten von 50 ms; ein Folgeklick übernimmt Winkel und
-// Geschwindigkeit; das Rütteln endet genau in der Lage; die Schalter der Adresse. Läuft in Node ohne Browser:
-// node tests/drehkurve.test.mjs
+// Geschwindigkeit; die Lichtakzente und der Füllring. Läuft in Node ohne Browser: node tests/drehkurve.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ruettelWeg } from '../src/drehkurve.js';
-import { DREHWERTE as W, leseSchalter, TEILE } from '../src/drehwerte.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage } from '../src/drehkurve.js';
+import { DREHWERTE as W } from '../src/drehwerte.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -18,7 +17,9 @@ const GRAD = Math.PI / 180, nah = (a, b, was = '', tol = 1e-9) => assert.ok(Math
 const winkel = (k, t) => drehLage(k, t).winkel;
 
 test('Einrasten bei 70 ms, Scheitel bei 90 ms um den festen Betrag über dem Ziel, für jeden Weg und beide Richtungen', () => {
-  for (const ueber of [3, 5]) for (const schritte of [1, 2, 4, 7]) for (const r of [1, -1]) {
+  const ueber = W.ueberschwingen;
+  assert.equal(ueber, 5);
+  for (const schritte of [1, 2, 4, 7]) for (const r of [1, -1]) {
     const to = 0.3 + r * schritte * 45 * GRAD, k = drehKurve(0.3, to, { ueber: ueber * GRAD });
     nah(winkel(k, 0), 0.3, 'Beginn');
     nah(winkel(k, 0.07), to, 'Einrasten');
@@ -75,15 +76,6 @@ test('Hin und im selben Bild zurück: bleibt stehen', () => {
   const k = drehKurve(0.7, 0.7, { ueber: 5 * GRAD });
   for (let t = 0; t < 0.4; t += 0.01) assert.equal(winkel(k, t), 0.7);
 });
-test('Rütteln: 0,09, 0,05 und 0,025 bei 9 Hertz, nach 360 ms genau in der Lage', () => {
-  [0.09, 0.05, 0.025].forEach((w, i) => nah(ruettelWeg((i + 0.25) / 9), w, `Ausschlag ${i + 1}`));
-  let max = 0;
-  for (let t = 0; t < 0.36; t += 0.001) max = Math.max(max, Math.abs(ruettelWeg(t)));
-  assert.ok(max <= 0.0901, `${max}`);
-  assert.equal(ruettelWeg(0), 0);
-  assert.equal(ruettelWeg(0.36), 0);
-  assert.ok(Math.abs(ruettelWeg(0.359)) < 0.001);
-});
 test('Ringblitz: gleich ganz hell, 120 ms lang', () => {
   assert.equal(blitzHelle(-0.001), 0);
   assert.equal(blitzHelle(0), 1);
@@ -123,15 +115,4 @@ test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drü
   assert.equal(lang, 0.45);
   assert.ok(W.fuellringAb >= 0.18, `beginnt bei ${W.fuellringAb}`);
   assert.ok(W.fuellringEin > 0 && W.fuellringAb + W.fuellringEin < lang, `eingeblendet bei ${W.fuellringAb + W.fuellringEin}`);
-});
-test('Schalter: ohne alles alt, Sammelschalter, einzelne gehen vor, Unbekanntes ist alt', () => {
-  const alt = { an: false, ueber: 0, teile: new Set(), weigern: null, schutz: null };
-  for (const s of ['', '?nointro&t=12', '?drehen=7&weigern=ja&schutz=1', '?drehteile=druck']) assert.deepEqual(leseSchalter(s), alt, s);
-  const alle = new Set(TEILE);
-  assert.deepEqual(leseSchalter('?drehen=0'), { ...alt, an: true, teile: alle });
-  assert.deepEqual(leseSchalter('?drehen=neu'), { an: true, ueber: 5, teile: alle, weigern: 'ruetteln', schutz: 'frei' });
-  assert.deepEqual(leseSchalter('?drehen=neu&weigern=wackeln&schutz=zu'),
-    { an: true, ueber: 5, teile: alle, weigern: 'wackeln', schutz: 'zu' });
-  assert.deepEqual(leseSchalter('?drehen=3&drehteile=ton,feder,unsinn').teile, new Set(['feder', 'ton']));
-  assert.deepEqual(leseSchalter('?schutz=frei&weigern=ruetteln'), { ...alt, weigern: 'ruetteln', schutz: 'frei' });
 });

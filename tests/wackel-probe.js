@@ -7,9 +7,8 @@
 // einem drehbaren, ohne Führung. Der feste wackelt auf seiner abgewandten Seite; nahe der gemeinsamen Kante (Handy,
 // INPUT.touchSlop) bzw. auf dem drehbaren (Maus) dreht das drehbare, und der feste bleibt still. Die Sperre der
 // Führung (Ticket 03 von .scratch/tutorial-neu/) gilt dort nicht: Jedes drehbare dreht beim Antippen seiner Mitte, bis
-// das Level gelöst ist. Wirft bei einem Fehler (screenshot.mjs meldet FEHLGESCHLAGEN).
-// Mit QUERY='weigern=wackeln' oder 'weigern=ruetteln' (src/drehwerte.js) misst sie statt des heutigen Ausschlags den
-// verstärkten bzw. den seitlichen Versatz, dazu die rote Welle am Boden (nur Finger, ohne neues Programm).
+// das Level gelöst ist. Dazu die rote Welle am Boden (nur Finger, ohne neues Programm). Wirft bei einem Fehler
+// (screenshot.mjs meldet FEHLGESCHLAGEN).
 (async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const check = (ok, text) => { if (!ok) throw new Error('Weigerung: ' + text); };
@@ -56,7 +55,7 @@
     speicher: Object.keys(localStorage).sort().map(k => k + '=' + localStorage.getItem(k)),
   });
   const vorher = stand(), lage = obj.rotation.y, ort = obj.position.clone(), programme = renderer.info.programs.length;
-  const out = { touch, type: el.type, weigern: SCHALTER.weigern };
+  const out = { touch, type: el.type };
   const wellen = () => window.__prismaDebug.scene.children.filter(o => o.userData.auslauf && o.visible);
 
   tap(screenOf(el, 0.3));
@@ -66,23 +65,18 @@
   check(andere.every(m => m === geteilt), 'andere Sockel haben nicht mehr das geteilte Material');
   // während des Wackelns: Ausschlag und heller Rand. In festen Schritten von 20 ms selbst fortgeschrieben (synchron,
   // die Schleife kommt nicht dazwischen): Headless zeichnet SwiftShader zu selten, um den Verlauf abzutasten.
-  check(wellen().length === (touch && SCHALTER.weigern ? 1 : 0), `rote Wellen: ${wellen().length}`);
+  check(wellen().length === (touch ? 1 : 0), `rote Wellen: ${wellen().length}`);
   if (wellen().length) { const c = wellen()[0].material.color; check(c.r > 4 * c.g && c.r > 4 * c.b, 'Welle nicht rot'); }
-  let maxWinkel = 0, maxHell = 0, maxWeg = 0;
+  let maxWinkel = 0, maxHell = 0;
   for (let i = 0; i < 200 && u.weigern; i++) {
     const w = u.weigern;
     animateWeigern(0.02);
     maxWinkel = Math.max(maxWinkel, Math.abs(obj.rotation.y - w.rotY));
     maxHell = Math.max(maxHell, w.mat.color.r / geteilt.color.r);
-    maxWeg = Math.max(maxWeg, obj.position.distanceTo(ort));
   }
-  out.maxWeg = +maxWeg.toFixed(3);
   out.maxWinkel = +maxWinkel.toFixed(3);
   out.maxHell = +maxHell.toFixed(2);
-  const [vonW, bisW, vonV, bisV] = SCHALTER.weigern === 'ruetteln' ? [0, 0, 0.07, 0.0901]
-    : SCHALTER.weigern === 'wackeln' ? [0.15, 0.22, 0, 0] : [0.02, 0.1, 0, 0];
-  check(maxWinkel >= vonW && maxWinkel <= bisW, `Ausschlag ${maxWinkel}`);
-  check(maxWeg >= vonV && maxWeg <= bisV, `Versatz ${maxWeg}`);
+  check(maxWinkel >= 0.15 && maxWinkel <= 0.22, `Ausschlag ${maxWinkel}`);
   check(maxHell > 1.5, 'der Rand blitzt nicht auf');
   for (let i = 0; i < 100 && weigernde.size; i++) await wait(20);
   check(!weigernde.size && !u.weigern, 'wackelt nach über 2 s noch');

@@ -1,12 +1,12 @@
-// Bewegungen beim Drehen und bei der Weigerung als geschlossene Kurven über die Zeit: reine Rechnung ohne Szene und
-// Dokument (tests/drehkurve.test.mjs). Weil jede Lage allein aus der Zeit folgt, stimmt sie auch bei Schritten von 50 ms,
-// und am Ende steht sie genau auf dem Ziel.
+// Die Drehung als geschlossene Kurve über die Zeit und der Takt ihrer Lichtakzente: reine Rechnung ohne Szene und Dokument
+// (tests/drehkurve.test.mjs). Weil jede Lage allein aus der Zeit folgt, stimmt sie auch bei Schritten von 50 ms, und am
+// Ende steht sie genau auf dem Ziel.
 import { DREHWERTE as W } from './drehwerte.js';
 
 /**
  * Eine Drehung von from nach to (rad). tempo: Geschwindigkeit am Anfang (rad/s, aus einer unterbrochenen Drehung),
  * ueber: Überschwingen in rad, ein fester Betrag für jeden Weg (nur bei winzigen Wegen, etwa hin und gleich zurück,
- * höchstens der halbe Weg). 0: ohne Scheitel, sie bleibt beim ersten Durchgang stehen.
+ * höchstens der halbe Weg). 0 («weniger Bewegung»): ohne Scheitel, sie bleibt beim ersten Durchgang stehen.
  */
 function drehKurve(from, to, { tempo = 0, ueber = 0 } = {}) {
   const weg = to - from;
@@ -32,18 +32,6 @@ function drehLage(k, t) {
   // zurück: gleich los, dann immer sanfter
   const T = W.ruhe - W.scheitel, s = (t - W.scheitel) / T, r = 1 - s;
   return { winkel: k.to + k.h * r * r * r * (1 + 3 * s), tempo: -k.h * 12 * s * r * r / T };
-}
-
-/** Weg des Rüttelns (Welteinheiten, mit Vorzeichen) zur Zeit t: drei abklingende Ausschläge, am Ende genau 0. */
-function ruettelWeg(t) {
-  if (t <= 0 || t >= W.ruettelnDauer) return 0;
-  const hz = W.ruettelnHz, n = W.ruettelnWege.length;
-  // die Höhe geht gerade durch die drei Wege (je am Scheitel ihrer Schwingung) auf 0 am Ende
-  const knoten = [...W.ruettelnWege.map((w, i) => [(i + 0.25) / hz, w]), [W.ruettelnDauer, 0]];
-  const i = Math.max(0, Math.min(n - 1, knoten.findIndex(([z]) => z > t) - 1));
-  const [t0, w0] = knoten[i], [t1, w1] = knoten[i + 1];
-  const hoehe = t < t0 ? w0 : w0 + (w1 - w0) * (t - t0) / (t1 - t0);
-  return hoehe * Math.sin(2 * Math.PI * hz * t);
 }
 
 /** Helligkeit eines Ringblitzes zur Zeit t seit seinem Beginn, 0 … 1: gleich ganz hell, am Ende weich auf 0. */
@@ -78,4 +66,4 @@ function akzentWeiter(takt, dt, dreht) {
   return akzent;
 }
 
-export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ruettelWeg };
+export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage };
