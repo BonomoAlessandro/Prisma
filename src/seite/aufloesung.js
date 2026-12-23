@@ -187,11 +187,12 @@ function renderReflection() {
     _reflectDimmed.push(u);
     u.core.material.color.multiplyScalar(REFLECT_GLOW_DIM);
     u.gem.material.emissiveIntensity *= REFLECT_GLOW_DIM;
-    // Getroffen ist die Glanzgrenze des Steins aufgehoben: im Spiegelbild blitzte sonst bei jeder Facette, die das
-    // Hauptlicht trifft, ein weisser Fleck vor dem Sockel auf. Dort gilt sie darum immer (der Stein im Würfel hat keine)
+    // Getroffen (und an Weiss immer) liegt die Glanzgrenze des Steins höher: Im Spiegelbild blitzte sonst bei jeder
+    // Facette, die das Hauptlicht trifft, ein weisser Fleck vor dem Sockel auf. Dort gilt darum immer die tiefe (der Stein
+    // im Würfel hat keine)
     const glanz = u.gem.material.userData.uGlanz;
     if (glanz) { save.glanz = glanz.value.x; glanz.value.x = u.art.glanz[0]; }
-    const innen = u.gem.material.userData.uInnen; // ?nach=kristall: das Licht im Stein ebenso
+    const innen = u.gem.material.userData.uInnen; // das Licht im Stein ebenso
     if (innen) { save.innen = innen.value.w; innen.value.w *= REFLECT_GLOW_DIM; }
   }
   // Ebenso Linse und Kern der Lampen: sonst steht unter jeder ein harter, weisser Balken

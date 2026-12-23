@@ -9,7 +9,6 @@ import { game, SHARED_MATERIALS } from './feld.js';
 import { beamView, spotTexture } from './strahlen.js';
 import { mergeGeometries, SHARED_GEOMETRIES } from '../eingabe.js';
 import { AXES, dirToRotationY, MIRROR_HALF_WIDTH } from '../../logik.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -193,14 +192,14 @@ const MAT = {
  * Raums (buildEnvironment): matt nach der Höhe der Flächennormale, im Glanz nach der Spiegelrichtung. Flächen, die nach
  * oben zeigen, bekommen nichts: Die Oberseiten von Teller und Sockel bleiben so dunkel, dass Strichring und rote Linie
  * darauf stehen. Das Licht vom Boden (Sand, Glut) trifft nur, was nach unten zeigt, und den untersten Rand senkrechter
- * Flächen; sonst färbte es Stützen und Füsse ganz ein, und Metall läse sich wie Holz. Ein Text für alle Stein-Materialien (ein Programm je Art).
+ * Flächen; sonst färbte es Stützen und Füsse ganz ein, und Metall läse sich wie Holz. uWeltOben
+ * dunkelt die Oberseiten von Teller und Sockel ab. Ein Text für alle Stein-Materialien (ein Programm je Art).
  */
-const NACH_WELT = nacharbeit('weltlicht');
 function steinShader(shader) {
-  for (const name of ['uWeltBoden', 'uWeltHorizont', 'uWeltZenit', 'uWeltAnteil', ...(NACH_WELT ? ['uWeltOben'] : [])]) shader.uniforms[name] = weltwerte[name];
+  for (const name of ['uWeltBoden', 'uWeltHorizont', 'uWeltZenit', 'uWeltAnteil', 'uWeltOben']) shader.uniforms[name] = weltwerte[name];
   shader.fragmentShader = shader.fragmentShader.replace('void main() {', `
     uniform vec3 uWeltBoden, uWeltHorizont, uWeltZenit;
-    uniform float uWeltAnteil;
+    uniform float uWeltAnteil, uWeltOben;
     vec3 weltLicht(float h, float boden) {
       float unten = 1.0 - smoothstep(-0.6, 0.0, h);
       return ((1.0 - unten) * mix(uWeltHorizont, uWeltZenit, smoothstep(-0.2, 0.9, h)) + unten * boden * uWeltBoden) * uWeltAnteil;
@@ -212,11 +211,10 @@ function steinShader(shader) {
       float weltBoden = max(smoothstep(0.2, 0.8, -weltHoch), 1.0 - smoothstep(0.0, 0.045, weltY));
       iblIrradiance += PI * weltTeil * weltLicht(weltHoch - 0.3, weltBoden);
       radiance += weltTeil * weltLicht(inverseTransformDirection(normalize(mix(reflect(-geometry.viewDir, geometry.normal),
-        geometry.normal, material.roughness * material.roughness)), viewMatrix).y, weltBoden);${NACH_WELT ? `
+        geometry.normal, material.roughness * material.roughness)), viewMatrix).y, weltBoden);
       float weltOben = mix(1.0, uWeltOben, (1.0 - weltTeil) * (1.0 - smoothstep(0.08, 0.12, weltY))); // nur Teller und Sockel
       material.diffuseColor *= weltOben;
-      reflectedLight.directDiffuse *= weltOben;` : ''}`);
-  if (NACH_WELT) shader.fragmentShader = `uniform float uWeltOben;\n${shader.fragmentShader}`;
+      reflectedLight.directDiffuse *= weltOben;`);
 }
 for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase, MAT.blockerStone]) m.onBeforeCompile = steinShader;
 
@@ -362,7 +360,7 @@ function makeCubeRing() {
 
 function makeCubeFrame() {
   const g = new THREE.Group();
-  const s = CUBE_MOUNT.frame, t = CUBE_MOUNT.bar, e = s / 2 - t / 2, w = FIXED_EDGE.width;
+  const s = CUBE_MOUNT.frame, t = CUBE_MOUNT.bar, e = s / 2 - t / 2, w = FIXED_EDGE.wuerfel;
   const { edgeMat } = fixedBase();
   for (const [bw, bd, x, z, along] of [[s, t, 0, -e, 'x'], [s, t, 0, e, 'x'], [t, s - 2 * t, -e, 0, 'z'], [t, s - 2 * t, e, 0, 'z']]) {
     const bar = shadowed(new THREE.Mesh(new THREE.BoxGeometry(bw, t, bd), MAT.metalDark));
@@ -417,26 +415,30 @@ function stelleAufSockel(root, el, radius) {
  */
 const FIXED_BASE_SIZE = 0.66;
 const FIXED_BASE_TOP = 0.07;  // Oberkante des Steinblocks (Teller: 0.06) – Ringe und Lichthöfe liegen knapp darüber
-// Randleiste: feine Linie (halb so breit wie der Leuchtring der drehbaren Elemente), flach knapp über dem Block;
-// Oberkante 0.079 – knapp über dem Lichthof des Ziels (FIXED_BASE_TOP + 0.008), sonst flimmert sein Rand.
-// Gedämpftes Rot weit unter der Bloom-Schwelle: ruhig und unaufdringlich. Wenig Grün- und Blauanteil – das ACES im
-// finalPass zieht helles Rot sonst ins Orange.
-const FIXED_EDGE = { width: 0.017, height: 0.010, inset: 0.012, color: new THREE.Color(0.42, 0.06, 0.07) };
 /**
- * ?nach=fest: Randleiste breiter (unter 0,026 zerfällt eine Linie am Handy), auf hellem Grund (uWeltHell) satter, und die
- * Silberkante des Sockels tritt dort zurück. Farben vor dem Zeichnen gesetzt, geteilt von allen festen Sockeln.
+ * Randleiste: feine Linie, flach knapp über dem Block; Oberkante 0.079 – knapp über dem Lichthof des Ziels
+ * (FIXED_BASE_TOP + 0.008), sonst flimmert sein Rand. width: unter 0,026 zerfällt eine Linie am Handy; wuerfel: der
+ * Streifen im Rahmen der Würfel-Level. Rot weit unter der Bloom-Schwelle: ruhig und unaufdringlich. Wenig Grün- und
+ * Blauanteil – das ACES im finalPass zieht helles Rot sonst ins Orange. Auf hellem Grund (uWeltHell) ist es satter (dunkel,
+ * hell), und die Silberkante des Sockels tritt zurück (kante: Faktor). color: die Farbe von jetzt, festNachWelt führt sie
+ * nach; in Würfel-Levels, ohne Sockel, bleibt sie stehen.
  */
-const NACH_FEST = nacharbeit('fest') && { breit: 0.028, dunkel: new THREE.Color(0.36, 0.05, 0.06), hell: new THREE.Color(0.8, 0.02, 0.03), kante: 0.6 };
+const FIXED_EDGE = {
+  width: 0.028, wuerfel: 0.017, height: 0.010, inset: 0.012, color: new THREE.Color(0.42, 0.06, 0.07),
+  dunkel: new THREE.Color(0.36, 0.05, 0.06), hell: new THREE.Color(0.8, 0.02, 0.03), kante: 0.6,
+};
+/** Farben von Randleiste und Silberkante nach dem Grund, vor dem Zeichnen gesetzt, geteilt von allen festen Sockeln. */
 function festNachWelt() {
   const hell = weltwerte.uWeltHell.value, { edgeMat, faseMat } = fixedBase();
-  edgeMat.color.lerpColors(NACH_FEST.dunkel, NACH_FEST.hell, hell);
+  edgeMat.color.lerpColors(FIXED_EDGE.dunkel, FIXED_EDGE.hell, hell);
   FIXED_EDGE.color.copy(edgeMat.color); // die Weigerung (feld.js) geht von ihr aus
-  faseMat.color.copy(MAT.fase.color).multiplyScalar(1 + (NACH_FEST.kante - 1) * hell);
+  faseMat.color.copy(MAT.fase.color).multiplyScalar(1 + (FIXED_EDGE.kante - 1) * hell);
 }
-let fixedBaseParts = null; // Randleiste: Geometrie und Material, geteilt von allen festen Sockeln (beim ersten Gebrauch gebaut)
+// Randleiste (Geometrie, Material) und Material der Silberkante, geteilt von allen festen Sockeln (beim ersten Gebrauch gebaut)
+let fixedBaseParts = null;
 function fixedBase() {
   if (fixedBaseParts) return fixedBaseParts;
-  const size = FIXED_BASE_SIZE, { height: h, inset } = FIXED_EDGE, t = NACH_FEST ? NACH_FEST.breit : FIXED_EDGE.width;
+  const size = FIXED_BASE_SIZE, { width: t, height: h, inset } = FIXED_EDGE;
   // eckiger Rand oben, knapp innerhalb der Blockkante: macht die Form "eckig = fest" auch auf dem dunklen Boden lesbar
   const outer = size - 2 * inset, e = outer / 2 - t / 2, y = FIXED_BASE_TOP - 0.001 + h / 2;
   const edgeGeo = mergeGeometries([[outer, t, 0, -e], [outer, t, 0, e], [t, outer - 2 * t, -e, 0], [t, outer - 2 * t, e, 0]]
@@ -444,13 +446,10 @@ function fixedBase() {
   const edgeMat = new THREE.MeshBasicMaterial({ color: FIXED_EDGE.color, fog: false });
   SHARED_GEOMETRIES.add(edgeGeo);
   SHARED_MATERIALS.add(edgeMat);
-  fixedBaseParts = { edgeGeo, edgeMat, faseMat: MAT.fase };
-  if (NACH_FEST) {
-    const faseMat = fixedBaseParts.faseMat = MAT.fase.clone();
-    faseMat.onBeforeCompile = steinShader; // clone lässt es weg; dasselbe Programm wie MAT.fase
-    SHARED_MATERIALS.add(faseMat);
-  }
-  return fixedBaseParts;
+  const faseMat = MAT.fase.clone();
+  faseMat.onBeforeCompile = steinShader; // clone lässt es weg; dasselbe Programm wie MAT.fase
+  SHARED_MATERIALS.add(faseMat);
+  return fixedBaseParts = { edgeGeo, edgeMat, faseMat };
 }
 /** Drei Draw-Calls: Block, Fase, Randleiste (alle Geometrien geteilt). */
 function makeFixedBase() {
@@ -465,7 +464,7 @@ function makeFixedBase() {
   g.add(shadowed(new THREE.Mesh(geteilteGeometrie('sockel-fase', () => kantig(
     new THREE.CylinderGeometry(FIXED_BASE_SIZE * Math.SQRT1_2, unten * Math.SQRT1_2, FASE, 4, 1, true)
       .rotateY(Math.PI / 4).translate(0, FIXED_BASE_TOP - FASE / 2, 0))), faseMat)));
-  if (NACH_FEST) g.children[0].onBeforeRender = festNachWelt; // der Block kommt vor Fase und Leiste
+  g.children[0].onBeforeRender = festNachWelt; // der Block kommt vor Fase und Leiste
   // Leuchtrand nicht in der Bodenspiegelung (wie der Leuchtring der drehbaren Elemente)
   const edge = new THREE.Mesh(edgeGeo, edgeMat);
   edge.raycast = () => {};
@@ -601,10 +600,10 @@ function wuerfelSpiegel(pivot) {
 const SCHIENE = { breit: 0.06, hoch: 0.02, streifen: 0.026, rand: 0.03 };
 /**
  * Fase aussen am Rahmen, beidseits unter 45°: tief ist ihr Mass in Tiefe und Breite, schräg gemessen so breit wie
- * die des Sockels. Der Rahmen wird dafür um rand grösser und doppelt so tief wie die Fase; das Glas behält seine Grösse.
+ * die des Sockels. Der Rahmen wird dafür um rand grösser; das Glas behält seine Grösse. halb: halbe Tiefe des Rahmens,
+ * tiefer als die Schiene breit ist: Von der Kante sähe man sonst nur sie.
  */
-// halb: halbe Tiefe des Rahmens. ?nach=kante macht ihn tiefer als die Schiene breit ist: Von der Kante sieht man sonst nur sie
-const RAHMENFASE = { tief: FASE * Math.SQRT1_2, halb: nacharbeit('kante') ? 0.042 : FASE * Math.SQRT1_2, rand: 0.012 };
+const RAHMENFASE = { tief: FASE * Math.SQRT1_2, halb: 0.042, rand: 0.012 };
 /** Vier schräge Flächen je Seite um ein Rechteck b × h (Mitte auf Höhe y), aussen in z = 0. */
 function rahmenFase(b, h, y) {
   const { tief: t, halb } = RAHMENFASE, pos = [], uv = [];
@@ -659,20 +658,20 @@ function makeGemGeometry(radius, profil) {
  * Kristall: Ein Edelstein wirkt satt, weil er überwiegend dunkel-farbig ist und nur kleine
  * Flächen blitzen. profil: Tafel 55 % des Radius, hohe Krone; koerper: Anteil der reinen Strahlfarbe; leuchten und
  * treffer: Eigenleuchten wartend und Zuwachs getroffen; glanz: siehe kristallShader. Würfel-Level haben einen flacheren,
- * helleren Stein (WUERFELKRISTALL).
+ * helleren Stein (WUERFELKRISTALL) ohne Licht im Stein.
  */
 const KRISTALL = {
   profil: [[0, -0.95], [0.62, -0.28], [1, 0], [1, 0.08], [0.55, 0.5], [0, 0.5]],
-  koerper: 0.6, leuchten: 0.25, treffer: 0.75, glanz: [0.1, 0.5],
-  ...(nacharbeit('kristall') && { koerper: 0.4, leuchten: 0.14, treffer: 0.5 }),
+  koerper: 0.4, leuchten: 0.14, treffer: 0.5, glanz: [0.1, 0.5],
 };
 /**
- * ?nach=kristall: Das Licht steht im Stein, statt ihn auszubleichen. Wartend ist er dunkler und satt; halb erfüllt leuchtet
- * hinter der Tafel die Farbe, die schon ankommt (halb); getroffen seine eigene (voll), helle Farben leuchten selbst etwas mehr (aufhellen), und der Glanz bleibt begrenzt
- * (glanz: Zuwachs). kern: Leuchtkern auf hellem Grund. schliff: wie stark die Facetten sich unterscheiden (Farbe, Weiss),
- * schatten: ihre dunkle Seite. weiss: Glas statt Kreide, Körperfarbe, Deckkraft und Glanzlicht des weissen Steins.
+ * Licht im Stein: Es steht hinter der Tafel, statt ihn auszubleichen. Wartend ist er dunkel und satt; halb erfüllt leuchtet
+ * dort die Farbe, die schon ankommt (halb); getroffen seine eigene (voll), helle Farben leuchten selbst etwas mehr
+ * (aufhellen), und der Glanz bleibt begrenzt (glanz: Zuwachs). kern: Leuchtkern auf hellem Grund.
+ * schliff: wie stark die Facetten sich unterscheiden (Farbe, Weiss), schatten: ihre dunkle Seite. weiss: Glas statt Kreide,
+ * Körperfarbe, Deckkraft und Glanzlicht des weissen Steins.
  */
-const NACH_KRISTALL = nacharbeit('kristall') && {
+const STEINLICHT = {
   halb: 1.1, voll: 1.15, aufhellen: 0.45, glanz: 0.15, kern: 0.4, schliff: [0.5, 1], schatten: [0.35, 0.42, 0.58],
   weiss: { farbe: new THREE.Color(0.86, 0.92, 1), deckung: 0.85, glanz: 0.35, koerper: 0.55 },
 };
@@ -682,29 +681,25 @@ const WUERFELKRISTALL = {
 /**
  * Glanz des wartenden Kristalls. Die steile Krone spiegelt alle 3,1 s (ein Achtel seiner Drehung) das
  * Hauptlicht mit einer ganzen Facette in die Kamera: weiss und mit Lichthof, wie ein Treffer. Was über uGlanz.x liegt,
- * kommt darum in der Farbe des Steins und höchstens mit uGlanz.y dazu. Getroffen gilt die Grenze nicht (updateTarget),
- * ausser im Spiegelbild am Boden (renderReflection).
+ * kommt darum in der Farbe des Steins und höchstens mit uGlanz.y dazu. Getroffen liegt die Grenze höher (lichtImStein),
+ * ausser im Spiegelbild am Boden (renderReflection). Dazu das Licht im Stein (STEINLICHT): uInnen Farbe und Stärke hinter der
+ * Tafel, uSchliff, wie stark sich die Facetten unterscheiden.
  */
 function kristallShader(shader) {
-  shader.uniforms.uGlanz = this.userData.uGlanz;
-  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uGlanz;\nvoid main() {')
-    .replace('#include <output_fragment>', `
-      vec3 matt = totalDiffuse + totalEmissiveRadiance, glanz = outgoingLight - matt;
-      float glanzStark = max(glanz.r, max(glanz.g, glanz.b));
-      if (glanzStark > uGlanz.x) outgoingLight = matt + glanz * (uGlanz.x / glanzStark) + diffuse * min(glanzStark - uGlanz.x, uGlanz.y);
-      #include <output_fragment>`);
-  if (!NACH_KRISTALL) return;
-  shader.uniforms.uInnen = this.userData.uInnen;
-  shader.uniforms.uSchliff = this.userData.uSchliff;
+  for (const name of ['uGlanz', 'uInnen', 'uSchliff']) shader.uniforms[name] = this.userData[name];
   shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying float vMitte;\nvoid main() {\n  vMitte = length(position.xz) / 0.26;');
-  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec4 uInnen;\nuniform float uSchliff;\nvarying float vMitte;\nvoid main() {')
-    .replace('vec3 matt = totalDiffuse + totalEmissiveRadiance, glanz = outgoingLight - matt;', `
+  shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform vec2 uGlanz;\nuniform vec4 uInnen;\nuniform float uSchliff;\nvarying float vMitte;\nvoid main() {')
+    .replace('#include <output_fragment>', `
       vec3 glanz = outgoingLight - totalDiffuse - totalEmissiveRadiance;
       float facette = smoothstep(-0.1, 0.95, dot(inverseTransformDirection(geometry.normal, viewMatrix), vec3(-0.5, 0.75, 0.43)));
       float innen = 1.0 - smoothstep(0.25, 0.8, vMitte), stark = max(uInnen.r, max(uInnen.g, uInnen.b));
-      vec3 matt = (1.0 - innen * min(stark, 0.9)) * (totalDiffuse + totalEmissiveRadiance) * mix(vec3(1.0), mix(vec3(${NACH_KRISTALL.schatten.map((x) => x.toFixed(3))}), vec3(1.15), facette), uSchliff)
+      vec3 matt = (1.0 - innen * min(stark, 0.9)) * (totalDiffuse + totalEmissiveRadiance)
+        * mix(vec3(1.0), mix(vec3(${STEINLICHT.schatten.map((x) => x.toFixed(3))}), vec3(1.15), facette), uSchliff)
         + uInnen.rgb * uInnen.w * innen;
-      outgoingLight = matt + glanz;`);
+      outgoingLight = matt + glanz;
+      float glanzStark = max(glanz.r, max(glanz.g, glanz.b));
+      if (glanzStark > uGlanz.x) outgoingLight = matt + glanz * (uGlanz.x / glanzStark) + diffuse * min(glanzStark - uGlanz.x, uGlanz.y);
+      #include <output_fragment>`);
 }
 
 /** Ziel: schwebender Edelstein in seiner Zielfarbe, mit Leuchtkern und glimmendem Ring. */
@@ -769,11 +764,9 @@ function makeTarget(el) {
   if (!wuerfel) {
     gemMat.userData.uGlanz = { value: new THREE.Vector2(...KRISTALL.glanz) };
     gemMat.onBeforeCompile = kristallShader;
-  }
-  if (!wuerfel && NACH_KRISTALL) {
-    const weiss = mask === 7, w = NACH_KRISTALL.weiss;
+    const weiss = mask === 7, w = STEINLICHT.weiss;
     gemMat.userData.uInnen = { value: new THREE.Vector4(0, 0, 0, 1) };
-    gemMat.userData.uSchliff = { value: NACH_KRISTALL.schliff[+weiss] };
+    gemMat.userData.uSchliff = { value: STEINLICHT.schliff[+weiss] };
     if (weiss) {
       gemMat.color.copy(w.farbe).multiplyScalar(w.koerper);
       gemMat.emissive.copy(w.farbe);
@@ -826,7 +819,7 @@ function makeTarget(el) {
   root.userData.stossT = root.userData.ringT = -1; // s seit Beginn von Stoss und Sockelring (-1: keiner)
   root.userData.stossNurLicht = false; // seit dem letzten Stoss: flash trägt nur Licht, die Grösse bestimmt der Stoss
   root.userData.stoss = (staerke, opt) => stosse(root, staerke, opt);
-  if (nacharbeit('schein') && !wuerfel) root.userData.schein = makeSchein(root);
+  if (!wuerfel) root.userData.schein = makeSchein(root);
   root.userData.fall = 0;       // Höhe über der Schwebe (Welteinheiten)
   root.userData.phase = phase() * Math.PI * 2;
   root.userData.update = (t, dt) => updateTarget(root, t, dt);
@@ -886,7 +879,7 @@ function stosse(obj, staerke = 1, { ring = true, antwort = false } = {}) {
       u.sockelring.raycast = () => {};
       u.sockelring.layers.set(LAYER_NO_REFLECT);
       obj.add(u.sockelring);
-      if (nacharbeit('treffer') && !inCube()) {
+      if (!inCube()) {
         const r = u.ringHell = new THREE.Mesh(breiterRing(), toenendesMaterial(u.halo.material));
         r.material.color.copy(toenung(u.color, RING_HELL.lum));
         r.rotation.x = -Math.PI / 2;
@@ -929,9 +922,9 @@ const toenung = (farbe, lum) => {
   return farbe.clone().multiplyScalar(Math.min(1, lum * (gelb ? 2 : 1) / l));
 };
 /**
- * ?nach=treffer: Auf hellem Grund liegt unter dem Sockelring ein zweiter, der ihn in der Farbe des Lichts tönt (deckt),
- * und beide laufen weiter und länger. Auf dunklem Grund gilt STOSS.ring. ?nach=schein: Um einen erfüllten Kristall ist
- * der helle Grund getönt, von innen (am Sockel) nach aussen auslaufend.
+ * Auf hellem Grund liegt unter dem Sockelring ein zweiter, der ihn in der Farbe des Lichts tönt (deckt), und beide laufen
+ * weiter und länger. Auf dunklem Grund und im Würfel gilt STOSS.ring. Um einen erfüllten Kristall ist der helle Grund
+ * getönt (SCHEIN_HELL), von innen (am Sockel) nach aussen auslaufend.
  */
 const RING_HELL = { von: 0.3, bis: 0.95, dauer: 0.45, stark: 0.35, deckt: 0.95, lum: 0.2 };
 const SCHEIN_HELL = { innen: 0.35, aussen: 0.95, deckt: 0.9, lum: 0.22 };
@@ -963,7 +956,7 @@ function makeSchein(root) {
   root.add(m);
   return m;
 }
-const ringForm = () => (nacharbeit('treffer') && !inCube() && weltwerte.uWeltHell.value > 0.5 ? RING_HELL : STOSS.ring);
+const ringForm = () => (!inCube() && weltwerte.uWeltHell.value > 0.5 ? RING_HELL : STOSS.ring);
 function zeigeSockelring(u) {
   const r = ringForm(), k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
   u.sockelring.visible = u.ringT >= 0;
@@ -1040,9 +1033,9 @@ function updateGlitzern(obj, t) {
   u.stern.material.color.setScalar(STERN.stark * hell);
 }
 
-/** ?nach=kristall: Licht hinter der Tafel und Grenze des Glanzes (updateTarget). */
+/** Licht hinter der Tafel und Grenze des Glanzes (updateTarget; STEINLICHT). */
 function lichtImStein(u, h, flicker) {
-  const n = NACH_KRISTALL, { uInnen, uGlanz } = u.gem.material.userData, weiss = u.element.color === 7;
+  const n = STEINLICHT, { uInnen, uGlanz } = u.gem.material.userData, weiss = u.element.color === 7;
   uGlanz.value.x = (weiss ? n.weiss.glanz : KRISTALL.glanz[0]) + h * n.glanz;
   u.gem.material.emissiveIntensity += h * n.aufhellen * (1 - u.emissiveTame);
   _innen.copy(u.color).multiplyScalar(n.voll * h * u.litTame);
@@ -1070,8 +1063,7 @@ function updateTarget(obj, t, dt) {
   const breathe = (1 - h) * (0.5 + 0.5 * Math.sin(t * 1.8 + u.phase));
   u.core.material.color.copy(u.color).multiplyScalar((TARGET_IDLE.core + breathe * 0.15 + hl * 6.9 + f * 14 * u.litTame) * flicker);
   u.gem.material.emissiveIntensity = (u.art.leuchten + breathe * 0.05) * u.glowBoost + h * u.art.treffer * u.emissiveTame;
-  if (u.art === KRISTALL) u.gem.material.userData.uGlanz.value.x = KRISTALL.glanz[0] / Math.max(1 - h, 1e-4); // getroffen ohne Grenze
-  if (u.art === KRISTALL && NACH_KRISTALL) lichtImStein(u, h, flicker);
+  if (u.art === KRISTALL) lichtImStein(u, h, flicker);
   u.halo.material.color.copy(u.color).multiplyScalar(TARGET_IDLE.halo + breathe * 0.05 + hl * 0.6 + f * 1.4);
   if (u.schein) {
     u.schein.material.opacity = SCHEIN_HELL.deckt * h * weltwerte.uWeltHell.value;

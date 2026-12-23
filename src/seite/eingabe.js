@@ -9,7 +9,6 @@ import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
-import { nacharbeit } from './nacharbeit.js';
 import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
@@ -236,10 +235,13 @@ function starteRing(obj, form, farbe, hell, t = 0) {
   r.mesh.position.z = obj.position.z;
   zeichneRing(r);
 }
-/** Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s. */
+/**
+ * Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s.
+ * Auf hellem Grund liegt sie als dunkles Rot auf dem Sand (WEIGERN_HELL), sonst ginge sie dort unter.
+ */
 function roteWelle(obj, farbe) {
   if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
-  if (nacharbeit('weigern') && hellerGrund()) { starteRing(obj, DREHWERTE.ringWeigernHell, WEIGERN_HELL, 1); return; }
+  if (hellerGrund()) { starteRing(obj, DREHWERTE.ringWeigernHell, WEIGERN_HELL, 1); return; }
   const hell = LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r;
   starteRing(obj, DREHWERTE.ringFinger, farbe, hell);
 }
@@ -318,7 +320,8 @@ function animateEingabe(dt) {
 /**
  * Das Drehteil von obj rastet ein: Der Strichring blitzt, am Boden läuft ein Ring aus, beides je Element höchstens alle
  * folgeAbstand Sekunden; der letzte einer schnellen Folge kommt sonst nach (akzentTakt). staerke: im Dorf halb. seit: so
- * lange ist es her (Bruchteil des Bilds), dt: das Bild dazu.
+ * lange ist es her (Bruchteil des Bilds), dt: das Bild dazu. Ohne «weniger Bewegung» wird das Element dabei kurz grösser
+ * (u.stoss, stossGroesse).
  */
 function rasteEin(obj, zeiger, staerke, dt, seit) {
   if (akzentRast(obj.userData.akzente, { zeiger, staerke })) zeigeAkzent(obj, zeiger, staerke, dt, seit);
@@ -327,7 +330,7 @@ function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
   const u = obj.userData, W = DREHWERTE;
   u.blitze.push({ t: seit - dt, stufe: W.stufeRuhe + (W.stufeEinrasten - W.stufeRuhe) * staerke }); // updateHover zählt dt noch dazu
   starteRing(obj, zeiger === 'mouse' ? W.ringMaus : W.ringFinger, LICHTKREIS.farbe, LICHTKREIS.hell * staerke, seit);
-  if (nacharbeit('einrasten') && !wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
+  if (!wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
 }
 
 const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
@@ -624,7 +627,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
     if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort, p.type);
-    else if (p.nur && flow.state === 'play' && game.result?.solved && nacharbeit('geloest')) geloestRing(p.nur);
+    else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
   }
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);
