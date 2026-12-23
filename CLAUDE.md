@@ -32,8 +32,11 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Bewertung und Konzept sind fertig, Welle 1 ist
-vom Nutzer freigegeben, gebaut ist noch nichts. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
+**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Welle 1 ist gebaut und vom Nutzer an
+zwei Vorschauseiten gewählt (23.12.2026: Steine, Licht, Drehen, Levelwechsel, Lösungsmoment und elf Punkte Nacharbeit
+für helle Bretter am Handy); noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist das Handy: vorerst
+keine Aufnahmen und Tests im Desktopformat, die Referenzen der Grösse `desktop` und die englischen sind nicht
+nachgeführt. Wellen 2 und 3 sind offen. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
 nächste Schritte, Aufräumliste); das Konzept ist `.scratch/aussehen/spec.md`.
 
 Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
