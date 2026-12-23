@@ -149,6 +149,37 @@ Merkzettel in Kurzform:
   Bildtakt sackt in Ruhe von 56 auf rund 50 ab, dann 24 bis 26 statt 28,9 Bilder je Sekunde). Erst nach drei Läufen
   gegen drei Läufe der Basis urteilen.
 
+## Wahl des Nutzers (23.12.2026)
+
+Der Nutzer hat an der Vorschauseite gewählt (wörtlich aus «Deine Wahl» kopiert). **Das Gewählte wird Standard, das
+Verworfene und die Schalter kommen aus dem Code.**
+
+| Paket | Frage | Wahl | Schalter |
+|---|---|---|---|
+| P1a | Erste Stufe der Steine | Neue Steine | `steine=1a` |
+| P2a | Saum auf hellem Grund | Farbig mit Bodenschein | `saum=boden` |
+| P3 | Neue Drehung | Neue Drehung | `drehen=5` |
+| P3 | Weigern eines festen Elements | Stärkeres Wackeln | `weigern=wackeln` |
+| P3 | Um den Lösungsmoment | Schutz, bis es weitergeht | `schutz=zu` |
+| P2b | Komet, Einschlag, Zeichen an Prisma und Kombinator | Neues Licht | `komet=neu&blitze=neu`, `steine=2b` |
+| P2b | Altes Licht fliesst ab | Abfliessen | `abfluss=neu` |
+| P4a | Levelwechsel | Voll, mit Stauchen und Fall | `wechsel=voll` |
+| P4b | Neuer Lösungsmoment | Neuer Lösungsmoment | `loesung=neu` |
+| P4b | Welle im Steinbrett | Kreis | `steinwelle=kreis` |
+| P4b | Ursprung der Welle | In der Brettmitte | (kein `ursprung`) |
+| P1b | Zweite Stufe der Steine | Zweite Stufe | `steine=1b` |
+| P1b | Filter als stehende Laterne | Wie heute | (kein `laterne`) |
+| P1b | Kombinator als glatte Kugel | Wie heute | (kein `kugel`) |
+| P1b | Sternblitz auf ruhenden Kristallen | Sternblitz | `glitzern=stern` |
+
+Alles zusammen: `?steine=1a,2b,1b&glitzern=stern&saum=boden&komet=neu&blitze=neu&abfluss=neu&drehen=5&weigern=wackeln&schutz=zu&wechsel=voll&loesung=neu&steinwelle=kreis`
+
+**Verworfen** (kommt aus dem Code): `saum=farbig`, `weigern=ruetteln`, `schutz=frei`, `drehen=0|3`, `wechsel=rollen`,
+`steinwelle=gravur|adern`, `ursprung=kristall`, `steine=laterne`, `steine=kugel` und überall das heutige Aussehen.
+
+**Offen, Bemerkung des Nutzers zu P1a (wörtlich):** «mit der Kopfschiene der Spiegel bin ich noch nicht zufrieden, die
+ist zu hell und wirkt nicht sauber.» Dazu entstehen Varianten hinter `schiene=…`, die der Nutzer an der Vorschau wählt.
+
 ## Nächste Schritte
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
