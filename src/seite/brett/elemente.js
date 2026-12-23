@@ -2,6 +2,7 @@
 // .scratch/umbau/, bis dahin in index.html).
 import '../kamera.js';
 import { weltwerte } from './brett.js';
+import { nacharbeit } from '../nacharbeit.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
@@ -826,6 +827,7 @@ function makeTarget(el) {
   root.userData.stossT = root.userData.ringT = -1; // s seit Beginn von Stoss und Sockelring (-1: keiner)
   root.userData.stossNurLicht = false; // seit dem letzten Stoss: flash trägt nur Licht, die Grösse bestimmt der Stoss
   root.userData.stoss = (staerke, opt) => stosse(root, staerke, opt);
+  if (nacharbeit('schein') && !wuerfel) root.userData.schein = makeSchein(root);
   root.userData.fall = 0;       // Höhe über der Schwebe (Welteinheiten)
   root.userData.phase = phase() * Math.PI * 2;
   root.userData.update = (t, dt) => updateTarget(root, t, dt);
@@ -885,6 +887,16 @@ function stosse(obj, staerke = 1, { ring = true, antwort = false } = {}) {
       u.sockelring.raycast = () => {};
       u.sockelring.layers.set(LAYER_NO_REFLECT);
       obj.add(u.sockelring);
+      if (nacharbeit('treffer') && !inCube()) {
+        const r = u.ringHell = new THREE.Mesh(breiterRing(), toenendesMaterial(u.halo.material));
+        r.material.color.copy(toenung(u.color, RING_HELL.lum));
+        r.rotation.x = -Math.PI / 2;
+        r.position.y = u.sockelring.position.y;
+        r.renderOrder = -0.1; // unter dem additiven
+        r.raycast = () => {};
+        r.layers.set(LAYER_NO_REFLECT);
+        obj.add(r);
+      }
     }
     zeigeSockelring(u); // schon das erste Bild zeigt den Anfang: updateStoss läuft erst im nächsten
   }
@@ -898,11 +910,71 @@ function sockelringGeometry() {
     return geo;
   });
 }
+/**
+ * Material wie der Lichthof (kein neues Programm), das den Grund zur Farbe hin tönt statt aufzuhellen: Auf Sand geht
+ * additives Licht unter. Deckkraft bis 1; das Alpha des Bilds bleibt (0 markiert den Himmel).
+ */
+function toenendesMaterial(vorlage) {
+  const m = vorlage.clone();
+  Object.assign(m, { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, opacity: 0 });
+  return m;
+}
+/**
+ * Farbe eines Rings oder Scheins auf hellem Grund: die Farbe des Lichts, helle auf die Helligkeit lum abgedunkelt (sie gleichen
+ * dem Sand), Gelb weniger (sonst wird es Oliv). Weiss bleibt weiss: abgedunkelt wäre es Grau und läse sich als Schatten.
+ */
+const toenung = (farbe, lum) => {
+  if (Math.min(farbe.r, farbe.g, farbe.b) > 0.8) return farbe.clone();
+  const l = 0.2126 * farbe.r + 0.7152 * farbe.g + 0.0722 * farbe.b, gelb = Math.min(farbe.r, farbe.g) > 0.6;
+  return farbe.clone().multiplyScalar(Math.min(1, lum * (gelb ? 2 : 1) / l));
+};
+/**
+ * ?nach=treffer: Auf hellem Grund liegt unter dem Sockelring ein zweiter, der ihn in der Farbe des Lichts tönt (deckt),
+ * und beide laufen weiter und länger. Auf dunklem Grund gilt STOSS.ring. ?nach=schein: Um einen erfüllten Kristall ist
+ * der helle Grund getönt, von innen (am Sockel) nach aussen auslaufend.
+ */
+const RING_HELL = { von: 0.3, bis: 0.95, dauer: 0.45, stark: 0.35, deckt: 0.95, lum: 0.2 };
+const SCHEIN_HELL = { innen: 0.35, aussen: 0.95, deckt: 0.9, lum: 0.22 };
+/** Wie sockelringGeometry, mit einem breiteren Band. */
+function breiterRing() {
+  return geteilteGeometrie('breiterring', () => {
+    const geo = new THREE.RingGeometry(0.7, 1.3, 48, 6), pos = geo.attributes.position, uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, 0.5 + (Math.hypot(pos.getX(i), pos.getY(i)) - 1), 0.5);
+    return geo;
+  });
+}
+/** Der getönte Schein am Boden um einen Kristall; updateTarget stellt seine Deckkraft. */
+function makeSchein(root) {
+  const m = new THREE.Mesh(geteilteGeometrie('schein', () => {
+    const { innen, aussen } = SCHEIN_HELL, geo = new THREE.RingGeometry(innen, aussen, 48, 6), pos = geo.attributes.position, uv = geo.attributes.uv;
+    // Lichtfleck (spotTexture) von seinem hellen Teil bis zum Rand quer über die Breite
+    for (let i = 0; i < pos.count; i++) {
+      const k = (Math.hypot(pos.getX(i), pos.getY(i)) - innen) / (aussen - innen);
+      uv.setXY(i, 0.55 + 0.45 * Math.max(0, k) ** 2, 0.5);
+    }
+    return geo;
+  }), toenendesMaterial(root.userData.halo.material));
+  m.material.color.copy(toenung(root.userData.color, SCHEIN_HELL.lum));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.005;
+  m.raycast = () => {};
+  m.layers.set(LAYER_NO_REFLECT);
+  m.visible = false;
+  root.add(m);
+  return m;
+}
+const ringForm = () => (nacharbeit('treffer') && !inCube() && weltwerte.uWeltHell.value > 0.5 ? RING_HELL : STOSS.ring);
 function zeigeSockelring(u) {
-  const r = STOSS.ring, k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
+  const r = ringForm(), k = Math.max(0, u.ringT / r.dauer), weit = 1 - (1 - k) * (1 - k);
   u.sockelring.visible = u.ringT >= 0;
   u.sockelring.scale.setScalar(THREE.MathUtils.lerp(r.von, r.bis, weit));
   u.sockelring.material.color.copy(u.color).multiplyScalar(r.stark * (1 - k));
+  if (u.ringHell) {
+    u.ringHell.visible = u.ringT >= 0 && r === RING_HELL;
+    u.ringHell.scale.copy(u.sockelring.scale);
+    u.ringHell.material.opacity = r.deckt * (1 - k * k) * weltwerte.uWeltHell.value;
+  }
 }
 /** Grösse des Steins und Sockelring einen Schritt weiter (updateTarget, nur nach einem Stoss). */
 function updateStoss(u, dt) {
@@ -928,7 +1000,7 @@ function updateStoss(u, dt) {
   u.gem.scale.set(1 + breit, 1 + hoch, 1 + breit);
   if (u.sockelring) {
     if (u.ringT >= 0) u.ringT += dt;
-    if (u.ringT >= STOSS.ring.dauer) u.ringT = -1;
+    if (u.ringT >= ringForm().dauer) u.ringT = -1;
     zeigeSockelring(u);
   }
   if (u.stossT < 0 && u.ringT < 0 && u.flash < 0.002) u.stossNurLicht = false;
@@ -1002,6 +1074,10 @@ function updateTarget(obj, t, dt) {
   if (u.art === KRISTALL) u.gem.material.userData.uGlanz.value.x = KRISTALL.glanz[0] / Math.max(1 - h, 1e-4); // getroffen ohne Grenze
   if (u.art === KRISTALL && NACH_KRISTALL) lichtImStein(u, h, flicker);
   u.halo.material.color.copy(u.color).multiplyScalar(TARGET_IDLE.halo + breathe * 0.05 + hl * 0.6 + f * 1.4);
+  if (u.schein) {
+    u.schein.material.opacity = SCHEIN_HELL.deckt * h * weltwerte.uWeltHell.value;
+    u.schein.visible = u.schein.material.opacity > 0.004;
+  }
   // Farbring: je Grundfarbe ein Bogen. Gebraucht: leuchtet, heller sobald seine Farbe ankommt (danach trägt hit).
   // Nicht gebraucht, kommt aber an: flackert unruhig im leeren Platz – z. B. "hier kommt zu viel Blau an".
   const ringLevel = TARGET_IDLE.ring + breathe * 0.1 + hl * 2.9 + f * 5;
