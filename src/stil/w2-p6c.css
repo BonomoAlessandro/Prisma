@@ -20,3 +20,14 @@ html.w2-kopf #hud.zweistufig .goal { line-height: 16px; white-space: nowrap; }
 
 /* ---------- kicker-400: der Kicker kräftiger ---------- */
 html.w2-kopf.w2-kicker-400 #hud-kicker { font-weight: 400; }
+
+/* ========== kopf: Schleier vom oberen Rand über die ganze Breite statt des runden Hofs (oberflaeche.css) ==========
+   Er beginnt über dem sicheren Rand und wächst mit ihm: Die Schrift liegt immer an derselben Stelle des Verlaufs */
+html.w2-kopf #hud::before {
+  --kopf-oben: max(24px, env(safe-area-inset-top)); /* top von #hud */
+  left: 0; top: calc(-1 * var(--kopf-oben)); width: 100%; height: calc(var(--kopf-oben) + 96px); transform: none;
+  background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.3) 50%, rgba(3, 3, 8, 0));
+}
+@media (max-height: 500px) {
+  html.w2-kopf #hud::before { --kopf-oben: max(8px, env(safe-area-inset-top)); height: calc(var(--kopf-oben) + 64px); }
+}
