@@ -47,10 +47,11 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
 /**
  * Auftritt der Glaskarte in ms (?w2=karte; Wege, Kurven und Takte der Teile: w2-p6b.css): ab wann die Drehungen zählen
- * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
+ * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange kommt am
+ * Abschluss etwas dazu; blitz: ab dann hat der neue Stern geblitzt; heben: so lange hebt sie sich; weg: danach ist sie aus.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
-const KARTE = { zahlen: 120, abschluss: 820, zaehlen: 300, aufbau: 1000, massstab: 0.375 };
+const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -301,63 +302,76 @@ const ui = {
     this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
   /**
-   * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» wirkt ab dem ersten Bild. Am
-   * Abschluss baut sie sich in Takten auf, «Weiter» wirkt, sobald es steht; ein Tipp irgendwo oder Enter (advance)
-   * beendet den Aufbau und löst sonst nichts aus. Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
+   * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem
+   * ersten Bild, auch am Abschluss, wo Wagen, Linie und Zahlen in Takten dazukommen: Die Knöpfe wirken auch mitten im
+   * Aufbau, ein Tipp neben sie beendet ihn nur (tippBeendet). Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
    */
   karteZeigen(auftritt) {
+    clearTimeout(this.nachher);
+    Object.assign(this.solved.style, { opacity: '', translate: '', animation: '' }); // karteHaelt
     this.karteFertig();
+    this.hebtBis = auftritt ? performance.now() + KARTE.heben : 0;
     if (!auftritt) return;
-    void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
     const { index, stats } = this.geloest, abschluss = this.solved.dataset.stufe === 'abschluss';
     this.solved.classList.add('auftritt');
-    this.solved.classList.toggle('blitz', this.geblitzt !== index);
-    this.geblitzt = abschluss ? index : null;
+    const blitz = abschluss && this.geblitzt !== index && !this.solvedWagen.hidden && !matchMedia('(max-height: 500px)').matches;
+    this.solved.classList.toggle('blitz', blitz);
+    if (blitz) Object.assign(this, { geblitzt: index, blitzBei: performance.now() + KARTE.blitz });
     if (abschluss) {
-      this.next.inert = true;
-      this.solved.classList.add('baut');
       addEventListener('pointerdown', this.tippBeendet, true);
       this.baut = setTimeout(() => this.aufbauAus(), KARTE.aufbau);
     }
-    const { zahl } = this, bis = stats?.turns, ab = performance.now() + (abschluss ? KARTE.abschluss : KARTE.zahlen);
+    const bis = stats?.turns, ab = performance.now() + (abschluss ? KARTE.abschluss : KARTE.zahlen);
     const zaehle = () => {
       const k = Math.min(1, Math.max(0, (performance.now() - ab) / KARTE.zaehlen));
-      zahl.textContent = Math.round(bis * (1 - (1 - k) ** 3));
+      this.zahlSteht(Math.round(bis * (1 - (1 - k) ** 3)));
       if (k < 1) this.zaehlt = requestAnimationFrame(zaehle);
     };
-    if (zahl && bis) zaehle();
+    if (this.zahl && bis) zaehle();
   },
-  /** Ein Tipp während des Aufbaus: Alles steht sofort, und der Tipp gehört niemandem mehr, auch nicht sein Klick. */
+  /** Ein Tipp neben die Knöpfe während des Aufbaus: Alles steht sofort, und das Brett bekommt den Tipp nicht. */
   tippBeendet(e) {
+    if (e.target.closest?.('button')) return;
     e.stopImmediatePropagation();
     ui.karteFertig();
-    const klick = (k) => { k.stopImmediatePropagation(); k.preventDefault(); };
-    addEventListener('click', klick, { capture: true, once: true });
-    addEventListener('pointerdown', () => removeEventListener('click', klick, true), { capture: true, once: true });
   },
-  /** Der Aufbau des Abschlusses ist zu Ende (oder abgebrochen): «Weiter» wirkt, Tippen auch. */
+  /** Der Aufbau des Abschlusses ist zu Ende (oder abgebrochen): Tippen aufs Brett wirkt wieder. */
   aufbauAus() {
     clearTimeout(this.baut);
     this.baut = 0;
-    this.next.inert = false;
-    this.solved.classList.remove('baut');
     removeEventListener('pointerdown', this.tippBeendet, true);
   },
+  /** Abgang mitten im Auftritt: Die Animation gäbe ihren Wert sonst in einem Bild ab, statt von ihm aus auszublenden. */
+  karteHaelt() {
+    const { opacity, translate } = getComputedStyle(this.solved);
+    Object.assign(this.solved.style, { opacity, translate, animation: 'none' });
+    void getComputedStyle(this.solved).opacity; // von hier aus blendet .hidden aus
+  },
+  /** Vor dem Blitz abgebrochen (Tipp, schnelles «Weiter»): Der neue Stern hat auf der Karte noch nicht geblitzt. */
+  blitzPruefen() { if (performance.now() < this.blitzBei) Object.assign(this, { geblitzt: null, blitzBei: 0 }); },
+  /** Hat der neue Stern auf der Karte zum eben gelösten Level geblitzt? Sonst blitzt er in der Leiste der Reise. */
+  sternGezeigt() { return welle2('welt-wagen') && !!this.geloest && this.geblitzt === this.geloest.index; },
+  /** Die sichtbare Zahl der Drehungen; geschrieben wird nur, was sich ändert. */
+  zahlSteht(n) { if (this.zahl.textContent !== String(n)) this.zahl.textContent = n; },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
   karteFertig() {
+    this.blitzPruefen();
     if (this.baut) this.aufbauAus();
     cancelAnimationFrame(this.zaehlt);
     this.solved.classList.remove('auftritt');
-    if (this.zahl) this.zahl.textContent = this.geloest.stats.turns;
+    if (this.zahl) this.zahlSteht(this.geloest.stats.turns);
   },
   /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
   weiterLeuchte() {
     if (welle2('karte') && this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
   },
   hideSolved() {
-    if (welle2('karte')) { // sie blendet aus, wie sie gerade ist
+    if (welle2('karte') && this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
       cancelAnimationFrame(this.zaehlt);
       if (this.baut) this.aufbauAus();
+      this.blitzPruefen();
+      if (performance.now() < this.hebtBis) this.karteHaelt();
+      this.nachher = setTimeout(() => this.solved.classList.remove('auftritt'), KARTE.weg); // der nächste beginnt von vorn
     }
     setShown(this.solved, false);
     document.body.classList.remove('is-solved');
@@ -366,7 +380,6 @@ const ui = {
   advance() {
     // z. B. zweites Auslösen (Taste + Klick); ausserhalb der Geschichte gibt es kein Weiter
     if (flow.state !== 'play' || !this.solvedVisible() || !story.drives(game.levelIndex)) return;
-    if (this.baut) { this.karteFertig(); return; } // Abschluss auf der Glaskarte: Enter beendet nur den Aufbau
     story.advance();
   },
 

@@ -64,18 +64,18 @@ html.w2-karte #solved .sr { /* nur fürs Vorlesen */
   /* ---------- Auftritt (ui.karteZeigen): nur aus der Feier; beim Abgang bleibt der Weg stehen, wo er ist ---------- */
   html.w2-karte #solved.auftritt:not(.hidden) { animation: w2-karte-auf 420ms cubic-bezier(0.16, 1, 0.3, 1); }
   html.w2-karte #solved.auftritt .stats { animation: w2-karte-da 200ms ease-out 120ms backwards; }
-  /* Takte des Abschlusses (.baut: bis «Weiter» steht, KARTE.aufbau) */
-  html.w2-karte #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 820ms; }
-  html.w2-karte #solved.baut #solved-satz { animation: w2-karte-da 300ms ease-out backwards; }
-  html.w2-karte #solved.baut #solved-satz::after { animation: w2-karte-da 300ms ease-out 180ms backwards; }
-  html.w2-karte #solved.baut #solved-wagen { animation: w2-karte-da 300ms ease-out 320ms backwards; }
-  html.w2-karte #solved.baut :is(.msg, #btn-next) { animation: w2-karte-da 300ms ease-out 700ms backwards; }
+  /* Takte des Abschlusses (KARTE.aufbau): Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist */
+  html.w2-karte #solved[data-stufe="abschluss"] { --karte-ab: 0.6; }
+  html.w2-karte #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 160ms; }
+  html.w2-karte #solved.auftritt #solved-satz::after { animation: w2-karte-da 200ms ease-out 80ms backwards; }
+  html.w2-karte #solved.auftritt #solved-wagen { animation: w2-karte-da 200ms ease-out 80ms backwards; }
   /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal */
-  html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 620ms backwards; }
-  html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 620ms backwards; }
-  html.w2-karte body.is-solved #controls { opacity: 0.55; } /* tritt zurück: «Weiter» ist dran, «Neustart» wirkt weiter */
+  html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 280ms backwards; }
+  html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 280ms backwards; }
+  /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
+  html.w2-karte body.is-solved :is(#controls, #btn-skip) { opacity: 0.55; }
 }
-@keyframes w2-karte-auf { from { opacity: 0; translate: 0 12px; } }
+@keyframes w2-karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
 @keyframes w2-karte-da { from { opacity: 0; } }
 @keyframes w2-karte-linie { from { stroke-dashoffset: var(--len); } }
 @keyframes w2-karte-stern { from { opacity: 0.35; } 40% { opacity: 1; scale: 2.2; } }

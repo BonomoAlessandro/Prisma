@@ -46,7 +46,7 @@ const CELEBRATE = {
   shockReach: PLATE * 0.72, // läuft bis über die Plattenecken
   shellReach: 1.1,    // Würfel: Kugelschale bis 1.1 × Kantenlänge (über die Ecken bei 0.87)
   particles: 300,
-  glocke: { level: 0.42, abschluss: 1 }, // ?w2=glocke: so lange nach «Gelöst», wenn «Weiter» steht (s)
+  glocke: 0.42, // ?w2=glocke: so lange nach «Gelöst», wenn die Karte steht (s)
   rueckfahrt: { weite: 1.03, dauer: 0.9 }, // ?w2=rueckfahrt: so viel weiter weg steht die Kamera, Dauer des Wegs (s)
 };
 
@@ -386,14 +386,13 @@ const celebration = {
   cancel() {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
-    this.heimfahrt();
+    if (welle2('rueckfahrt')) this.heimfahrt();
     this.rain.stop();
     this.ende();
   },
   /** Der Glockenton zu «Gelöst» (?w2=glocke), im Ausgang der Feier: Ein Abbruch lässt auch ihn verstummen. */
   glocke() {
-    const stufe = story.drives(game.levelIndex) && story.geloestStufe().stufe === 'abschluss' ? 'abschluss' : 'level';
-    audio.glocke(wenigerBewegung() ? 0 : CELEBRATE.glocke[stufe], { out: this.sound });
+    audio.glocke(wenigerBewegung() ? 0 : CELEBRATE.glocke, { out: this.sound });
   },
   /**
    * ?w2=rueckfahrt: Am Abschluss einer Welt weicht die Kamera ab dem Akkord zurück und bleibt bis «Weiter»: Sobald das
@@ -456,8 +455,10 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
-    if (flow.state !== 'play') this.heimfahrt();
-    if (this.fahrt) this.fahre(dt);
+    if (welle2('rueckfahrt')) {
+      if (flow.state !== 'play') this.heimfahrt();
+      if (this.fahrt) this.fahre(dt);
+    }
     if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();

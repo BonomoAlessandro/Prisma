@@ -1928,7 +1928,7 @@ const story = {
     el.classList.toggle('mitte', path !== undefined);
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt (?w2=welt-wagen), steht er hier gleich wach
-    this.fillPath(el.querySelector('.path'), path, neu && !welle2('welt-wagen'));
+    this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());
     el.querySelector('.tap').textContent = tap;
     this.licht = null; // neu messen (lichtHoch)
   },
@@ -2483,7 +2483,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') ui.toggleSound();
   else if (e.code === 'Escape') story.toMenu();
   else if (e.code === 'KeyL') story.toOverview();
-  else if (e.code === 'Enter' && ui.solvedVisible()) {
+  else if ((e.code === 'Enter' || (e.code === 'Space' && welle2('karte'))) && ui.solvedVisible()) {
     e.preventDefault();
     ui.advance();
   } else if (e.code === 'KeyR') {
