@@ -1775,8 +1775,8 @@ const story = {
     carrier.stop();
   },
   /**
-   * Das Licht fällt (?w2=einstieg): Solange gilt im-fall auf <html>, und Kopfzeile, Band und Bild der Führung sind
-   * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
+   * Das Licht fällt (?w2=einstieg): Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und
+   * Knöpfe unten sind unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
    * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land).
    */
   imFall(an, sofort = false) {
@@ -1789,6 +1789,7 @@ const story = {
       el.animate([{ opacity: 0, ...weg }, {}], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
     ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
+    ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
     }

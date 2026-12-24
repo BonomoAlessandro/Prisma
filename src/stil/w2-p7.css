@@ -25,6 +25,6 @@ html.w2-blende-lang #story.ueberblendet { transition-duration: 1.6s; }
 
 /* ========== einstieg: Beim Fall aufs Brett steht keine Schrift darüber (story.fall, imFall) ========== */
 html.w2-einstieg.im-fall #story.hidden { transition-duration: 0.3s; }
-html.w2-einstieg.im-fall :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung) { opacity: 0 !important; pointer-events: none; }
+html.w2-einstieg.im-fall :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung, #controls) { opacity: 0 !important; pointer-events: none; }
 html.w2-einstieg.im-fall #hud::before { opacity: 0; } /* der dunkle Hof hinter den Zeilen */
-html.w2-einstieg.im-fall #band * { pointer-events: none; }
+html.w2-einstieg.im-fall :is(#band, #controls) * { pointer-events: none; }
