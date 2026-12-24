@@ -309,7 +309,45 @@ anhalten lassen. Es läuft nichts mehr (Agenten und Vorschau-Server gestoppt, ke
 - Arbeitskopien: `loesung` heisst jetzt `p6a`; `steine`, `licht`, `drehen` stehen auf alten Ständen und sind frei für
   P6b, P7, P5 (vorher auf `feature/aussehen` bringen und einen neuen Branch anlegen).
 
-## Nächste Schritte
+## Stand am 24.12.2026: Welle 2 im Bau (ersetzt die Liste «Mitten in der Arbeit» oben)
+
+Der Nutzer hat am 24.12. fortsetzen lassen. `feature/aussehen` ist lokal weit vor `origin` (gepusht nur bis 536c3c9);
+gepusht wird erst auf sein Ja. Alles Neue liegt hinter `?w2=<liste>`; ohne Schalter ist das Spiel wie am 23.12.
+
+| Paket | Ticket | Stand | Merge |
+|---|---|---|---|
+| P6a Knöpfe, unterer Rand | 07 | gebaut, reviewt, sieben Korrekturen eingebaut | 1493c07, Korrekturen f347bbe |
+| P6b «Gelöst» als Glaskarte | 08 | gebaut, reviewt (reif für die Vorschau), sieben Korrekturen laufen in `../prisma.worktrees/p6b` | 3e4cd30, Korrekturen offen |
+| P7 Einstieg (Lampe, Angebot, Vorladen) | 09 | gebaut, reviewt (reif für die Vorschau), acht Korrekturen laufen in `…/p7` | cdc863b, Korrekturen offen |
+| P5 Dorf (neuer Ablauf) | 10 | im Bau in `…/p5` (Branch `feature/aussehen-p5`, ab cdc863b), Bericht steht aus | offen; danach Review |
+| P6c Kopfzeile | 11 | im Bau in `…/p6c` (ab f347bbe, vor P5 gestartet: Titel der Übungen über Schlüssel) | offen; danach Review |
+
+- Kurznamen in `src/seite/welle2.js`: `p6a`, `p6b`, `p7`, `neu` (alle drei), `toene` (`tastenton`, `glocke`). Neu aus
+  den Korrekturen: `glas-dicht` (Glas 0,88 statt 0,8; nicht in `p6a`).
+- Reviews mit Belegen: `uebergabe/welle-2/p6a-review/`, `p6b-review/`, `p7-review/`. Lieferungen der Umsetzer:
+  `uebergabe/welle-2/p6a/`, `uebergabe/p6b/`, `uebergabe/p7/` (bzw. `welle-2/<paket>/korr/` für die Korrekturen).
+- **Bekannte Reste für die Vorschau** (der Nutzer entscheidet): Glas 0,8 gegen 0,88; kleiner Wagen im Abschluss (im
+  Wald kaum lesbar); Lavanetz hinter der Karte am Vulkan; Sterne 10: der rote Strahl läuft unter der Karte bis an den
+  Wagen; Dorf-Übersicht ohne Werte hat eine leere Kachelhälfte; Knopf golden gegen hell; Hinweiszeile zur Lampe sieht
+  aus wie der allgemeine Hinweis; Glimmen der Lampe kaum zu sehen; Kicker «Im Dorf · Erstes Licht» liegt kurz auf dem
+  hellen Grat.
+- **Proben erwarten mit Schalter noch das Alte** (`geschichte-probe`: `#solved-msg`, Angebot; `brett-probe --nur
+  reise`): kein Fehler des Spiels; wird mit dem Aufräumen nach der Wahl angepasst (für das Angebot schon in den
+  Korrekturen von P7).
+- Gefunden und behoben: Der Test `texte` war seit der Nacharbeit rot («Ring» in `eingabe.js`, «Vorwärmen» in
+  `schleife.js`), weil er nach den Merges nicht lief; jetzt bewusste Ausnahmen (d34ecb4) und `texte` läuft bei jedem
+  Merge mit (`logic testschnittstelle texte typecheck app`, dazu die betroffenen).
+- Lehre: Zwei Pakete ergänzten denselben Import in `geschichte.js`; der Build brach erst nach dem Merge. Nach jedem
+  Merge die Build-Ausgabe ganz ansehen. Agenten arbeiten im Scratchpad nur in eigenen Unterordnern (ein Protokoll
+  eines anderen Auftrags wurde überschrieben).
+- Die Prüfschlange ist der Engpass: Messläufe laufen allein, leichte Läufe warteten bis 1,5 Stunden dahinter.
+
+**Als Nächstes:** Korrekturen P6b und P7 gegenlesen und mergen; P5 mergen und von Fable reviewen lassen (auch «keine
+Sackgasse» und Bildtakt); P6c mergen und reviewen; dann **eine Vorschauseite für Welle 2** (je Paket eine Ansicht mit
+Filmen und Bildern vom Handy, vorher gegen nachher, Auswahl und Text zum Kopieren). Nach der Wahl: Gewähltes wird
+Standard, Schalter, `w2-*.css` und `welle2.js` aufräumen, Proben anpassen. Danach Welle 3.
+
+## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
    er wählt je Paket an der Seite und am Poco. Was er wählt, wird Standard; was er verwirft, kommt aus dem Code.
