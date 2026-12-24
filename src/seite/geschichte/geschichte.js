@@ -2403,7 +2403,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') ui.toggleSound();
   else if (e.code === 'Escape') story.toMenu();
   else if (e.code === 'KeyL') story.toOverview();
-  else if (e.code === 'Enter' && ui.solvedVisible()) {
+  else if ((e.code === 'Enter' || (e.code === 'Space' && welle2('karte'))) && ui.solvedVisible()) {
     e.preventDefault();
     ui.advance();
   } else if (e.code === 'KeyR') {

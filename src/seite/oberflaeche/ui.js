@@ -301,9 +301,9 @@ const ui = {
     this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
   /**
-   * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» wirkt ab dem ersten Bild. Am
-   * Abschluss baut sie sich in Takten auf, «Weiter» wirkt, sobald es steht; ein Tipp irgendwo oder Enter (advance)
-   * beendet den Aufbau und löst sonst nichts aus. Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
+   * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem
+   * ersten Bild, auch am Abschluss, wo Wagen, Linie und Zahlen in Takten dazukommen: Die Knöpfe wirken auch mitten im
+   * Aufbau, ein Tipp neben sie beendet ihn nur (tippBeendet). Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
    */
   karteZeigen(auftritt) {
     this.karteFertig();
@@ -314,8 +314,6 @@ const ui = {
     this.solved.classList.toggle('blitz', this.geblitzt !== index);
     this.geblitzt = abschluss ? index : null;
     if (abschluss) {
-      this.next.inert = true;
-      this.solved.classList.add('baut');
       addEventListener('pointerdown', this.tippBeendet, true);
       this.baut = setTimeout(() => this.aufbauAus(), KARTE.aufbau);
     }
@@ -327,20 +325,16 @@ const ui = {
     };
     if (zahl && bis) zaehle();
   },
-  /** Ein Tipp während des Aufbaus: Alles steht sofort, und der Tipp gehört niemandem mehr, auch nicht sein Klick. */
+  /** Ein Tipp neben die Knöpfe während des Aufbaus: Alles steht sofort, und das Brett bekommt den Tipp nicht. */
   tippBeendet(e) {
+    if (e.target.closest?.('button')) return;
     e.stopImmediatePropagation();
     ui.karteFertig();
-    const klick = (k) => { k.stopImmediatePropagation(); k.preventDefault(); };
-    addEventListener('click', klick, { capture: true, once: true });
-    addEventListener('pointerdown', () => removeEventListener('click', klick, true), { capture: true, once: true });
   },
-  /** Der Aufbau des Abschlusses ist zu Ende (oder abgebrochen): «Weiter» wirkt, Tippen auch. */
+  /** Der Aufbau des Abschlusses ist zu Ende (oder abgebrochen): Tippen aufs Brett wirkt wieder. */
   aufbauAus() {
     clearTimeout(this.baut);
     this.baut = 0;
-    this.next.inert = false;
-    this.solved.classList.remove('baut');
     removeEventListener('pointerdown', this.tippBeendet, true);
   },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
@@ -366,7 +360,6 @@ const ui = {
   advance() {
     // z. B. zweites Auslösen (Taste + Klick); ausserhalb der Geschichte gibt es kein Weiter
     if (flow.state !== 'play' || !this.solvedVisible() || !story.drives(game.levelIndex)) return;
-    if (this.baut) { this.karteFertig(); return; } // Abschluss auf der Glaskarte: Enter beendet nur den Aufbau
     story.advance();
   },
 
