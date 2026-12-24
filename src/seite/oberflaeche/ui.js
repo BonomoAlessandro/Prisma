@@ -50,7 +50,7 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
-const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, heben: 450, weg: 300, massstab: 0.375 };
+const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -314,8 +314,9 @@ const ui = {
     void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
     const { index, stats } = this.geloest, abschluss = this.solved.dataset.stufe === 'abschluss';
     this.solved.classList.add('auftritt');
-    this.solved.classList.toggle('blitz', this.geblitzt !== index);
-    this.geblitzt = abschluss ? index : null;
+    const blitz = abschluss && this.geblitzt !== index && !this.solvedWagen.hidden && !matchMedia('(max-height: 500px)').matches;
+    this.solved.classList.toggle('blitz', blitz);
+    if (blitz) Object.assign(this, { geblitzt: index, blitzBei: performance.now() + KARTE.blitz });
     if (abschluss) {
       addEventListener('pointerdown', this.tippBeendet, true);
       this.baut = setTimeout(() => this.aufbauAus(), KARTE.aufbau);
@@ -346,8 +347,13 @@ const ui = {
     Object.assign(this.solved.style, { opacity, translate, animation: 'none' });
     void getComputedStyle(this.solved).opacity; // von hier aus blendet .hidden aus
   },
+  /** Vor dem Blitz abgebrochen (Tipp, schnelles «Weiter»): Der neue Stern hat auf der Karte noch nicht geblitzt. */
+  blitzPruefen() { if (performance.now() < this.blitzBei) Object.assign(this, { geblitzt: null, blitzBei: 0 }); },
+  /** Hat der neue Stern auf der Karte zum eben gelösten Level geblitzt? Sonst blitzt er in der Leiste der Reise. */
+  sternGezeigt() { return welle2('welt-wagen') && !!this.geloest && this.geblitzt === this.geloest.index; },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
   karteFertig() {
+    this.blitzPruefen();
     if (this.baut) this.aufbauAus();
     cancelAnimationFrame(this.zaehlt);
     this.solved.classList.remove('auftritt');
@@ -361,6 +367,7 @@ const ui = {
     if (welle2('karte') && this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
       cancelAnimationFrame(this.zaehlt);
       if (this.baut) this.aufbauAus();
+      this.blitzPruefen();
       if (performance.now() < this.hebtBis) this.karteHaelt();
       this.nachher = setTimeout(() => this.solved.classList.remove('auftritt'), KARTE.weg); // der nächste beginnt von vorn
     }

@@ -1849,7 +1849,7 @@ const story = {
     el.classList.toggle('mitte', path !== undefined);
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt (?w2=welt-wagen), steht er hier gleich wach
-    this.fillPath(el.querySelector('.path'), path, neu && !welle2('welt-wagen'));
+    this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());
     el.querySelector('.tap').textContent = tap;
     this.licht = null; // neu messen (lichtHoch)
   },
