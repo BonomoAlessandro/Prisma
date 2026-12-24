@@ -194,6 +194,13 @@ const knopfwerk = {
     for (const name of [t('steuerung.kurz.neustart'), t('steuerung.kurz.ton'), t('steuerung.kurz.uebersicht'),
       t('steuerung.kurz.menue')]) el.appendChild(document.createElement('span')).textContent = name;
     ui.controls.after(el);
+    const r = el.getBoundingClientRect(), text = (i) => {
+      const bereich = document.createRange();
+      bereich.selectNodeContents(el.children[i]);
+      return bereich.getBoundingClientRect();
+    };
+    const fehlt = ((r.right - text(3).right) - (text(0).left - r.left)) / SEITE; // «Neustart» ist breiter als «Menü»
+    if (fehlt > 0) el.style.paddingLeft = `${3 + fehlt}px`;
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: KNOPFWERTE.namenEin, easing: 'ease-out' });
     this.namenUhr = setTimeout(() => {
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: KNOPFWERTE.namenAus, easing: 'ease-in', fill: 'forwards' });
