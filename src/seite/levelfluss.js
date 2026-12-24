@@ -46,6 +46,7 @@ const CELEBRATE = {
   shockReach: PLATE * 0.72, // läuft bis über die Plattenecken
   shellReach: 1.1,    // Würfel: Kugelschale bis 1.1 × Kantenlänge (über die Ecken bei 0.87)
   particles: 300,
+  glocke: { level: 0.42, abschluss: 1 }, // ?w2=glocke: so lange nach «Gelöst», wenn «Weiter» steht (s)
   rueckfahrt: { weite: 1.03, dauer: 0.9 }, // ?w2=rueckfahrt: so viel weiter weg steht die Kamera, Dauer des Wegs (s)
 };
 
@@ -389,6 +390,11 @@ const celebration = {
     this.rain.stop();
     this.ende();
   },
+  /** Der Glockenton zu «Gelöst» (?w2=glocke), im Ausgang der Feier: Ein Abbruch lässt auch ihn verstummen. */
+  glocke() {
+    const stufe = story.drives(game.levelIndex) && story.geloestStufe().stufe === 'abschluss' ? 'abschluss' : 'level';
+    audio.glocke(wenigerBewegung() ? 0 : CELEBRATE.glocke[stufe], { out: this.sound });
+  },
   /**
    * ?w2=rueckfahrt: Am Abschluss einer Welt weicht die Kamera ab dem Akkord zurück und bleibt bis «Weiter»; cancel (jeder
    * Wechsel, Neustart, wieder verdreht) holt sie. Nicht, wo sie vor dem Land hält (camera.stops und top der Skybox).
@@ -504,6 +510,7 @@ const celebration = {
         this.panelShown = true;
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats, { auftritt: true });
+        if (welle2('glocke') && ui.solvedVisible()) this.glocke();
       }
       const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();

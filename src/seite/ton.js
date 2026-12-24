@@ -306,6 +306,11 @@ const audio = {
     }
     this._bell(110, { when, out, gain: g * 1.2, attack: 0.1, decay: 5, partials: [[1, 1], [2, 0.4]], wet: 0.6 });
   },
+
+  /** «Gelöst» steht (?w2=glocke): ein leiser Glockenton. */
+  glocke(when = 0, { out = null } = {}) {
+    this._bell(STERN_HZ[5], { when, out, gain: 0.022, attack: 0.004, decay: 1.6, partials: [[1, 1], [2, 0.14]], wet: 0.8 });
+  },
 };
 audio.muted = einstellungen.stumm(); // Standard (kein Stand, nicht lesbar): Ton an
 document.addEventListener('visibilitychange', () => audio._sync());
