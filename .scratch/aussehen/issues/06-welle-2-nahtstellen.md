@@ -7,7 +7,7 @@ Entscheide: ../STAND.md · Vorbild für die Form: `00-nahtstellen.md` (Welle 1)
 
 **Blocked by:** nichts (Welle 1 ist Standard, `?nach=` und `?schiene=` sind entfernt; Basis `feature/aussehen` @ 536c3c9)
 
-**Blocks:** 07 (P6a), 08 (P6b) und die Tickets für P7, P5, P6c (noch nicht geschrieben)
+**Blocks:** 07 (P6a), 08 (P6b), 09 (P7), 10 (P5), 11 (P6c)
 
 **Gilt vor den Einzeltickets, wo beide sich widersprechen.** Der Nutzer hat am 23.12.2026 den neuen Zuschnitt der
 Welle 2 freigegeben («ja baue welle 2 im neuen zuschnitt»): V2, P6a, P6b, P7, P5, P6c.
@@ -27,9 +27,9 @@ steht nur die Schnittstelle.
 | 0 | V2 (Textseite, Hörprobe, Aufnahme mit Haltezeit) | macht die Leitung | – | – (nur `uebergabe/`) |
 | 1 | P6a Knöpfe und unterer Rand | 07 | – | `feature/aussehen-p6a`, `../prisma.worktrees/p6a` |
 | 2 | P6b «Gelöst» als Glaskarte | 08 | 07 (Bausteine, Schaltermodul, Kapsel) | `feature/aussehen-p6b`, `../prisma.worktrees/p6b` |
-| 3 | P7 Einstieg | folgt | 07 (Bausteine) | `feature/aussehen-p7` |
-| 4 | P5 Dorf | folgt | 07, 08 (eine Zeile in `eingabe.js`), P7 (Einstieg ins Dorf) | `feature/aussehen-p5` |
-| 5 | P6c Kopfzeile | folgt | 08 (`ui.js`) | `feature/aussehen-p6c` |
+| 3 | P7 Einstieg | 09 | 07 (Bausteine) | `feature/aussehen-p7`, `../prisma.worktrees/p7` |
+| 4 | P5 Dorf | 10 | 07, 08 (eine Zeile in `eingabe.js`), 09 (Einstieg ins Dorf, Klasse `im-fall`) | `feature/aussehen-p5`, `../prisma.worktrees/p5` |
+| 5 | P6c Kopfzeile | 11 | 08 (`ui.js`), 10 (Titel der Übungen), 09 (Einflug der Kopfzeile) | `feature/aussehen-p6c`, `../prisma.worktrees/p6c` |
 
 Zusammengeführt wird in dieser Reihenfolge nach `feature/aussehen`, je nach dem Review, von der Leitung. P6b und P7
 können nebeneinander laufen, sobald 07 zusammengeführt ist (sie teilen nur `geschichte.js`, nach Funktionen getrennt,
@@ -90,9 +90,26 @@ entfernt mit 4c2b6f0).
 | P6b | `zeit-best`, `zeit-gross` | Zeit nur bei neuer Bestzeit bzw. so gross wie heute (ändern `karte`) | – |
 | P6b | `welt-wagen` | zu `karte`: Abschluss einer Welt mit dem Kleinen Wagen (ohne ihn: nur Satz und Linie) | `p6b` |
 | P6b | `rueckfahrt` | Kamera weicht am Abschluss einer Welt um 3 % zurück | – (Versuch) |
-| P6b | `dorf-satz`, `dorf-uebersicht` | Im Dorf ein Satz statt Zeit und Drehungen; Bestwerte der Übungen auch in der Übersicht weg | – (Entscheid 6, Textseite) |
+| P6b | `dorf-satz` | Im Dorf ein Satz statt Zeit und Drehungen (gewählt am 23.12.2026, Entscheid 6 für die Karte) | `p6b` |
+| P6b | `dorf-uebersicht` | Bestwerte der Übungen auch in der Übersicht weg | – (Entscheid 6 für die Übersicht, offen) |
 | P6b | `glocke` | Glockenton, wenn die Karte steht | `toene` |
-| P7, P5, P6c | legen ihre Tickets fest | – | je `p7`, `p5`, `p6c` |
+| P7 | `lampe` | Prolog in fünf Tafeln, das Tippen knipst Noas Lampe an (Hinweiszeile, Glimmen, Klick, Strahl) | `p7` |
+| P7 | `angebot`, `angebot-gold` | Angebot mit «Mit Noa üben» über die Breite und «Gleich in den Wald» als leiser Zeile, gewählte Texte; der Hauptknopf in Gold | `p7` (beide) |
+| P7 | `vorladen`, `blende-lang` | Dorf lädt hinter der Bühne vor, die Bühne wartet und blendet in 0,8 s über; in 1,6 s | `p7` (nur `vorladen`) |
+| P7 | `einstieg` | Satz schliesst beim Beginn des Falls, Kopfzeile und Band kommen am Ende | `p7` |
+| P5 | `ablauf` | zwölf Schritte, gewählte Sätze und Titel, ein Hinweis zur Kamera | `p5` |
+| P5 | `hand`, `kegel2`, `schild`, `band` | Hand 80 Prozent mit Auftritt; zweiter Kegel auf dem Ziel; Rezept bleibt mit Ring und Punkt; Band ohne Lücke | `p5` |
+| P5 | `lang`, `lang-nur` | Entscheid 8: Antwort auf blosses Tippen im Schritt «langes Drücken»; (a) Tippen dreht weiter, (b) nur langes Drücken dreht. `lang-nur` gewinnt | `p5` (nur `lang-nur`) |
+| P5 | `nicken`, `schein`, `strichring` | Drehteil nickt; Kegel nimmt beim Weigern den Schein zurück; Strichring heller im Dunkeln | `p5` (ohne `strichring`) |
+| P6c | `kopf` | Entscheid 7 (b): Kopfzeile zweistufig mit Schleier; im Dorf Kicker mit der Übung, kein Grad | `p6c` |
+| P6c | `rauten` | Entscheid 7 (c) zusammen mit `kopf`: Rauten statt Ziffern | `p6c` |
+| P6c | `kopf-ohne-grad`, `kicker-400` | Grad auch in den Welten weg; Kicker im Schnitt 400 | – |
+
+Keines der Pakete P7, P5, P6c bringt einen Ton. `neu` ist damit `p6a`, `p6b`, `p7`, `p5`, `p6c`.
+
+**Zustandsklasse `im-fall`** (kein Schalter): 09 setzt sie während des Falls aufs Brett auf `<html>`. Die Regeln dazu
+stehen in `w2-p7.css` hinter `html.w2-einstieg.im-fall` und erfassen jede Zeile von `#hud`, das Band und `#fuehrung`;
+10 und 11 müssen dafür nichts tun.
 
 ## Dateibesitz
 
@@ -110,19 +127,21 @@ selbst erfüllt, und zwei Pakete stossen im Stil nie zusammen. Der Test «Build:
 | `src/stil/w2-p6a.css` … `w2-p6c.css` (neu, fallen beim Aufräumen weg) | eigene | eigene | eigene | eigene | eigene |
 | `src/stil/index.css` | zwei Zeilen | eine Zeile | eine Zeile | eine Zeile | eine Zeile |
 | `src/stil/oberflaeche.css`, `geschichte.css`, `menue.css`, `uebersicht.css`, `grund.css`, `sprachliste.css`, `start.css` | – | – | – | – | – |
-| `index.html` | – (alles Neue baut das Skript) | – | `#story`, nur wenn nötig | – | Block `#hud` |
+| `index.html` | – (alles Neue baut das Skript) | – | – (die Bühne baut `buehne.js`) | – | – (Kicker und Rauten baut `ui.js`) |
 | `src/seite/oberflaeche/knopf.js` (neu) | **besitzt** | ruft auf | ruft auf | ruft auf | – |
 | `src/seite/oberflaeche/sprachliste.js` | eine Zeile (erster Import) | – | – | – | – |
 | `src/seite/oberflaeche/ui.js` | – | `showSolved`, `geloestTexte`, `hideSolved`, neu `weiterLeuchte`, eine Zeile in `advance`, in `sprachwechsel` nur «Gelöst» | – | – | `showHud`, `hudTexte`, `showGoal`, `wechsel` |
-| `src/seite/levelfluss.js` | – | in `celebration` die Stellen am Akkord und bei `ui.showSolved`, dazu das Zurücksetzen | Einstieg (`enterLevel`), nur wenn nötig | – | – |
-| `src/seite/eingabe.js` | – | eine Zeile beim Tipp aufs gelöste Brett (`pointerup`, bei `geloestRing`) | – | der Rest (langes Drücken, Hand) | – |
-| `src/seite/ton.js` | `audio.taste()` | `audio.glocke()` | eigene Funktionen | eigene Funktionen | – |
+| `src/seite/levelfluss.js` | – | in `celebration` die Stellen am Akkord und bei `ui.showSolved`, dazu das Zurücksetzen | – | – | – |
+| `src/seite/eingabe.js` | – | eine Zeile beim Tipp aufs gelöste Brett (`pointerup`, bei `geloestRing`) | – | der Rest (Richtung im Schritt «langes Drücken», Füllring zum Vorzeigen, Tipp aufs Ziel) | – |
+| `src/seite/ton.js` | `audio.taste()` | `audio.glocke()` | – | – | – |
 | `src/seite/kamera.js` | – | ein Faktor (`rueckfahrt`) | – | – | – |
-| `src/seite/geschichte/geschichte.js` | – (nutzt `story.see`/`seen` unverändert) | `solvedText`, neu `geloestStufe`, der Aufruf von `fillPath` in der Reise | Prolog, Angebot, Einstieg ins Dorf | – | `hudText` |
+| `src/seite/geschichte/geschichte.js` | – (nutzt `story.see`/`seen` unverändert) | `solvedText`, neu `geloestStufe`, der Aufruf von `fillPath` in der Reise | `begin`, `playScene`, `offer`, `vorwaermen`, `enter`, `fall`, `land`, der Aufruf von `tap()` | – | neu `kopfTeile` neben `hudText` |
 | `src/seite/geschichte/buehne.js`, `daten.js` | – | – | **besitzt** | – | – |
 | `src/seite/oberflaeche/uebersicht.js` | – | Werte der Übungen (`dorf-uebersicht`) | – | – | – |
 | `src/seite/fuehrung.js`, `rezept.js`, `src/logik.js`, `src/daten/level.js` | – | – | – | **besitzt** | – |
-| `src/texte/de.json`, `en.json` | `steuerung.kurz.*` | `geloest.dorf.*` | eigene Schlüssel | eigene Schlüssel | eigene Schlüssel |
+| `src/texte/sprache.js` | – | – | – | eine Funktion `titelErsatz` | – |
+| `src/seite/brett/elemente.js`, `feld.js` | – | – | – | höchstens je ein Wert, den das Brett liest (`nicken`, `schein`, `strichring`) | – |
+| `src/texte/de.json`, `en.json` | `steuerung.kurz.*` | `geschichte.dorf.geloest.*` | `geschichte.w2.*`, `geschichte.prolog.lampe` | `fuehrung.w2.*` | `kopf.dorfKicker`, `kopf.zieleWort` |
 | `src/spielstand.js` | – | – | – | – | – |
 | `tests/` | nur Prüfungen des eigenen Teils | ebenso | ebenso | ebenso | ebenso |
 | `.scratch/aussehen/uebergabe/werkzeug/` | neue Dateien `p6a-*` | `p6b-*` | `p7-*` | `p5-*` | `p6c-*` |
@@ -136,10 +155,15 @@ selbst erfüllt, und zwei Pakete stossen im Stil nie zusammen. Der Test «Build:
   Funktion ändern müsste, meldet es der Leitung, statt es zu tun.
 - **Vorhandene Stildateien:** niemand. Braucht ein Paket eine Regel, die den alten Zustand ändert (etwa ein
   Schwebezustand, der am Handy hängen bleibt), überschreibt es sie in seiner `w2-`Datei hinter seiner Klasse.
-- **`index.html`:** nur P6c (`#hud`) und allenfalls P7 (`#story`). P6a und P6b bauen neue Elemente im Skript, damit
-  die Datei frei bleibt und ohne Schalter kein neues Element im Dokument steht.
+- **`index.html`:** niemand. Alle fünf Pakete bauen neue Elemente im Skript, damit ohne Schalter kein neues Element
+  im Dokument steht.
 - **Werkzeuge unter `uebergabe/werkzeug/`:** vorhandene Dateien ändert niemand (auch nicht `spiel.mjs`, `film.mjs`,
-  `welle2-filme.sh`). Neue Szenen kommen in neue Dateien mit dem Namen des Pakets vorn.
+  `welle2-filme.sh`). Neue Szenen kommen in neue Dateien mit dem Namen des Pakets vorn. Die Drehbücher `einstieg` und
+  `uebung-*` von `film.mjs` tippen den heutigen Ablauf (sechs Tafeln, 16 Schritte) und passen nur zu «ohne Schalter»;
+  09 und 10 schreiben eigene (`p7-film.mjs`, `p5-film.mjs`) mit denselben Lesezeiten (3,2 s je Tafel, 2,6 s im Dorf),
+  damit die Zahlen vergleichbar bleiben.
+- **Proben:** Wo eine Probe den Ablauf selbst kennt (Zahl der Tafeln, Schritte, Text der Kopfzeile), liest sie ihn
+  nach dem Umbau aus der Seite (die laufende Folge, die laufende Liste), statt ihn doppelt zu führen.
 
 ## Gemeinsame Bausteine (liefert P6a, Werte in 07, Wertetabelle)
 
@@ -190,7 +214,12 @@ Regeln dazu:
    `brett-probe.mjs`) **nur der Reviewer**, allein, und nur, wenn die Änderung den Bildtakt berühren kann. Eine
    einzelne Lücke über 100 ms zählt nur, wenn sie auf der Basis nicht kommt.
 6. **Texte deutsch und englisch unter eigenen Schlüsseln**, bis der Nutzer gewählt hat. Vorhandene Schlüssel ändert
-   niemand. Der Test `texte` verlangt, dass jeder Schlüssel im Code genannt wird (auch hinter einem Schalter) und in
+   niemand. Das gilt auch für die am 23.12.2026 gewählten Texte (`../texte-welle-2-wahl.md`): Gewählt ist der
+   Wortlaut, abgenommen wird er an der Vorschau. **Neue** Schlüssel der Wahl bekommen gleich ihren endgültigen Namen
+   (`geschichte.prolog.lampe`, `geschichte.dorf.geloest.1` bis `.3`); ein **neuer Wortlaut für einen vorhandenen
+   Schlüssel** steht bis zum Aufräumen in einem Bereich `w2` daneben (`geschichte.w2.prolog.2`,
+   `geschichte.w2.dorf.angebot`, `fuehrung.w2.erstesLicht.1`, `fuehrung.w2.titel.brechung`). Der Aufräumauftrag zieht
+   sie auf die Schlüssel der Wahl um und löscht, was dort «entfällt». Der Test `texte` verlangt, dass jeder Schlüssel im Code genannt wird (auch hinter einem Schalter) und in
    beiden Sprachen steht. Je neuer Fläche **ein Standbild auf Englisch mit dem längsten Text**.
 7. **Keine Schrift unter 11 px.** Die Werte der lesbaren Schrift (17.12.2026) bleiben.
 8. **Töne zählen erst nach der Hörprobe am Poco.** Jeder Ton einzeln schaltbar, in A-Dur wie die übrigen, mit Anteil
@@ -239,9 +268,26 @@ Die Vorschauseite baut die Leitung, die Abnahme am Poco macht der Nutzer; Leistu
 
 ## Offen
 
-- **Entscheide 2 bis 9 der Spec** sind, soweit hier bekannt, noch nicht gefällt. Für 07 und 08 zählt nur Entscheid 6
-  (Zeit und Drehungen der Übungen); 08 baut beide Seiten hinter Schaltern.
-- **Zusammenführen von 07 vor dem Start von 08:** braucht wie jeder Merge das Ja des Nutzers bzw. der Leitung.
+Gefällt am 23.12.2026 mit der Textwahl (`../texte-welle-2-wahl.md`, 3dd9989): **Entscheid 2** (neuer Ablauf in
+allen vier Übungen, zwölf Schritte, zwei mit «Weiter»; Titel «Drei Farben» und «Buntes Glas»), **3** (fünf Tafeln),
+**4** (Hauptknopf «Mit Noa üben», leise Zeile «Gleich in den Wald», Satz «Als Einladung»), **5** (ein Hinweis zur
+Kamera in einer Zeile, der zum Neustart entfällt), **6 für die Karte** (je Übung ein Satz), **10** (Welle 3). Zu
+Entscheid 8 steht fest: kein eigener Satz als Antwort auf blosses Tippen.
+
+Noch offen, je mit der Vorgabe, mit der gebaut wird:
+
+| Entscheid | Frage | Vorgabe | Schalter | Ticket |
+|---|---|---|---|---|
+| 6, Übersicht | Bestwerte der Übungen auch in der Übersicht weg? | beide Seiten bauen | `dorf-uebersicht` | 08 |
+| 7 | Kopfzeile wie heute, zweistufig oder zweistufig mit Rauten; Grad ja oder nein | (c) mit Grad, im Dorf ohne | `kopf`, `rauten`, `kopf-ohne-grad` | 11 |
+| 8 | Dreht im Schritt «langes Drücken» nur langes Drücken? | (b) ja, wenn der Test «keine Sackgasse» besteht | `lang-nur` gegen `lang` | 10 |
+| 9 | Test mit einer fremden Person | Abnahmebedingung von P5 (Empfehlung des Konzepts, **nicht gewählt**) | – | 10 |
+| Vorschau | Gold am Angebot, Dauer der Überblendung, zweiter Kegel, Nicken, Strichring, Kicker 300 oder 400 | je im Ticket | `angebot-gold`, `blende-lang`, `kegel2`, `nicken`, `strichring`, `kicker-400` | 09, 10, 11 |
+
+- **Grenze der Warteschleife von 8 s** (09, W17): wächst erst nach einer Messung am Poco (Leitung mit dem Nutzer).
+- **`einstieg` wirkt in jedem Fall aufs Brett,** nicht nur im Dorf (09, Offene Frage 4).
+- **Wo gewählte Sätze und Brett sich reiben,** steht in 10 (Tabelle S1 bis S9); gebaut wird mit den gewählten Sätzen.
+- **Zusammenführen:** je Paket nach dem Review; braucht wie jeder Merge das Ja des Nutzers bzw. der Leitung.
 
 ## Comments
 
@@ -250,3 +296,9 @@ Die Vorschauseite baut die Leitung, die Abnahme am Poco macht der Nutzer; Leistu
 `texte`, `testschnittstelle`, die Werkzeuge unter `uebergabe/werkzeug/` (`film.mjs` hat die Drehbücher
 `bedienung-<welt>[-ohne]`, `geloest-meer|wueste|vulkan|planeten|welt|dorf` schon; `hoch` ist dort 390 × 844 bei
 Pixeldichte 2, das Format Poco haben nur die Standbild-Werkzeuge).
+
+24.12.2026 (Fable): Nachgeführt mit den Tickets 09, 10, 11: Reihenfolge, Namen je Paket, Dateibesitz (`index.html`
+bleibt für alle frei; P5 braucht eine Funktion in `src/texte/sprache.js` und allenfalls je einen Wert im Brett; P7
+und P5 bringen keinen Ton), Regel 6 für die gewählten Texte, die Zustandsklasse `im-fall`, eigene Drehbücher für die
+neuen Abläufe, Abschnitt «Offen». In 08 die Schlüssel der Sätze im Dorf auf die der Wahl gestellt
+(`geschichte.dorf.geloest.1` bis `.3`) und `dorf-satz` in den Kurznamen `p6b` genommen.

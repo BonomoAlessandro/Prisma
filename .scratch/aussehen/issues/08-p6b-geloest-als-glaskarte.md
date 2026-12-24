@@ -40,7 +40,7 @@ statt Zahlen.
 |---|---|
 | `src/stil/w2-p6b.css` (neu) | alles hinter `html.w2-karte` und den weiteren Namen unten |
 | `src/stil/index.css` | eine Importzeile am Ende |
-| `src/seite/welle2.js` | eine Zeile in `KURZ`: `p6b: ['karte', 'welt-wagen']`, `glocke` zu `toene`, `p6b` zu `neu` |
+| `src/seite/welle2.js` | eine Zeile in `KURZ`: `p6b: ['karte', 'welt-wagen', 'dorf-satz']`, `glocke` zu `toene`, `p6b` zu `neu` |
 | `src/seite/oberflaeche/ui.js` | `showSolved`, `geloestTexte`, `hideSolved`, neu `weiterLeuchte`, in `advance` eine Zeile (Aufbau beenden), in `sprachwechsel` nur «Gelöst» |
 | `src/seite/levelfluss.js` | in `celebration`: am Akkord (bei `haptik.geloest()`) die Rückfahrt, beim Aufruf `ui.showSolved(…)` das Argument für den Auftritt und die Glocke, in `cancel` das Zurücksetzen |
 | `src/seite/eingabe.js` | eine Zeile in `pointerup` beim Tipp aufs gelöste Brett (bei `geloestRing`, heute Zeile 630) |
@@ -48,7 +48,7 @@ statt Zahlen.
 | `src/seite/kamera.js` | ein Faktor `cameraRig.feier` am Abstand (nur `rueckfahrt`) |
 | `src/seite/oberflaeche/uebersicht.js` | Werte der Übungen verbergen (nur `dorf-uebersicht`) |
 | `src/seite/ton.js` | eine Funktion `audio.glocke(when = 0)` |
-| `src/texte/de.json`, `en.json` | drei Schlüssel `geloest.dorf.1` bis `.3` |
+| `src/texte/de.json`, `en.json` | drei Schlüssel `geschichte.dorf.geloest.1` bis `.3` (Namen der Textwahl) |
 
 Nicht anfassen: `index.html` (die zwei neuen Elemente baut `ui.js`), vorhandene Stildateien, `baustein.css`,
 `knopf.js`, `src/loesungsplan.js`, `buehne.js`, `daten.js`, `fuehrung.js`, `spielstand.js`, vorhandene Werkzeuge.
@@ -62,10 +62,10 @@ Nicht anfassen: `index.html` (die zwei neuen Elemente baut `ui.js`), vorhandene 
 | `zeit-gross` | zu `karte`: Zeit so gross wie die Drehungen, mit Einheit (gewinnt gegen `zeit-best`) | Zeit immer klein |
 | `welt-wagen` | zu `karte`: Abschluss einer Welt mit dem Kleinen Wagen | Abschluss nur mit Satz und Linie |
 | `rueckfahrt` | Kamera weicht am Abschluss einer Welt zurück (Versuch) | Kamera steht |
-| `dorf-satz` | zu `karte`: im Dorf ein Satz, keine Zeit, keine Drehungen | Dorf wie ein Level |
+| `dorf-satz` | zu `karte`: im Dorf ein Satz, keine Zeit, keine Drehungen (gewählt, Entscheid 6 für die Karte) | Dorf wie ein Level |
 | `dorf-uebersicht` | Bestwerte der Übungen auch in der Übersicht verborgen | Übersicht wie heute |
 | `glocke` | Glockenton, wenn die Karte steht | stumm wie heute |
-| `p6b` | `karte` und `welt-wagen` (Empfehlung) | – |
+| `p6b` | `karte`, `welt-wagen` und `dorf-satz` | – |
 
 ## Was zu bauen ist (Teile, je ein Commit)
 
@@ -107,7 +107,7 @@ Nicht anfassen: `index.html` (die zwei neuen Elemente baut `ui.js`), vorhandene 
   verdreht», ohne Sprung. Nicht in Welten mit Halt vor dem Land (`cameraStop`, `kamera.js:59–68`), nicht unter
   «weniger Bewegung». Eine Multiplikation am Abstand in `updateCamera` (`kamera.js:160`), nichts je Bild sonst.
 - [ ] **6. Dorf** (`dorf-satz`, `dorf-uebersicht`). Mit `dorf-satz` gibt `geloestStufe()` in den Übungen 1 bis 3
-  `'dorf'` mit dem Satz `geloest.dorf.<n>` (K19, K20); die Karte zeigt ihn in Zeile 1 über die ganze Breite, ohne
+  `'dorf'` mit dem Satz `geschichte.dorf.geloest.<n>` (K19, K20); die Karte zeigt ihn in Zeile 1 über die ganze Breite, ohne
   Zeit, Drehungen und Bestmarke, darunter «Weiter». Nach Übung 4 wie heute «Das Dorf leuchtet» mit «In den Bergwald»
   in derselben Form. Ohne `dorf-satz` sind die Übungen Level-Karten mit «Gelöst» und Zahlen, das Ende des Dorfs ein
   `'abschluss'` ohne Wagen. Mit `dorf-uebersicht` zeigt die Übersicht an den Kacheln der Übungen und in der Summe des
@@ -151,7 +151,7 @@ Masse in Punkten der Oberfläche bei 393 Breite, Höhen ab dem unteren Rand ohne
 | K17 | Abschluss: Takte | Satz 0 ms, Linie 180 ms, Wagen 320 ms, Zeile 1 und Knopf 700 ms; jedes Teil da in 300 ms; Drehungen zählen ab 820 ms | Konzept P6b; 300 ms **Ausgangswert** |
 | K18 | Rückfahrt | Abstand mal 1,03 in 900 ms ab dem Akkord, weich an beiden Enden | ../kritik/art-director.md P4; Konzept P6b (Versuch) |
 | K19 | Dorf, Satz | 15 px, Gewicht 400, normale Schreibung, Sperrung 0,02 em, mittig über die Innenbreite, Zeilenhöhe 24; Karte 110 | Konzept P6b (15 px, normale Schreibung); Sperrung **Ausgangswert** |
-| K20 | Dorf, Texte | `geloest.dorf.1`: «Das Licht ist angekommen.» / «The light has arrived.»; `.2`: «Drei Farben aus einem Strahl.» / «Three colors from one beam.»; `.3`: «Jede Farbe an ihrem Platz.» / «Every color in its place.» | Gutachten spielfluss Z8; **Ausgangstexte**, die Textseite (V2) entscheidet |
+| K20 | Dorf, Texte | `geschichte.dorf.geloest.1`: «Das Licht ist angekommen.» / «The light has arrived.»; `.2`: «Drei Farben aus einem Strahl.» / «Three colors from one beam.»; `.3`: «Jede Farbe an ihrem Platz.» / «Every color in its place.» | Gutachten spielfluss Z8; vom Nutzer gewählt (../texte-welle-2-wahl.md, 23.12.2026) |
 | K21 | Glocke | `audio._bell(STERN_HZ[5], { when, gain: 0.022, attack: 0.004, decay: 1.6, partials: [[1, 1], [2, 0.14]], wet: 0.8 })` (880 Hz); `when` 0,42 s (Level) bzw. 1,0 s (Abschluss) | Konzept («leiser Glockenton»), animation B5; Zahlen **Ausgangswert** für die Hörprobe |
 
 ## Wo das Konzept nicht aufging
@@ -183,7 +183,7 @@ Masse in Punkten der Oberfläche bei 393 Breite, Höhen ab dem unteren Rand ohne
 - **Level in der Geschichte:** Meldung «Gelöst», Drehungen, Zeit, «Weiter» (oder «Zur Übersicht» beim Wiederholen).
 - **Abschluss einer Welt:** Teil 4. Auch beim Wiederholen von Level 10 dieselbe Stufe, dann ohne Blitz (der Stern ist
   schon wach). Nach der letzten Welt dieselbe Stufe mit dem ganzen Wagen; das Finale selbst bleibt unberührt.
-- **Im Dorf:** Teil 6. Bis der Nutzer Entscheid 6 und die Textseite gewählt hat, bleibt ohne `dorf-satz` die heutige
+- **Im Dorf:** Teil 6. Der Satz je Übung ist gewählt (23.12.2026); bis zur Abnahme der Vorschau bleibt ohne `dorf-satz` die heutige
   Meldung mit Zahlen.
 - **Ausserhalb der Geschichte** (`next.hidden`): Karte nur mit Zeile 1 («Level gelöst», Zahlen), 48 hoch.
 - **Würfel-Level:** dieselbe Karte, Zeitpunkt wie heute (V9).
@@ -222,7 +222,7 @@ Masse in Punkten der Oberfläche bei 393 Breite, Höhen ab dem unteren Rand ohne
 
 - Knöpfe, Kapsel, Bausteine, Ring (07); das Band und die Führung im Dorf (P5); die Kopfzeile (P6c); Prolog und
   Angebot (P7).
-- Die endgültigen Sätze des Dorfs (Textseite V2) und der Entscheid 6 selbst.
+- Der Entscheid 6 für die Übersicht (die Sätze der Karte sind gewählt, K20).
 - Die Rückfahrt in Welten mit Halt vor dem Land; ein Umbau der Reise oder der Bühne.
 - Referenzbilder, Bildvergleich, Aufnahmen im Desktopformat über das eine Belegbild hinaus.
 
@@ -311,7 +311,8 @@ die Übersicht mit `dorf-uebersicht`, je ein Belegbild Handy quer und Desktop, e
 Der Umsetzer baut mit der Vorgabe und fragt nicht zurück.
 
 1. **Entscheid 6 (Zeit und Drehungen der Übungen).** Vorgabe: beide Seiten hinter Schaltern (`dorf-satz`,
-   `dorf-uebersicht`), keiner im Kurznamen. Empfehlung an den Nutzer bleibt (a): überall weg.
+   `dorf-uebersicht`). Seit der Textwahl vom 23.12.2026 ist der Satz auf der Karte gewählt (`dorf-satz` im Kurznamen);
+   offen ist nur die Übersicht. Empfehlung an den Nutzer bleibt (a): überall weg.
 2. **Steht «Gelöst» am Abschluss noch in Zeile 1?** Vorgabe: ja («dieselbe Karte mit zwei Zeilen darüber»).
 3. **Wagen in wahrer Form (42 × 24) oder gestreckt?** Vorgabe: wahre Form. Ist der neue Stern am Poco nicht zu
    erkennen (Frage 11), ist die Alternative `karte` ohne Wagen, nicht ein grösserer Wagen (kein Platz).
@@ -330,3 +331,7 @@ Gemessen in zwei veralteten Referenzbildern (die Geometrie stimmt noch): Band au
 Stapel rund 120 hoch, vordere Brettkante bei rund 255 bis 258. Nicht geprüft: echte Textbreiten (alle Breiten sind
 aus Zeichenzahl und Sperrung geschätzt), die Brettkante in den übrigen Welten und beim Würfel, welche Welten einen
 Halt vor dem Land haben, ob eine Szene «gelöst» mit stehender Zeit ruhig aufzunehmen ist.
+
+24.12.2026 (Fable): Nach der Textwahl des Nutzers (../texte-welle-2-wahl.md) nachgeführt: Die drei Sätze im Dorf
+stehen unter `geschichte.dorf.geloest.1` bis `.3` (vorher `geloest.dorf.*`, Wortlaut gleich), `dorf-satz` gehört zum
+Kurznamen `p6b`; offen bleibt nur `dorf-uebersicht`. Sonst nichts geändert.
