@@ -185,9 +185,9 @@ const ui = {
     }
     this.kicker.hidden = !zwei;
     this.hud.classList.toggle('zweistufig', zwei);
-    if (!zwei) return;
-    const { kicker, titel } = story.kopfTeile(index);
+    const { kicker, titel } = zwei ? story.kopfTeile(index) : { kicker: '' }; // leer: sonst bliebe die alte Sprache stehen
     this.kicker.textContent = kicker;
+    if (!zwei) return;
     this.title.textContent = titel;
     if (LEVELS[index].tutorial) { // im Dorf: die Übung steht im Kicker, der Grad fällt weg; ein Hinweis bleibt
       fillTier(this.grad, {});
