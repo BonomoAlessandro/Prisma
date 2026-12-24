@@ -1291,6 +1291,8 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
       for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', '', undefined]) assert.equal(welle2(n), false, n);
     }
     assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
+    assert.deepEqual(mit('?w2=p6b').klassen, ['w2-karte', 'w2-welt-wagen', 'w2-dorf-satz']);
+    assert.ok(mit('?w2=toene').welle2('glocke') && mit('?w2=neu').welle2('karte') && !mit('?w2=neu').welle2('glocke'));
     assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
     assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
     assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);

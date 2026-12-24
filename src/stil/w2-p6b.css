@@ -1,0 +1,49 @@
+/* Welle 2 von .scratch/aussehen/, Paket P6b «Gelöst als Glaskarte» (Ticket 08): alles hinter ?w2= (src/seite/welle2.js).
+   Nach der Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ========== karte: Glas am Platz des Bands (ui.karteBauen, ui.karteTexte) ==========
+   Alle Höhen fest: Mit der Zeilenhöhe der Schrift stiesse der Abschluss einer Welt an die vordere Brettkante */
+html.w2-karte #solved .sr { /* nur fürs Vorlesen */
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+@media not all and (max-height: 500px) {
+  /* die Linie als Schatten nach innen, wie bei der Kapsel (w2-p6a.css): Einen Rand von 1 px rundet Chrome ab (SEITE) */
+  html.w2-karte #solved.glas:not(#x#x) {
+    border: 0; box-shadow: inset 0 0 0 1px var(--glas-rand), 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+  html.w2-karte #solved {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+    box-sizing: border-box; width: min(361px, 100% - 32px); margin: 0 auto; padding: 12px 16px; border-radius: 16px;
+    display: grid; gap: 0; grid-template: "wagen wagen" auto "satz satz" auto "msg stats" 24px "best best" auto "knopf knopf" auto / auto 1fr;
+    align-items: baseline; transition: none;
+  }
+  html.w2-karte #solved.hidden { transition: opacity 0.25s ease, translate 0.25s ease; }
+  html.w2-karte #solved::before { content: none; } /* kein Hof */
+  html.w2-karte #solved .msg {
+    grid-area: msg; height: 24px; padding: 0; font-size: 15px; font-weight: 400; line-height: 24px; letter-spacing: 0.16em;
+    white-space: nowrap; color: var(--ink); text-shadow: none;
+  }
+  html.w2-karte #solved .stats {
+    grid-area: stats; justify-self: end; height: 24px; margin: 0; gap: 0; line-height: 24px; white-space: nowrap; text-shadow: none;
+  }
+  /* Abstände: die Sperrung steht auch hinter dem letzten Zeichen, darum abgezogen */
+  html.w2-karte #solved .stats > span { display: flex; align-items: baseline; gap: calc(6px - 1.6px); }
+  html.w2-karte #solved .stats .unit { margin: 0; }
+  html.w2-karte #solved .stats .zeit { margin-left: calc(12px - 2.2px); }
+  html.w2-karte #solved .stats .zeit:not(.gross) .num { margin-right: -0.08em; font-size: 13px; color: var(--ink-leise); }
+  html.w2-karte #solved .stats .zeit:not(.gross) .num.best { color: #fff; }
+  html.w2-karte #solved .stats .zeit.gross { margin-left: calc(28px - 2.2px); margin-right: -2.2px; }
+  html.w2-karte #solved .stats.ohne-wort .zeit .unit { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  html.w2-karte #solved > .best {
+    grid-area: best; height: 16px; margin: 6px 0 0; padding: 0; font-size: 11px; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap;
+  }
+  html.w2-karte #solved #btn-next { grid-area: knopf; width: 100%; margin-top: 14px; }
+  html.w2-karte body.is-solved #controls { opacity: 0.55; } /* tritt zurück: «Weiter» ist dran, «Neustart» wirkt weiter */
+}
+@media (max-height: 500px) { /* Handy quer: Zeile oben wie bisher, ohne Glas; auch der Knopf */
+  html.w2-karte #solved.glas:not(#x#x) { border: 0; background: none; box-shadow: none; }
+  html.w2-karte #btn-next.k-haupt:not(#x#x) {
+    height: auto; padding: 8px 16px 8px calc(16px + 0.18em); font-size: 12px; line-height: normal; letter-spacing: 0.18em;
+    border-color: rgba(232, 230, 240, 0.45); background-color: rgba(3, 3, 8, 0.55);
+  }
+}

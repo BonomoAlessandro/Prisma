@@ -10,6 +10,7 @@ import { $, IS_TOUCH } from './dom.ts';
 import { story, vorwaermenVorStart } from '../geschichte/geschichte.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
+import { welle2 } from '../welle2.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
 function formatDuration(seconds) {
@@ -62,6 +63,7 @@ const ui = {
     this.intro.addEventListener('click', () => this.start());
     this.intro.querySelector('.start span').textContent = t('start.tippen', { touch: IS_TOUCH });
     this.updateSound();
+    if (welle2('karte')) this.karteBauen();
     beiSprachwechsel(() => this.sprachwechsel());
     // Enthüllung starten, sobald die Schrift geladen ist (spätestens nach 0,8 s), ohne auf die Szene zu warten (Ticket 03
     // der Leistung). Kein sichtbares Bild: Die Szene liegt hinter dem deckenden Startbildschirm und wird davor nur einmal
@@ -190,6 +192,7 @@ const ui = {
   },
   /** Texte von «Gelöst» zum Level index: Zeit, Drehungen, Bestmarke, Meldung, «Weiter» (showSolved, Sprachwechsel). */
   geloestTexte(index, stats) {
+    if (welle2('karte')) { this.karteTexte(index, stats); return; }
     const r = flow.record;
     const stat = (num, unit, best) => {
       const el = document.createElement('span'), n = document.createElement('span'), u = document.createElement('span');
@@ -208,6 +211,55 @@ const ui = {
     const [meldung, weiter] = story.drives(index) ? story.solvedText() : [t('geloest.level'), t('geloest.weiter')];
     this.solvedMsg.textContent = meldung;
     this.next.textContent = weiter;
+  },
+  /* ---------- «Gelöst» als Glaskarte (?w2=karte, Ticket 08 von .scratch/aussehen/; Stil: src/stil/w2-p6b.css) ---------- */
+
+  /** Die Karte: dieselben Elemente wie der Stapel, davor zwei für den Abschluss einer Welt (Kleiner Wagen, Satz). */
+  karteBauen() {
+    this.solved.classList.add('glas');
+    this.next.classList.add('k-haupt');
+    const neu = (id) => Object.assign(document.createElement('div'), { id, hidden: true });
+    this.solvedWagen = neu('solved-wagen');
+    this.solvedWagen.setAttribute('aria-hidden', 'true');
+    this.solvedSatz = neu('solved-satz');
+    this.solved.prepend(this.solvedWagen, this.solvedSatz);
+  },
+  /**
+   * Texte der Karte zum Level index: links die Meldung, rechts zuerst die Drehungen, dahinter klein die Zeit (mit
+   * zeit-best nur eine neue Bestzeit, mit zeit-gross so gross wie die Drehungen), darunter die Bestmarke und «Weiter».
+   */
+  karteTexte(index, stats) {
+    const r = flow.record, gross = welle2('zeit-gross');
+    const [meldung, weiter] = story.drives(index) ? story.solvedText() : [t('geloest.level'), t('geloest.weiter')];
+    const teil = (klasse, text) => Object.assign(document.createElement('span'), { className: klasse, textContent: text });
+    const wert = (klasse, ...teile) => {
+      const el = teil(klasse, '');
+      el.append(...teile.flatMap((x) => [x, ' ']).slice(0, -1)); // Leerzeichen für Screenreader
+      return el;
+    };
+    const werte = [];
+    if (stats) {
+      const zahl = teil(r?.wenigerDrehungen ? 'num best' : 'num', stats.turns);
+      werte.push(wert('drehungen', zahl, teil('unit', t(stats.turns === 1 ? 'geloest.drehung' : 'geloest.drehungen'))));
+      if (gross || !welle2('zeit-best') || r?.neueBestzeit) {
+        const zeit = teil(r?.neueBestzeit ? 'num best' : 'num', formatDuration(stats.seconds)), wort = t('geloest.zeit');
+        werte.push(' ', gross ? wert('zeit gross', zeit, teil('unit', wort)) : wert('zeit', teil('sr', wort), zeit));
+      }
+    }
+    this.solvedStats.replaceChildren(...werte);
+    this.solvedBest.textContent = [r?.neueBestzeit && t('geloest.neueBestzeit'),
+      r?.wenigerDrehungen && t('geloest.wenigerDrehungen')].filter(Boolean).join(' · ');
+    this.solvedMsg.textContent = meldung;
+    this.next.textContent = weiter;
+    if (gross) this.zeitPasst();
+  },
+  /** zeit-gross: Bleiben zwischen Meldung und Zahlen weniger als 12 px, steht die Zeit ohne ihr Wort da. */
+  zeitPasst() {
+    this.solvedStats.classList.remove('ohne-wort');
+    const wort = document.createRange();
+    wort.selectNodeContents(this.solvedMsg);
+    const frei = this.solvedStats.getBoundingClientRect().left - wort.getBoundingClientRect().right;
+    this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
   hideSolved() { setShown(this.solved, false); document.body.classList.remove('is-solved'); },
   solvedVisible() { return !this.solved.classList.contains('hidden'); },
