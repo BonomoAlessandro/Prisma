@@ -386,7 +386,7 @@ const celebration = {
   cancel() {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
-    if (this.fahrt || cameraRig.feier !== 1) this.fahrt = { von: cameraRig.feier, nach: 1, t: 0 };
+    this.heimfahrt();
     this.rain.stop();
     this.ende();
   },
@@ -396,13 +396,18 @@ const celebration = {
     audio.glocke(wenigerBewegung() ? 0 : CELEBRATE.glocke[stufe], { out: this.sound });
   },
   /**
-   * ?w2=rueckfahrt: Am Abschluss einer Welt weicht die Kamera ab dem Akkord zurück und bleibt bis «Weiter»; cancel (jeder
-   * Wechsel, Neustart, wieder verdreht) holt sie. Nicht, wo sie vor dem Land hält (camera.stops und top der Skybox).
+   * ?w2=rueckfahrt: Am Abschluss einer Welt weicht die Kamera ab dem Akkord zurück und bleibt bis «Weiter»: Sobald das
+   * Level nicht mehr im Spiel ist (update; die Reise ruft kein cancel), und bei Abbruch oder Neustart (cancel) kommt sie
+   * wieder. Nicht, wo sie vor dem Land hält (camera.stops und top der Skybox).
    */
   rueckfahrt() {
     const halt = skyTheme.byId.get(skyTheme.current)?.camera;
     if (halt?.stops || halt?.top !== undefined || wenigerBewegung() || !story.drives(game.levelIndex)) return;
     if (story.geloestStufe().wagen) this.fahrt = { von: cameraRig.feier, nach: CELEBRATE.rueckfahrt.weite, t: 0 };
+  },
+  heimfahrt() {
+    if (cameraRig.feier !== 1 && this.fahrt?.nach !== 1) this.fahrt = { von: cameraRig.feier, nach: 1, t: 0 };
+    else if (cameraRig.feier === 1) this.fahrt = null;
   },
   fahre(dt) {
     const f = this.fahrt;
@@ -451,6 +456,7 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
+    if (flow.state !== 'play') this.heimfahrt();
     if (this.fahrt) this.fahre(dt);
     if (!this.active) return;
     this.t += dt;
