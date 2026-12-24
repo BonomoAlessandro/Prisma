@@ -632,23 +632,27 @@ test('Tutorial: führt alle Elementarten ein', () => {
 test('Tutorial-Schritte: jeder Satz ist ein Schlüssel der deutschen Texte', () => {
   for (const l of L.LEVELS.filter(q => q.tutorial)) {
     for (const s of l.schritte) assert.ok(s.text.startsWith('fuehrung.schritt.') && deutsch(s.text) !== s.text, `${l.name}: ${s.text}`);
+    for (const s of l.schritteW2) assert.ok(s.text.startsWith('fuehrung.w2.') && deutsch(s.text) !== s.text, `${l.name}: ${s.text}`);
   }
 });
 
 console.log('Führung im Dorf (Schritte)');
 {
   const gefuehrt = L.LEVELS.slice(0, L.TUTORIAL_COUNT).filter(l => l.schritte);
+  // dieselben Übungen mit dem Ablauf der Welle 2 (?w2=ablauf, Ticket 10 von .scratch/aussehen/); beide: für die Regeln
+  const w2 = gefuehrt.map(l => ({ ...l, name: `${l.name} (w2)`, schritte: l.schritteW2, nebenbei: l.nebenbeiW2 }));
+  const beide = [...gefuehrt, ...w2];
   const am = (l, z) => l.elements.find(e => `${e.x},${e.z}` === z);
   test('Schritte: alle Übungen geführt', () => assert.equal(gefuehrt.length, L.TUTORIAL_COUNT));
   // seit .scratch/tutorial-neu/ höchstens vier (bisher drei); Länge und Sätze je Sprache: tests/texte.test.mjs
   test('Schritte: höchstens vier', () => {
     assert.equal(L.SCHRITTE_MAX, 4);
-    for (const l of gefuehrt) {
+    for (const l of beide) {
       assert.ok(l.schritte.length >= 1 && l.schritte.length <= L.SCHRITTE_MAX, `${l.name}: ${l.schritte.length} Schritte`);
     }
   });
   test('Schritte: was weiterschaltet ist bekannt, das Element dazu steht auf dem Brett', () => {
-    for (const l of gefuehrt) for (const s of l.schritte) {
+    for (const l of beide) for (const s of l.schritte) {
       assert.ok(L.SCHRITT_WEITER.includes(s.weiter), `${l.name}: weiter «${s.weiter}»`);
       const zellen = s.bei === undefined ? [] : [].concat(s.bei);
       if (s.weiter !== 'erklaerung') assert.ok(zellen.length > 0, `${l.name}: «${s.text}» ohne Element`);
@@ -674,7 +678,7 @@ console.log('Führung im Dorf (Schritte)');
     }
   });
   test('Schritte: ein festes Element zum Antippen hat kein drehbares im Nachbarfeld (Handy: das drehbare gewönne)', () => {
-    for (const l of gefuehrt) for (const s of l.schritte.filter(q => q.weiter === 'antippen')) {
+    for (const l of beide) for (const s of l.schritte.filter(q => q.weiter === 'antippen')) {
       for (const z of [].concat(s.bei)) {
         const f = am(l, z);
         if (!f.fixed) continue;
@@ -747,7 +751,7 @@ console.log('Führung im Dorf (Schritte)');
     }
   });
   test('Schritte: der letzte ist eine Handlung (er endet erst mit dem Lösen), jede Handlung hat ein Element, das reagiert', () => {
-    for (const l of gefuehrt) {
+    for (const l of beide) {
       assert.notEqual(l.schritte.at(-1).weiter, 'erklaerung', `${l.name}: letzter Schritt`);
       for (const s of l.schritte.filter(q => q.weiter !== 'erklaerung')) {
         const reagiert = [].concat(s.bei).map(z => am(l, z)).filter(el => L.isRotatable(el) || ((el.fixed || el.type === 'target') && s.weiter === 'antippen'));
@@ -767,7 +771,7 @@ console.log('Führung im Dorf (Schritte)');
       return { ...b, elements, grid };
     };
     const steckt = [];
-    for (const l of gefuehrt) {
+    for (const l of beide) {
       const s = l.schritte, letzter = s.length - 1;
       let b = L.createBoard(l), k = 0;
       const ueberspringe = () => {
@@ -813,8 +817,12 @@ console.log('Führung im Dorf (Schritte)');
   // Review Ticket 01 von .scratch/tutorial-neu/: Der Test davor folgt nur dem kürzesten Weg. Ein Spieler darf die
   // markierten Elemente aber beliebig drehen (zurück statt vor, mehrmals) und schaltet damit weiter; danach sind sie
   // gesperrt. Kein so erreichbarer Stand darf eine Sackgasse sein, aus der nur noch der Neustart hilft
+  // Beide Abläufe, je mit freier Richtung (heute und ?w2=lang) und mit ?w2=lang-nur: Im Schritt «langes Drücken» dreht
+  // dort nur zurück, was in die andere Richtung nichts dreht, ändert keinen Stand. Neustart, Verlassen und Wiederkommen
+  // führen auf den Anfang oder denselben Stand, brauchen also keine eigenen Kanten
   test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
-    for (const l of gefuehrt) {
+    let staende = 0;
+    for (const nur of [false, true]) for (const l of beide) {
       const s = l.schritte, letzter = s.length - 1, b0 = L.createBoard(l);
       const drehbar = b0.elements.map((e, i) => i).filter(i => L.isRotatable(b0.elements[i]));
       const stell = (el) => (el.type === 'combiner' ? el.dir : el.rot);
@@ -839,6 +847,7 @@ console.log('Führung im Dorf (Schritte)');
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
           for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
+            if (nur && d && !L.schrittRichtungErlaubt(s[k], d)) continue;
             const nb = brett(rots), ne = nb.elements[i];
             if (d) { if (ne.type === 'combiner') ne.dir = L.mod8(ne.dir + d); else ne.rot = L.mod8(ne.rot + d); }
             const r = L.traceBeams(nb);
@@ -860,8 +869,11 @@ console.log('Führung im Dorf (Schritte)');
         }
       }
       const sackgassen = [...graph.keys()].filter(key => !gut.has(key));
-      assert.deepEqual(sackgassen, [], `${l.name}: Sackgassen (Stellungen | Schritt)`);
+      assert.deepEqual(sackgassen, [], `${l.name}${nur ? ', lang-nur' : ''}: Sackgassen (Stellungen | Schritt)`);
+      staende += graph.size;
+      if (nur || process.env.STAENDE) console.log(`    ${l.name}, ${nur ? 'nur langes Drücken' : 'Richtung frei'}: ${graph.size} Stände`);
     }
+    console.log(`    zusammen ${staende} Stände, keine Sackgasse`);
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const l of gefuehrt) {
@@ -870,6 +882,38 @@ console.log('Führung im Dorf (Schritte)');
     }
     // der Satz: ein Schlüssel der Übersetzungsschicht (Länge je Sprache: tests/texte.test.mjs)
     for (const [k, { text }] of Object.entries(L.NEBENBEI)) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
+  });
+  test('Schritte der Welle 2: 3, 2, 3 und 4, zwei mit «Weiter», Ziel und Zahl der Tipps je Schritt (Ticket 10)', () => {
+    assert.deepEqual(w2.map(l => l.schritte.length), [3, 2, 3, 4]);
+    const alle = w2.flatMap(l => l.schritte);
+    assert.equal(alle.filter(s => s.weiter === 'erklaerung').length, 2);
+    assert.deepEqual(alle.filter(s => s.richtung === -1).map(s => s.text), ['fuehrung.w2.erstesLicht.3']);
+    assert.ok(alle.every(s => L.schrittZiel(s) === (s.ziel ?? null)) && L.schrittZiel(null) === null);
+    for (const l of w2) for (const s of l.schritte.filter(q => q.ziel)) {
+      assert.ok(['target', 'prism'].includes(am(l, s.ziel)?.type) && ![].concat(s.bei).includes(s.ziel), `${l.name}: ziel ${s.ziel}`);
+    }
+    assert.deepEqual(w2.map(l => l.nebenbei), [undefined, ['kamera'], ['kamera'], ['kamera']]);
+    // wie ein Spieler, der jedem Satz folgt: so oft tippen (bzw. lang drücken), bis der Schritt weiterschaltet oder löst
+    const tipps = w2.map(l => {
+      const b = L.createBoard(l);
+      return l.schritte.map((s, k) => {
+        if (s.weiter === 'erklaerung' || s.weiter === 'antippen') return 1;
+        const el = b.elements.find(e => `${e.x},${e.z}` === s.bei), letzter = k === l.schritte.length - 1;
+        for (let n = 1; n <= 8; n++) {
+          if (el.type === 'combiner') el.dir = L.mod8(el.dir + (s.richtung ?? 1)); else el.rot = L.mod8(el.rot + (s.richtung ?? 1));
+          const result = L.traceBeams(b);
+          assert.ok(!result.solved || letzter, `${l.name}: gelöst in Schritt ${k + 1}`);
+          if (letzter ? result.solved : L.schrittErfuellt(s, { art: 'strahl', board: b, result })) return n;
+        }
+        return Infinity;
+      });
+    });
+    assert.deepEqual(tipps, [[1, 1, 1], [2, 1], [1, 2, 2], [1, 2, 1, 1]]);
+  });
+  test('schrittRichtungErlaubt: nur ein Schritt mit richtung schränkt ein', () => {
+    const s = { weiter: 'drehen', bei: '5,1', richtung: -1 };
+    assert.ok(L.schrittRichtungErlaubt(s, -1) && !L.schrittRichtungErlaubt(s, 1));
+    for (const frei of [null, { weiter: 'drehen', bei: '5,1' }]) for (const d of [1, -1]) assert.ok(L.schrittRichtungErlaubt(frei, d));
   });
   test('Was weiterschaltet: Erklärung nur «Weiter», antippen auch fest, drehen mit Richtung, Strahl', () => {
     const l = L.LEVELS.find(q => q.name === 'Erstes Licht'), b = L.createBoard(l);
@@ -1293,6 +1337,8 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
     assert.deepEqual(mit('?w2=p6b').klassen, ['w2-karte', 'w2-welt-wagen', 'w2-dorf-satz']);
     assert.ok(mit('?w2=toene').welle2('glocke') && mit('?w2=neu').welle2('karte') && !mit('?w2=neu').welle2('glocke'));
+    const p5 = mit('?w2=p5');
+    assert.ok(p5.welle2('lang-nur') && !p5.welle2('lang') && !p5.welle2('strichring') && mit('?w2=neu').welle2('ablauf'));
     assert.deepEqual(mit('?w2=p7').klassen, ['lampe', 'angebot', 'angebot-gold', 'vorladen', 'einstieg'].map((n) => `w2-${n}`));
     assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
     assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));

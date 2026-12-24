@@ -572,6 +572,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
       rezept.aus();
+      if (fuehrung.beantworte(p.el, -1)) return; // nur mit ?w2=
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
       if (!haptik.geraet && navigator.vibrate) navigator.vibrate(12); // im Browser; in der App stösst das Einrasten (haptik.js)
@@ -626,7 +627,8 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (!p.moved && !p.consumed) {
     const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
-    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
+    if (fuehrung.beantworte(el, p.button === 2 ? -1 : 1)) { /* die Führung hat geantwortet (nur mit ?w2=) */ }
+    else if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort, p.type);
     else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
     ui.weiterLeuchte(); // nur, solange «Gelöst» steht

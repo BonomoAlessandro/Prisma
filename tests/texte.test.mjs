@@ -112,8 +112,8 @@ function genannteSchluessel() {
     geh(sf);
   }
   for (const m of lies('index.html').matchAll(/\bdata-t(?:-[a-z-]+)?="([^"]+)"/g)) fest.add(m[1]);
-  for (const l of L.LEVELS.filter((x) => x.tutorial)) for (const s of l.schritte) fest.add(s.text);
-  for (const n of Object.values(L.NEBENBEI)) fest.add(n.text);
+  for (const l of L.LEVELS.filter((x) => x.tutorial)) for (const s of [...l.schritte, ...l.schritteW2]) fest.add(s.text);
+  for (const n of [...Object.values(L.NEBENBEI), ...Object.values(L.NEBENBEI_W2)]) fest.add(n.text);
   return { fest, muster };
 }
 const { fest: FEST, muster: MUSTER } = genannteSchluessel();
@@ -137,7 +137,7 @@ test('Schritte: je ein oder zwei kurze Sätze (3–18 Wörter, höchstens 105 Ze
   for (const [k, texte] of Object.entries(SPRACHEN)) {
     const t = uebersetzer(SPRACHEN, k);
     for (const l of L.LEVELS.filter((x) => x.tutorial)) {
-      for (const s of l.schritte) {
+      for (const s of [...l.schritte, ...l.schritteW2]) {
         assert.ok(nachschlagen(texte, s.text) !== undefined, `${k}: ${s.text} fehlt`);
         for (const touch of [true, false]) {
           const x = t(s.text, { touch });
@@ -152,7 +152,7 @@ test('Schritte: je ein oder zwei kurze Sätze (3–18 Wörter, höchstens 105 Ze
 test('Hinweise nebenbei: höchstens 16 Wörter, ohne Platzhalter, auf beiden Geräten', () => {
   for (const k of Object.keys(SPRACHEN)) {
     const t = uebersetzer(SPRACHEN, k);
-    for (const [n, { text }] of Object.entries(L.NEBENBEI)) {
+    for (const [n, { text }] of [...Object.entries(L.NEBENBEI), ...Object.entries(L.NEBENBEI_W2)]) {
       for (const touch of [true, false]) {
         const x = t(text, { touch });
         assert.ok(x !== text && wort(x) <= 16 && !/[{}]/.test(x), `${k}, ${n}: «${x}»`);
@@ -290,7 +290,7 @@ test('index.html: Seitentitel und Beschreibung wie in de.json; sonst kein Elemen
 console.log('Englisch und Ton (Ticket 08)');
 /** Texte, die sich vorlesen: die Geschichte (ohne Knöpfe und Titel) und die Führung. */
 const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende)$'
-  + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei)\\.)');
+  + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei|w2)\\.)');
 test('Geschichte und Führung ohne Gedankenstrich, Doppelpunkt und Strichpunkt (PLAN 1a.2), je Sprache', () => {
   for (const [k, texte] of Object.entries(SPRACHEN)) {
     const erzaehlt = [...blaetter(texte)].filter(([s]) => ERZAEHLT.test(s));

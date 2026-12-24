@@ -1,0 +1,6 @@
+/* Welle 2 von .scratch/aussehen/, Paket P5 «Dorf: zeigen statt erklären» (Ticket 10): alles hinter ?w2= (src/seite/
+   welle2.js). Nach der Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ========== ablauf: Der Hinweis zur Kamera kommt nach dem ersten Schritt, weich, in einer Zeile ========== */
+html.w2-ablauf #band .band-neben { animation: band-neben 0.3s ease-out; }
+@keyframes band-neben { from { opacity: 0; } }

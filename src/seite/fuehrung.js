@@ -6,11 +6,13 @@ import { canvasEl } from './eingabe.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
+import { knopfwerk } from './oberflaeche/knopf.js';
+import { welle2 } from './welle2.js';
 import {
-  LEVELS, NEBENBEI, schrittErfuellt, schrittErlaubt, schrittGeste, schrittZellen, zelleVon,
+  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittZellen, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
-import { beiSprachwechsel, t } from '../texte/sprache.js';
+import { beiSprachwechsel, t, titelErsatz } from '../texte/sprache.js';
 
 /**
  * Führung im Dorf (Spec .scratch/tutorial-fuehrung/, neu gestaltet mit .scratch/tutorial-neu/): zeigt die Schritte
@@ -40,7 +42,19 @@ const FUEHRUNG = {
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
+  leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
 };
+
+/**
+ * Der neue Ablauf der vier Übungen (?w2=ablauf, Ticket 10 von .scratch/aussehen/): Seine Schritte und Hinweise treten
+ * einmal beim Laden an die Stelle der heutigen. So lesen Band, Kopfzeile und Proben überall die laufende Liste. Zwei
+ * Übungen heissen anders; ihr Name bleibt die Kennung (Bestwerte).
+ */
+const HINWEISE = welle2('ablauf') ? NEBENBEI_W2 : NEBENBEI;
+if (welle2('ablauf')) {
+  for (const l of LEVELS) if (l.schritteW2) Object.assign(l, { schritte: l.schritteW2, nebenbei: l.nebenbeiW2 });
+  titelErsatz({ Brechung: () => t('fuehrung.w2.titel.brechung'), Farbenlehre: () => t('fuehrung.w2.titel.farbenlehre') });
+}
 
 const fuehrung = {
   level: null,        // die geführte Übung (LEVELS[i]) oder null: keine Führung
@@ -55,6 +69,7 @@ const fuehrung = {
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
   benutzt: new Set(), // benutzte Hinweise nebenbei der Übung benutztIn: kommen beim Neustart nicht wieder
   benutztIn: -1,
+  kameraBenutzt: false, // ?w2=ablauf: Die Ansicht wurde gedreht, der Hinweis dazu kommt in keiner Übung mehr
   neustarten: false,  // ein Neustart (restartLevel) kommt: nur dann bleiben die benutzten Hinweise nebenbei weg
   handUhr: 0, wechselUhr: 0, ausUhr: 0, // setTimeout: Ende des Vorzeigens, nächster Schritt, Ebene weg
   sichtbar: false,    // Abdunkeln, Lichtkegel oder Hand zu sehen: platziere je Bild
@@ -85,6 +100,8 @@ const fuehrung = {
     // benutzte Hinweise nebenbei bleiben nur beim Neustart derselben Übung weg; sonst (nächster Grad, aus der
     // Übersicht) läuft die Führung ganz (Review Ticket 02 Gerüst)
     if (index !== this.benutztIn || !this.neustarten) { this.benutzt.clear(); this.benutztIn = index; }
+    if (index === 0 && !this.neustarten) this.kameraBenutzt = false; // das Dorf beginnt von vorn
+    if (this.kameraBenutzt) this.benutzt.add('kamera');
     this.neustarten = false;
     this.level = gefuehrt ? lvl : null;
     this.board = game.board;
@@ -170,6 +187,20 @@ const fuehrung = {
   angetippt(el) { if (this.aktiv()) this.ereignis({ art: 'angetippt', el }); },
   /** «Weiter» an einer Erklärung (nicht, solange der nächste Schritt einblendet). */
   weiter() { if (this.aktiv() && !this.wechselt) this.ereignis({ art: 'weiter' }); },
+  /**
+   * Ein Tipp aufs Brett (el: das getroffene Element oder nichts; delta: seine Richtung), den die Führung selbst
+   * beantwortet, statt dass sich etwas dreht oder weigert: true. Alle Fälle stehen hinter ?w2= (eingabe.js).
+   */
+  beantworte() {
+    const s = this.aktuell();
+    if (!s || !this.los || this.board !== game.board) return false;
+    if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
+      const { knopf, zeile } = this.bandTeile();
+      if (!knopf.hidden && !zeile.classList.contains('wechsel')) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
+      return true;
+    }
+    return false;
+  },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() { if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera'); },
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
@@ -178,6 +209,7 @@ const fuehrung = {
     if (this.nebenbei.includes('neustart')) this.nutze('neustart');
   },
   nutze(n) {
+    if (welle2('ablauf') && n === 'kamera') this.kameraBenutzt = true;
     this.benutzt.add(n);
     this.nebenbei = this.nebenbei.filter((m) => m !== n);
     this.zeichneBand();
@@ -239,8 +271,10 @@ const fuehrung = {
       const s = this.aktuell();
       b.satzSchluessel = s.text;
       b.knopf.hidden = s.weiter !== 'erklaerung';
+      b.schritt = this.schritt;
     } else if (b.knopf.contains(document.activeElement)) b.knopf.blur();
-    b.nebenSchluessel = this.nebenbei.map((n) => NEBENBEI[n].text);
+    // ab: erst, wenn so viele Schritte der Übung geschafft sind, zusammen mit dem Satz des nächsten
+    b.nebenSchluessel = this.nebenbei.map((n) => HINWEISE[n]).filter((h) => !(h.ab > b.schritt)).map((h) => h.text);
     this.bandTexte();
   },
   /**

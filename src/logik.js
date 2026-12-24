@@ -644,6 +644,8 @@ const NEBENBEI = {
   kamera: { text: 'fuehrung.nebenbei.kamera' },
   neustart: { text: 'fuehrung.nebenbei.neustart' },
 };
+/** Hinweise nebenbei mit ?w2=ablauf (Ticket 10 von .scratch/aussehen/); ab: erst nach so vielen Schritten der Übung. */
+const NEBENBEI_W2 = { kamera: { text: 'fuehrung.w2.kamera', ab: 1 } };
 /** Zellen eines Schritts (bei als Zelle oder Liste). */
 const schrittZellen = (s) => (s.bei === undefined ? [] : [].concat(s.bei));
 const zelleVon = (el) => `${el.x},${el.z}`;
@@ -687,6 +689,10 @@ function schrittErfuellt(s, e) {
  * weigern sich wie feste (weigern), auch drehbare.
  */
 const schrittErlaubt = (s, el) => !!s && s.weiter !== 'erklaerung' && schrittZellen(s).includes(zelleVon(el));
+/** Zelle, wohin das Licht soll (?w2=kegel2: ein zweiter, matter Lichtkegel; antippbar bleibt nur bei), oder null. */
+const schrittZiel = (s) => s?.ziel ?? null;
+/** Darf im Schritt s in die Richtung delta gedreht werden (?w2=lang-nur: im Schritt «langes Drücken» nur zurück)? */
+const schrittRichtungErlaubt = (s, delta) => !s?.richtung || Math.sign(delta) === s.richtung;
 
 /**
  * Würfel-Level (Format und Inhalt in src/daten/level.js, WUERFEL), getrennt von LEVELS, damit die Werkzeuge der
@@ -756,7 +762,7 @@ export {
   unit3, DIRS3, DIR_OF_CODE, dirOf, dirIndex, UNIT_DIRS3, BACK_DIRS, BACK_DIRS3, AXIS_NAMES, AXIS_IDS, PLANE_K,
   PLANE_A, FROM_PLANE, MIRROR_EDGE, planeDir, planeIndex, inPlane, reflect3, mirrorFrontNormal3, refractInPrism3,
   createBoard3, MIRROR_FRONT, MIRROR_FRONT3, PRISM_OUT, tracePass, LEVELS, TUTORIAL_COUNT, SCHRITTE_MAX,
-  SCHRITT_WEITER, NEBENBEI, schrittZellen, zelleVon, schrittGeste, strahlTrifft,
-  lichtBei, schrittErfuellt, schrittErlaubt, LEVELS_3D, STORY_LEVELS, RUHE_NACH_MS, RUHE_MIN_FPS, RUHE_FPS,
+  SCHRITT_WEITER, NEBENBEI, NEBENBEI_W2, schrittZellen, zelleVon, schrittGeste, strahlTrifft,
+  lichtBei, schrittErfuellt, schrittErlaubt, schrittZiel, schrittRichtungErlaubt, LEVELS_3D, STORY_LEVELS, RUHE_NACH_MS, RUHE_MIN_FPS, RUHE_FPS,
   ruhetaktAus, ruhtJetzt, bildrate, bildrateGrund,
 };

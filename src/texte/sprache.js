@@ -30,7 +30,10 @@ let sprache = schicht.sprache;
 const t = schicht.t;
 /** Titel eines Levels in der aktuellen Sprache (Bereich titel der Sprachdatei; ohne Eintrag, etwa ein Kandidat der
  * KI-Tester, sein Name). */
-const levelTitel = (lvl) => schicht.titel(lvl.name);
+const levelTitel = (lvl) => ersatzTitel.get(lvl.name)?.() ?? schicht.titel(lvl.name);
+/** Andere Titel für einzelne Level (Welle 2, ?w2=ablauf): { Name: () => Text }; der Name bleibt die Kennung. */
+const titelErsatz = (titel) => { for (const [name, fn] of Object.entries(titel)) ersatzTitel.set(name, fn); };
+const ersatzTitel = new Map();
 /** Name einer Sprache in ihr selbst («Deutsch», «English»). */
 const spracheName = (kuerzel) => SPRACHEN[kuerzel]?.sprache?.name ?? kuerzel;
 /**
@@ -89,4 +92,4 @@ function setzeSprache(kuerzel) {
   return schicht.wechsle(kuerzel);
 }
 
-export { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN };
+export { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, titelErsatz, VORHANDEN };
