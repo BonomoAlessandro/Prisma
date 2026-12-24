@@ -47,7 +47,8 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
 /**
  * Auftritt der Glaskarte in ms (?w2=karte; Wege, Kurven und Takte der Teile: w2-p6b.css): ab wann die Drehungen zählen
- * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
+ * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange kommt am
+ * Abschluss etwas dazu; blitz: ab dann hat der neue Stern geblitzt; heben: so lange hebt sie sich; weg: danach ist sie aus.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
