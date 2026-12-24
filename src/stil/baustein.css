@@ -1,0 +1,64 @@
+/* Bausteine der Oberfläche (Welle 2 von .scratch/aussehen/, Tickets 06 und 07): Glas, die Knöpfe in vier Formen, der
+   gedrückte Zustand, das Aufleuchten und der Ring am Tipp-Punkt (src/seite/oberflaeche/knopf.js, knopfwerk). Die Klassen
+   hängen an keinem Element in index.html; wer eine braucht, setzt sie im Skript. Jede Form setzt alles, was eine ältere
+   Regel am selben Knopf setzen könnte, damit sie überall gleich aussieht. :not(#x#x) trifft jedes Element und zählt wie
+   zwei Kennungen: So schlägt ein Baustein die Regeln, die an Kennungen hängen (#solved button …). Gold bleibt der
+   Führung und Noa. */
+:root {
+  --glas: rgba(8, 8, 16, 0.8);
+  --glas-rand: rgba(232, 230, 240, 0.26);
+}
+.glas:not(#x#x) {
+  border: 1px solid var(--glas-rand); background-color: var(--glas); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- Formen: Hauptknopf (zweizeilig .k-zwei), Nebenknopf, leiser Knopf, runder Knopf ---------- */
+:is(.k-haupt, .k-neben, .k-leise, .k-rund):not(#x#x) {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 400; line-height: 1.25; letter-spacing: 0.16em; text-transform: uppercase;
+  text-align: center; text-decoration: none; text-shadow: none; white-space: nowrap;
+  border: 1px solid transparent; background: none; box-shadow: none;
+  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
+}
+:is(.k-haupt, .k-neben, .k-leise, .k-rund)[hidden]:not(#x#x) { display: none; }
+/* links die Sperrung dazu: Sie steht auch hinter dem letzten Buchstaben, so sitzt das Wort in der Mitte */
+:is(.k-haupt, .k-neben):not(#x#x) { height: 48px; padding: 0 24px 0 calc(24px + 0.16em); border-radius: 24px; }
+.k-haupt:not(#x#x) { color: var(--ink); border-color: rgba(255, 255, 255, 0.72); background-color: rgba(10, 10, 24, 0.88); }
+.k-neben:not(#x#x) { color: var(--ink-knopf); border-color: var(--glas-rand); background-color: var(--glas); }
+.k-haupt.k-zwei:not(#x#x) { flex-direction: column; gap: 4px; height: 64px; border-radius: 32px; }
+.k-haupt.k-zwei > :nth-child(2) { font-size: 11px; font-weight: 300; letter-spacing: 0.22em; text-transform: none; }
+.k-leise:not(#x#x) {
+  min-height: 44px; padding: 0 12px 0 calc(12px + 0.18em); border-radius: 22px;
+  font-size: 12px; font-weight: 300; letter-spacing: 0.18em; color: var(--ink-leise);
+}
+.k-rund:not(#x#x) { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; color: var(--ink-knopf); }
+@media (hover: hover) { /* Schweben nur mit einem Zeiger: Am Handy bliebe es nach dem Tippen stehen */
+  .k-haupt:hover:not(#x#x) { border-color: #fff; background-color: rgba(30, 30, 52, 0.9); }
+  .k-neben:hover:not(#x#x) { color: var(--ink); border-color: var(--ink-dim); background-color: rgba(30, 30, 52, 0.86); }
+  .k-leise:hover:not(#x#x) { color: var(--ink); }
+  .k-rund:hover:not(#x#x) { color: var(--ink); background-color: rgba(255, 255, 255, 0.05); }
+}
+:is(.k-haupt, .k-neben, .k-leise, .k-rund):focus-visible:not(#x#x) { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* ---------- Drücken und Aufleuchten (knopfwerk) ----------
+   --druck: so viel Weiss liegt über der Fläche. knopfwerk setzt .druck beim ersten Drücken (runde Knöpfe dazu
+   .druck-rund) und .gedrueckt, solange der Finger aufliegt; den Weg hin und zurück rechnet es als Animation */
+@property --druck { syntax: "<number>"; inherits: false; initial-value: 0; }
+:is(.druck, .leuchtet):not(#x#x) {
+  background-image: linear-gradient(rgba(255, 255, 255, var(--druck)), rgba(255, 255, 255, var(--druck)));
+}
+.gedrueckt { --druck: 0.1; }
+.gedrueckt.druck-rund { --druck: 0.14; }
+@media (prefers-reduced-motion: no-preference) {
+  .gedrueckt { scale: 0.96; }
+  .gedrueckt.druck-rund { scale: 0.9; }
+}
+.leuchtet { animation: knopf-leuchten var(--leuchten, 300ms) ease-out; }
+@keyframes knopf-leuchten { 0%, 100% { --druck: 0; } 35% { --druck: 0.3; } }
+
+/* Ring am Tipp-Punkt: das Echo neben dem Daumen, der den Knopf verdeckt. Über allen Flächen; Lage (Mitte in left, top),
+   Erscheinen und Vergehen setzt knopfwerk */
+#tippring {
+  position: fixed; left: 0; top: 0; z-index: 10; box-sizing: border-box; width: 64px; height: 64px; margin: -32px;
+  border: 1.5px solid rgba(255, 255, 255, 0.8); border-radius: 50%; pointer-events: none; opacity: 0;
+}
