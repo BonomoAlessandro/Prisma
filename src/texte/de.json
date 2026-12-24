@@ -53,6 +53,7 @@
   },
   "kopf": {
     "titel": "{kapitel} – {titel}",
+    "dorfKicker": "{kapitel} · Übung {n} von {N}",
     "uebung": "Übung {n} / {N}",
     "ziele": "Ziele {n} / {N}",
     "wuerfel": "Würfel {n} / {N} – {titel}",

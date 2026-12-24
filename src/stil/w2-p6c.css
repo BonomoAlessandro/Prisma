@@ -31,3 +31,6 @@ html.w2-kopf #hud::before {
 @media (max-height: 500px) {
   html.w2-kopf #hud::before { --kopf-oben: max(8px, env(safe-area-inset-top)); height: calc(var(--kopf-oben) + 64px); }
 }
+
+/* ---------- kopf-ohne-grad: der Grad auch in den Welten weg ---------- */
+html.w2-kopf.w2-kopf-ohne-grad #hud.zweistufig .goal .tier { display: none; }

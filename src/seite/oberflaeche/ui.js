@@ -170,7 +170,7 @@ const ui = {
   },
   /**
    * ?w2=kopf (Ticket 11 von .scratch/aussehen/; Stil: src/stil/w2-p6c.css): In der Geschichte steht die Welt als kleine
-   * Zeile (Kicker) über dem Namen des Levels. Ausserhalb bleibt die Kopfzeile einzeilig, der Kicker verborgen.
+   * Zeile (Kicker) über dem Namen des Levels, im Dorf mit der Übung statt der dritten Zeile und ohne Grad. Ausserhalb bleibt die Kopfzeile einzeilig, der Kicker verborgen.
    */
   kopfTexte(index) {
     const zwei = story.drives(index);
@@ -184,6 +184,10 @@ const ui = {
     const { kicker, titel } = story.kopfTeile(index);
     this.kicker.textContent = kicker;
     this.title.textContent = titel;
+    if (LEVELS[index].tutorial) { // im Dorf: die Übung steht im Kicker, der Grad fällt weg; ein Hinweis bleibt
+      fillTier(this.grad, {});
+      this.sub.querySelector('.teil')?.remove();
+    }
   },
   /** Wie viele Ziele schon in ihrer Farbe leuchten – macht die Aufgabe in jedem Level sichtbar. */
   showGoal(lit, total) {

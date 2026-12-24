@@ -2126,10 +2126,14 @@ const story = {
     }
     return [t('kopf.titel', { kapitel: STORY_CHAPTERS[this.steps[this.step].c].title, titel: levelTitel(LEVELS[index]) })];
   },
-  /** Dieselbe Kopfzeile in zwei Stufen (?w2=kopf): kicker, die Welt klein darüber, und titel, der Name des Levels. */
+  /**
+   * Dieselbe Kopfzeile in zwei Stufen (?w2=kopf): kicker, die Welt klein darüber (im Dorf «Im Dorf · Übung 2 von 4»),
+   * und titel, der Name des Levels.
+   */
   kopfTeile(index) {
-    const kapitel = this.inDorf ? STORY_DORF : STORY_CHAPTERS[this.steps[this.step].c];
-    return { kicker: kapitel.title, titel: levelTitel(LEVELS[index]) };
+    const kicker = this.inDorf ? t('kopf.dorfKicker', { kapitel: STORY_DORF.title, n: this.uebung + 1, N: TUTORIAL_COUNT })
+      : STORY_CHAPTERS[this.steps[this.step].c].title;
+    return { kicker, titel: levelTitel(LEVELS[index]) };
   },
   /**
    * Meldung und Knopf nach dem Lösen: im Kapitel «Gelöst» / «Weiter», am Ende der Welt ihr Satz und wohin es geht

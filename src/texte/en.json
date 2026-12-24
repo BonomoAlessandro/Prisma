@@ -53,6 +53,7 @@
   },
   "kopf": {
     "titel": "{kapitel} – {titel}",
+    "dorfKicker": "{kapitel} · Lesson {n} of {N}",
     "uebung": "Lesson {n} / {N}",
     "ziele": "Goals {n} / {N}",
     "wuerfel": "Cube {n} / {N} – {titel}",
