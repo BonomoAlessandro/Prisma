@@ -6,6 +6,7 @@ import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { welle2 } from '../welle2.js';
 import { flow } from '../levelfluss.js';
 import { game } from '../brett/feld.js';
+import { audio } from '../ton.js';
 import { story } from '../geschichte/geschichte.js';
 import { t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
@@ -49,6 +50,8 @@ const knopfwerk = {
       new MutationObserver(() => this.pruefeNamen()).observe(ui.controls, { attributeFilter: ['class'] });
       new MutationObserver(() => { if (ui.solvedVisible()) this.namenWeg(); }).observe(ui.solved, { attributeFilter: ['class'] });
     }
+    // vor den Zuhörern der Knöpfe: Manche halten den Klick auf (stopPropagation)
+    if (welle2('tastenton')) document.addEventListener('click', (e) => this.taste(e), true);
   },
 
   /** Der Knopf oder Link unter dem Ziel eines Ereignisses; gesperrt oder verborgen (inert) keiner. */
@@ -199,6 +202,19 @@ const knopfwerk = {
     story.see('knoepfe');
   },
 
+  /* ---------- Tastenton ---------- */
+
+  /**
+   * Ein leiser Ton bei jedem Klick auf einen Knopf (echte Geste, Ton an). Nicht, wo derselbe Klick schon tönt: «Weiter»
+   * im Band (audio.schritt) und «Überspringen» der Bühne, wenn sie auf Tippen wartet (story.tap, audio.rotate).
+   */
+  taste(e) {
+    const el = e.isTrusted && this.ziel(e.target);
+    if (!el || el.matches('.fuehrung-weiter') || el.matches('#story .skip') && story.waitTap) return;
+    const hoeher = el.matches('.k-haupt, #btn-next');
+    // nach dem Klick: «Ton» schaltet dann schon aus (stumm) oder an (der Ton bestätigt es)
+    setTimeout(() => { if (!audio.muted) audio.taste(hoeher); }, 0);
+  },
 };
 knopfwerk.init();
 
