@@ -1,6 +1,7 @@
 // Führung im Dorf: Band, Lichtkegel, Hand, Sperre (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { $, IS_TOUCH } from './oberflaeche/dom.ts';
-import { camera, sceneLoop } from './szene.js';
+import { camera, markShadowsDirty, sceneLoop } from './szene.js';
+import { FIXED_TIME, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
 import { canvasEl, halten } from './eingabe.js';
 import { audio } from './ton.js';
@@ -10,7 +11,7 @@ import { rezept } from './rezept.js';
 import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
-  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
+  isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
   schrittZiel, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
@@ -49,6 +50,10 @@ const FUEHRUNG = {
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
+  // ?w2=nicken: Das Drehteil nickt um winkel (rad) mit, wenn die Hand drückt. takt: Dauer der Bewegung in w2 bzw.
+  // oberflaeche.css (ms), bei: Anteil, bei dem sie drückt bzw. der Ring voll ist; hin, zurueck: ms
+  nicken: { winkel: Math.PI / 18, takt: { tippen: 1300, zurueck: 1800 }, bei: { tippen: 0.4, zurueck: 0.6 }, hin: 110, zurueck: 300 },
+  schein: { weg: 80, dauer: 500, wieder: 200 }, // ms, ?w2=schein: Der Kegel gibt den roten Rand des festen Spiegels frei
   leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
 };
 
@@ -92,6 +97,7 @@ const fuehrung = {
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
+  nickt: null,        // ?w2=nicken: { obj, ab (performance.now), geste, winkel }, solange etwas nickt oder zurückfedert
   handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
@@ -224,7 +230,17 @@ const fuehrung = {
     wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements. */
-  angetippt(el) { if (this.aktiv()) this.ereignis({ art: 'angetippt', el }); },
+  angetippt(el) {
+    if (!this.aktiv()) return;
+    if (welle2('schein') && el.fixed) this.nimmSchein(el);
+    this.ereignis({ art: 'angetippt', el });
+  },
+  /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder (?w2=schein). */
+  nimmSchein(el) {
+    const { weg, dauer, wieder } = FUEHRUNG.schein, ganz = weg + dauer + wieder;
+    this.kegel.find((k) => k.el === el)?.schein.animate([{ opacity: 1 }, { opacity: 0, offset: weg / ganz },
+      { opacity: 0, offset: (weg + dauer) / ganz }, { opacity: 1 }], ganz);
+  },
   /** «Weiter» an einer Erklärung (nicht, solange der nächste Satz einblendet). */
   weiter() { if (this.aktiv() && !this.satzWechselt) this.ereignis({ art: 'weiter' }); },
   /**
@@ -258,6 +274,7 @@ const fuehrung = {
     if (!this.hand) return;
     this.zeichneBild();
     for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = 0;
+    if (this.nickt) this.nickt.ab = performance.now();
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() { if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera'); },
@@ -383,6 +400,7 @@ const fuehrung = {
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     if (hand && welle2('kegel2')) this.handEl.classList.toggle('gespiegelt', this.zielUnterHand());
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
+    if (welle2('nicken')) this.nicke(hand, geste, aus);
     if (welle2('hand')) this.wechsleHand(hand, art, aus);
     else {
       this.handZiel = hand;
@@ -398,6 +416,42 @@ const fuehrung = {
     if (aus) this.bild.style.display = 'none';
     // gelöst: Abdunkeln und Kegel blenden aus (CSS), danach ist die Ebene weg
     else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([]); }, 700);
+  },
+  /**
+   * Solange die Hand eine Geste an einem drehbaren Element vorzeigt, nickt es im selben Takt in die Drehrichtung und
+   * federt zurück. Nur das ganze Modell (obj.rotation.y, wie beim Weigern), nie das Drehteil selbst: So bleiben Drehen und
+   * Zielwinkel (rotateElement) unberührt. Eigene Bilder nur, solange etwas nickt; sofort: gleich in die Ruhe.
+   */
+  nicke(el, geste, sofort) {
+    const obj = el && isRotatable(el) && FIXED_TIME === null && !wenigerBewegung() ? game.objects.get(el.id) : null;
+    const n = this.nickt;
+    if (n && (n.obj !== obj || sofort)) {
+      if (sofort || obj) { n.obj.rotation.y = 0; markShadowsDirty(); this.nickt = null; }
+      else n.geste = null; // die Hand geht: ausfedern
+    } else if (n) n.geste = geste;
+    if (!obj || this.nickt) return;
+    this.nickt = { obj, geste, ab: performance.now(), winkel: 0 };
+    const bild = () => {
+      const m = this.nickt, W = FUEHRUNG.nicken;
+      if (m?.obj !== obj) return;
+      let ziel = 0;
+      if (m.geste) {
+        const takt = W.takt[m.geste], t = (performance.now() - m.ab) % takt - W.bei[m.geste] * takt;
+        if (t >= 0 && t < W.hin + W.zurueck) {
+          const k = t < W.hin ? t / W.hin : 1 - (t - W.hin) / W.zurueck; // hinauf, dann mit kleinem Überschwingen zurück
+          ziel = t < W.hin ? k * (2 - k) : k * k * Math.cos((1 - k) * Math.PI * 0.75);
+        }
+        m.winkel = ziel * W.winkel * (m.geste === 'zurueck' ? 1 : -1);
+      } else m.winkel *= 0.75;
+      if (Math.abs(m.winkel) < 1e-3) m.winkel = 0;
+      if (obj.rotation.y !== m.winkel) {
+        obj.rotation.y = m.winkel;
+        markShadowsDirty();
+        sceneLoop.wake();
+      }
+      if (!m.geste && !m.winkel) this.nickt = null; else requestAnimationFrame(bild);
+    };
+    requestAnimationFrame(bild);
   },
   /** Die Hand kommt mit einem Anflug (CSS) und geht weich (?w2=hand); sofort: gleich weg (Menü, neues Brett). */
   wechsleHand(hand, art, sofort) {

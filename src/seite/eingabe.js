@@ -10,6 +10,7 @@ import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
+import { welle2 } from './welle2.js';
 import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
@@ -344,6 +345,9 @@ function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
   if (!wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
 }
 
+// ?w2=strichring: Stufe des Strichrings, solange die Führung die Szene abdunkelt (drehbare Steine sind dort sonst kaum zu
+// erkennen), und s bis dahin, so lange wie das Abdunkeln
+const STRICHRING = { stufe: 1.4, dauer: 0.5 };
 const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
 
 /** Rüstet ein drehbares Element mit Trefferzylinder, Lichtrand, Boden-Lichtkreis und Leuchtring aus. */
@@ -455,6 +459,10 @@ function makeInteractive(obj) {
     if (gehoben) hebe(dt);
     u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
     let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    if (welle2('strichring')) {
+      u.imDunkeln = THREE.MathUtils.clamp((u.imDunkeln ?? 0) + (fuehrung.sichtbar ? dt : -dt) / STRICHRING.dauer, 0, 1);
+      stufe += Math.max(0, RING_RUHE * STRICHRING.stufe - stufe) * u.imDunkeln;
+    }
     stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
     if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
