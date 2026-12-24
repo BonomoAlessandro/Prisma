@@ -35,6 +35,11 @@ html.w2-knoepfe :is(#btn-skip, #story .scene .skip):not(#x#x) {
     border-radius: 26px; font-size: 12px; line-height: 16px; letter-spacing: 0.1em; white-space: normal;
   }
 }
+@media (max-width: 380px) { /* schmales Handy (360): enger, sonst stiesse «ÜBERSPRINGEN» an die Kapsel */
+  html.w2-knoepfe #btn-skip.k-neben.k-neben:not(#x#x) {
+    min-width: 96px; padding: 0 10px 0 calc(10px + 0.04em); letter-spacing: 0.04em;
+  }
+}
 
 /* ---------- knoepfe: Fokus und Fläche beim Drücken ---------- */
 html.w2-knoepfe :is(#controls button, #btn-skip, #btn-next, #story .scene button, .fuehrung-weiter):focus-visible {
@@ -72,15 +77,19 @@ html.w2-knoepfe #intro .start { border-radius: 14px; } /* ohne eigene Fläche: d
   html.w2-knoepfe .menue-sl-eintrag:not([aria-checked="true"]):hover { color: inherit; }
 }
 
+/* ========== glas-dicht: das Glas dichter (0,88 statt 0,8), damit Lava nicht durchscheint; Variante für die Vorschau ========== */
+html.w2-glas-dicht { --glas: rgba(8, 8, 16, 0.88); }
+
 /* ========== namen: die Namen der vier Knöpfe, einmal über der Kapsel (knopfwerk.namen) ========== */
 #knopfnamen {
-  position: fixed; z-index: 4; box-sizing: border-box; display: flex; gap: 6px; width: 210px; height: 22px; padding: 0 3px;
+  position: fixed; z-index: 4; box-sizing: border-box; display: flex; gap: 6px; height: 22px; padding: 0 3px;
   right: max(12px, calc(env(safe-area-inset-right) - 4px)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px);
   border: 1px solid var(--glas-rand); border-radius: 11px; background-color: var(--glas);
   font-size: 11px; line-height: 20px; letter-spacing: 0.06em; white-space: nowrap; color: var(--ink-knopf);
   pointer-events: none;
 }
-/* je Name eine Zelle so breit wie sein Knopf, mittig; was breiter ist, steht links und rechts gleich weit über */
+/* je Name eine Zelle so breit wie sein Knopf, mittig; was breiter ist, steht links und rechts gleich weit über. Rechts
+   endet die Zeile wie die Kapsel, links reicht sie so weit, dass beidseits gleich viel Luft ist (zeigeNamen) */
 #knopfnamen span { flex: none; display: flex; justify-content: center; width: 44px; padding-left: 0.06em; box-sizing: border-box; }
 #knopfnamen span:first-child { margin-right: 8px; }
 @media (max-height: 500px) { #knopfnamen { display: none; } }

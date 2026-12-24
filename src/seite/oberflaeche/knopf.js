@@ -39,11 +39,13 @@ const knopfwerk = {
       for (const b of ui.controls.querySelectorAll('button')) b.classList.add('k-rund');
       document.getElementById('btn-skip').classList.add('k-neben');
       this.buehne();
+      new MutationObserver(() => this.haltBreite()).observe(ui.controls, { attributeFilter: ['class'] });
       this.baueRing();
       const wo = { capture: true, passive: true };
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
       for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
+      window.addEventListener('blur', () => this.loese());
       document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
     }
     if (welle2('namen')) {
@@ -65,6 +67,13 @@ const knopfwerk = {
     const form = () => { const b = el.querySelector('.scene .skip'); b?.classList.add('k-neben'); return !!b; };
     if (!form()) new MutationObserver((_, o) => { if (form()) o.disconnect(); }).observe(el, { childList: true });
   },
+  /**
+   * Beim ersten Level der Sitzung kommt die Kapsel, während sich der Blick noch senkt (story.begin), «Übersicht» aber
+   * erst mit der Kopfzeile (ui.showHud): Die Kapsel spränge von drei auf vier Knöpfe. In der Geschichte gleich zu viert.
+   */
+  haltBreite() {
+    if (ui.hudIndex === null && !story.outside && story.grade !== null && !ui.controls.classList.contains('hidden')) ui.overview.hidden = false;
+  },
 
   /* ---------- Drücken ---------- */
 
@@ -83,10 +92,14 @@ const knopfwerk = {
     if (e.pointerType !== 'mouse') d.weg = this.ringAn(e.clientX, e.clientY);
     document.addEventListener('pointermove', this.rutscht, { capture: true, passive: true });
   },
-  /** Zuhörer nur, solange ein Knopf gedrückt ist: Wischen über die Kacheln löst ihn. */
+  /**
+   * Zuhörer nur, solange ein Knopf gedrückt ist: Wischen über die Kacheln löst ihn, auch eine Maus, die ohne gedrückte
+   * Taste wiederkommt (ausserhalb des Fensters losgelassen, pointerup kam nicht an).
+   */
   rutscht(e) {
     const d = knopfwerk.druck;
-    if (d?.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) / SEITE > KNOPFWERTE.weg) knopfwerk.loese();
+    if (d?.id !== e.pointerId) return;
+    if (!(e.buttons & 1) || Math.hypot(e.clientX - d.x, e.clientY - d.y) / SEITE > KNOPFWERTE.weg) knopfwerk.loese();
   },
   hoch(e) { if (this.druck?.id === e.pointerId) this.loese(); },
   /** Loslassen; auch ein ganz kurzer Tipp drückt den Knopf erst ganz (KNOPFWERTE.hin ab dem ersten Bild). */
@@ -98,7 +111,8 @@ const knopfwerk = {
     const fn = () => { if (d.el.classList.contains('gedrueckt')) this.stelle(d.el, false); this.ringAus(); };
     if (d.weg?.playState !== 'running') { fn(); return; }
     this.spaeter = fn;
-    d.weg.finished.then(() => { if (this.spaeter === fn) this.sofort(); }, () => {}); // abgebrochen: sofort() kam zuvor
+    const jetzt = () => { if (this.spaeter === fn) this.sofort(); };
+    d.weg.finished.then(jetzt, jetzt); // auch abgebrochen: Sonst bliebe der Knopf gedrückt
   },
   /** Ein wartendes Loslassen jetzt (es wird Zeit, oder der nächste Knopf ist schon gedrückt). */
   sofort() {
@@ -142,6 +156,7 @@ const knopfwerk = {
   },
   ringAn(x, y) {
     if (!this.ringEl) this.baueRing();
+    this.sofort(); // ein Loslassen, das noch auf den Ring des letzten Tipps wartet: Der bricht gleich ab
     clearTimeout(this.ringUhr);
     const el = this.ringEl;
     for (const a of el.getAnimations()) a.cancel();
@@ -187,6 +202,13 @@ const knopfwerk = {
     for (const name of [t('steuerung.kurz.neustart'), t('steuerung.kurz.ton'), t('steuerung.kurz.uebersicht'),
       t('steuerung.kurz.menue')]) el.appendChild(document.createElement('span')).textContent = name;
     ui.controls.after(el);
+    const r = el.getBoundingClientRect(), text = (i) => {
+      const bereich = document.createRange();
+      bereich.selectNodeContents(el.children[i]);
+      return bereich.getBoundingClientRect();
+    };
+    const fehlt = ((r.right - text(3).right) - (text(0).left - r.left)) / SEITE; // «Neustart» ist breiter als «Menü»
+    if (fehlt > 0) el.style.paddingLeft = `${3 + fehlt}px`;
     el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: KNOPFWERTE.namenEin, easing: 'ease-out' });
     this.namenUhr = setTimeout(() => {
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: KNOPFWERTE.namenAus, easing: 'ease-in', fill: 'forwards' });
