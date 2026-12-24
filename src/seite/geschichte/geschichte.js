@@ -2127,6 +2127,15 @@ const story = {
     return [t('kopf.titel', { kapitel: STORY_CHAPTERS[this.steps[this.step].c].title, titel: levelTitel(LEVELS[index]) })];
   },
   /**
+   * Dieselbe Kopfzeile in zwei Stufen (?w2=kopf): kicker, die Welt klein darüber (im Dorf «Im Dorf · Übung 2 von 4»),
+   * und titel, der Name des Levels.
+   */
+  kopfTeile(index) {
+    const kicker = this.inDorf ? t('kopf.dorfKicker', { kapitel: STORY_DORF.title, n: this.uebung + 1, N: TUTORIAL_COUNT })
+      : STORY_CHAPTERS[this.steps[this.step].c].title;
+    return { kicker, titel: levelTitel(LEVELS[index]) };
+  },
+  /**
    * Meldung und Knopf nach dem Lösen: im Kapitel «Gelöst» / «Weiter», am Ende der Welt ihr Satz und wohin es geht
    * (beim Wiederholen ebenso, nur ohne Reise); nach dem letzten Level eines geschafften Grads beim Wiederholen zurück
    * in die Übersicht statt ins Finale.

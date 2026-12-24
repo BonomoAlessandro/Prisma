@@ -8,7 +8,8 @@ const W2_KURZ = { p6a: ['knoepfe', 'namen'], toene: ['tastenton'] }; // je Paket
 W2_KURZ.p6b = ['karte', 'welt-wagen', 'dorf-satz'];
 W2_KURZ.toene.push('glocke');
 W2_KURZ.p7 = ['lampe', 'angebot', 'angebot-gold', 'vorladen', 'einstieg'];
-W2_KURZ.neu = ['p6a', 'p6b', 'p7'].flatMap((p) => W2_KURZ[p]);        // alle Pakete, ohne Töne
+W2_KURZ.p6c = ['kopf', 'rauten'];
+W2_KURZ.neu = ['p6a', 'p6b', 'p7', 'p6c'].flatMap((p) => W2_KURZ[p]); // alle Pakete, ohne Töne
 
 const w2Namen = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('w2') ?? '').split(',')
   .filter((n) => /^[a-z][a-z0-9-]*$/.test(n)).flatMap((n) => (Object.hasOwn(W2_KURZ, n) ? W2_KURZ[n] : [n])));

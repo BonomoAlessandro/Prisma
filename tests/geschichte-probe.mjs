@@ -876,14 +876,19 @@ async function brettDerWelt(was) {
   pruefe(r.sky === r.welt && r.brett.himmel === r.welt && r.brett.art === r.soll && r.brett.bereit && !r.brett.notfall,
     `${was}: Himmel und Brett passen nicht zur Welt ${JSON.stringify(r)}`);
 }
+/** Kopfzeile, wie sie dasteht: titel, mit ?w2=kopf (Ticket 11 von .scratch/aussehen/) dazu der Kicker darüber (sonst null). */
+const titelUndKicker = () => ev(`(() => { const k = document.getElementById('hud-kicker');
+  return { titel: document.getElementById('hud-title').textContent, kicker: k && !k.hidden ? k.textContent : null,
+    zwei: document.documentElement.classList.contains('w2-kopf') }; })()`);
 async function kopfzeile(g, platz) {
   const w = Math.floor(platz / 10), k = platz % 10;
-  const titel = await ev("document.getElementById('hud-title').textContent");
+  const { titel, kicker, zwei } = await titelUndKicker();
   const z = await ev(`(() => { const grad = document.getElementById('hud-grad');
     return { ziele: document.getElementById('hud-ziele').textContent, grad: grad.hidden ? null : grad.textContent,
       sub: document.getElementById('hud-sub').textContent }; })()`);
   const name = await ev(`levelTitel(LEVELS[${D}.game.levelIndex])`);
-  pruefe(titel === T('kopf.titel', { kapitel: WELTEN[w], titel: name }), `${g} ${platz + 1}: Titel «${titel}»`);
+  pruefe(zwei ? titel === name && kicker === WELTEN[w] : titel === T('kopf.titel', { kapitel: WELTEN[w], titel: name }) && kicker === null,
+    `${g} ${platz + 1}: Titel «${titel}», Kicker «${kicker}»`);
   // der Grad hinter den Zielen, keine Unterzeile (Kapitel, Level und Bedienung seit dem 09.11.2026 nicht mehr); den
   // Platz prüft der Stand der Geschichte
   pruefe(new RegExp('^' + T('kopf.ziele', { n: '\\d+', N: '\\d+' }) + '$').test(z.ziele) && z.grad === GRAD_TEXT[g]
@@ -1745,7 +1750,7 @@ const wachsen = (log) => log.filter((e, i) => i > 0 && e.flow === 'in' && log[i 
 const skipUeberdeckt = () => ev(`(() => { const s = document.getElementById('btn-skip').getBoundingClientRect();
   const schnitt = (r) => r.width > 0 && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top;
   const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; };
-  const teile = [['Titel', '#hud .title', text], ['Ziele', '#hud .goal', text], ['Unterzeile', '#hud .sub', text],
+  const teile = [['Kicker', '#hud-kicker', text], ['Titel', '#hud .title', text], ['Ziele', '#hud .goal', text], ['Unterzeile', '#hud .sub', text],
     ['Band', '#band:not(.aus) .band-kasten', (e) => [e.getBoundingClientRect()]],
     ['Gelöst', '#solved .msg', text], ['Bestmarke', '#solved > .best', text], ['Weiter', '#btn-next', (e) => [e.getBoundingClientRect()]],
     ['Knöpfe', '#controls', (e) => [e.getBoundingClientRect()]]];
@@ -2120,8 +2125,12 @@ async function uebung(g, n, { bilder = false, weiter = true, replay = false, fue
     erster: t(LEVELS[${n}].schritte[0].text, { touch: ${view.phone} }), index: ${D}.game.levelIndex,
     uebersicht: !document.getElementById('btn-overview').hidden,
     skip: !document.getElementById('btn-skip').classList.contains('hidden') })`);
-  pruefe(k.titel === T('kopf.titel', { kapitel: T('geschichte.dorf.titel'), titel: TITEL(uebungen[n]) }) && k.index === n, `${g}, Übung ${n + 1}: Titel «${k.titel}»`);
-  pruefe(k.grad === GRAD_TEXT[g] && k.sub === T('kopf.uebung', { n: n + 1, N: uebungen.length }) && k.hinweis === k.erster,
+  // mit ?w2=kopf steht die Übung im Kicker, ohne Grad und ohne dritte Zeile
+  const { kicker, zwei } = await titelUndKicker(), dorf = T('geschichte.dorf.titel'), zahl = { n: n + 1, N: uebungen.length };
+  pruefe((zwei ? k.titel === await ev(`levelTitel(LEVELS[${n}])`) && kicker === T('kopf.dorfKicker', { kapitel: dorf, ...zahl })
+    : k.titel === T('kopf.titel', { kapitel: dorf, titel: TITEL(uebungen[n]) }) && kicker === null) && k.index === n,
+  `${g}, Übung ${n + 1}: Titel «${k.titel}», Kicker «${kicker}»`);
+  pruefe(k.grad === (zwei ? null : GRAD_TEXT[g]) && k.sub === (zwei ? '' : T('kopf.uebung', zahl)) && k.hinweis === k.erster,
     `${g}, Übung ${n + 1}: Unterzeile «${k.sub}», erster Schritt «${k.erster}»`);
   await brettDerWelt(`${g}, Übung ${n + 1}`);
   // «Dorf überspringen»: nicht beim Wiederholen nach dem Kapitel, nach einem Einstieg erst nach einer Pause

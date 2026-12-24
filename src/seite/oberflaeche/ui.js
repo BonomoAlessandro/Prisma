@@ -52,6 +52,8 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
+/** Eine Raute der Kopfzeile wächst beim Treffer einmal (?w2=rauten): auf das gross-Fache und zurück, in ms zusammen. */
+const RAUTE = { gross: 1.5, ms: 420 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -64,6 +66,8 @@ const ui = {
   hudIndex: null,  // die Kopfzeile zeigt dieses Level (showHud); ein Wechsel der Sprache schreibt sie neu
   ziel: [0, 0],    // so viele Ziele leuchten, von so vielen (showGoal)
   geloest: null,   // «Gelöst» zeigt(e) { index, stats } (showSolved)
+  kicker: null,    // ?w2=kopf: die Welt über dem Titel (kopfTexte)
+  rauten: null,    // ?w2=rauten: { wort, reihe, voll, still, brett } (rautenLeer)
   baut: 0,         // Glaskarte (?w2=karte): Uhr des Aufbaus am Abschluss einer Welt, 0: keiner läuft
 
   init() {
@@ -122,6 +126,7 @@ const ui = {
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
+    if (welle2('rauten')) this.rautenLeer();
     this.showGoal(0, game.board.elements.filter(e => e.type === 'target').length);
     // unter dem offenen Menü nicht (ein Level, das beim Öffnen gerade wechselte, wächst dahinter fertig heraus)
     this.hud.classList.toggle('hidden', story.choosing);
@@ -166,6 +171,29 @@ const ui = {
       this.title.textContent = levelTitel(lvl);
       this.sub.textContent = '';
     }
+    if (welle2('kopf')) this.kopfTexte(index);
+  },
+  /**
+   * ?w2=kopf (Ticket 11 von .scratch/aussehen/; Stil: src/stil/w2-p6c.css): In der Geschichte steht die Welt als kleine
+   * Zeile (Kicker) über dem Namen des Levels, im Dorf mit der Übung statt der dritten Zeile und ohne Grad. Ausserhalb
+   * bleibt die Kopfzeile einzeilig, der Kicker verborgen.
+   */
+  kopfTexte(index) {
+    const zwei = story.drives(index);
+    if (!this.kicker) {
+      this.kicker = Object.assign(document.createElement('div'), { id: 'hud-kicker' });
+      this.hud.prepend(this.kicker);
+    }
+    this.kicker.hidden = !zwei;
+    this.hud.classList.toggle('zweistufig', zwei);
+    const { kicker, titel } = zwei ? story.kopfTeile(index) : { kicker: '' }; // leer: sonst bliebe die alte Sprache stehen
+    this.kicker.textContent = kicker;
+    if (!zwei) return;
+    this.title.textContent = titel;
+    if (LEVELS[index].tutorial) { // im Dorf: die Übung steht im Kicker, der Grad fällt weg; ein Hinweis bleibt
+      fillTier(this.grad, {});
+      this.sub.querySelector('.teil')?.remove();
+    }
   },
   /** Wie viele Ziele schon in ihrer Farbe leuchten – macht die Aufgabe in jedem Level sichtbar. */
   showGoal(lit, total) {
@@ -173,6 +201,43 @@ const ui = {
     const text = t('kopf.ziele', { n: lit, N: total });
     if (this.ziele.textContent !== text) this.ziele.textContent = text;
     this.goal.classList.toggle('done', lit === total); // hellt nur die Ziele auf, der Grad hat seine eigene Farbe
+    if (welle2('rauten')) this.rautenZeigen(lit, total);
+  },
+  /**
+   * ?w2=rauten: je Kristall eine Raute statt der Ziffern; sie zählen von links und gehören keinem bestimmten Kristall.
+   * «Ziele 0 / 3» bleibt für Bildschirmleser daneben stehen (CSS). Hier alle leer, neu gebaut und darum ohne Übergang
+   * (showHud). still: so viele füllen sich ohne Wachsen, wenn dasselbe Brett wiederkommt (aus Menü oder Übersicht).
+   */
+  rautenLeer() {
+    if (!this.rauten) {
+      const el = Object.assign(document.createElement('span'), { id: 'hud-rauten' });
+      el.setAttribute('aria-hidden', 'true');
+      this.rauten = { wort: document.createElement('span'), reihe: document.createElement('span') };
+      this.rauten.reihe.className = 'reihe';
+      el.append(this.rauten.wort, this.rauten.reihe);
+      this.ziele.after(el);
+    }
+    const r = this.rauten;
+    r.still = r.brett === game.board ? r.voll : 0;
+    r.brett = game.board;
+    r.voll = 0;
+    r.reihe.replaceChildren();
+  },
+  /** Die Rauten zum Stand der Ziele: Bei einem Treffer wächst die letzte neu gefüllte einmal. */
+  rautenZeigen(lit, total) {
+    const r = this.rauten;
+    if (!r) return; // vor der ersten Kopfzeile
+    const wort = t('kopf.zieleWort');
+    if (r.wort.textContent !== wort) r.wort.textContent = wort;
+    while (r.reihe.childElementCount < total) r.reihe.append(document.createElement('i'));
+    if (lit === r.voll) return;
+    const rauten = [...r.reihe.children];
+    rauten.forEach((el, k) => el.classList.toggle('voll', k < lit));
+    if (lit > Math.max(r.voll, r.still) && !wenigerBewegung() && FIXED_TIME === null) {
+      rauten[lit - 1].animate([{ scale: 1 }, { scale: RAUTE.gross, offset: 0.4 }, { scale: 1 }], { duration: RAUTE.ms, easing: 'ease-in-out' });
+    }
+    r.voll = lit;
+    if (lit) r.still = 0;
   },
   hideHud() { this.hud.classList.add('hidden'); fuehrung.verbergen(); rezept.aus(); },
   /**
