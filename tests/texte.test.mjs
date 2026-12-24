@@ -184,6 +184,10 @@ const AUSNAHMEN = {
   // Messwerkzeug und Leistungsanzeige (?perf, Taste F): nur für Entwickler
   'src/seite/leistung.js': { '*': 'Messwerkzeug für Entwickler' },
   'src/seite/himmel/skybox.js': { 'aus dem Vorrat': 'Protokoll der Arbeit (arbeit.merke)' },
+  // Grund, warum die Schleife wach bleibt (Rückgabe einer Weckstelle): nur für die Diagnose
+  'src/seite/eingabe.js': { 'Ring': 'Grund einer Weckstelle' },
+  // Name des Bretts, das beim Start nur die Programme vorwärmt und nie gezeigt wird
+  'src/seite/schleife.js': { 'Vorwärmen': 'Name eines Bretts, das nie gezeigt wird' },
 };
 const erlaubt = (pfad, text) => {
   const a = AUSNAHMEN[pfad] ?? {};
