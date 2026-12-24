@@ -1622,7 +1622,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
           clearTimeout(this.umbauZeit);
           this.umbauLos = null;
           if (ja) {
-            umbau();
+            umbau(cur); // cur: die Zeile des alten Satzes
             q('.sub').classList.add('sofort');
             if (text) next.classList.add('on');
           }
@@ -1648,6 +1648,8 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       quellen.set(next, quelle);
       if (next.textContent !== text) next.textContent = text;
     },
+    /** Eine ausgeblendete Zeile leeren (Umbau): Sonst hält sie ihre Höhe, und «Im Dorf» steht weit über einem kurzen Satz. */
+    leere(zeile) { quellen.delete(zeile); zeile.textContent = ''; },
     hint(on) { q('.hint').classList.toggle('on', on); },
     /** Text der Hinweiszeile (Funktion, quellen), solange eine Einstellung ihren eigenen hat; ohne: «Tippen zum Weitergehen». */
     hinweis(quelle = null) {

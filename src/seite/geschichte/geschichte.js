@@ -729,8 +729,9 @@ const story = {
     // «Im Dorf» und die Knöpfe erst, wenn der letzte Satz des Prologs aus ist (Abnahme Ticket 12: Sie schoben ihn
     // sonst noch im Ausblenden hinauf); dann steht der Satz des Angebots gleich dort, wo er bleibt
     let knoepfe;
-    const umgebaut = sc.say(() => a.text, { umbau: () => {
+    const umgebaut = sc.say(() => a.text, { umbau: (alt) => {
       sc.kicker(() => a.kicker);
+      if (neu) sc.leere(alt);
       knoepfe = new Promise((resolve) => {
         const ueben = [() => a.ueben, () => resolve(true)], los = [() => a.los, () => resolve(false)];
         sc.actions(neu ? [[...los, 'k-leise'], [...ueben, 'k-haupt']] : [ueben, los], { angebot: true });
