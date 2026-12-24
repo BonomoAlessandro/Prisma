@@ -1,0 +1,38 @@
+/* Welle 2 von .scratch/aussehen/, Paket P6a «Knöpfe und unterer Rand» (Ticket 07): alles hinter ?w2= (src/seite/
+   welle2.js). Nach der Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ---------- knoepfe: Fokus und Fläche beim Drücken ---------- */
+html.w2-knoepfe :is(#controls button, #btn-skip, #btn-next, #story .scene button, .fuehrung-weiter):focus-visible {
+  outline: 2px solid #fff; outline-offset: 3px;
+}
+/* mit der Leertaste (nach einem Finger gilt :focus-visible nicht: dort setzt knopfwerk .gedrueckt) */
+html.w2-knoepfe :is(button, a[href]):active:focus-visible:not(#x#x) {
+  --druck: 0.1; background-image: linear-gradient(rgba(255, 255, 255, var(--druck)), rgba(255, 255, 255, var(--druck)));
+}
+html.w2-knoepfe #intro .start { border-radius: 14px; } /* ohne eigene Fläche: die hellere nicht eckig */
+
+/* ---------- knoepfe: Schweben nur mit einem Zeiger ----------
+   Am Handy bleibt :hover nach dem Tippen stehen, der Knopf blieb hell. Zu jeder Regel mit :hover der übrigen Dateien
+   der Ruhewert (#controls button, #btn-skip und .skip der Bühne setzen die Bausteine) */
+@media (hover: none) {
+  html.w2-knoepfe #band .fuehrung-weiter:hover { background-color: #ffd98a; }
+  html.w2-knoepfe #solved button:hover { border-color: rgba(232, 230, 240, 0.45); background-color: rgba(3, 3, 8, 0.55); }
+  html.w2-knoepfe #story .actions button:hover { border-color: rgba(232, 230, 240, 0.3); background-color: rgba(3, 3, 8, 0.55); }
+  html.w2-knoepfe .menue-wahl:hover { background-color: transparent; }
+  html.w2-knoepfe .menue-grad:not(.menue-an) .menue-wahl:hover { color: var(--menue-dim); }
+  html.w2-knoepfe .menue-weiter:hover { border-color: rgba(255, 255, 255, 0.72); }
+  html.w2-knoepfe .menue-weiter:hover:not(:focus-visible) {
+    box-shadow: 0 0 28px rgba(var(--menue-glow), 0.32), inset 0 0 14px rgba(255, 255, 255, 0.07);
+  }
+  html.w2-knoepfe :is(.menue-vonvorn, .menue-datenschutz, .menue-sprache:not(.menue-sl-offen)):hover { color: var(--ink-leise); }
+  html.w2-knoepfe .menue-pille:hover { border-color: var(--menue-linie); background-color: rgba(3, 3, 8, 0.55); }
+  html.w2-knoepfe .menue-pille-ja:hover { border-color: rgba(255, 255, 255, 0.72); }
+  html.w2-knoepfe .ueb-kachel:not(.ueb-gesperrt):hover { border-color: var(--ueb-rand); background-color: rgba(12, 12, 28, 0.84); }
+  html.w2-knoepfe .ueb-kachel.ueb-offen:not(.ueb-gesperrt):hover { border-color: rgba(255, 255, 255, 0.8); background-color: rgba(22, 22, 46, 0.9); }
+  html.w2-knoepfe .ueb-kachel[aria-current="true"]:not(.ueb-offen, .ueb-gesperrt):hover { border-color: #fff; }
+  html.w2-knoepfe .ueb-schliessen:hover { border-color: var(--ueb-rand); background-color: rgba(3, 3, 8, 0.6); }
+  html.w2-knoepfe .ueb-tab:not([aria-current="true"]):hover::before { border-color: transparent; }
+  html.w2-knoepfe .ueb-schritt:hover { border-color: var(--ueb-faint); color: var(--ueb-dim); }
+  html.w2-knoepfe .menue-sl-eintrag:hover { background-color: transparent; }
+  html.w2-knoepfe .menue-sl-eintrag:not([aria-checked="true"]):hover { color: inherit; }
+}
