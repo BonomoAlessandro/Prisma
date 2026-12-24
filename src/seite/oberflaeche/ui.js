@@ -50,7 +50,7 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
-const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, massstab: 0.375 };
+const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, heben: 450, weg: 300, massstab: 0.375 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -306,7 +306,10 @@ const ui = {
    * Aufbau, ein Tipp neben sie beendet ihn nur (tippBeendet). Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
    */
   karteZeigen(auftritt) {
+    clearTimeout(this.nachher);
+    Object.assign(this.solved.style, { opacity: '', translate: '', animation: '' }); // karteHaelt
     this.karteFertig();
+    this.hebtBis = auftritt ? performance.now() + KARTE.heben : 0;
     if (!auftritt) return;
     void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
     const { index, stats } = this.geloest, abschluss = this.solved.dataset.stufe === 'abschluss';
@@ -337,6 +340,12 @@ const ui = {
     this.baut = 0;
     removeEventListener('pointerdown', this.tippBeendet, true);
   },
+  /** Abgang mitten im Auftritt: Die Animation gäbe ihren Wert sonst in einem Bild ab, statt von ihm aus auszublenden. */
+  karteHaelt() {
+    const { opacity, translate } = getComputedStyle(this.solved);
+    Object.assign(this.solved.style, { opacity, translate, animation: 'none' });
+    void getComputedStyle(this.solved).opacity; // von hier aus blendet .hidden aus
+  },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
   karteFertig() {
     if (this.baut) this.aufbauAus();
@@ -349,9 +358,11 @@ const ui = {
     if (welle2('karte') && this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
   },
   hideSolved() {
-    if (welle2('karte')) { // sie blendet aus, wie sie gerade ist
+    if (welle2('karte') && this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
       cancelAnimationFrame(this.zaehlt);
       if (this.baut) this.aufbauAus();
+      if (performance.now() < this.hebtBis) this.karteHaelt();
+      this.nachher = setTimeout(() => this.solved.classList.remove('auftritt'), KARTE.weg); // der nächste beginnt von vorn
     }
     setShown(this.solved, false);
     document.body.classList.remove('is-solved');
