@@ -265,7 +265,9 @@ const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
+  vor: null, // ?w2=lang, lang-nur: die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
   an(el) {
+    this.vor = null;
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
@@ -278,8 +280,16 @@ const halten = {
     this.svg.style.opacity = 1;
     this.platziere();
   },
+  /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
+  zeige(el) {
+    this.an(el);
+    const lauf = this.vor = this.lauf;
+    for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
+    lauf.effect.updateTiming({ duration: INPUT.longPressMs });
+    lauf.finished.then(() => { if (this.vor === lauf && this.obj) this.aus(); }, () => {}); // abgebrochen: neu begonnen
+  },
   aus() {
-    this.obj = null;
+    this.obj = this.vor = null;
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;
@@ -295,7 +305,7 @@ const halten = {
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
   platziere() {
     if (!this.obj) return;
-    if (!gedrueckt(this.obj.userData.element)) { this.aus(); return; }
+    if (this.vor ? game.objects.get(this.obj.userData.element.id) !== this.obj : !gedrueckt(this.obj.userData.element)) { this.aus(); return; }
     const p = fuehrung.bildpunkt(this.obj, 0.3);
     this.kreis.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
   },
@@ -564,8 +574,9 @@ canvasEl.addEventListener('pointerdown', (e) => {
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
   if (el) setHovered(el, e.pointerType === 'mouse');
   if (el || nur) sceneLoop.wake(); // wecken: Mit der Maus schwebt der Zeiger schon darauf
-  // Langes Drücken (v. a. Touch): Gegenrichtung
-  if (el && e.button === 0 && e.pointerType !== 'mouse') {
+  // Langes Drücken (v. a. Touch): Gegenrichtung. Dreht im Schritt der Führung nur das (?w2=lang-nur), gilt es auch mit
+  // der linken Maustaste: Auf einem Tablet mit Maus sagt das Band «Drücke lang»
+  if (el && e.button === 0 && (e.pointerType !== 'mouse' || fuehrung.nurLang())) {
     halten.an(el);
     input.longPressTimer = setTimeout(() => {
       const p = input.pointer;
@@ -657,6 +668,6 @@ alsGlobal({
 });
 
 export {
-  animateEingabe, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
+  animateEingabe, canvasEl, halten, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
   rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES,
 };

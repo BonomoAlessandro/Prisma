@@ -2,7 +2,7 @@
 import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
 import { game } from './brett/feld.js';
-import { canvasEl } from './eingabe.js';
+import { canvasEl, halten } from './eingabe.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
@@ -10,7 +10,8 @@ import { rezept } from './rezept.js';
 import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
-  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittZellen, schrittZiel, zelleVon,
+  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
+  schrittZiel, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t, titelErsatz } from '../texte/sprache.js';
@@ -46,6 +47,7 @@ const FUEHRUNG = {
   zweiter: { radius: 0.6 },            // der zweite Kegel, wohin das Licht soll (?w2=kegel2), sonst wie der erste
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
+  wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
   leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
 };
 
@@ -200,6 +202,21 @@ const fuehrung = {
     if (!this.aktiv() || this.board !== game.board) return;
     if (game.result.solved) { this.beenden(); return; } // früher gelöst: gilt sofort
     if (!this.ereignis({ art: 'gedreht', el, delta })) this.ereignis({ art: 'strahl', board: this.board, result: game.result });
+    if ((welle2('lang') || welle2('lang-nur')) && !schrittRichtungErlaubt(this.aktuell(), delta)) this.zeigeLang(el);
+  },
+  /** Dreht im laufenden Schritt nur langes Drücken bzw. der Rechtsklick (?w2=lang-nur)? */
+  nurLang() { return welle2('lang-nur') && this.aktuell()?.richtung === -1; },
+  /**
+   * Antwort auf blosses Tippen, wo langes Drücken gefragt ist (Entscheid 8, ohne eigenen Satz): Die Hand zeigt die Geste
+   * sofort vor, der Füllring läuft einmal um das Element, und das Wort der Geste im Band leuchtet. Kein Ton, kein Tadel.
+   */
+  zeigeLang(el) {
+    this.zeigeSofort();
+    halten.zeige(el);
+    const { gold, zurueck } = FUEHRUNG.wort, wort = this.bandTeile().geste;
+    if (!wort) return;
+    for (const a of wort.getAnimations()) a.cancel();
+    wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements. */
   angetippt(el) { if (this.aktiv()) this.ereignis({ art: 'angetippt', el }); },
@@ -209,12 +226,16 @@ const fuehrung = {
    * Ein Tipp aufs Brett (el: das getroffene Element oder nichts; delta: seine Richtung), den die Führung selbst
    * beantwortet, statt dass sich etwas dreht oder weigert: true. Alle Fälle stehen hinter ?w2= (eingabe.js).
    */
-  beantworte(el) {
+  beantworte(el, delta) {
     const s = this.aktuell();
     if (!s || !this.los || this.board !== game.board) return false;
     if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
       const { knopf, zeile } = this.bandTeile();
       if (!knopf.hidden && !zeile.classList.contains('wechsel')) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
+      return true;
+    }
+    if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
+      this.zeigeLang(el);
       return true;
     }
     if (welle2('kegel2') && el && schrittZiel(s) === zelleVon(el) && !schrittErlaubt(s, el)) { // dorthin soll das Licht
@@ -317,10 +338,23 @@ const fuehrung = {
   bandTexte() {
     const b = this.bandTeile();
     const text = b.satzSchluessel ? t(b.satzSchluessel, { touch: IS_TOUCH }) : b.satz.textContent;
-    if (b.satz.textContent !== text) b.satz.textContent = text;
+    if (b.satz.textContent !== text) {
+      b.satz.textContent = text;
+      b.geste = null;
+      if (welle2('lang') || welle2('lang-nur')) this.trenneGeste(b, text);
+    }
     const neben = (b.nebenSchluessel ?? []).map((s) => t(s, { touch: IS_TOUCH })).join(' ');
     if (b.neben.textContent !== neben) b.neben.textContent = neben;
     b.neben.hidden = !neben;
+  },
+
+  /** Verlangt der Satz langes Drücken, steht das Wort dafür in einem eigenen Element (zeigeLang lässt es leuchten). */
+  trenneGeste(b, text) {
+    const wort = t('geraet.Drücke lang', { touch: IS_TOUCH }), ab = text.indexOf(wort);
+    if (ab < 0) return;
+    b.geste = document.createElement('span');
+    b.geste.textContent = wort;
+    b.satz.replaceChildren(text.slice(0, ab), b.geste, text.slice(ab + wort.length));
   },
 
   /**
