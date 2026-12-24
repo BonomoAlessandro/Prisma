@@ -26,6 +26,8 @@ const knopfwerk = {
 
   init() {
     if (welle2('knoepfe')) {
+      ui.controls.classList.add('glas');
+      for (const b of ui.controls.querySelectorAll('button')) b.classList.add('k-rund');
       this.baueRing();
       const wo = { capture: true, passive: true };
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
