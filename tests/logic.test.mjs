@@ -1294,10 +1294,20 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.deepEqual(mit('?w2=p6b').klassen, ['w2-karte', 'w2-welt-wagen', 'w2-dorf-satz']);
     assert.ok(mit('?w2=toene').welle2('glocke') && mit('?w2=neu').welle2('karte') && !mit('?w2=neu').welle2('glocke'));
     assert.deepEqual(mit('?w2=p7').klassen, ['lampe', 'angebot', 'angebot-gold', 'vorladen', 'einstieg'].map((n) => `w2-${n}`));
+    assert.deepEqual(mit('?w2=p6c').klassen, ['w2-kopf', 'w2-rauten']);
+    assert.ok(mit('?w2=neu').welle2('rauten') && !mit('?w2=neu').welle2('kopf-ohne-grad'));
     assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
     assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
     assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);
     assert.deepEqual(mit('?w2=a%20b,<x>,constructor').klassen, ['w2-constructor']); // nie ein Fehler beim Laden
+  });
+  test('kopfTeile (Kopfzeile in zwei Stufen, ?w2=kopf): in einer Welt ihr Name, im Dorf dazu die Übung', () => {
+    const methode = html.match(/^  kopfTeile\(index\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('kopfTeile nicht gefunden');
+    const teile = (stand, index) => Object.assign(new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't', 'levelTitel', 'LEVELS',
+      `return { ${methode} };`)({ title: 'Dorf' }, [{ title: 'Welt 0' }, { title: 'Welt 1' }], 4,
+      (k, w) => `${k} ${w.kapitel} ${w.n}/${w.N}`, (l) => `Titel ${l}`, ['a', 'b', 'c']), stand).kopfTeile(index);
+    assert.deepEqual(teile({ inDorf: false, step: 1, steps: [{ c: 0 }, { c: 1 }] }, 2), { kicker: 'Welt 1', titel: 'Titel c' });
+    assert.deepEqual(teile({ inDorf: true, uebung: 1 }, 1), { kicker: 'kopf.dorfKicker Dorf 2/4', titel: 'Titel b' });
   });
   test('geloestStufe (Glaskarte, ?w2=karte): Level, Abschluss mit und ohne neuen Stern, letzte Welt, Dorf mit und ohne Satz', () => {
     const methode = (name) => html.match(new RegExp(`^  ${name}\\(\\) \\{[\\s\\S]*?^  \\},`, 'm'))?.[0] ?? assert.fail(`${name} nicht gefunden`);
