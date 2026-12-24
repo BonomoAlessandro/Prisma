@@ -98,7 +98,8 @@ const knopfwerk = {
     const fn = () => { if (d.el.classList.contains('gedrueckt')) this.stelle(d.el, false); this.ringAus(); };
     if (d.weg?.playState !== 'running') { fn(); return; }
     this.spaeter = fn;
-    d.weg.finished.then(() => { if (this.spaeter === fn) this.sofort(); }, () => {}); // abgebrochen: sofort() kam zuvor
+    const jetzt = () => { if (this.spaeter === fn) this.sofort(); };
+    d.weg.finished.then(jetzt, jetzt); // auch abgebrochen: Sonst bliebe der Knopf gedrückt
   },
   /** Ein wartendes Loslassen jetzt (es wird Zeit, oder der nächste Knopf ist schon gedrückt). */
   sofort() {
@@ -142,6 +143,7 @@ const knopfwerk = {
   },
   ringAn(x, y) {
     if (!this.ringEl) this.baueRing();
+    this.sofort(); // ein Loslassen, das noch auf den Ring des letzten Tipps wartet: Der bricht gleich ab
     clearTimeout(this.ringUhr);
     const el = this.ringEl;
     for (const a of el.getAnimations()) a.cancel();
