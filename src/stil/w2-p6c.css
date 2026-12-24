@@ -34,3 +34,18 @@ html.w2-kopf #hud::before {
 
 /* ---------- kopf-ohne-grad: der Grad auch in den Welten weg ---------- */
 html.w2-kopf.w2-kopf-ohne-grad #hud.zweistufig .goal .tier { display: none; }
+
+/* ========== rauten: je Kristall eine Raute statt der Ziffern (ui.rautenZeigen), auch in der einzeiligen Kopfzeile ==========
+   Keine Lichtfarbe: Rot, Grün und Blau gehören dem Licht. Kante 6,4 px, über die Ecken 9 px */
+html.w2-rauten #hud-ziele { /* «Ziele 0 / 3» nur fürs Vorlesen */
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+#hud-rauten { white-space: nowrap; }
+#hud-rauten .reihe { /* Abstände von Ecke zu Ecke; hinter dem Wort ist die Sperrung schon da, hinter den Rauten fehlt sie */
+  display: inline-flex; gap: 8.6px; margin: 0 calc(1.3px + 0.22em) 0 calc(8px + 1.3px - 0.22em); vertical-align: 0.5px;
+}
+#hud-rauten i {
+  box-sizing: border-box; width: 6.4px; height: 6.4px; border: 1.5px solid var(--ink-hinweis); rotate: 45deg;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+#hud-rauten i.voll { background-color: var(--ink); border-color: var(--ink); }

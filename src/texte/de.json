@@ -56,6 +56,7 @@
     "dorfKicker": "{kapitel} · Übung {n} von {N}",
     "uebung": "Übung {n} / {N}",
     "ziele": "Ziele {n} / {N}",
+    "zieleWort": "Ziele",
     "wuerfel": "Würfel {n} / {N} – {titel}",
     "tutorial": "Tutorial {n} / {N} – {titel}"
   },
