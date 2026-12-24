@@ -6,6 +6,7 @@ import { canvasEl } from './eingabe.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
+import { rezept } from './rezept.js';
 import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
@@ -43,8 +44,8 @@ const FUEHRUNG = {
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
   zweiter: { radius: 0.6 },            // der zweite Kegel, wohin das Licht soll (?w2=kegel2), sonst wie der erste
-  // Hand am Handy mit ?w2=hand: so gross wie anteil, und ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
-  handKlein: { anteil: 0.8, x: 18, y: 26, r: 27 }, handAus: 160,
+  // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
+  handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
 };
 
@@ -96,6 +97,11 @@ const fuehrung = {
   aktuell() { return this.aktiv() ? this.level.schritte[this.schritt] ?? null : null; },
   /** Sperre: Darf el reagieren (drehen, als festes angetippt werden)? Ohne laufende Führung immer. */
   darf(el) { return !this.aktiv() || this.board !== game.board || schrittErlaubt(this.aktuell(), el); },
+  /** Zeigt der laufende Schritt auf das Element el (Lichtkegel, auch der zweite, oder wohin das Licht soll)? */
+  zeigtAuf(el) {
+    const s = this.aktuell(), z = zelleVon(el);
+    return !!s && (schrittZellen(s).includes(z) || schrittZiel(s) === z || s.trifft === z);
+  },
   /** Für die Auswahl beim Antippen (pickTapped): die Elemente des Schritts gewinnen; ohne Führung null. */
   vorrang() {
     if (!this.aktiv() || this.board !== game.board) return null;
@@ -263,6 +269,7 @@ const fuehrung = {
     this.zeichneBand();
     this.zeigeHand();
     this.zeichneBild();
+    if (welle2('schild')) rezept.wieder();
   },
   zeichne() { this.zeichneBand(); this.zeichneBild(); },
 
@@ -458,10 +465,12 @@ const fuehrung = {
   },
   /**
    * Wo die Hand des nächsten Schritts liegen wird, als Kreis { x, y, r } in Pixeln des Canvas (null: keine): Tippt man
-   * einen Kristall an, schaltet das den Schritt weiter, und sein Rezept (rezept.js) lässt ihr den Platz frei.
+   * einen Kristall an, schaltet das den Schritt weiter, und sein Rezept (rezept.js) lässt ihr den Platz frei. Kommt das
+   * Rezept erst mitten im nächsten Schritt wieder (?w2=schild, nach dem Menü), ist es die des laufenden.
    */
   naechsteHand() {
-    const s = this.aktiv() ? this.level.schritte[this.schritt + 1] : null;
+    let s = this.aktiv() ? this.level.schritte[this.schritt + 1] : null;
+    if (welle2('schild') && this.aktuell()?.weiter !== 'antippen') s = this.aktuell();
     const el = s && schrittGeste(s) && this.board.elements.find((q) => zelleVon(q) === schrittZellen(s)[0]);
     if (!el) return null;
     const p = this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kuppe);
