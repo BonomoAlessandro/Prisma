@@ -386,7 +386,7 @@ const celebration = {
   cancel() {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
-    this.heimfahrt();
+    if (welle2('rueckfahrt')) this.heimfahrt();
     this.rain.stop();
     this.ende();
   },
@@ -455,8 +455,10 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
-    if (flow.state !== 'play') this.heimfahrt();
-    if (this.fahrt) this.fahre(dt);
+    if (welle2('rueckfahrt')) {
+      if (flow.state !== 'play') this.heimfahrt();
+      if (this.fahrt) this.fahre(dt);
+    }
     if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
