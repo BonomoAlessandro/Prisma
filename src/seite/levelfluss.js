@@ -482,7 +482,7 @@ const celebration = {
       if (!this.panelShown && tc >= this.panelDelay) {
         this.panelShown = true;
         this.zeiten.tafel = performance.now();
-        ui.showSolved(game.levelIndex, flow.solveStats);
+        ui.showSolved(game.levelIndex, flow.solveStats, { auftritt: true });
       }
       const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();

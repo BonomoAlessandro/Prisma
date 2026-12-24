@@ -10,7 +10,9 @@ import { $, IS_TOUCH } from './dom.ts';
 import { story, vorwaermenVorStart } from '../geschichte/geschichte.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
+import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { welle2 } from '../welle2.js';
+import { knopfwerk } from './knopf.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
 function formatDuration(seconds) {
@@ -41,6 +43,9 @@ const seitenstartAngestossen = new Promise((resolve) => { markSeitenstart = reso
 const INTRO_REVEAL_MS = 4200;
 let markIntroCalm;
 const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
+
+/** Auftritt der Glaskarte in ms (?w2=karte; Wege und Kurven: w2-p6b.css): ab wann die Drehungen zählen, wie lange */
+const KARTE = { zahlen: 120, zaehlen: 300 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -179,8 +184,9 @@ const ui = {
    * und „Weiter“ führt dorthin; ausserhalb der Geschichte (Testschnittstelle) gibt es kein „Weiter“. Eine neue
    * Bestmarke (flow.record, Entscheid 24) steht darunter, die Zahl dazu leuchtet auf. Unter dem offenen Menü oder der
    * Übersicht nicht: Wer mitten im Lösungsmoment dorthin geht, sieht sie, wenn er ins Level zurückkehrt (story.resume).
+   * auftritt: Sie kommt aus der Feier (celebration.update); die Glaskarte hebt sich dann (?w2=karte), sonst steht sie gleich.
    */
-  showSolved(index, stats) {
+  showSolved(index, stats, { auftritt = false } = {}) {
     if (story.choosing) return;
     this.geloest = { index, stats };
     this.geloestTexte(index, stats);
@@ -189,6 +195,7 @@ const ui = {
     if (inStory) story.preloadNext();
     setShown(this.solved, true);
     document.body.classList.add('is-solved'); // Handy quer: Meldung ersetzt die Kopfzeile
+    if (welle2('karte')) this.karteZeigen(auftritt && !wenigerBewegung() && FIXED_TIME === null);
   },
   /** Texte von «Gelöst» zum Level index: Zeit, Drehungen, Bestmarke, Meldung, «Weiter» (showSolved, Sprachwechsel). */
   geloestTexte(index, stats) {
@@ -239,8 +246,10 @@ const ui = {
     };
     const werte = [];
     if (stats) {
-      const zahl = teil(r?.wenigerDrehungen ? 'num best' : 'num', stats.turns);
-      werte.push(wert('drehungen', zahl, teil('unit', t(stats.turns === 1 ? 'geloest.drehung' : 'geloest.drehungen'))));
+      // die sichtbare Zahl zählt beim Auftritt hoch (karteZeigen); vorgelesen wird vom ersten Bild an der Endwert daneben
+      const zahl = this.zahl = teil(r?.wenigerDrehungen ? 'num best' : 'num', stats.turns);
+      zahl.setAttribute('aria-hidden', 'true');
+      werte.push(wert('drehungen', zahl, teil('sr', stats.turns), teil('unit', t(stats.turns === 1 ? 'geloest.drehung' : 'geloest.drehungen'))));
       if (gross || !welle2('zeit-best') || r?.neueBestzeit) {
         const zeit = teil(r?.neueBestzeit ? 'num best' : 'num', formatDuration(stats.seconds)), wort = t('geloest.zeit');
         werte.push(' ', gross ? wert('zeit gross', zeit, teil('unit', wort)) : wert('zeit', teil('sr', wort), zeit));
@@ -261,7 +270,31 @@ const ui = {
     const frei = this.solvedStats.getBoundingClientRect().left - wort.getBoundingClientRect().right;
     this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
-  hideSolved() { setShown(this.solved, false); document.body.classList.remove('is-solved'); },
+  /** Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» wirkt ab dem ersten Bild. */
+  karteZeigen(auftritt) {
+    this.karteFertig();
+    if (!auftritt) return;
+    void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
+    this.solved.classList.add('auftritt');
+    const { zahl } = this, bis = this.geloest.stats?.turns, ab = performance.now() + KARTE.zahlen;
+    const zaehle = () => {
+      const k = Math.min(1, Math.max(0, (performance.now() - ab) / KARTE.zaehlen));
+      zahl.textContent = Math.round(bis * (1 - (1 - k) ** 3));
+      if (k < 1) this.zaehlt = requestAnimationFrame(zaehle);
+    };
+    if (bis) zaehle();
+  },
+  /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
+  karteFertig() {
+    cancelAnimationFrame(this.zaehlt);
+    this.solved.classList.remove('auftritt');
+    if (this.geloest?.stats) this.zahl.textContent = this.geloest.stats.turns;
+  },
+  hideSolved() {
+    if (welle2('karte')) cancelAnimationFrame(this.zaehlt); // sie blendet aus, wie sie gerade ist
+    setShown(this.solved, false);
+    document.body.classList.remove('is-solved');
+  },
   solvedVisible() { return !this.solved.classList.contains('hidden'); },
   advance() {
     // z. B. zweites Auslösen (Taste + Klick); ausserhalb der Geschichte gibt es kein Weiter
@@ -293,6 +326,7 @@ const ui = {
       this.hudTexte(this.hudIndex);
       this.showGoal(...this.ziel);
     }
+    if (this.geloest && welle2('karte')) this.karteFertig(); // auch mitten im Auftritt
     if (this.geloest) this.geloestTexte(this.geloest.index, this.geloest.stats);
     else [this.solvedMsg.textContent, this.next.textContent] = [t('geloest.level'), t('geloest.weiter')];
   },
