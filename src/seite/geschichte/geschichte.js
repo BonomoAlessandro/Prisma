@@ -252,6 +252,8 @@ const story = {
   tweens: [],
   waitTap: null,
   buehneSteht: false, // nach der Wahl im Angebot steht die Bühne noch, bis der Einstieg sie ausblendet (?w2=vorladen, aufdecken)
+  dorfFolgt: false,   // das Dorf kommt hinter die Bühne, sobald sie deckt (dorfHinterBuehne)
+  himmelBis: Infinity, // performance.now(): Bis dahin wartet skyOf höchstens (nach der Wahl im Angebot, ?w2=vorladen)
   lampeWartet: false, // das nächste Tippen knipst Noas Lampe an (playScene, Einstellung mit hinweis): Ring am Tipp-Punkt
   scene: null,        // Bühne für Prolog und Epilog (createStoryScene), beim ersten Gebrauch gebaut
   _covered: false,
@@ -279,7 +281,9 @@ const story = {
     const last = progress.last();
     if (last) this.setGrade(last);
     if (!urlSky) {
-      this.setSky(this.dorfLaeuft() ? STORY_DORF.sky : STORY_CHAPTERS[this.steps[this.step]?.c ?? 0].sky, false);
+      // steht der Prolog mit dem Angebot bevor, mit ?w2=vorladen gleich das Dorf: nie zwei Himmel, der Wald erst mit der Wahl
+      const dorf = this.dorfLaeuft() || welle2('vorladen') && this.angebotSteht();
+      this.setSky(dorf ? STORY_DORF.sky : STORY_CHAPTERS[this.steps[this.step]?.c ?? 0].sky, false);
     }
     this.el.addEventListener('click', (e) => this.tap(e));
     this.skipBtn = $('btn-skip');
@@ -313,6 +317,11 @@ const story = {
   },
   /** Das Kapitel «Im Dorf» ist begonnen und noch nicht zu Ende (gespielt oder übersprungen). */
   dorfLaeuft() { return this.stand?.dorf?.ende === null; },
+  /**
+   * Das Angebot «Üben» / «Gleich los» steht noch bevor: nur vor dem ersten Level des Grads (ein älterer Stand ohne
+   * «angebot» bekommt es nicht mitten im Wald); ohne gewählten Grad (neue Spieler) ja.
+   */
+  angebotSteht() { return !this.stand || !this.seen('angebot') && !this.seen(storyChapterId(STORY_CHAPTERS[0])); },
   /** Das Level, mit dem es nach dem Start wohl weitergeht (Vorwärmen): im zuletzt gespielten Grad, sonst im ersten. */
   firstIndex() {
     if (this.dorfLaeuft()) return 0; // das Dorf beginnt immer bei Übung 1
@@ -679,14 +688,14 @@ const story = {
       this.done();
       return;
     }
-    // das Angebot nur vor dem ersten Level des Grads (ein älterer Stand ohne «angebot» bekommt es nicht mitten im Wald)
-    const angebot = !this.inDorf && !this.seen('angebot') && !this.seen(storyChapterId(STORY_CHAPTERS[0]));
+    const angebot = !this.inDorf && this.angebotSteht();
     if (this.seen('prolog') && !angebot) this.buehneFrei(); // kein Prolog: die gehaltene Bühne ruht
     if (!this.seen('prolog') || angebot) {
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
-      // mit ?w2=vorladen für neue Spieler schon das Dorf: Die meisten üben, und nach der Wahl ist es da
-      this.setSky(angebot && welle2('vorladen') ? STORY_DORF.sky : ch.sky, true);
+      // mit ?w2=vorladen schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
+      if (angebot && welle2('vorladen')) this.dorfHinterBuehne();
+      else this.setSky(ch.sky, true);
       // nach einem Neuladen zwischen Prolog und Wahl: nur das Angebot, auf dem letzten Bild des Prologs, ohne Fahrt
       const shots = this.seen('prolog') ? [{ ...storyProlog().at(-1), text: '', act: null, move: 0 }] : storyProlog();
       const ueben = await this.playScene(shots, { skippable: !this.seen('prolog'), angebot });
@@ -697,6 +706,17 @@ const story = {
     if (this.inDorf) await leistung.waehrend('einstieg', this.enter(index, ch, sunk, STORY_DORF.einstieg));
     else await leistung.waehrend('einstieg', this.enter(index, ch, sunk));
     this.done();
+  },
+  /**
+   * Himmel des Dorfs hinter der Bühne wählen (?w2=vorladen). Steht noch ein anderer (neuer Grad nach einem gespielten),
+   * erst wenn die Bühne ihn ganz zudeckt: Dann geht er sofort, statt gehalten zu werden, bis das Dorf geladen ist.
+   */
+  async dorfHinterBuehne() {
+    this.dorfFolgt = skyTheme.current !== STORY_DORF.sky;
+    while (this.dorfFolgt && !sceneLoop.covered) await storySleep(50);
+    if (!this.dorfFolgt) return; // schon da, oder im Angebot ist inzwischen gewählt (offer)
+    this.dorfFolgt = false;
+    this.setSky(STORY_DORF.sky, false);
   },
   /**
    * «Gelöst» steht, und «Weiter» führt in eine andere Welt (Reise, beim Wiederholen die Weltgrenze): deren Himmel
@@ -755,15 +775,21 @@ const story = {
     sceneLoop.wake(); // was hinter der Bühne liegen blieb, jetzt zeichnen (mayDraw)
     // (ohne Knöpfe: Der Umbau entfiel, weil die Bühne inzwischen neu begann; dann wie bis Ticket 12 keine Wahl mehr)
     const ueben = await (knoepfe ?? new Promise(() => {}));
-    if (neu) sc.knoepfeWeg(); else sc.actions([]); // nur eine Wahl (Doppelklick)
+    const vorladen = welle2('vorladen');
+    if (neu || vorladen) { // die Einladung geht mit der Wahl: Steht die Bühne noch, weil der Himmel lädt, bleibt nur ihr Bild
+      sc.knoepfeWeg();
+      sc.say('');
+      sc.kicker('');
+    } else sc.actions([]); // nur eine Wahl (Doppelklick)
     this.keepFocus(); // der Knopf ist weg: Fokus gleich zurück (nicht erst nach dem Warten unten)
     // «Gleich los», der Wald aber noch nicht da (vor den Flügen der Glühwürmchen lädt er nicht, Ticket 18): die Bühne
     // bleibt stehen, bis er da ist (höchstens 8 s), statt schwarz
     // (nach der Uhr, nicht gezählt: Zeitgeber in einem verborgenen Tab sind gedrosselt)
     // mit ?w2=vorladen ist es umgekehrt: Das Dorf lud im Prolog, der Wald lädt erst jetzt; gewartet wird bei beiden
-    const vorladen = welle2('vorladen');
-    if (vorladen && !ueben) this.setSky(STORY_CHAPTERS[0].sky, false);
+    if (vorladen && (!ueben || this.dorfFolgt)) this.setSky((ueben ? STORY_DORF : STORY_CHAPTERS[0]).sky, false);
+    this.dorfFolgt = false;
     const bis = performance.now() + STORY_DORF.warte;
+    if (vorladen) this.himmelBis = bis; // der Einstieg wartet danach nicht noch einmal so lang (skyOf)
     if (vorladen || !ueben) while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
     // nach 8 s ohne Wald wartet gleich der Einstieg weiter (skyOf): Der Wagen bleibt stehen, statt aus- und einzublenden
     if (ueben && !vorladen || skyTheme.ready) ladeZeichen.warte(false);
@@ -795,11 +821,12 @@ const story = {
     // der Himmel fehlt, zeichnet sich der Kleine Wagen (ladeZeichen; unter Menü und Übersicht nicht)
     const warte = async () => {
       // nicht, solange ein Satz auf Tippen wartet (Ende des Dorfs: Der Wald lädt schon, während man liest)
-      for (let t = 0; !skyTheme.ready && t < 8; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap); await this.wait(0.1); }
+      for (let t = 0; !skyTheme.ready && t < 8 && performance.now() < this.himmelBis; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap); await this.wait(0.1); }
       ladeZeichen.warte(false);
     };
     await (skyTheme.ready || !this.ersterHimmel ? warte() : ruhe.lade(warte()));
     this.ersterHimmel = false;
+    this.himmelBis = Infinity;
     skyTheme.fadeTime = fadeTime;
     this.blend = null;
   },
