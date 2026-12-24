@@ -10,6 +10,7 @@ import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
+import { welle2 } from './welle2.js';
 import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
@@ -265,7 +266,9 @@ const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
+  vor: null, // ?w2=lang, lang-nur: die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
   an(el) {
+    this.vor = null;
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
@@ -278,8 +281,16 @@ const halten = {
     this.svg.style.opacity = 1;
     this.platziere();
   },
+  /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
+  zeige(el) {
+    this.an(el);
+    const lauf = this.vor = this.lauf;
+    for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
+    lauf.effect.updateTiming({ duration: INPUT.longPressMs });
+    lauf.finished.then(() => { if (this.vor === lauf && this.obj) this.aus(); }, () => {}); // abgebrochen: neu begonnen
+  },
   aus() {
-    this.obj = null;
+    this.obj = this.vor = null;
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;
@@ -295,7 +306,7 @@ const halten = {
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
   platziere() {
     if (!this.obj) return;
-    if (!gedrueckt(this.obj.userData.element)) { this.aus(); return; }
+    if (this.vor ? game.objects.get(this.obj.userData.element.id) !== this.obj : !gedrueckt(this.obj.userData.element)) { this.aus(); return; }
     const p = fuehrung.bildpunkt(this.obj, 0.3);
     this.kreis.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
   },
@@ -334,6 +345,9 @@ function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
   if (!wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
 }
 
+// ?w2=strichring: Stufe des Strichrings, solange die Führung die Szene abdunkelt (drehbare Steine sind dort sonst kaum zu
+// erkennen), und s bis dahin, so lange wie das Abdunkeln
+const STRICHRING = { stufe: 1.4, dauer: 0.5 };
 const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
 
 /** Rüstet ein drehbares Element mit Trefferzylinder, Lichtrand, Boden-Lichtkreis und Leuchtring aus. */
@@ -445,6 +459,10 @@ function makeInteractive(obj) {
     if (gehoben) hebe(dt);
     u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
     let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    if (welle2('strichring')) {
+      u.imDunkeln = THREE.MathUtils.clamp((u.imDunkeln ?? 0) + (fuehrung.sichtbar ? dt : -dt) / STRICHRING.dauer, 0, 1);
+      stufe += Math.max(0, RING_RUHE * STRICHRING.stufe - stufe) * u.imDunkeln;
+    }
     stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
     if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
@@ -564,14 +582,16 @@ canvasEl.addEventListener('pointerdown', (e) => {
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
   if (el) setHovered(el, e.pointerType === 'mouse');
   if (el || nur) sceneLoop.wake(); // wecken: Mit der Maus schwebt der Zeiger schon darauf
-  // Langes Drücken (v. a. Touch): Gegenrichtung
-  if (el && e.button === 0 && e.pointerType !== 'mouse') {
+  // Langes Drücken (v. a. Touch): Gegenrichtung. Dreht im Schritt der Führung nur das (?w2=lang-nur), gilt es auch mit
+  // der linken Maustaste: Auf einem Tablet mit Maus sagt das Band «Drücke lang»
+  if (el && e.button === 0 && (e.pointerType !== 'mouse' || fuehrung.nurLang())) {
     halten.an(el);
     input.longPressTimer = setTimeout(() => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
-      rezept.aus();
+      rezept.getippt(null);
+      if (fuehrung.beantworte(p.el, -1)) return; // nur mit ?w2=
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
       if (!haptik.geraet && navigator.vibrate) navigator.vibrate(12); // im Browser; in der App stösst das Einrasten (haptik.js)
@@ -626,7 +646,8 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (!p.moved && !p.consumed) {
     const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
-    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
+    if (fuehrung.beantworte(el, p.button === 2 ? -1 : 1)) { /* die Führung hat geantwortet (nur mit ?w2=) */ }
+    else if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort, p.type);
     else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
     ui.weiterLeuchte(); // nur, solange «Gelöst» steht
@@ -655,6 +676,6 @@ alsGlobal({
 });
 
 export {
-  animateEingabe, canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
+  animateEingabe, canvasEl, halten, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
   rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES,
 };

@@ -1,0 +1,46 @@
+/* Welle 2 von .scratch/aussehen/, Paket P5 «Dorf: zeigen statt erklären» (Ticket 10): alles hinter ?w2= (src/seite/
+   welle2.js). Nach der Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ========== ablauf: Der Hinweis zur Kamera kommt nach dem ersten Schritt, weich, in einer Zeile ========== */
+html.w2-ablauf #band .band-neben { animation: band-neben 0.3s ease-out; }
+@keyframes band-neben { from { opacity: 0; } }
+
+/* ========== hand: am Handy 80 Prozent, um die Fingerspitze (der Ursprung der Zeichnung); Anflug vom Ärmel her ========== */
+@media (max-width: 520px) { html.w2-hand #fuehrung .fz-hand > g { transform: scale(0.8); } }
+html.w2-hand #fuehrung .fz-hand > g { animation: fz-hand 0.25s ease-out; }
+@keyframes fz-hand { from { opacity: 0; translate: 3px 9.5px; } }
+
+/* ========== kegel2: der zweite Kegel, wohin das Licht soll, matter und ohne Aufwachsen ========== */
+html.w2-kegel2 #fuehrung .fz-zweiter { animation: fz-zweiter 0.2s ease-out both; }
+html.w2-kegel2 #fuehrung .fz-schon { animation: fz-schon 0.3s ease-out both; } /* das Element lag schon im Licht */
+html.w2-kegel2 #fuehrung .fz-scheine .fz-zweiter { opacity: 0.5; }
+@keyframes fz-zweiter { from { opacity: 0; } }
+@keyframes fz-schon { from { transform: scale(var(--von)); } }
+/* die Hand von links, wenn das Ziel im Nachbarfeld rechts oder unten liegt */
+html.w2-kegel2 #fuehrung .fz-hand.gespiegelt > g { transform: scale(-1, 1); }
+html.w2-hand #fuehrung .fz-hand.gespiegelt > g { animation-name: fz-hand-links; }
+@media (max-width: 520px) { html.w2-hand #fuehrung .fz-hand.gespiegelt > g { transform: scale(-0.8, 0.8); } }
+@keyframes fz-hand-links { from { opacity: 0; translate: -3px 9.5px; } }
+
+/* ========== schild: je Zutat ein hohler Ring, der pulst, bis ihr Licht am Kristall ankommt, dann ein voller Punkt ========== */
+html.w2-schild #rezept .zutat i {
+  position: relative; box-sizing: border-box; border: 1.5px solid currentColor; background: none; box-shadow: none;
+  animation: rezept-fehlt 1.6s ease-in-out infinite;
+}
+html.w2-schild #rezept .zutat i::after {
+  content: ""; position: absolute; inset: -1.5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor;
+  transform: scale(0); transition: transform 0.2s ease-out;
+}
+html.w2-schild #rezept .zutat.da i { animation: none; }
+html.w2-schild #rezept .zutat.da i::after { transform: scale(1); }
+@keyframes rezept-fehlt { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) {
+  html.w2-schild #rezept .zutat i { animation: none; }
+  html.w2-schild #rezept .zutat i::after { transition: none; }
+}
+
+/* ========== band: höchstens 0,25 s ohne Satz (FUEHRUNG.satz), der Punkt des geschafften Schritts federt ========== */
+html.w2-band #band .band-zeile { transition-duration: 0.13s; }
+html.w2-band #band .band-zeile.wechsel { transition-duration: 0.1s; }
+html.w2-band #band .band-punkte i.voll { animation: band-punkt 0.2s ease-out; }
+@keyframes band-punkt { 50% { transform: scale(1.2); } }

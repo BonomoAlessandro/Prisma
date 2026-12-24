@@ -311,6 +311,36 @@
         "touch": "Tap the circular arrow to start the lesson over.",
         "maus": "Click the circular arrow or press R to start the lesson over."
       }
+    },
+    "w2": {
+      "titel": {
+        "brechung": "Three Colors",
+        "farbenlehre": "Colored Glass"
+      },
+      "erstesLicht": {
+        "1": "The light has to reach the crystal. {Tippe} the mirror, and it sends the light on.",
+        "2": "{Tippe} the mirror on the square base and see what happens.",
+        "3": "Square bases stay put, round ones turn. {Drücke lang} this mirror to turn it back."
+      },
+      "brechung": {
+        "1": "{Tippe} the mirror until the light reaches the prism. The block just swallows it.",
+        "2": "The prism splits white light into red, green and blue. {Tippe} it until each color hits its crystal."
+      },
+      "farbenlehre": {
+        "1": "The red crystal is getting green light. Its ring flickers because the color is wrong.",
+        "2": "The filter only lets green through. {Tippe} the mirror until the green reaches its crystal.",
+        "3": "The other lamp shines red. {Tippe} its mirror until red reaches the red crystal."
+      },
+      "mischung": {
+        "1": "{Tippe} the crystal. It shows you which colors it needs.",
+        "2": "Green is already there. {Tippe} the mirror until the red arrives too.",
+        "3": "Red and green make yellow. Light mixes differently from paint.",
+        "4": "The combiner mixes too, so its beam is yellow. {Tippe} it until the beam hits the second crystal."
+      },
+      "kamera": {
+        "touch": "One finger turns the view, two fingers zoom.",
+        "maus": "Drag to turn the view, scroll to zoom."
+      }
     }
   },
   "rezept": {

@@ -33,6 +33,8 @@
  *             { text, bei, weiter, richtung?, trifft?, farbe? }, siehe SCHRITT_WEITER; text ist der Schlüssel des Satzes,
  *             fuehrung.schritt.<übung>.<n>), dazu nebenbei: Hinweise nebenbei (NEBENBEI). Einen Hinweis (hint) haben
  *             sie seit Ticket 03 der Führung nicht mehr
+ *   schritteW2, nebenbeiW2: der Ablauf der Welle 2 (.scratch/aussehen/, Ticket 10); mit ?w2=ablauf treten sie an die
+ *             Stelle von schritte und nebenbei (fuehrung.js), dazu ziel: die Zelle des zweiten Lichtkegels
  *   solution: { "x,z": rot bzw. dir } für jedes drehbare Element – die einzige Lösung.
  *             Die Elemente stehen zu Beginn in ihrer Startstellung (nie bereits gelöst).
  * UEBUNGEN: das Tutorial, seit .scratch/tutorial-neu/ vier Übungen: Erstes Licht (Ziel, Spiegel, drehbar und fest),
@@ -57,6 +59,11 @@ const UEBUNGEN = [
         weiter: 'antippen' },
       { text: 'fuehrung.schritt.erstesLicht.4',
         bei: '5,1', weiter: 'drehen', richtung: -1 },
+    ],
+    schritteW2: [
+      { text: 'fuehrung.w2.erstesLicht.1', bei: '2,4', weiter: 'strahl', trifft: '2,1', ziel: '5,4' },
+      { text: 'fuehrung.w2.erstesLicht.2', bei: '2,1', weiter: 'antippen' },
+      { text: 'fuehrung.w2.erstesLicht.3', bei: '5,1', weiter: 'drehen', richtung: -1, ziel: '5,4' },
     ],
     elements: [
       { type: 'source', x: 0, z: 4, dir: 0 },
@@ -83,6 +90,11 @@ const UEBUNGEN = [
       { text: 'fuehrung.schritt.brechung.4', bei: '4,4', weiter: 'drehen' },
     ],
     nebenbei: ['kamera', 'neustart'],
+    schritteW2: [
+      { text: 'fuehrung.w2.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4', ziel: '4,4' },
+      { text: 'fuehrung.w2.brechung.2', bei: '4,4', weiter: 'drehen' }, // drei Kristalle: kein zweiter Kegel
+    ],
+    nebenbeiW2: ['kamera'],
     elements: [
       { type: 'source', x: 2, z: 1, dir: 2 },
       { type: 'mirror', x: 2, z: 4, rot: 3 },
@@ -111,6 +123,12 @@ const UEBUNGEN = [
       { text: 'fuehrung.schritt.farbenlehre.4',
         bei: '6,4', weiter: 'drehen' },
     ],
+    schritteW2: [
+      { text: 'fuehrung.w2.farbenlehre.1', bei: '4,4', weiter: 'erklaerung' },
+      { text: 'fuehrung.w2.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green', ziel: '4,0' },
+      { text: 'fuehrung.w2.farbenlehre.3', bei: '6,4', weiter: 'drehen', ziel: '4,4' },
+    ],
+    nebenbeiW2: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 2, dir: 0 },
       { type: 'filter', x: 2, z: 2, color: 'green' },
@@ -140,6 +158,13 @@ const UEBUNGEN = [
         weiter: 'erklaerung' },
       { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen' },
     ],
+    schritteW2: [
+      { text: 'fuehrung.w2.mischung.1', bei: '3,3', weiter: 'antippen' },
+      { text: 'fuehrung.w2.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow', ziel: '3,3' },
+      { text: 'fuehrung.w2.mischung.3', bei: '3,3', weiter: 'erklaerung' },
+      { text: 'fuehrung.w2.mischung.4', bei: '5,2', weiter: 'drehen', ziel: '6,2' },
+    ],
+    nebenbeiW2: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 1, dir: 0, color: 'red' },
       { type: 'mirror', x: 3, z: 1, rot: 3 },

@@ -311,6 +311,36 @@
         "touch": "Tippst du auf den Kreispfeil, fängt die Übung von vorn an.",
         "maus": "Klickst du auf den Kreispfeil oder drückst R, fängt die Übung von vorn an."
       }
+    },
+    "w2": {
+      "titel": {
+        "brechung": "Drei Farben",
+        "farbenlehre": "Buntes Glas"
+      },
+      "erstesLicht": {
+        "1": "Das Licht soll zum Kristall. {Tippe} den Spiegel an, er lenkt es um.",
+        "2": "{Tippe} den Spiegel auf dem eckigen Sockel an und schau, was passiert.",
+        "3": "Eckige Sockel stehen fest, runde drehen sich. {Drücke lang} auf diesen Spiegel, dann dreht er zurück."
+      },
+      "brechung": {
+        "1": "{Tippe} den Spiegel, bis das Licht beim Prisma ankommt. Im Block bleibt es stecken.",
+        "2": "Das Prisma teilt weisses Licht in Rot, Grün und Blau. {Tippe} es, bis jede Farbe ihren Kristall trifft."
+      },
+      "farbenlehre": {
+        "1": "Der rote Kristall bekommt grünes Licht. Sein Ring flackert, die Farbe passt nicht.",
+        "2": "Der Filter lässt nur Grün durch. {Tippe} den Spiegel, bis es den grünen Kristall trifft.",
+        "3": "Die andere Lampe leuchtet rot. {Tippe} ihren Spiegel, bis Rot beim roten Kristall ankommt."
+      },
+      "mischung": {
+        "1": "{Tippe} den Kristall an. Er zeigt dir, welche Farben er braucht.",
+        "2": "Grün ist schon da. {Tippe} den Spiegel, bis auch das Rot ankommt.",
+        "3": "Rot und Grün ergeben Gelb. Licht mischt sich anders als Farbe aus dem Malkasten.",
+        "4": "Der Kombinator mischt genauso, sein Strahl ist gelb. {Tippe} ihn, bis er den zweiten Kristall trifft."
+      },
+      "kamera": {
+        "touch": "Ein Finger dreht die Ansicht, zwei Finger zoomen.",
+        "maus": "Ziehen dreht die Ansicht, das Mausrad zoomt."
+      }
     }
   },
   "rezept": {
