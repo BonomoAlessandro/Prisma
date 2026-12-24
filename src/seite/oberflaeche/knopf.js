@@ -44,6 +44,7 @@ const knopfwerk = {
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
       for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
+      window.addEventListener('blur', () => this.loese());
       document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
     }
     if (welle2('namen')) {
@@ -83,10 +84,14 @@ const knopfwerk = {
     if (e.pointerType !== 'mouse') d.weg = this.ringAn(e.clientX, e.clientY);
     document.addEventListener('pointermove', this.rutscht, { capture: true, passive: true });
   },
-  /** Zuhörer nur, solange ein Knopf gedrückt ist: Wischen über die Kacheln löst ihn. */
+  /**
+   * Zuhörer nur, solange ein Knopf gedrückt ist: Wischen über die Kacheln löst ihn, auch eine Maus, die ohne gedrückte
+   * Taste wiederkommt (ausserhalb des Fensters losgelassen, pointerup kam nicht an).
+   */
   rutscht(e) {
     const d = knopfwerk.druck;
-    if (d?.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) / SEITE > KNOPFWERTE.weg) knopfwerk.loese();
+    if (d?.id !== e.pointerId) return;
+    if (!(e.buttons & 1) || Math.hypot(e.clientX - d.x, e.clientY - d.y) / SEITE > KNOPFWERTE.weg) knopfwerk.loese();
   },
   hoch(e) { if (this.druck?.id === e.pointerId) this.loese(); },
   /** Loslassen; auch ein ganz kurzer Tipp drückt den Knopf erst ganz (KNOPFWERTE.hin ab dem ersten Bild). */
