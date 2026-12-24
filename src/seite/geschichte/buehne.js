@@ -1,5 +1,6 @@
 // Bühne für Prolog und Epilog (createStoryScene) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { BUEHNENWAGEN, HIMMELSWAGEN, STORY_EPILOG, STORY_PROLOG, wagen } from './daten.js';
+import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { camera, DIAG } from '../szene.js';
 import { audio } from '../ton.js';
 import { IS_TOUCH } from '../oberflaeche/dom.ts';
@@ -350,6 +351,14 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   // Wagens (Andeutung in Prolog 4, Nachglimmen im Epilog; scene.wagenBei) als Spuren (spur)
   const armSpur = spur(75), kraft = spur(0), laenge = spur(0), stern = spur(0), wagenLinien = spur(0);
   const spuren = [armSpur, kraft, laenge, stern, wagenLinien];
+  // Glimmen der Lampe, bevor Noa sie anknipst (act heben): nur ihr Leuchten, ohne Kegel; ab dieser Zeit der Bühne
+  const GLIMMEN = { von: 0.25, bis: 0.7, periode: 1.2, ein: 0.4, ruhig: 0.5 };
+  const stehend = () => wenigerBewegung() || FIXED_TIME !== null;
+  const glimmen = (t) => {
+    const u = t - scene.glimmtAb, G = GLIMMEN;
+    if (!(u >= 0)) return 0;
+    return stehend() ? G.ruhig : smooth01(u / G.ein) * (G.von + (G.bis - G.von) * (0.5 - 0.5 * Math.cos(2 * Math.PI * u / G.periode)));
+  };
   // Glühwürmchen: schwirren am Waldrand (hx, hy), fliegen zur Lampe und umkreisen sie (ox, oy, spin), tragen das Licht
   // in den Wald (dx, dy); wo sie sind, rechnet wurmOrt, ihr Blinken glBuehne
   const worms = Array.from({ length: 16 }, () => ({ hx: r(1070, 1250), hy: r(565, 705), dx: r(1390, 1570), dy: r(560, 665),
@@ -827,13 +836,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       const stopps = (st) => st.map(([a, p]) => new THREE.Vector2(p / 100, a));
       const [kegel, kern] = STRAHL_TEILE;
       const m = new THREE.Mesh(quad, new THREE.ShaderMaterial({ ...mischen,
-        uniforms: { uL: { value: 1 }, uS: { value: 1 }, uO: { value: 0 }, uPx: { value: 1 },
+        uniforms: { uL: { value: 1 }, uS: { value: 1 }, uO: { value: 0 }, uPx: { value: 1 }, uKegel: { value: 1 },
           uW0: { value: new THREE.Vector2(kegel.w0, kern.w0) }, uK: { value: new THREE.Vector2(kegel.k, kern.k) },
           uHb: { value: new THREE.Vector2(...STRAHL_TEILE.map(({ w0, k }) => Math.max(k * STRAHL_L, w0 / 0.25))) },
           uF0: { value: farbe(kegel.farbe) }, uF1: { value: farbe(kern.farbe) },
           uS0: { value: stopps(kegel.stopps) }, uS1: { value: stopps(kern.stopps) }, uBox: { value: new THREE.Vector4() } },
         vertexShader: 'uniform vec4 uBox; varying vec2 vP; void main() { vP = uBox.xy + uv * uBox.zw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float uL; uniform float uS; uniform float uO; uniform float uPx; uniform vec2 uW0; uniform vec2 uK; uniform vec2 uHb;
+        fragmentShader: `uniform float uL; uniform float uS; uniform float uO; uniform float uPx; uniform float uKegel; uniform vec2 uW0; uniform vec2 uK; uniform vec2 uHb;
           uniform vec3 uF0; uniform vec3 uF1; uniform vec2 uS0[4]; uniform vec2 uS1[4]; varying vec2 vP;
           // Maske: Stopps (Anteil, Alpha) über die Länge L / 0,55, zwischen ihnen weich (smoothstep statt linear: keine
           // Knicke im Verlauf, die als Stufen zu sehen waren)
@@ -853,6 +862,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
           void main() {
             float u = vP.x / (uL / 0.55);
             float a0 = teil(uW0.x, uK.x, uHb.x, ${STRAHL_WEICH.toFixed(2)}) * verlauf(uS0, u), a1 = teil(uW0.y, uK.y, uHb.y, 0.5) * verlauf(uS1, u);
+            a0 *= uKegel; a1 *= uKegel; // 0: nur das Leuchten der Lampe (glimmen)
             vec4 c = vec4(uF0 * a0, a0);
             c = vec4(uF1 * a1, a1) + c * (1.0 - a1);
             float r = length(vP) / 24.0; // Leuchten der Lampe (s-lamp, r 24)
@@ -981,13 +991,14 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       if (armT) {
         const m = dreh(armGrad, ...armT.ort);
         zeig(armT.s, m, 1, armT.ebene);
-        const v = kraft.wert(t), o = (v > 0.002 ? v : 0) * flackern.wert(t);
+        const v = kraft.wert(t), g = v > 0.002 ? 0 : glimmen(t), o = g || (v > 0.002 ? v : 0) * flackern.wert(t);
         strahl.visible = o > 0.001 && !DIAG.has('ohnestrahl');
         if (strahl.visible) {
           const sL = Math.max(laenge.wert(t), STRAHL_MIN), L = sL * STRAHL_L, H = Math.max(24, ...STRAHL_TEILE.map(({ w0, k }) => Math.max(w0, k * L) * (1 + STRAHL_WEICH / 2))) + 2;
           const box = [-24, -H, L + 24, 2 * H], u = strahl.material.uniforms, ps = posen[armT.ebene];
           setze(strahl, ps, box, mal(m, [1, 0, 0, 1, 34, 0]));
           u.uBox.value.set(...box); u.uL.value = L; u.uS.value = sL; u.uO.value = o; u.uPx.value = 1 / ps.s;
+          u.uKegel.value = g ? 0 : 1;
         }
       }
       if (wuermer.length) {
@@ -1084,7 +1095,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   // dem Desktop links am Polarstern vorbei). Noa steht in der Ebene p = 1, ihr Arm dreht um (440, 592).
   // In Epilog 3 im selben Winkel wie in Prolog 4 (Abnahme Ticket 13: dafür fährt die Kamera dort, scene.winkelKamera).
   const erhoben = (act) => {
-    const shot = scene.folge?.find((s) => s.act === (act === 'lamp' ? 'reach' : act));
+    const shot = scene.folge?.find((s) => s.act === (['lamp', 'heben', 'klick'].includes(act) ? 'reach' : act));
     if (!shot || !scene.wagenOrte) {
       const [x, y] = scene.wagenOrte?.[wagen.polarstern - 1] ?? [1120, 150];
       return Math.atan2(y + 20 - 592, x - 440) * 180 / Math.PI;
@@ -1111,6 +1122,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     arm: 75, beamLen: 0, beamPower: 0, starBoost: 0,
     worms: 'idle', gatherAt: 0, carryAt: 0,
     klickAt: 0,         // Zeit der Bühne, zu der die Lampe klickt (act lamp; Überspringen davor: kein Strahl)
+    glimmtAb: Infinity, // Zeit der Bühne, ab der die Lampe glimmt (act heben), bis sie angeht
     moving: false,      // eine Kamerafahrt läuft (nur sie wird durch Tippen schneller)
     movedAt: 0,         // Beginn der Fahrt (Zeit der Bühne): ein Doppeltipp beschleunigt die nächste nicht gleich
     laufend: null,      // Fahrt der Kamera, die läuft oder zuletzt lief: { uhr }
@@ -1128,6 +1140,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     zeitBei(ms) { const u = this.uhr; return u.s0 + (ms - u.t0) / 1000 * u.tempo; },
     set time(v) {
       for (const s of spuren) s.verschiebe(v - this.time);
+      this.glimmtAb += v - this.time;
       this.uhr = { t0: performance.now(), s0: v, tempo: this.uhr.tempo };
       this.letzte = v;
     },
@@ -1139,6 +1152,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       if (this.tweenZeit) this.wecken(); // Ende der Tweens neu stellen (tweenWecker)
       // übersprungen vor dem Klick der Lampe: kein Strahl (wie der Tween in act; die Spur zeigte ihn sonst kurz)
       if (v >= 10 && this.time < this.klickAt) { kraft.zurueck(0); laenge.zurueck(0); }
+      if (v >= 10) this.glimmtAb = Infinity; // ebenso kein Glimmen
       // die Uhr der Folge (anpassen legt sie beim Drehen mitten in einer Fahrt neu an) und die der Fahrt
       for (const a of [this.folgeUhr, this.laufend?.uhr]) a?.updatePlaybackRate(v);
     },
@@ -1379,6 +1393,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       this.beamLen = this.beamPower = this.starBoost = 0;
       armSpur.zurueck(75);
       for (const s of [kraft, laenge, stern, wagenLinien]) s.zurueck(0);
+      this.glimmtAb = Infinity;
       this.worms = 'idle';
       this.cam = { ...((this.portrait() && shot.fromP) || shot.from || shot.cam) };
       this.folgeStart(folge);
@@ -1391,6 +1406,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       this.kicker('');
       q('.sub').classList.remove('angebot', 'sofort');
       this.hint(false);
+      this.hinweis();
       this.actions([]);
     },
     /**
@@ -1455,6 +1471,12 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       await storySleep(1600);
       if (!el.classList.contains('lit')) { this.running = false; this.ruhen(); }
     },
+    /** Schon ausgeblendet (mit der Geschichte, story.aufdecken): anhalten und ruhen. */
+    weg() {
+      el.classList.remove('lit');
+      this.running = false;
+      this.ruhen();
+    },
     tween(seconds, fn, ease = storyEase, delay = 0) {
       const p = new Promise((resolve) => this.tweens.push({ t: -delay, s: Math.max(seconds, 1e-6), fn, ease, resolve }));
       this.wecken();
@@ -1495,17 +1517,17 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       }, () => {}));
     },
     /**
-     * Im Ruhepunkt vor der Einstellung mit act name vorbereiten: Vor answer und lamp hat der Strahl schon seine Länge,
+     * Im Ruhepunkt vor der Einstellung mit act name vorbereiten: Vor answer, lamp und klick hat der Strahl schon seine Länge,
      * noch aus (Kraft 0; act und reset setzen die Kraft über die Spur). Seine Shader übersetzt glBuehne beim Anlegen.
      */
     vorbereiten(name) {
-      if ((name === 'answer' || name === 'lamp') && kraft.wert(this.time) === 0) {
-        const l = name === 'lamp' ? 0.3 : 0.55;
+      if (['answer', 'lamp', 'klick'].includes(name) && kraft.wert(this.time) === 0) {
+        const l = name === 'answer' ? 0.55 : 0.3;
         this.beamLen = l;
         laenge.zurueck(l);
       }
     },
-    /** Was in einer Einstellung geschieht. */
+    /** Was in einer Einstellung geschieht. Zurück bei klick: erfüllt, wenn der Strahl steht (story.playScene wartet darauf). */
     act(name) {
       // was sich bewegt, rechnet der Tween (Stand für die Logik) und zeigt die Spur (je Bild gezeichnet, glBuehne)
       const t = this.time, eben = (t0, d, ease) => (x) => ease(Math.min(1, Math.max(0, (x - t0) / d)));
@@ -1523,6 +1545,20 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         kraft.dazu(t + 1.5, 0, () => 1);
         const w = eben(t + 1.5, 1.8, (k) => 1 - (1 - k) ** 3);
         laenge.dazu(t + 1.5, 1.8, (x) => 0.3 * w(x));
+      } else if (name === 'heben') { // Arm hoch mit dem Ende der Fahrt, dann glimmt die Lampe, bis man tippt
+        const [ab, dauer] = stehend() ? [0, 0] : [3, 1.1];
+        this.tween(dauer, (k) => { this.arm = 75 + (hoch - 75) * k; }, storyEase, ab);
+        const e = eben(t + ab, Math.max(dauer, 1e-6), storyEase);
+        armSpur.dazu(t + ab, dauer, (x, u) => 75 + (hoch - 75) * (dauer ? e(x) : 1));
+        this.glimmtAb = t + ab + dauer;
+      } else if (name === 'klick') { // getippt: Die Lampe geht an (den Klick spielt story.tap), der Strahl wächst
+        const dauer = stehend() ? 0 : 0.5, heraus = (k) => 1 - (1 - k) ** 3;
+        this.glimmtAb = Infinity;
+        this.klickAt = t;
+        this.beamPower = 1;
+        kraft.dazu(t, 0, () => 1);
+        laenge.dazu(t, dauer, (x, u) => 0.3 * (dauer ? heraus(Math.min(1, u / dauer)) : 1));
+        return this.tween(dauer, (k) => { this.beamLen = 0.3 * k; }, heraus);
       } else if (name === 'reach') { // beim Blick nach oben streckt sich der Strahl und verblasst vor den Sternen
         const from = this.beamLen;
         this.tween(3.5, (k) => { this.beamLen = from + (1 - from) * k; }, storyEase, 0.3);
@@ -1586,7 +1622,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
           clearTimeout(this.umbauZeit);
           this.umbauLos = null;
           if (ja) {
-            umbau();
+            umbau(cur); // cur: die Zeile des alten Satzes
             q('.sub').classList.add('sofort');
             if (text) next.classList.add('on');
           }
@@ -1612,7 +1648,16 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       quellen.set(next, quelle);
       if (next.textContent !== text) next.textContent = text;
     },
+    /** Eine ausgeblendete Zeile leeren (Umbau): Sonst hält sie ihre Höhe, und «Im Dorf» steht weit über einem kurzen Satz. */
+    leere(zeile) { quellen.delete(zeile); zeile.textContent = ''; },
     hint(on) { q('.hint').classList.toggle('on', on); },
+    /** Text der Hinweiszeile (Funktion, quellen), solange eine Einstellung ihren eigenen hat; ohne: «Tippen zum Weitergehen». */
+    hinweis(quelle = null) {
+      const s = q('.hint span');
+      if (quelle) quellen.set(s, quelle);
+      else if (!quellen.delete(s)) return;
+      s.textContent = quelle ? quelle() : t('geschichte.weitergehen', { touch: IS_TOUCH });
+    },
     /** Zeile über dem Untertitel (Angebot nach dem Prolog: «Im Dorf»; Text oder Funktion); leer: blendet aus. */
     kicker(quelle) {
       const k = q('.sub .kicker'), text = wert(quelle);
@@ -1623,15 +1668,17 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       }
       k.classList.toggle('on', !!text);
     },
-    /** Knöpfe unter dem Untertitel ([Beschriftung, Aktion], Beschriftung wie bei say); angebot: mit dem Satz ein (CSS). */
+    /** Knöpfe unter dem Untertitel ([Beschriftung, Aktion, Klasse], Beschriftung wie bei say, Klasse eines Bausteins oder
+     *  keine); angebot: mit dem Satz ein (CSS). */
     actions(list, { angebot = false } = {}) {
       const box = q('.actions');
       box.classList.toggle('angebot', angebot);
       for (const b of box.children) quellen.delete(b);
       box.replaceChildren();
       if (!list.length) { box.classList.remove('platz'); box.style.minHeight = ''; }
-      for (const [label, fn] of list) {
+      for (const [label, fn, klasse] of list) {
         const b = document.createElement('button');
+        if (klasse) b.className = klasse;
         b.textContent = wert(label);
         quellen.set(b, label);
         b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
@@ -1645,6 +1692,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     platzFuer(list) {
       const box = q('.actions');
       this.actions(list);
+      box.style.minHeight = `${box.offsetHeight}px`;
+      box.classList.add('platz');
+      box.replaceChildren();
+    },
+    /** Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. */
+    knoepfeWeg() {
+      const box = q('.actions');
       box.style.minHeight = `${box.offsetHeight}px`;
       box.classList.add('platz');
       box.replaceChildren();

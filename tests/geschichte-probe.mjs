@@ -104,6 +104,9 @@ const KAPITEL = (w) => T('geschichte.kapitelKicker', { n: w + 1, titel: WELTEN[w
 // Texte der Geschichte vom Kleinen Wagen (Spec .scratch/kleiner-wagen/, «Texte»; Ticket 03): so sieht sie der Spieler
 // (seit Ticket 08 aus der Sprachdatei, src/texte/<sprache>.json)
 const PROLOG_SAETZE = [1, 2, 3, 4, 5, 6].map((n) => T(`geschichte.prolog.${n}`));
+/** Die Sätze der Folge, die auf der Bühne läuft: sechs Tafeln, mit ?w2=lampe fünf (story.scene.folge). */
+const prologSaetze = async () => (await ev(`${D}.story.scene.folge.length`) === 5
+  ? [PROLOG_SAETZE[0], T('geschichte.w2.prolog.2'), ...PROLOG_SAETZE.slice(3)] : PROLOG_SAETZE);
 /** Untertitel bei der Ankunft in einer Welt (Einstieg und Reise), je Welt. */
 const ANKUNFT = STATIONEN.map((k) => T(`geschichte.kapitel.${k}.reise`));
 /** «Gelöst» nach dem letzten Level jeder Welt: Meldung und Knopf. */
@@ -711,7 +714,7 @@ async function pruefeSatz(sel, soll, was) {
 
 /**
  * Tippen, bis die Bühne fertig ist (Prolog: bis sie ausblendet; Epilog: bis die Knöpfe am Ende stehen). saetze: die
- * Sätze der Einstellungen der Reihe nach (PROLOG_SAETZE, EPILOG_SAETZE), geprüft mit pruefeSatz.
+ * Sätze der Einstellungen der Reihe nach (prologSaetze, EPILOG_SAETZE), geprüft mit pruefeSatz.
  */
 /**
  * Noas Arm mit der Lampe zeigt zum Polarstern der Bühne (Abnahme Ticket 11), so wie man beide in der Einstellung mit
@@ -901,7 +904,7 @@ async function durchgang(g, erster) {
   await sofortZu(`${g}: Beginnen`);
   await until(`${storyMode} === 'scene'`, `${g}: Prolog`);
   if (erster) {
-    await buehneDurch(`${slug(g)}-prolog`, { saetze: PROLOG_SAETZE });
+    await buehneDurch(`${slug(g)}-prolog`, { saetze: await prologSaetze() });
     await pruefeArm('reach', `${g}: Prolog 4`);
   } else {
     await sleep(2500);
@@ -1062,7 +1065,7 @@ async function ganzerDurchgang(g, erster) {
   await waehle(g, `Karte ${g}`);
   await sofortZu(`${g}: Beginnen`);
   await until(`${storyMode} === 'scene'`, `${g}: Prolog`);
-  await buehneDurch(`${slug(g)}-prolog`, { saetze: PROLOG_SAETZE });
+  await buehneDurch(`${slug(g)}-prolog`, { saetze: await prologSaetze() });
   await ende(`${g}: Menü → Prolog bis zum Angebot`, { bis: 'knoepfe' });
   await messe({ abKlick: true });
   await angebot(g, 'Gleich los');
