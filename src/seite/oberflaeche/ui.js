@@ -311,7 +311,6 @@ const ui = {
     this.karteFertig();
     this.hebtBis = auftritt ? performance.now() + KARTE.heben : 0;
     if (!auftritt) return;
-    void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
     const { index, stats } = this.geloest, abschluss = this.solved.dataset.stufe === 'abschluss';
     this.solved.classList.add('auftritt');
     const blitz = abschluss && this.geblitzt !== index && !this.solvedWagen.hidden && !matchMedia('(max-height: 500px)').matches;
@@ -321,13 +320,13 @@ const ui = {
       addEventListener('pointerdown', this.tippBeendet, true);
       this.baut = setTimeout(() => this.aufbauAus(), KARTE.aufbau);
     }
-    const { zahl } = this, bis = stats?.turns, ab = performance.now() + (abschluss ? KARTE.abschluss : KARTE.zahlen);
+    const bis = stats?.turns, ab = performance.now() + (abschluss ? KARTE.abschluss : KARTE.zahlen);
     const zaehle = () => {
       const k = Math.min(1, Math.max(0, (performance.now() - ab) / KARTE.zaehlen));
-      zahl.textContent = Math.round(bis * (1 - (1 - k) ** 3));
+      this.zahlSteht(Math.round(bis * (1 - (1 - k) ** 3)));
       if (k < 1) this.zaehlt = requestAnimationFrame(zaehle);
     };
-    if (zahl && bis) zaehle();
+    if (this.zahl && bis) zaehle();
   },
   /** Ein Tipp neben die Knöpfe während des Aufbaus: Alles steht sofort, und das Brett bekommt den Tipp nicht. */
   tippBeendet(e) {
@@ -351,13 +350,15 @@ const ui = {
   blitzPruefen() { if (performance.now() < this.blitzBei) Object.assign(this, { geblitzt: null, blitzBei: 0 }); },
   /** Hat der neue Stern auf der Karte zum eben gelösten Level geblitzt? Sonst blitzt er in der Leiste der Reise. */
   sternGezeigt() { return welle2('welt-wagen') && !!this.geloest && this.geblitzt === this.geloest.index; },
+  /** Die sichtbare Zahl der Drehungen; geschrieben wird nur, was sich ändert. */
+  zahlSteht(n) { if (this.zahl.textContent !== String(n)) this.zahl.textContent = n; },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
   karteFertig() {
     this.blitzPruefen();
     if (this.baut) this.aufbauAus();
     cancelAnimationFrame(this.zaehlt);
     this.solved.classList.remove('auftritt');
-    if (this.zahl) this.zahl.textContent = this.geloest.stats.turns;
+    if (this.zahl) this.zahlSteht(this.geloest.stats.turns);
   },
   /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
   weiterLeuchte() {
