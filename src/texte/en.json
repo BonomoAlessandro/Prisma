@@ -43,6 +43,12 @@
     "menue": {
       "titel": "Menu (Esc)",
       "name": "Menu"
+    },
+    "kurz": {
+      "neustart": "Restart",
+      "ton": "Sound",
+      "uebersicht": "Overview",
+      "menue": "Menu"
     }
   },
   "kopf": {

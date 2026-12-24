@@ -2,8 +2,12 @@
 // Aufleuchten, dazu der Pfeil von «Neustart», die Namen der vier Knöpfe und der Tastenton. Die Formen stehen in
 // src/stil/baustein.css. Jeder Teil hängt an seinem Schalter der Welle 2 (src/seite/welle2.js).
 import { ui } from './ui.js';
-import { wenigerBewegung } from '../konfiguration.ts';
+import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { welle2 } from '../welle2.js';
+import { flow } from '../levelfluss.js';
+import { game } from '../brett/feld.js';
+import { story } from '../geschichte/geschichte.js';
+import { t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -18,12 +22,15 @@ const KNOPFWERTE = {
   weg: 10,                        // so weit gerutscht: nicht mehr gedrückt
   ringAus: 150,
   pfeil: 450, pfeilKurve: 'cubic-bezier(0.3, 0, 0.2, 1)',
+  namenEin: 300, namen: 2500, namenAus: 400, namenWarten: 200,
 };
 
 const knopfwerk = {
   druck: null,     // { el, id, x, y, weg }: der Knopf unter dem Finger, weg: die Animation des Drückens (oder des Rings)
   spaeter: null,   // Loslassen, das nach einem kurzen Tipp noch wartet, bis der Knopf ganz gedrückt war
   ringEl: null, ringUhr: 0,
+  zeile: null,     // die Namen der Knöpfe, solange sie stehen
+  namenUhr: 0,
 
   init() {
     if (welle2('knoepfe')) {
@@ -37,6 +44,10 @@ const knopfwerk = {
       for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
       document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
+    }
+    if (welle2('namen')) {
+      new MutationObserver(() => this.pruefeNamen()).observe(ui.controls, { attributeFilter: ['class'] });
+      new MutationObserver(() => { if (ui.solvedVisible()) this.namenWeg(); }).observe(ui.solved, { attributeFilter: ['class'] });
     }
   },
 
@@ -150,6 +161,42 @@ const knopfwerk = {
     const svg = document.querySelector('#btn-restart svg');
     for (const a of svg.getAnimations()) a.cancel();
     svg.animate([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: KNOPFWERTE.pfeil, easing: KNOPFWERTE.pfeilKurve });
+  },
+
+  /* ---------- Namen der Knöpfe, einmal je Spielstand (Moment «knoepfe») ---------- */
+
+  /** Die Kapsel kam oder ging: Zeile zeigen, sobald das Level steht, bzw. gleich wegnehmen. */
+  pruefeNamen() {
+    if (ui.controls.classList.contains('hidden')) { this.namenWeg(); clearTimeout(this.namenUhr); return; }
+    if (this.zeile) return;
+    clearTimeout(this.namenUhr);
+    // mit stehender Zeit (?t=) nicht: Standbilder ruhen
+    if (FIXED_TIME !== null || !story.stand || story.inDorf || story.seen('knoepfe')) return;
+    // das Level wächst noch: später wieder schauen (nichts je Bild)
+    if (flow.state !== 'play') { this.namenUhr = setTimeout(() => this.pruefeNamen(), KNOPFWERTE.namenWarten); return; }
+    const hochkant = matchMedia(seiteMedia('(max-width: 600px) and (orientation: portrait)')).matches;
+    if (hochkant && story.drives(game.levelIndex) && !ui.solvedVisible()) this.zeigeNamen();
+  },
+  zeigeNamen() {
+    const el = this.zeile = document.createElement('div');
+    el.id = 'knopfnamen';
+    el.setAttribute('aria-hidden', 'true'); // die Knöpfe haben ihre Namen schon
+    for (const name of [t('steuerung.kurz.neustart'), t('steuerung.kurz.ton'), t('steuerung.kurz.uebersicht'),
+      t('steuerung.kurz.menue')]) el.appendChild(document.createElement('span')).textContent = name;
+    ui.controls.after(el);
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: KNOPFWERTE.namenEin, easing: 'ease-out' });
+    this.namenUhr = setTimeout(() => {
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: KNOPFWERTE.namenAus, easing: 'ease-in', fill: 'forwards' });
+      this.namenUhr = setTimeout(() => this.namenWeg(), KNOPFWERTE.namenAus);
+    }, KNOPFWERTE.namenEin + KNOPFWERTE.namen);
+  },
+  /** Zeile aus dem Dokument (nicht nur verborgen: ein Wechsel der Sprache fände sonst alten Text) und gesehen. */
+  namenWeg() {
+    if (!this.zeile) return;
+    clearTimeout(this.namenUhr);
+    this.zeile.remove();
+    this.zeile = null;
+    story.see('knoepfe');
   },
 
 };

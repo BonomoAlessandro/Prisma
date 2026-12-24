@@ -71,3 +71,16 @@ html.w2-knoepfe #intro .start { border-radius: 14px; } /* ohne eigene Fläche: d
   html.w2-knoepfe .menue-sl-eintrag:hover { background-color: transparent; }
   html.w2-knoepfe .menue-sl-eintrag:not([aria-checked="true"]):hover { color: inherit; }
 }
+
+/* ========== namen: die Namen der vier Knöpfe, einmal über der Kapsel (knopfwerk.namen) ========== */
+#knopfnamen {
+  position: fixed; z-index: 4; box-sizing: border-box; display: flex; gap: 6px; width: 210px; height: 22px; padding: 0 3px;
+  right: max(12px, calc(env(safe-area-inset-right) - 4px)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 54px);
+  border: 1px solid var(--glas-rand); border-radius: 11px; background-color: var(--glas);
+  font-size: 11px; line-height: 20px; letter-spacing: 0.06em; white-space: nowrap; color: var(--ink-knopf);
+  pointer-events: none;
+}
+/* je Name eine Zelle so breit wie sein Knopf, mittig; was breiter ist, steht links und rechts gleich weit über */
+#knopfnamen span { flex: none; display: flex; justify-content: center; width: 44px; padding-left: 0.06em; box-sizing: border-box; }
+#knopfnamen span:first-child { margin-right: 8px; }
+@media (max-height: 500px) { #knopfnamen { display: none; } }
