@@ -50,7 +50,7 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
-const KARTE = { zahlen: 120, abschluss: 820, zaehlen: 300, aufbau: 1000, massstab: 0.375 };
+const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, massstab: 0.375 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),

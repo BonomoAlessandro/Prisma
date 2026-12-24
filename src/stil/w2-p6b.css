@@ -66,12 +66,12 @@ html.w2-karte #solved .sr { /* nur fürs Vorlesen */
   html.w2-karte #solved.auftritt .stats { animation: w2-karte-da 200ms ease-out 120ms backwards; }
   /* Takte des Abschlusses (KARTE.aufbau): Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist */
   html.w2-karte #solved[data-stufe="abschluss"] { --karte-ab: 0.6; }
-  html.w2-karte #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 820ms; }
-  html.w2-karte #solved.auftritt #solved-satz::after { animation: w2-karte-da 300ms ease-out 180ms backwards; }
-  html.w2-karte #solved.auftritt #solved-wagen { animation: w2-karte-da 300ms ease-out 320ms backwards; }
+  html.w2-karte #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 160ms; }
+  html.w2-karte #solved.auftritt #solved-satz::after { animation: w2-karte-da 200ms ease-out 80ms backwards; }
+  html.w2-karte #solved.auftritt #solved-wagen { animation: w2-karte-da 200ms ease-out 80ms backwards; }
   /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal */
-  html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 620ms backwards; }
-  html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 620ms backwards; }
+  html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 280ms backwards; }
+  html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 280ms backwards; }
   html.w2-karte body.is-solved #controls { opacity: 0.55; } /* tritt zurück: «Weiter» ist dran, «Neustart» wirkt weiter */
 }
 @keyframes w2-karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
