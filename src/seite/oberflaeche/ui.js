@@ -225,6 +225,7 @@ const ui = {
     this.solvedMsg.textContent = meldung;
     this.next.textContent = weiter;
   },
+
   /* ---------- «Gelöst» als Glaskarte (?w2=karte, Ticket 08 von .scratch/aussehen/; Stil: src/stil/w2-p6b.css) ---------- */
 
   /** Die Karte: dieselben Elemente wie der Stapel, davor zwei für den Abschluss einer Welt (Kleiner Wagen, Satz). */
@@ -287,8 +288,8 @@ const ui = {
         return `<line${klasse} style="--len:${(Math.hypot(bx - ax, by - ay) + 1).toFixed(1)}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
       }).join('')
       + form.map((_, i) => {
-        const k = i + 1, [x, y] = ort(k), klasse = k === neu ? 'wach neu' : wach.includes(k) ? 'wach' : '';
-        return `<circle class="${klasse}" cx="${x}" cy="${y}" r="1.5"/>`;
+        const k = i + 1, [x, y] = ort(k), klasse = [wach.includes(k) && 'wach', k === neu && 'neu'];
+        return `<circle class="${klasse.filter(Boolean).join(' ')}" cx="${x}" cy="${y}" r="1.5"/>`;
       }).join('') + '</svg>';
   },
   /** zeit-gross: Bleiben zwischen Meldung und Zahlen weniger als 12 px, steht die Zeit ohne ihr Wort da. */
