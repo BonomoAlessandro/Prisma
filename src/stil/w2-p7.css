@@ -1,0 +1,21 @@
+/* Welle 2 von .scratch/aussehen/, Paket P7 «Einstieg» (Ticket 09): alles hinter ?w2= (src/seite/welle2.js). Nach der
+   Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ========== angebot: «Mit Noa üben» über die Breite, darüber leise «Gleich in den Wald» ========== */
+html.w2-angebot #story .scene .sub.angebot .actions {
+  flex-flow: column nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
+  width: min(361px, 100%);
+}
+html.w2-angebot #story .scene .actions .k-leise:not(#x#x) { font-size: 13px; }
+/* am Handy für den Daumen: 24 px über dem sicheren Rand */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 500px) {
+  html.w2-angebot #story .scene .sub.angebot { bottom: calc(env(safe-area-inset-bottom) + 24px); }
+}
+
+/* ---------- angebot-gold: der Hauptknopf in der Farbe der Führung (.fuehrung-weiter) ---------- */
+html.w2-angebot.w2-angebot-gold #story .scene .actions .k-haupt:not(#x#x) {
+  color: #17130a; border-color: transparent; background-color: #ffd98a;
+}
+@media (hover: hover) {
+  html.w2-angebot.w2-angebot-gold #story .scene .actions .k-haupt:hover:not(#x#x) { background-color: #ffe6b0; }
+}

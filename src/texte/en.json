@@ -259,6 +259,11 @@
     "w2": {
       "prolog": {
         "2": "Every evening Noa climbs the hill and looks up at the North Star. In the village, people say it sees every light. Tonight Noa has brought the flashlight."
+      },
+      "dorf": {
+        "angebot": "Before heading into the forest, Noa practices behind the house. Want to come along?",
+        "ueben": "Practice with Noa",
+        "los": "Straight to the forest"
       }
     }
   },

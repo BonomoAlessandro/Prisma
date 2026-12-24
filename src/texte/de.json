@@ -259,6 +259,11 @@
     "w2": {
       "prolog": {
         "2": "Jeden Abend klettert Noa auf den Hügel und schaut zum Polarstern hinauf. Im Dorf erzählt man sich, dass er jedes Licht sieht. Heute ist die Taschenlampe dabei."
+      },
+      "dorf": {
+        "angebot": "Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?",
+        "ueben": "Mit Noa üben",
+        "los": "Gleich in den Wald"
       }
     }
   },

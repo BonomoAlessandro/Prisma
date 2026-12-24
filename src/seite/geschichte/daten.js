@@ -338,6 +338,9 @@ const himmelsWagen = (() => {
 const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel'); }, sky: 'village',
   angebot: { get kicker() { return t('geschichte.dorf.titel'); }, get ueben() { return t('geschichte.dorf.ueben'); },
     get los() { return t('geschichte.dorf.los'); }, get text() { return t('geschichte.dorf.angebot'); } },
+  // mit ?w2=angebot (Ticket 09 von .scratch/aussehen/)
+  angebotNeu: { get kicker() { return t('geschichte.dorf.titel'); }, get ueben() { return t('geschichte.w2.dorf.ueben'); },
+    get los() { return t('geschichte.w2.dorf.los'); }, get text() { return t('geschichte.w2.dorf.angebot'); } },
   einstieg: { get kicker() { return t('geschichte.dorf.einstiegKicker'); }, traeger: null, moment: 'dorf', path: 0,
     get text() { return t('geschichte.dorf.einstieg'); } },
   get ende() { return t('geschichte.dorf.ende'); }, get done() { return t('geschichte.dorf.fertig'); },

@@ -1660,15 +1660,17 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       }
       k.classList.toggle('on', !!text);
     },
-    /** Knöpfe unter dem Untertitel ([Beschriftung, Aktion], Beschriftung wie bei say); angebot: mit dem Satz ein (CSS). */
+    /** Knöpfe unter dem Untertitel ([Beschriftung, Aktion, Klasse], Beschriftung wie bei say, Klasse eines Bausteins oder
+     *  keine); angebot: mit dem Satz ein (CSS). */
     actions(list, { angebot = false } = {}) {
       const box = q('.actions');
       box.classList.toggle('angebot', angebot);
       for (const b of box.children) quellen.delete(b);
       box.replaceChildren();
       if (!list.length) { box.classList.remove('platz'); box.style.minHeight = ''; }
-      for (const [label, fn] of list) {
+      for (const [label, fn, klasse] of list) {
         const b = document.createElement('button');
+        if (klasse) b.className = klasse;
         b.textContent = wert(label);
         quellen.set(b, label);
         b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
@@ -1682,6 +1684,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     platzFuer(list) {
       const box = q('.actions');
       this.actions(list);
+      box.style.minHeight = `${box.offsetHeight}px`;
+      box.classList.add('platz');
+      box.replaceChildren();
+    },
+    /** Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. */
+    knoepfeWeg() {
+      const box = q('.actions');
       box.style.minHeight = `${box.offsetHeight}px`;
       box.classList.add('platz');
       box.replaceChildren();

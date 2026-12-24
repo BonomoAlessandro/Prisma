@@ -714,11 +714,12 @@ const story = {
   /**
    * Das Angebot nach dem Prolog (auch nach «Überspringen») auf der Bühne: «Im Dorf», der Satz und die Knöpfe «Üben» und
    * «Gleich los», der Fokus auf «Üben». Der Prolog ist gesehen, sobald das Angebot steht; die Wahl gilt sofort (gesehen:
-   * angebot; nach «Üben» stand.dorf, und der Himmel des Dorfs kommt hinter der Bühne, die ihn noch ganz zudeckt).
+   * angebot; nach «Üben» stand.dorf, und der Himmel des Dorfs kommt hinter der Bühne, die ihn noch ganz zudeckt). Mit
+   * ?w2=angebot «Mit Noa üben» als Hauptknopf zuunterst, darüber leise «Gleich in den Wald».
    * Zurück: true bei «Üben».
    */
   async offer(sc) {
-    const a = STORY_DORF.angebot;
+    const neu = welle2('angebot'), a = neu ? STORY_DORF.angebotNeu : STORY_DORF.angebot;
     // übersprungen: Die Fahrt läuft im Zeitraffer zu Ende (sonst klickte die Lampe noch unter dem Angebot)
     for (let t = 0; sc.laeuft && t < 40; t++) await storySleep(50);
     sc.speed = 1;
@@ -729,12 +730,13 @@ const story = {
     const umgebaut = sc.say(() => a.text, { umbau: () => {
       sc.kicker(() => a.kicker);
       knoepfe = new Promise((resolve) => {
-        sc.actions([[() => a.ueben, () => resolve(true)], [() => a.los, () => resolve(false)]], { angebot: true });
+        const ueben = [() => a.ueben, () => resolve(true)], los = [() => a.los, () => resolve(false)];
+        sc.actions(neu ? [[...los, 'k-leise'], [...ueben, 'k-haupt']] : [ueben, los], { angebot: true });
       });
     } });
     this.see('prolog'); // schon jetzt: Ein Neuladen vor der Wahl bringt nur noch das Angebot (begin)
     await umgebaut;
-    sc.el.querySelector('.actions button')?.focus({ preventScroll: true });
+    sc.el.querySelector(neu ? '.actions .k-haupt' : '.actions button')?.focus({ preventScroll: true });
     // sobald das Angebot steht (wie bis Ticket 12, nicht schon, während der letzte Satz ausblendet), lädt der Wald
     // fertig (ruhe), was in den Pausen des Prologs nicht fertig wurde: Die Fahrt ist vorbei, der Spieler liest. So ist
     // er nach «Gleich los» bereit (sonst Schwarz, bis er geladen war). Nach «Üben» ist er nicht mehr gewählt und lädt
@@ -747,7 +749,7 @@ const story = {
     sceneLoop.wake(); // was hinter der Bühne liegen blieb, jetzt zeichnen (mayDraw)
     // (ohne Knöpfe: Der Umbau entfiel, weil die Bühne inzwischen neu begann; dann wie bis Ticket 12 keine Wahl mehr)
     const ueben = await (knoepfe ?? new Promise(() => {}));
-    sc.actions([]); // nur eine Wahl (Doppelklick)
+    if (neu) sc.knoepfeWeg(); else sc.actions([]); // nur eine Wahl (Doppelklick)
     this.keepFocus(); // der Knopf ist weg: Fokus gleich zurück (nicht erst nach dem Warten unten)
     // «Gleich los», der Wald aber noch nicht da (vor den Flügen der Glühwürmchen lädt er nicht, Ticket 18): die Bühne
     // bleibt stehen, bis er da ist (höchstens 8 s), statt schwarz
