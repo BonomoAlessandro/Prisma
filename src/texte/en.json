@@ -202,7 +202,12 @@
       "einstieg": "Behind the house, Noa is practicing with the flashlight. With an old mirror and a piece of colored glass, you can send the light anywhere.",
       "ende": "Noa has the hang of it now. The fireflies are already waiting at the edge of the forest.",
       "fertig": "The village is glowing",
-      "weiter": "Into the forest"
+      "weiter": "Into the forest",
+      "geloest": {
+        "1": "The light has arrived.",
+        "2": "Three colors from one beam.",
+        "3": "Every color in its place."
+      }
     },
     "kapitel": {
       "wald": {

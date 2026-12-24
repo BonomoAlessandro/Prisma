@@ -1291,10 +1291,33 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
       for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', '', undefined]) assert.equal(welle2(n), false, n);
     }
     assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
+    assert.deepEqual(mit('?w2=p6b').klassen, ['w2-karte', 'w2-welt-wagen', 'w2-dorf-satz']);
+    assert.ok(mit('?w2=toene').welle2('glocke') && mit('?w2=neu').welle2('karte') && !mit('?w2=neu').welle2('glocke'));
     assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
     assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
     assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);
     assert.deepEqual(mit('?w2=a%20b,<x>,constructor').klassen, ['w2-constructor']); // nie ein Fehler beim Laden
+  });
+  test('geloestStufe (Glaskarte, ?w2=karte): Level, Abschluss mit und ohne neuen Stern, letzte Welt, Dorf mit und ohne Satz', () => {
+    const methode = (name) => html.match(new RegExp(`^  ${name}\\(\\) \\{[\\s\\S]*?^  \\},`, 'm'))?.[0] ?? assert.fail(`${name} nicht gefunden`);
+    const stufe = (stand, an = []) => {
+      const story = new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't', 'welle2',
+        `return { ${methode('solvedText')} ${methode('geloestStufe')} };`)({ done: 'Dorf fertig', next: 'In den Wald' },
+        [0, 1].map((c) => ({ done: `Welt ${c} fertig`, next: `weiter ${c}` })), 4, (k) => k, (n) => an.includes(n));
+      return Object.assign(story, { inDorf: false, replay: false, dorfLaeuft: () => true, stand: { geschafft: false },
+        steps: [{ c: 0 }, { c: 0 }, { c: 1 }], wagenStand: () => ({ wach: [1], linien: [], naechster: 2 }) }, stand).geloestStufe();
+    };
+    const wagen = (neu) => ({ wach: [1], linien: [], neu });
+    assert.deepEqual(stufe({ step: 0 }), { stufe: 'level', satz: 'geloest.kurz', weiter: 'geloest.weiter', wagen: null });
+    assert.deepEqual(stufe({ step: 1 }), { stufe: 'abschluss', satz: 'Welt 0 fertig', weiter: 'weiter 0', wagen: wagen(1) });
+    assert.deepEqual(stufe({ step: 1, replay: true }).wagen, wagen(null), 'beim Wiederholen kein neuer Stern');
+    assert.deepEqual(stufe({ step: 2 }), { stufe: 'abschluss', satz: 'Welt 1 fertig', weiter: 'weiter 1', wagen: wagen(2) });
+    assert.equal(stufe({ step: 2, replay: true, stand: { geschafft: true } }).weiter, 'geloest.zurUebersicht');
+    const dorf = (uebung, an) => { const s = stufe({ inDorf: true, uebung }, an); return [s.stufe, s.satz, s.weiter, s.wagen]; };
+    assert.deepEqual(dorf(0), ['level', 'geloest.kurz', 'geloest.weiter', null]);
+    assert.deepEqual(dorf(3), ['abschluss', 'Dorf fertig', 'In den Wald', null]);
+    for (const n of [1, 2, 3]) assert.deepEqual(dorf(n - 1, ['dorf-satz']), ['dorf', `geschichte.dorf.geloest.${n}`, 'geloest.weiter', null]);
+    assert.deepEqual(dorf(3, ['dorf-satz']), ['dorf', 'Dorf fertig', 'In den Wald', null]);
   });
   const feste = ['src/zufall.js', 'src/logik.js', 'src/hall.js', 'src/daten/level.js'];
   for (const pfad of feste) {

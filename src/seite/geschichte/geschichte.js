@@ -30,6 +30,7 @@ import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { progress } from '../../spielstand.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { welle2 } from '../welle2.js';
 
 // wie der Rückflug der Kamera; die flachere Kurve aus leistung-11 ist zurückgenommen (Ursache der Ruckler war die
 // DOM-Bühne, Nutzer: Tempo wieder wie am Anfang, Ticket 19)
@@ -1847,7 +1848,8 @@ const story = {
     el.querySelector('.text').textContent = text;
     el.classList.toggle('mitte', path !== undefined);
     el.classList.toggle('warte', warte);
-    this.fillPath(el.querySelector('.path'), path, neu);
+    // hat der Stern schon auf der Karte «Gelöst» geblitzt (?w2=welt-wagen), steht er hier gleich wach
+    this.fillPath(el.querySelector('.path'), path, neu && !welle2('welt-wagen'));
     el.querySelector('.tap').textContent = tap;
     this.licht = null; // neu messen (lichtHoch)
   },
@@ -2057,6 +2059,25 @@ const story = {
     const cur = this.steps[this.step], next = this.steps[this.step + 1], ch = STORY_CHAPTERS[cur.c];
     if (next && next.c === cur.c) return [t('geloest.kurz'), t('geloest.weiter')];
     return !next && this.replay && this.stand.geschafft ? [ch.done, t('geloest.zurUebersicht')] : [ch.done, ch.next];
+  },
+
+  /**
+   * Stufe der Glaskarte «Gelöst» (?w2=karte) mit ihrem Satz und dem Text von «Weiter» (solvedText): 'level', oder
+   * 'abschluss', wo eine Welt oder das Dorf geschafft ist; mit dorf-satz im Dorf immer 'dorf', nur ein Satz ohne Zeit
+   * und Drehungen. wagen: am Ende einer Welt der Kleine Wagen { wach, linien
+   * (wagen.stand), neu: der eben erwachte Stern, beim Wiederholen null }, sonst null.
+   */
+  geloestStufe() {
+    const [satz, weiter] = this.solvedText();
+    if (this.inDorf) {
+      const n = this.uebung + 1, letzte = n === TUTORIAL_COUNT;
+      if (welle2('dorf-satz')) return { stufe: 'dorf', satz: letzte ? satz : t(`geschichte.dorf.geloest.${n}`), weiter, wagen: null };
+      return { stufe: letzte ? 'abschluss' : 'level', satz, weiter, wagen: null };
+    }
+    const { c } = this.steps[this.step];
+    if (this.steps[this.step + 1]?.c === c) return { stufe: 'level', satz, weiter, wagen: null };
+    const { wach, linien } = this.wagenStand();
+    return { stufe: 'abschluss', satz, weiter, wagen: { wach, linien, neu: this.replay ? null : c + 1 } };
   },
 
   /* ---------- Zeitachse (läuft mit animate, Zeit der Szene) ---------- */
