@@ -39,6 +39,7 @@ const knopfwerk = {
       for (const b of ui.controls.querySelectorAll('button')) b.classList.add('k-rund');
       document.getElementById('btn-skip').classList.add('k-neben');
       this.buehne();
+      new MutationObserver(() => this.haltBreite()).observe(ui.controls, { attributeFilter: ['class'] });
       this.baueRing();
       const wo = { capture: true, passive: true };
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
@@ -65,6 +66,13 @@ const knopfwerk = {
     const el = document.getElementById('story');
     const form = () => { const b = el.querySelector('.scene .skip'); b?.classList.add('k-neben'); return !!b; };
     if (!form()) new MutationObserver((_, o) => { if (form()) o.disconnect(); }).observe(el, { childList: true });
+  },
+  /**
+   * Beim ersten Level der Sitzung kommt die Kapsel, während sich der Blick noch senkt (story.begin), «Übersicht» aber
+   * erst mit der Kopfzeile (ui.showHud): Die Kapsel spränge von drei auf vier Knöpfe. In der Geschichte gleich zu viert.
+   */
+  haltBreite() {
+    if (ui.hudIndex === null && !story.outside && story.grade !== null && !ui.controls.classList.contains('hidden')) ui.overview.hidden = false;
   },
 
   /* ---------- Drücken ---------- */
