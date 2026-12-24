@@ -347,6 +347,59 @@ Sackgasse» und Bildtakt); P6c mergen und reviewen; dann **eine Vorschauseite f�
 Filmen und Bildern vom Handy, vorher gegen nachher, Auswahl und Text zum Kopieren). Nach der Wahl: Gewähltes wird
 Standard, Schalter, `w2-*.css` und `welle2.js` aufräumen, Proben anpassen. Danach Welle 3.
 
+## Pause am 24.12.2026, Nachmittag (gilt vor der Tabelle darüber, wo beide sich widersprechen)
+
+Der Nutzer hat pausieren lassen («wir machen morgen weiter»). Es läuft nichts mehr: alle Agenten und der eigene
+Testlauf gestoppt, kein Chrome, kein Node von uns. `feature/aussehen` steht lokal auf 564d907 (plus dieser Datei),
+gepusht nur bis 536c3c9. Alle Arbeitskopien sind sauber (nichts uncommittet).
+
+**Gemergt seit dem Morgen:** Korrekturen P6a (f347bbe), Korrekturen P6b (73a0efd), P6c Kopfzeile (bdc7769), P5 Dorf
+(564d907). Kurzname `w2=neu` = `p6a`, `p6b`, `p7`, `p6c`, `p5`.
+
+**Mitten in der Arbeit angehalten (morgen je neu anstossen)**
+1. **Tests nach den Merges von P6c und P5 sind unvollständig.** Grün: `testschnittstelle texte app geschichte
+   typecheck`. **Nicht gelaufen:** `logic`, `loesungsplan`, `speicher`, `golden` (P5 ändert `src/logik.js` und
+   `src/daten/level.js`). `logic` brach einmal mit «fetch failed» ab (die lokale IPv6-Adresse `::1` ist auf dem
+   Rechner zeitweise nicht erreichbar; mit `NODE_OPTIONS=--dns-result-order=ipv4first` starten), die Wiederholung
+   stand 25 min in der Schlange und lief in die eigene Zeitgrenze. Morgen zuerst, mit langer Zeitgrenze und
+   `LEISE_VORRANG=100`.
+2. **P7 Einstieg, Korrekturen** (acht Punkte aus dem Review): fünf Commits auf `feature/aussehen-p7` (58d587d …
+   d4b70a8, Arbeitskopie `…/p7`, vorher per ff auf f347bbe gebracht), **nicht gemergt**, die Schlussmessungen des
+   Umsetzers liefen noch (Belege bisher in `uebergabe/welle-2/p7/korr/`). Offen laut Auftrag: Punkt 3 (eine
+   Zeitgrenze von 8 s) und Punkt 8 (Lücke nach «Beginnen» unter Last) sind in den Commit-Titeln nicht zu erkennen;
+   beim Umsetzer nachfragen bzw. Bericht abwarten. Dann mergen (Konflikte mit P6b/P6c/P5 in `geschichte.js`,
+   `tests/geschichte-probe.mjs` möglich), bauen, testen.
+3. **Review P5 Dorf** (Fable): angefangen, kein Bericht. Zwischenstand in `uebergabe/welle-2/p5-review/`
+   (`probe-g1…g11.json`, `takt.json`, `gleich*`, Bilder, Film). Auftrag neu geben oder den Agenten fortsetzen;
+   wichtigste Fragen: Sackgasse/Verwirrung, Entscheid 8 (`lang-nur` gegen `lang`), Bildtakt mit `nicken`, ohne Schalter
+   gleich (auch `logik.js`, `level.js`), Zusammenspiel mit `w2=neu`.
+4. **Review P6c Kopfzeile** (Fable): angefangen, kein Bericht; Zwischenstand in `uebergabe/welle-2/p6c-review/`.
+   Mitgeben: Zeile der Ziele auf hellem Sand schwach, Lavaadern durch die Zeile (am Bogen
+   `uebergabe/welle-2/p6c/kopfzeile/bogen.jpg` gesehen); der Hof ist weg, kein Umbruch mehr.
+5. **Aufnahmen für die Vorschau, Teil 1 (Knöpfe, «Gelöst»)** (Opus): Werkzeuge geschrieben
+   (`uebergabe/werkzeug/w2v-*.mjs/.sh`), Arbeitskopie `…/aufnahme` (losgelöst auf 564d907, `node_modules`
+   verknüpft), aber **noch kein Clip und kein Bild** in `uebergabe/vorschau-w2/`: Die Läufe standen in der Schlange.
+   Teil 2 (Einstieg, Dorf, Kopfzeile, Überblick) erst nach den Korrekturen aus den Reviews.
+
+**Vorschauseite Welle 2 (Gerüst steht):** Baukasten im Scratchpad der Sitzung, Ordner `leitung/w2-seite/`
+(`daten.js` mit fünf Ansichten und 25 Fragen, je Option die Schalter; `aufbau.js`, `baue.mjs` setzt aus
+`uebergabe/vorschau-nach/index.html` zusammen; Probe gerendert). Das Scratchpad überlebt einen Neustart nicht
+sicher: Die drei Dateien liegen als Kopie in `uebergabe/vorschau-w2/seite/`. Die Seite liest `inhalt.json`
+(Vergleiche mit `paket` = Kennung des Punkts); die Aufnahmen liefern `inhalt-<ansicht>.json`.
+
+**Ergebnisse des Tages in Kürze**
+- P6b nach Korrektur: «Weiter» am Weltabschluss nimmt im ersten Bild an, Aufbau steht nach 0,5 s, Abgang ohne
+  Sprung, Stern blitzt in der Leiste, wenn die Karte ihn nicht zeigen konnte. Die Glocke kommt am Abschluss nach
+  0,42 s statt 1,0 s. Filme der Karte vom ersten Mal sind veraltet.
+- P5 (Bericht des Umsetzers, ungeprüft): Übung 1 10,4 statt 13,2 s, Übung 2 10,2 statt 15,8 s, Übung 3 15,6 statt
+  18,3 s, Übung 4 gleich; keine Sackgasse in 234 Ständen und 26 Zufallsläufen; ohne Schalter 17 von 17 Bildern
+  gleich; Strichring im Bild nur ~6 % heller; `tests/geschichte-probe.mjs` kennt die neue Schrittfolge nicht.
+- P6c (Bericht des Umsetzers, ungeprüft): 0 Umbrüche über 244 Kopfzeilen je Sprache, Unterkante überall 87,
+  ohne Schalter 12 von 12 Bildern gleich.
+- Die Prüfschlange ist der Engpass (bis zwölf Wartende; leichte Läufe warten hinter jeder Kette alleiniger Läufe).
+  Morgen weniger Aufträge gleichzeitig messen lassen: erst Tests und P7 mergen, dann die zwei Reviews, die Aufnahmen
+  zuletzt.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
