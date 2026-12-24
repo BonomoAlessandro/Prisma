@@ -876,12 +876,12 @@ console.log('Führung im Dorf (Schritte)');
     console.log(`    zusammen ${staende} Stände, keine Sackgasse`);
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
-    for (const l of gefuehrt) {
+    for (const [liste, erlaubt] of [[gefuehrt, L.NEBENBEI], [w2, L.NEBENBEI_W2]]) for (const l of liste) {
       const n = l.nebenbei ?? [];
-      assert.ok(n.every(k => k in L.NEBENBEI) && new Set(n).size === n.length, `${l.name}: ${n}`);
+      assert.ok(n.every(k => k in erlaubt) && new Set(n).size === n.length, `${l.name}: ${n}`);
     }
     // der Satz: ein Schlüssel der Übersetzungsschicht (Länge je Sprache: tests/texte.test.mjs)
-    for (const [k, { text }] of Object.entries(L.NEBENBEI)) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
+    for (const [k, { text }] of [...Object.entries(L.NEBENBEI), ...Object.entries(L.NEBENBEI_W2)]) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
   });
   test('Schritte der Welle 2: 3, 2, 3 und 4, zwei mit «Weiter», Ziel und Zahl der Tipps je Schritt (Ticket 10)', () => {
     assert.deepEqual(w2.map(l => l.schritte.length), [3, 2, 3, 4]);
