@@ -266,6 +266,14 @@ const audio = {
     this._bell(STERN_HZ[5], { when: 0.09, gain: 0.02, attack: 0.004, decay: 1.4, partials: glocke, wet: 0.8 });
   },
 
+  /**
+   * Ein Knopf ist angetippt (knopfwerk, ?w2=tastenton): ein kurzer, weicher Ton; hoeher: eine Terz höher, für die
+   * Hauptknöpfe.
+   */
+  taste(hoeher = false) {
+    this._bell(STERN_HZ[hoeher ? 3 : 2], { gain: 0.018, attack: 0.002, decay: 0.16, partials: [[1, 1], [2, 0.14]], wet: 0.3 });
+  },
+
   /** Ziel getroffen: Ton passend zur Farbe. */
   hit(color, when = 0, { octave = 1, gain = 0.07, out = null } = {}) {
     const hz = TONE_HZ[color];

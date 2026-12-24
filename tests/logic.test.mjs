@@ -1278,6 +1278,24 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.equal(kette[0], 'src/seite/konfiguration.ts');
     for (const h of hilfen) assert.ok(!/^import /m.test(lies(h)), `${h} importiert etwas (darf nur importiert werden)`);
   });
+  test('src/seite/welle2.js: ohne ?w2= ist jeder Name aus, Kurznamen lösen auf, Unbekanntes und Unsinn schaden nicht', () => {
+    const code = lies('src/seite/welle2.js').replace(/^import .*$/m, '').replace('export const welle2', 'const welle2');
+    const mit = (search) => {
+      const klassen = [], documentElement = { classList: { add: (k) => klassen.push(k) } };
+      const seite = { location: { search }, document: { documentElement } };
+      return { welle2: new Function('globalThis', `${code}\nreturn welle2;`)(seite), klassen };
+    };
+    for (const s of ['', '?w2=', '?t=12&nointro']) {
+      const { welle2, klassen } = mit(s);
+      assert.deepEqual(klassen, [], s);
+      for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', '', undefined]) assert.equal(welle2(n), false, n);
+    }
+    assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
+    assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
+    assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
+    assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);
+    assert.deepEqual(mit('?w2=a%20b,<x>,constructor').klassen, ['w2-constructor']); // nie ein Fehler beim Laden
+  });
   const feste = ['src/zufall.js', 'src/logik.js', 'src/hall.js', 'src/daten/level.js'];
   for (const pfad of feste) {
     test(`${pfad}: der export-Block nennt genau die Deklarationen auf oberster Ebene`, () => {

@@ -1,7 +1,7 @@
 // Liste der Sprachen am Schalter der Sprache (Ticket 02 von .scratch/sprachwahl/). Ohne Abhängigkeiten vom übrigen
 // Spiel und ohne Texte aus den Sprachdateien (die Texte für den Bildschirmleser kommen als Parameter); der Import von
-// ui.js gibt nur die Reihenfolge beim Laden (jeder Teil importiert zuerst den vorherigen, menue.js diesen).
-import './ui.js';
+// knopf.js gibt nur die Reihenfolge beim Laden (jeder Teil importiert zuerst den vorherigen, menue.js diesen).
+import './knopf.js';
 
 /* =====================================================================
    SPRACHLISTE: Der Schalter der Sprache wird zum «Menu Button» nach WAI-ARIA APG. Antippen öffnet eine kleine Liste
