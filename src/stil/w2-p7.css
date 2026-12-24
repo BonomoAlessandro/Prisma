@@ -3,7 +3,7 @@
 
 /* ========== angebot: «Mit Noa üben» über die Breite, darüber leise «Gleich in den Wald» ========== */
 html.w2-angebot #story .scene .sub.angebot .actions {
-  flex-flow: column nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
+  flex-flow: column-reverse nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
   width: min(361px, 100%);
 }
 html.w2-angebot #story .scene .actions .k-leise:not(#x#x) { font-size: 13px; }

@@ -735,13 +735,14 @@ const story = {
       sc.kicker(() => a.kicker);
       if (neu) sc.leere(alt);
       knoepfe = new Promise((resolve) => {
-        const ueben = [() => a.ueben, () => resolve(true)], los = [() => a.los, () => resolve(false)];
-        sc.actions(neu ? [[...los, 'k-leise'], [...ueben, 'k-haupt']] : [ueben, los], { angebot: true });
+        // in der Reihenfolge der Tabulatortaste; mit ?w2=angebot steht der Hauptknopf im Bild zuunterst (CSS)
+        sc.actions([[() => a.ueben, () => resolve(true), { wahl: 'ueben', klasse: neu && 'k-haupt' }],
+          [() => a.los, () => resolve(false), { wahl: 'los', klasse: neu && 'k-leise' }]], { angebot: true });
       });
     } });
     this.see('prolog'); // schon jetzt: Ein Neuladen vor der Wahl bringt nur noch das Angebot (begin)
     await umgebaut;
-    sc.el.querySelector(neu ? '.actions .k-haupt' : '.actions button')?.focus({ preventScroll: true });
+    sc.el.querySelector('.actions button')?.focus({ preventScroll: true });
     // sobald das Angebot steht (wie bis Ticket 12, nicht schon, während der letzte Satz ausblendet), lädt der Wald
     // fertig (ruhe), was in den Pausen des Prologs nicht fertig wurde: Die Fahrt ist vorbei, der Spieler liest. So ist
     // er nach «Gleich los» bereit (sonst Schwarz, bis er geladen war). Nach «Üben» ist er nicht mehr gewählt und lädt
