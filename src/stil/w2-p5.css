@@ -38,3 +38,9 @@ html.w2-schild #rezept .zutat.da i::after { transform: scale(1); }
   html.w2-schild #rezept .zutat i { animation: none; }
   html.w2-schild #rezept .zutat i::after { transition: none; }
 }
+
+/* ========== band: höchstens 0,25 s ohne Satz (FUEHRUNG.satz), der Punkt des geschafften Schritts federt ========== */
+html.w2-band #band .band-zeile { transition-duration: 0.13s; }
+html.w2-band #band .band-zeile.wechsel { transition-duration: 0.1s; }
+html.w2-band #band .band-punkte i.voll { animation: band-punkt 0.2s ease-out; }
+@keyframes band-punkt { 50% { transform: scale(1.2); } }

@@ -41,6 +41,7 @@ const FUEHRUNG = {
   handPause: 5,                        // s: so lange bleibt die Hand weg, bis sie die Geste noch einmal vorzeigt
   kuppe: 0.42,                         // Höhe über dem Brett, wo die Fingerkuppe aufsetzt (Welt)
   wechsel: 0.6,                        // s nach einem geschafften Schritt, bis der nächste weich einblendet
+  satz: 120,                           // ms: So bald steht mit ?w2=band der nächste Satz da, vor den Lichtkegeln
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
@@ -74,6 +75,8 @@ const fuehrung = {
   los: false,         // das Brett steht (flow play): Lichtkegel und Hand dürfen erscheinen
   fertig: false,      // gelöst: nichts mehr bis zum nächsten Brett
   wechselt: false,    // ein Schritt ist geschafft, der nächste blendet nach FUEHRUNG.wechsel ein
+  satzWechselt: false, // im Band: so lange fehlt der Satz (mit ?w2=band kürzer als wechselt)
+  satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
   vorigesZiel: null,  // dazu die Zelle seines zweiten Kegels (?w2=kegel2)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
@@ -124,7 +127,7 @@ const fuehrung = {
     this.level = gefuehrt ? lvl : null;
     this.board = game.board;
     this.schritt = 0;
-    this.los = this.fertig = this.wechselt = this.hand = this.vorzeigen = false;
+    this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
     this.vorigesZiel = null;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
@@ -152,12 +155,14 @@ const fuehrung = {
     }
     clearTimeout(this.handUhr);
     clearTimeout(this.wechselUhr);
+    clearTimeout(this.satzUhr);
     this.hand = false;
     this.vorzeigen = !!(s && schrittGeste(s));
-    this.wechselt = weich;
+    this.wechselt = this.satzWechselt = weich;
     if (weich) {
+      if (welle2('band')) this.satzUhr = setTimeout(() => { this.satzWechselt = false; this.zeichneBand(); }, FUEHRUNG.satz);
       this.wechselUhr = setTimeout(() => {
-        this.wechselt = false;
+        this.wechselt = this.satzWechselt = false;
         this.zeigeHand();
         this.zeichne();
       }, FUEHRUNG.wechsel * 1000);
@@ -220,8 +225,8 @@ const fuehrung = {
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements. */
   angetippt(el) { if (this.aktiv()) this.ereignis({ art: 'angetippt', el }); },
-  /** «Weiter» an einer Erklärung (nicht, solange der nächste Schritt einblendet). */
-  weiter() { if (this.aktiv() && !this.wechselt) this.ereignis({ art: 'weiter' }); },
+  /** «Weiter» an einer Erklärung (nicht, solange der nächste Satz einblendet). */
+  weiter() { if (this.aktiv() && !this.satzWechselt) this.ereignis({ art: 'weiter' }); },
   /**
    * Ein Tipp aufs Brett (el: das getroffene Element oder nichts; delta: seine Richtung), den die Führung selbst
    * beantwortet, statt dass sich etwas dreht oder weigert: true. Alle Fälle stehen hinter ?w2= (eingabe.js).
@@ -230,8 +235,8 @@ const fuehrung = {
     const s = this.aktuell();
     if (!s || !this.los || this.board !== game.board) return false;
     if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
-      const { knopf, zeile } = this.bandTeile();
-      if (!knopf.hidden && !zeile.classList.contains('wechsel')) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
+      const { knopf } = this.bandTeile();
+      if (!knopf.hidden && !this.satzWechselt) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
       return true;
     }
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
@@ -270,12 +275,12 @@ const fuehrung = {
   /** Gelöst: Schritte und Hinweise nebenbei entfallen, Band, Abdunkeln und Hand gehen weich. */
   beenden() {
     this.fertig = true;
-    this.wechselt = this.hand = false;
+    this.wechselt = this.satzWechselt = this.hand = false;
     this.nebenbei = [];
     this.stoppeUhren();
     this.zeichne();
   },
-  stoppeUhren() { clearTimeout(this.handUhr); clearTimeout(this.wechselUhr); },
+  stoppeUhren() { clearTimeout(this.handUhr); clearTimeout(this.wechselUhr); clearTimeout(this.satzUhr); },
   /** Kopfzeile ausgeblendet (Menü, Übersicht, Levelwechsel, Zwischenszene): nichts über dem Brett. */
   verbergen() {
     clearTimeout(this.handUhr); // der Wechsel zum nächsten Schritt läuft weiter, die Hand wartet (zeigeHand)
@@ -317,11 +322,11 @@ const fuehrung = {
     }
     [...b.punkte.children].forEach((p, i) => {
       p.classList.toggle('voll', this.fertig || i < this.schritt);
-      p.classList.toggle('jetzt', an && !this.wechselt && i === this.schritt);
+      p.classList.toggle('jetzt', an && !this.satzWechselt && i === this.schritt);
     });
     if (!an) return;
-    b.zeile.classList.toggle('wechsel', this.wechselt);
-    if (!this.wechselt) {
+    b.zeile.classList.toggle('wechsel', this.satzWechselt);
+    if (!this.satzWechselt) {
       const s = this.aktuell();
       b.satzSchluessel = s.text;
       b.knopf.hidden = s.weiter !== 'erklaerung';
