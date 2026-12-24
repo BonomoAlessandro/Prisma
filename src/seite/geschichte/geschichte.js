@@ -54,6 +54,8 @@ const storyRampe = (a, b = 0) => (k) => {
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /** Die Tafeln des Prologs: sechs, mit ?w2=lampe fünf (Noas Lampe geht mit dem Tippen an) */
 const storyProlog = () => (welle2('lampe') ? STORY_PROLOG_FUENF : STORY_PROLOG);
+/** Einstieg ins Dorf aus der Bühne (?w2=vorladen): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
+const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
 
 /**
@@ -1645,7 +1647,8 @@ const story = {
       weg = this.bogen([azS + side * F.einstieg.von / Math.cos(elS), elS + F.einstieg.hoeher],
         this.vorbeiAn(stern, az1), [az1, el1], F.einstieg.amStern);
     } else {
-      const az0 = az1 + side, el0 = Math.max(0.03, up - 0.4);
+      // aus der Bühne heraus (?w2=vorladen) nur ein kurzes Stück: Weiter seitlich steigt der Hang schräg durchs Bild
+      const az0 = az1 + side * (steht ? DORF_SEITE : 1), el0 = Math.max(0.03, up - (steht ? DORF_TIEF : 0.4));
       weg = (k) => [az0 + (az1 - az0) * k, el0 + (el1 - el0) * k];
     }
     const place = ([az, el]) => fl.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el))
@@ -1663,19 +1666,19 @@ const story = {
     };
     follow(0);
     this.gaze = 1;
-    if (steht) {
-      await this.aufdecken();
-      if (e.skip) { await this.land(index, moment, sunk); return; }
-    }
-    this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt));
-    vorab = null;
+    if (steht) await this.dahinterZeichnen();
     let gezuckt = !stern;
-    await this.tween(F.einstieg.dauer, (k) => {
+    // aus der Bühne heraus läuft er schon unter der Überblendung und wird immer ruhiger: nie ein stehendes Bild
+    const flug = e.skip ? null : this.tween(F.einstieg.dauer, (k) => {
       place(weg(k));
       carrier.orb.copy(fl.position);
       follow(k);
       if (!gezuckt && k >= F.einstieg.amStern) { gezuckt = true; this.zucke(stern); }
-    }, storyEase, 0, e);
+    }, steht ? storyRampe(0, 0.8) : storyEase, 0, e);
+    if (steht) await this.aufdecken();
+    if (!e.skip) this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt));
+    vorab = null;
+    await flug;
     if (e.skip) { await this.land(index, moment, sunk); return; }
     await this.anhalten(e); // über dem Untertitel, bis der Spieler tippt (Abnahme Ticket 11)
     if (e.skip) { await this.land(index, moment, sunk); return; }
@@ -1683,16 +1686,19 @@ const story = {
     if (e.skip) { await this.land(index, moment, sunk); return; }
     await this.fall(index, fl.position.clone(), moment, e);
   },
-  /**
-   * Die Bühne nach dem Angebot ins erste Bild des Einstiegs überblenden (?w2=vorladen): erst die Welt dahinter zeichnen,
-   * dann die Bühne in 0,8 s ausblenden (wie jede Ebene der Geschichte; mit ?w2=blende-lang 1,6 s, CSS), dann ruht sie.
-   * Untertitel und Flug beginnen danach: beides teilt sich #story, und Flug und Überblendung zugleich wären zu schwer.
-   */
-  async aufdecken() {
+  /** Die Welt hinter der stehenden Bühne einmal zeichnen, bevor sie ausblendet (?w2=vorladen, aufdecken). */
+  async dahinterZeichnen() {
     this.covered = false;
     const n = renderer.info.render.frame;
     for (let k = 0; k < 60 && renderer.info.render.frame === n; k++) await nextFrame();
     await nextFrame();
+  },
+  /**
+   * Die Bühne nach dem Angebot in den Einstieg überblenden (?w2=vorladen): Sie blendet in 0,8 s aus (wie jede Ebene der
+   * Geschichte; mit ?w2=blende-lang 1,6 s, CSS), dahinter läuft der Flug schon; dann ruht sie. Der Untertitel kommt
+   * danach: Beide teilen sich #story.
+   */
+  async aufdecken() {
     this.el.classList.add('ueberblendet');
     this.close();
     await storySleep(welle2('blende-lang') ? 1600 : 800);
