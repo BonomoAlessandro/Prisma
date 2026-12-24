@@ -19,3 +19,6 @@ html.w2-angebot.w2-angebot-gold #story .scene .actions .k-haupt:not(#x#x) {
 @media (hover: hover) {
   html.w2-angebot.w2-angebot-gold #story .scene .actions .k-haupt:hover:not(#x#x) { background-color: #ffe6b0; }
 }
+
+/* ========== vorladen: Die Bühne blendet ins Dorf über (story.aufdecken), blende-lang: doppelt so lang ========== */
+html.w2-blende-lang #story.ueberblendet { transition-duration: 1.6s; }

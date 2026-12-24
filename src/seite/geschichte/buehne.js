@@ -1471,6 +1471,12 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       await storySleep(1600);
       if (!el.classList.contains('lit')) { this.running = false; this.ruhen(); }
     },
+    /** Schon ausgeblendet (mit der Geschichte, story.aufdecken): anhalten und ruhen. */
+    weg() {
+      el.classList.remove('lit');
+      this.running = false;
+      this.ruhen();
+    },
     tween(seconds, fn, ease = storyEase, delay = 0) {
       const p = new Promise((resolve) => this.tweens.push({ t: -delay, s: Math.max(seconds, 1e-6), fn, ease, resolve }));
       this.wecken();

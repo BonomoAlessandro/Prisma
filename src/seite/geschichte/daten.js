@@ -341,6 +341,7 @@ const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel')
   // mit ?w2=angebot (Ticket 09 von .scratch/aussehen/)
   angebotNeu: { get kicker() { return t('geschichte.dorf.titel'); }, get ueben() { return t('geschichte.w2.dorf.ueben'); },
     get los() { return t('geschichte.w2.dorf.los'); }, get text() { return t('geschichte.w2.dorf.angebot'); } },
+  warte: 8000, // ms: so lange wartet die Bühne nach der Wahl höchstens auf den Himmel (story.offer)
   einstieg: { get kicker() { return t('geschichte.dorf.einstiegKicker'); }, traeger: null, moment: 'dorf', path: 0,
     get text() { return t('geschichte.dorf.einstieg'); } },
   get ende() { return t('geschichte.dorf.ende'); }, get done() { return t('geschichte.dorf.fertig'); },

@@ -249,6 +249,7 @@ const story = {
   fast: 1,            // Tippen in einer Zwischenszene: schneller
   tweens: [],
   waitTap: null,
+  buehneSteht: false, // nach der Wahl im Angebot steht die Bühne noch, bis der Einstieg sie ausblendet (?w2=vorladen, aufdecken)
   lampeWartet: false, // das nächste Tippen knipst Noas Lampe an (playScene, Einstellung mit hinweis): Ring am Tipp-Punkt
   scene: null,        // Bühne für Prolog und Epilog (createStoryScene), beim ersten Gebrauch gebaut
   _covered: false,
@@ -682,7 +683,8 @@ const story = {
     if (!this.seen('prolog') || angebot) {
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
-      this.setSky(ch.sky, true);
+      // mit ?w2=vorladen für neue Spieler schon das Dorf: Die meisten üben, und nach der Wahl ist es da
+      this.setSky(angebot && welle2('vorladen') ? STORY_DORF.sky : ch.sky, true);
       // nach einem Neuladen zwischen Prolog und Wahl: nur das Angebot, auf dem letzten Bild des Prologs, ohne Fahrt
       const shots = this.seen('prolog') ? [{ ...storyProlog().at(-1), text: '', act: null, move: 0 }] : storyProlog();
       const ueben = await this.playScene(shots, { skippable: !this.seen('prolog'), angebot });
@@ -754,16 +756,19 @@ const story = {
     // «Gleich los», der Wald aber noch nicht da (vor den Flügen der Glühwürmchen lädt er nicht, Ticket 18): die Bühne
     // bleibt stehen, bis er da ist (höchstens 8 s), statt schwarz
     // (nach der Uhr, nicht gezählt: Zeitgeber in einem verborgenen Tab sind gedrosselt)
-    const bis = performance.now() + 8000;
-    if (!ueben) while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
+    // mit ?w2=vorladen ist es umgekehrt: Das Dorf lud im Prolog, der Wald lädt erst jetzt; gewartet wird bei beiden
+    const vorladen = welle2('vorladen');
+    if (vorladen && !ueben) this.setSky(STORY_CHAPTERS[0].sky, false);
+    const bis = performance.now() + STORY_DORF.warte;
+    if (vorladen || !ueben) while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
     // nach 8 s ohne Wald wartet gleich der Einstieg weiter (skyOf): Der Wagen bleibt stehen, statt aus- und einzublenden
-    if (ueben || skyTheme.ready) ladeZeichen.warte(false);
+    if (ueben && !vorladen || skyTheme.ready) ladeZeichen.warte(false);
     this.stillBild = false;
     this.keepFocus();
     this.fast = 1; // «Überspringen» des Prologs tippt (fast = 3): Der Einstieg danach läuft wieder in seinem Tempo
     if (ueben) {
       this.stand.dorf = { ende: null };
-      this.setSky(STORY_DORF.sky, false);
+      if (!vorladen) this.setSky(STORY_DORF.sky, false);
     }
     this.see('angebot');
     return ueben;
@@ -1200,6 +1205,8 @@ const story = {
     sc.say('');
     sc.kicker('');
     sc.hint(false);
+    // Die Bühne bleibt stehen, bis der Einstieg dahinter sein erstes Bild zeigt (enter, aufdecken): nie ein leeres Bild
+    if (angebot && welle2('vorladen')) { this.buehneSteht = true; return ueben; }
     await sc.hide();
     this.covered = false;
     return ueben;
@@ -1614,9 +1621,12 @@ const story = {
     const e = this.entering = { skip: false };
     this.himmelStand(); // nach «Üben» das Dorf, nach dem Dorf der Bergwald
     this.fast = 1; // ein Tippen davor (Prolog, Bühne) beschleunigt den Einstieg nicht; Tippen während seiner schon
+    const steht = this.buehneSteht; // die Bühne deckt noch (playScene): dahinter fertig laden, dann überblenden
+    if (steht) this.stillBild = true;
     await this.skyOf(ch); // übersprungen: trotzdem bis der Himmel da ist (kein leeres Brett unter einem fremden Himmel)
-    if (e.skip) { await this.land(index, moment, sunk); return; }
-    const up = ch.up ?? STORY_UP, dist = 60, from = this.gaze > 0.5 ? this.gazeDir.clone() : null;
+    this.stillBild = false;
+    if (e.skip && !steht) { await this.land(index, moment, sunk); return; }
+    const up = ch.up ?? STORY_UP, dist = 60, from = this.gaze > 0.5 && !steht ? this.gazeDir.clone() : null;
     this.gazeRun++; // ein weicher Blickwechsel (gazeTo) endet hier
     this.aimGaze(up);
     // in eine Welt: von der Seite heran am schlafenden Stern dieser Welt vorbei, der kurz aufzuckt (zucke), und hinab
@@ -1624,7 +1634,10 @@ const story = {
     // Stern): tief über dem Horizont heran und erst vor der Kamera etwas höher; auch dort steht das Licht über dem
     // Untertitel in der Mitte (Review Ticket 08: mit hoch 0 lag es gut 3 s hinter dem Text)
     const az1 = Math.atan2(this.gazeDir.x, this.gazeDir.z), side = c % 2 ? 1 : -1, el1 = Math.max(0.2, up - 0.15);
-    const F = STORY_FLUG, stern = c >= 0 ? c + 1 : null, hoch = () => this.lichtHoch();
+    const F = STORY_FLUG, stern = c >= 0 ? c + 1 : null;
+    // hinter der Bühne steht der Untertitel noch nicht: wo er das Licht braucht, vorab (sonst rückte es, sobald er kommt)
+    let vorab = steht ? this.lichtFuer(inhalt()) : null;
+    const hoch = () => vorab ?? this.lichtHoch();
     let weg;
     if (stern) {
       const [azS, elS] = this.winkel(himmelsWagen.richtung(stern, _storyDir), az1);
@@ -1649,7 +1662,12 @@ const story = {
     };
     follow(0);
     this.gaze = 1;
+    if (steht) {
+      await this.aufdecken();
+      if (e.skip) { await this.land(index, moment, sunk); return; }
+    }
     this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt));
+    vorab = null;
     let gezuckt = !stern;
     await this.tween(F.einstieg.dauer, (k) => {
       place(weg(k));
@@ -1663,6 +1681,29 @@ const story = {
     await sunk;
     if (e.skip) { await this.land(index, moment, sunk); return; }
     await this.fall(index, fl.position.clone(), moment, e);
+  },
+  /**
+   * Die Bühne nach dem Angebot ins erste Bild des Einstiegs überblenden (?w2=vorladen): erst die Welt dahinter zeichnen,
+   * dann die Bühne in 0,8 s ausblenden (wie jede Ebene der Geschichte; mit ?w2=blende-lang 1,6 s, CSS), dann ruht sie.
+   * Untertitel und Flug beginnen danach: beides teilt sich #story, und Flug und Überblendung zugleich wären zu schwer.
+   */
+  async aufdecken() {
+    this.covered = false;
+    const n = renderer.info.render.frame;
+    for (let k = 0; k < 60 && renderer.info.render.frame === n; k++) await nextFrame();
+    await nextFrame();
+    this.el.classList.add('ueberblendet');
+    this.close();
+    await storySleep(welle2('blende-lang') ? 1600 : 800);
+    // unsichtbar zum Untertitel wechseln: Der Grund der Bühne (deckend) blendete sonst mit ihm noch einmal ein
+    this.el.style.transition = 'none';
+    this.el.classList.remove('ueberblendet');
+    this.el.dataset.mode = 'caption';
+    void this.el.offsetWidth;
+    this.el.style.transition = '';
+    this.scene.weg();
+    this.buehneSteht = false;
+    this.fast = 1;
   },
   /**
    * Der Lichtpunkt fällt von from aufs Brett, die Kamera folgt ihm; ein Träger zerstreut sich, das Level wächst, der
