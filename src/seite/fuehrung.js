@@ -42,6 +42,8 @@ const FUEHRUNG = {
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
+  // Hand am Handy mit ?w2=hand: so gross wie anteil, und ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
+  handKlein: { anteil: 0.8, x: 18, y: 26, r: 27 }, handAus: 160,
   leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
 };
 
@@ -55,6 +57,9 @@ if (welle2('ablauf')) {
   for (const l of LEVELS) if (l.schritteW2) Object.assign(l, { schritte: l.schritteW2, nebenbei: l.nebenbeiW2 });
   titelErsatz({ Brechung: () => t('fuehrung.w2.titel.brechung'), Farbenlehre: () => t('fuehrung.w2.titel.farbenlehre') });
 }
+
+/** Kleinere Hand (?w2=hand)? Am Handy hochkant (dieselbe Breite wie in w2-p5.css). */
+const kleineHand = () => welle2('hand') && matchMedia(seiteMedia('(max-width: 520px)')).matches;
 
 const fuehrung = {
   level: null,        // die geführte Übung (LEVELS[i]) oder null: keine Führung
@@ -77,6 +82,7 @@ const fuehrung = {
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
+  handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
@@ -308,10 +314,13 @@ const fuehrung = {
     } else if (aus) this.zeigeKegel([]);
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
-    this.handZiel = hand;
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
-    if (this.handEl.dataset.art !== art) this.handEl.dataset.art = art;
-    this.handEl.style.display = hand ? '' : 'none';
+    if (welle2('hand')) this.wechsleHand(hand, art, aus);
+    else {
+      this.handZiel = hand;
+      if (this.handEl.dataset.art !== art) this.handEl.dataset.art = art;
+      this.handEl.style.display = hand ? '' : 'none';
+    }
     this.bild.classList.toggle('dunkel', zeigt);
     this.sichtbar = zeigt;
     if (zeigt) {
@@ -321,6 +330,26 @@ const fuehrung = {
     if (aus) this.bild.style.display = 'none';
     // gelöst: Abdunkeln und Kegel blenden aus (CSS), danach ist die Ebene weg
     else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([]); }, 700);
+  },
+  /** Die Hand kommt mit einem Anflug (CSS) und geht weich (?w2=hand); sofort: gleich weg (Menü, neues Brett). */
+  wechsleHand(hand, art, sofort) {
+    const el = this.handEl;
+    const weg = () => {
+      this.handWeg?.cancel();
+      this.handWeg = this.handZiel = null;
+      el.style.display = 'none';
+      el.dataset.art = '';
+    };
+    if (hand) {
+      if (this.handWeg) { weg(); void el.getBoundingClientRect(); } // sie ging gerade: von vorn
+      this.handZiel = hand;
+      if (el.dataset.art !== art) el.dataset.art = art;
+      el.style.display = '';
+    } else if (sofort || el.style.display === 'none') weg();
+    else if (!this.handWeg) { // sie bleibt bis zuletzt an ihrem Element
+      this.handWeg = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
+      this.handWeg.onfinish = weg;
+    }
   },
   /** Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. */
   zeigeKegel(ziele) {
@@ -396,6 +425,7 @@ const fuehrung = {
     const el = s && schrittGeste(s) && this.board.elements.find((q) => zelleVon(q) === schrittZellen(s)[0]);
     if (!el) return null;
     const p = this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kuppe);
+    if (kleineHand()) { const h = FUEHRUNG.handKlein; return { x: p.x + h.x, y: p.y + h.y, r: h.r }; }
     return { x: p.x + 22, y: p.y + 32, r: 34 }; // die Kuppe sitzt am Element, die Hand liegt rechts darunter
   },
   /** Bildschirmlage (Pixel des Canvas) des Modells obj, hoehe über seiner Mitte (mit seiner Grösse beim Herauswachsen). */
