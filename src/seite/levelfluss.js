@@ -6,7 +6,7 @@ import { BOARD, CELL, LOOK, PLATE, wenigerBewegung } from './konfiguration.ts';
 import { arbeit, compileParallel, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { SHOCK_SPEED, shockUniforms, steinwelle, weltwerte } from './brett/brett.js';
 import { bloomPass } from './bildschritte.js';
-import { cameraGoHome } from './kamera.js';
+import { cameraGoHome, cameraRig } from './kamera.js';
 import { COLOR_RGB } from './brett/elemente.js';
 import { boardGroup, cubeView, game, loadLevel, prepareLevel } from './brett/feld.js';
 import { beamShadeMaterial, beamView, WHITE } from './brett/strahlen.js';
@@ -23,6 +23,7 @@ import { abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken } fr
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle2 } from './welle2.js';
 
 /* =====================================================================
    LÖSUNGSMOMENT — er beginnt, sobald der letzte Strahl ankommt (T): Strahlen und
@@ -45,6 +46,7 @@ const CELEBRATE = {
   shockReach: PLATE * 0.72, // läuft bis über die Plattenecken
   shellReach: 1.1,    // Würfel: Kugelschale bis 1.1 × Kantenlänge (über die Ecken bei 0.87)
   particles: 300,
+  rueckfahrt: { weite: 1.03, dauer: 0.9 }, // ?w2=rueckfahrt: so viel weiter weg steht die Kamera, Dauer des Wegs (s)
 };
 
 /** Funken aus einem Kristall (spruehe): Tempo beim Start (Einheiten/s), Leben (s), Luftwiderstand (1/s), Grösse mal … */
@@ -342,6 +344,7 @@ const celebration = {
   chordDone: false,
   panelShown: false,
   colors: [],
+  fahrt: null,        // Rückfahrt der Kamera (?w2=rueckfahrt): { von, nach, t }
   rain: createSparkRain(CELEBRATE.particles),
   shell: createShockShell(),
   raumkreis: createRaumkreis(),
@@ -382,8 +385,24 @@ const celebration = {
   cancel() {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
+    if (this.fahrt || cameraRig.feier !== 1) this.fahrt = { von: cameraRig.feier, nach: 1, t: 0 };
     this.rain.stop();
     this.ende();
+  },
+  /**
+   * ?w2=rueckfahrt: Am Abschluss einer Welt weicht die Kamera ab dem Akkord zurück und bleibt bis «Weiter»; cancel (jeder
+   * Wechsel, Neustart, wieder verdreht) holt sie. Nicht, wo sie vor dem Land hält (camera.stops und top der Skybox).
+   */
+  rueckfahrt() {
+    const halt = skyTheme.byId.get(skyTheme.current)?.camera;
+    if (halt?.stops || halt?.top !== undefined || wenigerBewegung() || !story.drives(game.levelIndex)) return;
+    if (story.geloestStufe().wagen) this.fahrt = { von: cameraRig.feier, nach: CELEBRATE.rueckfahrt.weite, t: 0 };
+  },
+  fahre(dt) {
+    const f = this.fahrt;
+    f.t = Math.min(1, f.t + dt / CELEBRATE.rueckfahrt.dauer);
+    cameraRig.feier = f.von + (f.nach - f.von) * THREE.MathUtils.smootherstep(f.t, 0, 1);
+    if (f.t >= 1) this.fahrt = null;
   },
   /** Alles zurück in Ruhe: Lichtwelle aus, Bloom wie sonst. */
   ende() {
@@ -426,6 +445,7 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
+    if (this.fahrt) this.fahre(dt);
     if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
@@ -440,6 +460,7 @@ const celebration = {
       this.zeiten.akkord = performance.now();
       arbeit.merke('Lichtwelle');
       haptik.geloest();
+      if (welle2('rueckfahrt')) this.rueckfahrt();
       if (this.plan) {
         // die Ringe der drehbaren Elemente blitzen, wo die Welle ankommt
         for (const obj of game.objects.values()) obj.userData.ringblitz?.(ringZeit(Math.hypot(obj.position.x, obj.position.z)));
