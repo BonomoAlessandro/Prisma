@@ -9,7 +9,7 @@ import { story } from './geschichte/geschichte.js';
 import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
-  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittZellen, zelleVon,
+  LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittZellen, schrittZiel, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t, titelErsatz } from '../texte/sprache.js';
@@ -42,6 +42,7 @@ const FUEHRUNG = {
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
+  zweiter: { radius: 0.6 },            // der zweite Kegel, wohin das Licht soll (?w2=kegel2), sonst wie der erste
   // Hand am Handy mit ?w2=hand: so gross wie anteil, und ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { anteil: 0.8, x: 18, y: 26, r: 27 }, handAus: 160,
   leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
@@ -58,6 +59,8 @@ if (welle2('ablauf')) {
   titelErsatz({ Brechung: () => t('fuehrung.w2.titel.brechung'), Farbenlehre: () => t('fuehrung.w2.titel.farbenlehre') });
 }
 
+/** Halbmesser eines Lichtkegels (Welt). */
+const kegelRadius = (k) => (k.zweiter ? FUEHRUNG.zweiter : FUEHRUNG.kegel).radius;
 /** Kleinere Hand (?w2=hand)? Am Handy hochkant (dieselbe Breite wie in w2-p5.css). */
 const kleineHand = () => welle2('hand') && matchMedia(seiteMedia('(max-width: 520px)')).matches;
 
@@ -69,6 +72,7 @@ const fuehrung = {
   fertig: false,      // gelöst: nichts mehr bis zum nächsten Brett
   wechselt: false,    // ein Schritt ist geschafft, der nächste blendet nach FUEHRUNG.wechsel ein
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
+  vorigesZiel: null,  // dazu die Zelle seines zweiten Kegels (?w2=kegel2)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
   vorzeigen: false,   // die Hand hat die Geste des Schritts noch nicht vorgezeigt (unter Menü und Übersicht wartet sie)
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
@@ -114,6 +118,7 @@ const fuehrung = {
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
+    this.vorigesZiel = null;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
@@ -181,6 +186,7 @@ const fuehrung = {
   /** Rückmeldung zum geschafften Schritt s: Ton; den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
   geschafft(s) {
     this.vorige = schrittZellen(s);
+    this.vorigesZiel = schrittZiel(s);
     audio.schritt();
   },
   /** Ein Element wurde gedreht (rotateElement, nach der neuen Rechnung). */
@@ -197,7 +203,7 @@ const fuehrung = {
    * Ein Tipp aufs Brett (el: das getroffene Element oder nichts; delta: seine Richtung), den die Führung selbst
    * beantwortet, statt dass sich etwas dreht oder weigert: true. Alle Fälle stehen hinter ?w2= (eingabe.js).
    */
-  beantworte() {
+  beantworte(el) {
     const s = this.aktuell();
     if (!s || !this.los || this.board !== game.board) return false;
     if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
@@ -205,7 +211,21 @@ const fuehrung = {
       if (!knopf.hidden && !zeile.classList.contains('wechsel')) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
       return true;
     }
+    if (welle2('kegel2') && el && schrittZiel(s) === zelleVon(el) && !schrittErlaubt(s, el)) { // dorthin soll das Licht
+      this.zeigeSofort();
+      return true;
+    }
     return false;
+  },
+  /** Die Hand zeigt die Geste jetzt vor, von vorn, auch wenn sie sie gerade zeigt (wechselt es, gleich danach). */
+  zeigeSofort() {
+    clearTimeout(this.handUhr);
+    this.vorzeigen = true;
+    this.hand = false;
+    this.zeigeHand();
+    if (!this.hand) return;
+    this.zeichneBild();
+    for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = 0;
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() { if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera'); },
@@ -310,10 +330,12 @@ const fuehrung = {
     if (!this.bild) this.baueBild();
     if (zeigt) {
       const am = (z) => this.board.elements.find((el) => zelleVon(el) === z);
-      this.zeigeKegel((this.wechselt ? this.vorige : schrittZellen(s)).map(am).filter(Boolean));
+      const zweites = welle2('kegel2') && am(this.wechselt ? this.vorigesZiel : schrittZiel(s));
+      this.zeigeKegel((this.wechselt ? this.vorige : schrittZellen(s)).map(am).filter(Boolean), zweites || null);
     } else if (aus) this.zeigeKegel([]);
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
+    if (hand && welle2('kegel2')) this.handEl.classList.toggle('gespiegelt', this.zielUnterHand());
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
     if (welle2('hand')) this.wechsleHand(hand, art, aus);
     else {
@@ -351,27 +373,45 @@ const fuehrung = {
       this.handWeg.onfinish = weg;
     }
   },
-  /** Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. */
-  zeigeKegel(ziele) {
-    const key = ziele.map((el) => el.id).join();
+  /**
+   * Läge die Hand über dem Element des zweiten Kegels? Es steht im Nachbarfeld, im Bild rechts oder unten neben dem
+   * des Schritts: Dann kommt sie gespiegelt von links (Kombinator in «Mischung»).
+   */
+  zielUnterHand() {
+    const [a, b] = [this.kegel[0], this.kegel.find((k) => k.zweiter)].map((k) => k?.el);
+    if (!a || !b || Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) > 1) return false;
+    const [p, q] = [a, b].map((el) => this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kegel.hoehe));
+    const weit = Math.hypot(q.x - p.x, q.y - p.y);
+    return q.x - p.x > -0.3 * weit && q.y - p.y > -0.3 * weit;
+  },
+  /**
+   * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. zweites (?w2=kegel2):
+   * das Element, wohin das Licht soll, mit einem kleineren, matten Kegel, der nur einblendet.
+   */
+  zeigeKegel(ziele, zweites = null) {
+    const key = ziele.map((el) => el.id).join() + (zweites ? `;${zweites.id}` : '');
     if (key === this.kegelZellen) return;
     this.kegelZellen = key;
+    const vorher = welle2('kegel2') ? this.kegel : [];
     for (const k of this.kegel) { k.loch.remove(); k.schein.remove(); }
     const ns = this.bild.namespaceURI, loecher = this.bild.querySelector('.fz-loecher');
     const scheine = this.bild.querySelector('.fz-scheine');
-    this.kegel = ziele.map((el) => {
+    this.kegel = (zweites ? [...ziele, zweites] : ziele).map((el, i) => {
+      const zweiter = i >= ziele.length, schon = vorher.find((k) => k.el === el);
       const teil = (verlauf) => {
         const g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
         c.setAttribute('r', '1');
         c.setAttribute('fill', `url(#${verlauf})`);
-        c.setAttribute('class', 'fz-kegel');
+        c.setAttribute('class', `fz-kegel${zweiter ? ' fz-zweiter' : ''}${schon ? ' fz-schon' : ''}`);
+        // lag das Element schon im Licht, geht der Kegel von seiner bisherigen Grösse aus, statt dass es dunkel wird
+        if (schon) c.style.setProperty('--von', kegelRadius(schon) / (zweiter ? FUEHRUNG.zweiter : FUEHRUNG.kegel).radius);
         g.append(c);
         return g;
       };
       const loch = teil('fz-loch'), schein = teil('fz-schein');
       loecher.append(loch);
       scheine.append(schein);
-      return { el, loch, schein, x: 0, y: 0, r: 0 };
+      return { el, loch, schein, zweiter, x: 0, y: 0, r: 0 };
     });
     sceneLoop.wake();
   },
@@ -456,7 +496,7 @@ const fuehrung = {
       // Halbmesser im Bild: ein Punkt um radius nach rechts (in der Ebene des Bildschirms) neben der Mitte
       const v = obj.getWorldPosition(_fzMitte);
       v.y += FUEHRUNG.kegel.hoehe * obj.scale.x;
-      v.addScaledVector(rechts, FUEHRUNG.kegel.radius * Math.max(obj.scale.x, 0.01)).project(camera);
+      v.addScaledVector(rechts, kegelRadius(k) * Math.max(obj.scale.x, 0.01)).project(camera);
       const r = Math.max(4, rund(Math.hypot((v.x + 1) / 2 * w - p.x, (1 - v.y) / 2 * h - p.y)));
       const x = rund(p.x), y = rund(p.y);
       if (x === k.x && y === k.y && r === k.r) continue;
