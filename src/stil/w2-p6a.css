@@ -35,6 +35,11 @@ html.w2-knoepfe :is(#btn-skip, #story .scene .skip):not(#x#x) {
     border-radius: 26px; font-size: 12px; line-height: 16px; letter-spacing: 0.1em; white-space: normal;
   }
 }
+@media (max-width: 380px) { /* schmales Handy (360): enger, sonst stiesse «ÜBERSPRINGEN» an die Kapsel */
+  html.w2-knoepfe #btn-skip.k-neben.k-neben:not(#x#x) {
+    min-width: 0; padding: 0 10px 0 calc(10px + 0.04em); letter-spacing: 0.04em;
+  }
+}
 
 /* ---------- knoepfe: Fokus und Fläche beim Drücken ---------- */
 html.w2-knoepfe :is(#controls button, #btn-skip, #btn-next, #story .scene button, .fuehrung-weiter):focus-visible {
