@@ -252,7 +252,8 @@ const ui = {
       return el;
     };
     const werte = [];
-    if (stats) {
+    this.zahl = null;
+    if (stats && stufe !== 'dorf') {
       // die sichtbare Zahl zählt beim Auftritt hoch (karteZeigen); vorgelesen wird vom ersten Bild an der Endwert daneben
       const zahl = this.zahl = teil(r?.wenigerDrehungen ? 'num best' : 'num', stats.turns);
       zahl.setAttribute('aria-hidden', 'true');
@@ -263,7 +264,7 @@ const ui = {
       }
     }
     this.solvedStats.replaceChildren(...werte);
-    this.solvedBest.textContent = [r?.neueBestzeit && t('geloest.neueBestzeit'),
+    this.solvedBest.textContent = stufe === 'dorf' ? '' : [r?.neueBestzeit && t('geloest.neueBestzeit'),
       r?.wenigerDrehungen && t('geloest.wenigerDrehungen')].filter(Boolean).join(' · ');
     this.solved.dataset.stufe = stufe;
     const abschluss = stufe === 'abschluss';
@@ -323,7 +324,7 @@ const ui = {
       zahl.textContent = Math.round(bis * (1 - (1 - k) ** 3));
       if (k < 1) this.zaehlt = requestAnimationFrame(zaehle);
     };
-    if (bis) zaehle();
+    if (zahl && bis) zaehle();
   },
   /** Ein Tipp während des Aufbaus: Alles steht sofort, und der Tipp gehört niemandem mehr, auch nicht sein Klick. */
   tippBeendet(e) {
@@ -346,7 +347,7 @@ const ui = {
     if (this.baut) this.aufbauAus();
     cancelAnimationFrame(this.zaehlt);
     this.solved.classList.remove('auftritt');
-    if (this.geloest?.stats) this.zahl.textContent = this.geloest.stats.turns;
+    if (this.zahl) this.zahl.textContent = this.geloest.stats.turns;
   },
   /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
   weiterLeuchte() {

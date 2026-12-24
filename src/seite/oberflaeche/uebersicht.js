@@ -1,6 +1,7 @@
 // Übersicht des Grads (Sternhaufen) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './menue.js';
 import { beiSprachwechsel, sprache, t } from '../../texte/sprache.js';
+import { welle2 } from '../welle2.js';
 
 /* =====================================================================
    ÜBERSICHT DES GRADS (Ticket 06, Spec .scratch/noa-geschichte/, Entscheide 9, 16, 19, 24) — Baustein aus
@@ -186,6 +187,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
    * offene, ohne deren Hof.
    */
   function baueReihen(d) {
+    const ohneWerte = welle2('dorf-uebersicht'); // die Übungen ohne Zeit und Drehungen (gespeichert bleiben sie)
     const r = [];
     if (d.dorf) r.push({ art: 'dorf', schluessel: 'dorf', name: d.dorf.name ?? t('geschichte.dorf.titel'), icon: d.dorf.icon ?? 'dorf', level: d.dorf.level ?? [] });
     (d.welten ?? []).forEach((w, i) => r.push({ art: 'welt', schluessel: i, name: w.name, icon: w.icon, level: w.level ?? [] }));
@@ -202,7 +204,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       }
     }
     for (const re of r) {
-      const mitZeit = re.level.filter((l) => l.geloest && wert(l.bestzeit));
+      re.ohneWerte = ohneWerte && re.art === 'dorf';
+      const mitZeit = re.ohneWerte ? [] : re.level.filter((l) => l.geloest && wert(l.bestzeit));
       re.geloest = re.zustand.filter((z) => z === 'geloest').length;
       re.mitZeit = mitZeit.length;
       re.summe = mitZeit.reduce((s, l) => s + Math.floor(l.bestzeit), 0);
@@ -221,7 +224,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   function kachelHtml(re, l) {
     const lvl = re.level[l], z = re.zustand[l], titel = lvl.titel ?? lvl.name ?? '';
     const dorf = re.art === 'dorf';
-    const mitZeit = z === 'geloest' && wert(lvl.bestzeit), mitDr = z === 'geloest' && wert(lvl.drehungen);
+    const werte = z === 'geloest' && !re.ohneWerte, mitZeit = werte && wert(lvl.bestzeit), mitDr = werte && wert(lvl.drehungen);
     const aktuell = daten.aktuell && daten.aktuell.welt === re.schluessel && daten.aktuell.level === l;
     let unten = '';
     if (z === 'gesperrt') unten = `<span class="ueb-schloss">${ico(Z.schloss)}</span>`;

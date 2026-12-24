@@ -202,7 +202,12 @@
       "einstieg": "Hinter dem Haus übt Noa mit der Taschenlampe. Mit einem alten Spiegel und einem Stück buntem Glas lässt sich das Licht überallhin schicken.",
       "ende": "Jetzt hat Noa den Dreh raus. Am Waldrand warten schon die Glühwürmchen.",
       "fertig": "Das Dorf leuchtet",
-      "weiter": "In den Bergwald"
+      "weiter": "In den Bergwald",
+      "geloest": {
+        "1": "Das Licht ist angekommen.",
+        "2": "Drei Farben aus einem Strahl.",
+        "3": "Jede Farbe an ihrem Platz."
+      }
     },
     "kapitel": {
       "wald": {

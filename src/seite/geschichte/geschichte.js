@@ -2063,12 +2063,17 @@ const story = {
 
   /**
    * Stufe der Glaskarte «Gelöst» (?w2=karte) mit ihrem Satz und dem Text von «Weiter» (solvedText): 'level', oder
-   * 'abschluss', wo eine Welt oder das Dorf geschafft ist. wagen: am Ende einer Welt der Kleine Wagen { wach, linien
+   * 'abschluss', wo eine Welt oder das Dorf geschafft ist; mit dorf-satz im Dorf immer 'dorf', nur ein Satz ohne Zeit
+   * und Drehungen. wagen: am Ende einer Welt der Kleine Wagen { wach, linien
    * (wagen.stand), neu: der eben erwachte Stern, beim Wiederholen null }, sonst null.
    */
   geloestStufe() {
     const [satz, weiter] = this.solvedText();
-    if (this.inDorf) return { stufe: this.uebung + 1 < TUTORIAL_COUNT ? 'level' : 'abschluss', satz, weiter, wagen: null };
+    if (this.inDorf) {
+      const n = this.uebung + 1, letzte = n === TUTORIAL_COUNT;
+      if (welle2('dorf-satz')) return { stufe: 'dorf', satz: letzte ? satz : t(`geschichte.dorf.geloest.${n}`), weiter, wagen: null };
+      return { stufe: letzte ? 'abschluss' : 'level', satz, weiter, wagen: null };
+    }
     const { c } = this.steps[this.step];
     if (this.steps[this.step + 1]?.c === c) return { stufe: 'level', satz, weiter, wagen: null };
     const { wach, linien } = this.wagenStand();
