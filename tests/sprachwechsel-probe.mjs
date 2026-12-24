@@ -366,7 +366,9 @@ const ABLAEUFE = {
     pruefe(sprache === VON, `geladen auf ${sprache} statt ${VON}`);
     await wechsle('Startbildschirm');
     const adresse = await s.ev('location.search');
-    pruefe(adresse === '?noadapt&x=1', `Adresse nach dem Wechsel: ${adresse} (ohne den Parameter der Sprache, sonst wörtlich)`);
+    // PRISMA_SCHALTER hängt der Spielserver hinten an jede Adresse: Auch diese Schalter bleiben wörtlich stehen
+    const soll = ['?noadapt&x=1', process.env.PRISMA_SCHALTER].filter(Boolean).join('&');
+    pruefe(adresse === soll, `Adresse nach dem Wechsel: ${adresse} (ohne den Parameter der Sprache, sonst wörtlich)`);
     pruefe(await s.ev('document.title') === SPRACHEN[NACH].seite.titel, 'Seitentitel');
     // Wahl beim Laden: gespeicherte Sprache vor der des Geräts; ?sprache= vor der gespeicherten, ohne sie zu ändern
     await s.send('Page.navigate', { url: spiel.seite('noadapt') });
