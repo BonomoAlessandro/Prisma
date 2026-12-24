@@ -8,6 +8,7 @@ import { audio } from '../ton.js';
 import { CUBE_START, fillTier, flow, restartLevel } from '../levelfluss.js';
 import { $, IS_TOUCH } from './dom.ts';
 import { story, vorwaermenVorStart } from '../geschichte/geschichte.js';
+import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
@@ -44,8 +45,12 @@ const INTRO_REVEAL_MS = 4200;
 let markIntroCalm;
 const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
-/** Auftritt der Glaskarte in ms (?w2=karte; Wege und Kurven: w2-p6b.css): ab wann die Drehungen zählen, wie lange */
-const KARTE = { zahlen: 120, zaehlen: 300 };
+/**
+ * Auftritt der Glaskarte in ms (?w2=karte; Wege, Kurven und Takte der Teile: w2-p6b.css): ab wann die Drehungen zählen
+ * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange baut sich der Abschluss auf, bis «Weiter» steht.
+ * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
+ */
+const KARTE = { zahlen: 120, abschluss: 820, zaehlen: 300, aufbau: 1000, massstab: 0.375 };
 
 const ui = {
   hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
@@ -58,6 +63,7 @@ const ui = {
   hudIndex: null,  // die Kopfzeile zeigt dieses Level (showHud); ein Wechsel der Sprache schreibt sie neu
   ziel: [0, 0],    // so viele Ziele leuchten, von so vielen (showGoal)
   geloest: null,   // «Gelöst» zeigt(e) { index, stats } (showSolved)
+  baut: 0,         // Glaskarte (?w2=karte): Uhr des Aufbaus am Abschluss einer Welt, 0: keiner läuft
 
   init() {
     $('btn-restart').addEventListener('click', () => restartLevel());
@@ -237,7 +243,8 @@ const ui = {
    */
   karteTexte(index, stats) {
     const r = flow.record, gross = welle2('zeit-gross');
-    const [meldung, weiter] = story.drives(index) ? story.solvedText() : [t('geloest.level'), t('geloest.weiter')];
+    const { stufe, satz, weiter, wagen: stern } = story.drives(index) ? story.geloestStufe()
+      : { stufe: 'level', satz: t('geloest.level'), weiter: t('geloest.weiter'), wagen: null };
     const teil = (klasse, text) => Object.assign(document.createElement('span'), { className: klasse, textContent: text });
     const wert = (klasse, ...teile) => {
       const el = teil(klasse, '');
@@ -258,9 +265,30 @@ const ui = {
     this.solvedStats.replaceChildren(...werte);
     this.solvedBest.textContent = [r?.neueBestzeit && t('geloest.neueBestzeit'),
       r?.wenigerDrehungen && t('geloest.wenigerDrehungen')].filter(Boolean).join(' · ');
-    this.solvedMsg.textContent = meldung;
+    this.solved.dataset.stufe = stufe;
+    const abschluss = stufe === 'abschluss';
+    this.solvedMsg.textContent = abschluss ? t('geloest.kurz') : satz;
+    this.solvedSatz.textContent = abschluss ? satz : '';
+    this.solvedSatz.hidden = !abschluss;
+    this.solvedWagen.hidden = !stern || !welle2('welt-wagen');
+    this.solvedWagen.innerHTML = this.solvedWagen.hidden ? '' : this.wagenBild(stern);
     this.next.textContent = weiter;
     if (gross) this.zeitPasst();
+  },
+  /** Der Kleine Wagen in seiner Form: Sterne als Punkte (schlafend blass), Linien zwischen wachen; .neu: eben erwacht. */
+  wagenBild({ wach, linien, neu }) {
+    const { form } = wagen, xs = form.map((p) => p[0]), ys = form.map((p) => p[1]), m = KARTE.massstab;
+    const ort = (k) => [(form[k - 1][0] - Math.min(...xs)) * m, (form[k - 1][1] - Math.min(...ys)) * m];
+    const mass = [xs, ys].map((v) => (Math.max(...v) - Math.min(...v)) * m);
+    return `<svg viewBox="0 0 ${mass.join(' ')}" width="${mass[0]}" height="${mass[1]}">`
+      + linien.map(([a, b]) => {
+        const [ax, ay] = ort(a), [bx, by] = ort(b), klasse = a === neu || b === neu ? ' class="neu"' : '';
+        return `<line${klasse} style="--len:${(Math.hypot(bx - ax, by - ay) + 1).toFixed(1)}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
+      }).join('')
+      + form.map((_, i) => {
+        const k = i + 1, [x, y] = ort(k), klasse = k === neu ? 'wach neu' : wach.includes(k) ? 'wach' : '';
+        return `<circle class="${klasse}" cx="${x}" cy="${y}" r="1.5"/>`;
+      }).join('') + '</svg>';
   },
   /** zeit-gross: Bleiben zwischen Meldung und Zahlen weniger als 12 px, steht die Zeit ohne ihr Wort da. */
   zeitPasst() {
@@ -270,13 +298,26 @@ const ui = {
     const frei = this.solvedStats.getBoundingClientRect().left - wort.getBoundingClientRect().right;
     this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
-  /** Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» wirkt ab dem ersten Bild. */
+  /**
+   * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» wirkt ab dem ersten Bild. Am
+   * Abschluss baut sie sich in Takten auf, «Weiter» wirkt, sobald es steht; ein Tipp irgendwo oder Enter (advance)
+   * beendet den Aufbau und löst sonst nichts aus. Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
+   */
   karteZeigen(auftritt) {
     this.karteFertig();
     if (!auftritt) return;
     void this.solved.offsetWidth; // noch von einem Auftritt eben: von vorn
+    const { index, stats } = this.geloest, abschluss = this.solved.dataset.stufe === 'abschluss';
     this.solved.classList.add('auftritt');
-    const { zahl } = this, bis = this.geloest.stats?.turns, ab = performance.now() + KARTE.zahlen;
+    this.solved.classList.toggle('blitz', this.geblitzt !== index);
+    this.geblitzt = abschluss ? index : null;
+    if (abschluss) {
+      this.next.inert = true;
+      this.solved.classList.add('baut');
+      addEventListener('pointerdown', this.tippBeendet, true);
+      this.baut = setTimeout(() => this.aufbauAus(), KARTE.aufbau);
+    }
+    const { zahl } = this, bis = stats?.turns, ab = performance.now() + (abschluss ? KARTE.abschluss : KARTE.zahlen);
     const zaehle = () => {
       const k = Math.min(1, Math.max(0, (performance.now() - ab) / KARTE.zaehlen));
       zahl.textContent = Math.round(bis * (1 - (1 - k) ** 3));
@@ -284,8 +325,25 @@ const ui = {
     };
     if (bis) zaehle();
   },
+  /** Ein Tipp während des Aufbaus: Alles steht sofort, und der Tipp gehört niemandem mehr, auch nicht sein Klick. */
+  tippBeendet(e) {
+    e.stopImmediatePropagation();
+    ui.karteFertig();
+    const klick = (k) => { k.stopImmediatePropagation(); k.preventDefault(); };
+    addEventListener('click', klick, { capture: true, once: true });
+    addEventListener('pointerdown', () => removeEventListener('click', klick, true), { capture: true, once: true });
+  },
+  /** Der Aufbau des Abschlusses ist zu Ende (oder abgebrochen): «Weiter» wirkt, Tippen auch. */
+  aufbauAus() {
+    clearTimeout(this.baut);
+    this.baut = 0;
+    this.next.inert = false;
+    this.solved.classList.remove('baut');
+    removeEventListener('pointerdown', this.tippBeendet, true);
+  },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
   karteFertig() {
+    if (this.baut) this.aufbauAus();
     cancelAnimationFrame(this.zaehlt);
     this.solved.classList.remove('auftritt');
     if (this.geloest?.stats) this.zahl.textContent = this.geloest.stats.turns;
@@ -295,7 +353,10 @@ const ui = {
     if (welle2('karte') && this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
   },
   hideSolved() {
-    if (welle2('karte')) cancelAnimationFrame(this.zaehlt); // sie blendet aus, wie sie gerade ist
+    if (welle2('karte')) { // sie blendet aus, wie sie gerade ist
+      cancelAnimationFrame(this.zaehlt);
+      if (this.baut) this.aufbauAus();
+    }
     setShown(this.solved, false);
     document.body.classList.remove('is-solved');
   },
@@ -303,6 +364,7 @@ const ui = {
   advance() {
     // z. B. zweites Auslösen (Taste + Klick); ausserhalb der Geschichte gibt es kein Weiter
     if (flow.state !== 'play' || !this.solvedVisible() || !story.drives(game.levelIndex)) return;
+    if (this.baut) { this.karteFertig(); return; } // Abschluss auf der Glaskarte: Enter beendet nur den Aufbau
     story.advance();
   },
 

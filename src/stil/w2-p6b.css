@@ -38,15 +38,49 @@ html.w2-karte #solved .sr { /* nur fürs Vorlesen */
     grid-area: best; height: 16px; margin: 6px 0 0; padding: 0; font-size: 11px; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap;
   }
   html.w2-karte #solved #btn-next { grid-area: knopf; width: 100%; margin-top: 14px; }
+  /* ---------- Abschluss einer Welt: Kleiner Wagen (welt-wagen), Satz und Linie über der Zeile; ohne Bestmarke ----------
+     Mit ihr stiesse die Karte an die vordere Brettkante; vorgelesen wird sie, die bessere Zahl ist hervorgehoben */
+  html.w2-karte #solved-satz {
+    grid-area: satz; position: relative; margin-bottom: 8px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
+    letter-spacing: 0.24em; text-align: center; text-transform: uppercase; white-space: nowrap;
+  }
+  html.w2-karte #solved-satz::after {
+    content: ""; position: absolute; left: 50%; top: 24px; width: 120px; height: 1px; margin-left: -60px; background: var(--glas-rand);
+  }
+  html.w2-karte #solved-wagen { grid-area: wagen; justify-self: center; height: 24px; margin-bottom: 4px; }
+  html.w2-karte #solved-wagen svg { display: block; overflow: visible; }
+  html.w2-karte #solved-wagen circle { fill: var(--ink); opacity: 0.35; transform-box: fill-box; transform-origin: center; }
+  html.w2-karte #solved-wagen .wach { opacity: 1; }
+  html.w2-karte #solved-wagen line { stroke: var(--ink); stroke-width: 1; stroke-dasharray: var(--len) 1000; }
+  html.w2-karte #solved[data-stufe="abschluss"] > .best {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0);
+  }
+
   /* ---------- Auftritt (ui.karteZeigen): nur aus der Feier; beim Abgang bleibt der Weg stehen, wo er ist ---------- */
   html.w2-karte #solved.auftritt:not(.hidden) { animation: w2-karte-auf 420ms cubic-bezier(0.16, 1, 0.3, 1); }
   html.w2-karte #solved.auftritt .stats { animation: w2-karte-da 200ms ease-out 120ms backwards; }
+  /* Takte des Abschlusses (.baut: bis «Weiter» steht, KARTE.aufbau) */
+  html.w2-karte #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 820ms; }
+  html.w2-karte #solved.baut #solved-satz { animation: w2-karte-da 300ms ease-out backwards; }
+  html.w2-karte #solved.baut #solved-satz::after { animation: w2-karte-da 300ms ease-out 180ms backwards; }
+  html.w2-karte #solved.baut #solved-wagen { animation: w2-karte-da 300ms ease-out 320ms backwards; }
+  html.w2-karte #solved.baut :is(.msg, #btn-next) { animation: w2-karte-da 300ms ease-out 700ms backwards; }
+  /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal */
+  html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 620ms backwards; }
+  html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 620ms backwards; }
   html.w2-karte body.is-solved #controls { opacity: 0.55; } /* tritt zurück: «Weiter» ist dran, «Neustart» wirkt weiter */
 }
 @keyframes w2-karte-auf { from { opacity: 0; translate: 0 12px; } }
 @keyframes w2-karte-da { from { opacity: 0; } }
+@keyframes w2-karte-linie { from { stroke-dashoffset: var(--len); } }
+@keyframes w2-karte-stern { from { opacity: 0.35; } 40% { opacity: 1; scale: 2.2; } }
 @media (max-height: 500px) { /* Handy quer: Zeile oben wie bisher, ohne Glas; auch der Knopf */
   html.w2-karte #solved.glas:not(#x#x) { border: 0; background: none; box-shadow: none; }
+  html.w2-karte #solved-wagen { display: none; }
+  html.w2-karte #solved-satz { /* der Satz steht statt der Meldung, in ihrer Form */
+    padding-left: 0.35em; font-size: 11px; letter-spacing: 0.35em; text-transform: uppercase; text-shadow: 0 0 12px rgba(3, 3, 8, 0.9);
+  }
+  html.w2-karte #solved-satz:not([hidden]) ~ .msg { display: none; }
   html.w2-karte #btn-next.k-haupt:not(#x#x) {
     height: auto; padding: 8px 16px 8px calc(16px + 0.18em); font-size: 12px; line-height: normal; letter-spacing: 0.18em;
     border-color: rgba(232, 230, 240, 0.45); background-color: rgba(3, 3, 8, 0.55);
