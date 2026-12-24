@@ -113,7 +113,7 @@ const rezept = {
       ...zutaten.flatMap((c, i) => (i ? [teil('zeichen', '+'), farbe(c)] : [farbe(c)])),
       teil('zeichen', '='), farbe(this.farbe)]));
     this.zutaten.clear();
-    if (this.stehend && !rein) {
+    if (this.stehend && this.ziel && !rein) {
       const teile = [...this.schild.querySelectorAll('.farbe')];
       zutaten.forEach((c, i) => { teile[i].classList.add('zutat'); this.zutaten.set(c, teile[i]); });
       this.zeigeZutaten();

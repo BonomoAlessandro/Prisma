@@ -231,6 +231,7 @@ const fuehrung = {
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements. */
   angetippt(el) {
+    if (this.nickt?.obj === game.objects.get(el.id)) this.nicke(null, null, true); // gleich wackelt es: aus der Ruhe
     if (!this.aktiv()) return;
     if (welle2('schein') && el.fixed) this.nimmSchein(el);
     this.ereignis({ art: 'angetippt', el });
