@@ -4,6 +4,7 @@ import '../oberflaeche/uebersicht.js';
 import { LOOK } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, renderer, scene, sceneLoop } from '../szene.js';
 import { stars } from '../himmel/sterne.js';
+import { IS_TOUCH } from '../oberflaeche/dom.ts';
 import { menu, uebersicht } from './geschichte.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 import { t } from '../../texte/sprache.js';
@@ -464,6 +465,21 @@ const STORY_PROLOG = [
   { cam: { x: 1250, y: 560, z: 1.7 }, camP: { x: 1300, y: 590, z: 1.6 }, move: 5.5, act: 'carry',
     get text() { return t('geschichte.prolog.6'); } },
 ];
+/**
+ * Der Prolog in fünf Tafeln (?w2=lampe, Ticket 09 von .scratch/aussehen/): Die Einstellungen 2 und 3 sind eine, mit der
+ * Kamera der dritten. Noa hebt die Lampe, sie glimmt, und erst das Tippen knipst sie an. Dazu hinweis: was statt
+ * «Tippen zum Weitergehen» darunter steht; vor: was beim Tippen geschieht, bevor die Fahrt beginnt (story.playScene).
+ */
+const STORY_PROLOG_FUENF = [
+  STORY_PROLOG[0],
+  { cam: STORY_PROLOG[2].cam, move: STORY_PROLOG[1].move, act: 'heben',
+    get text() { return t('geschichte.w2.prolog.2'); },
+    hinweis: () => t('geschichte.prolog.lampe', { touch: IS_TOUCH }) },
+  { cam: STORY_PROLOG[3].cam, camP: STORY_PROLOG[3].camP, move: STORY_PROLOG[3].move, vor: 'klick', act: 'reach',
+    get text() { return t('geschichte.prolog.4'); } },
+  STORY_PROLOG[4],
+  STORY_PROLOG[5],
+];
 const STORY_EPILOG = [
   { from: { x: 900, y: 120, z: 1.12 }, fromP: { x: 980, y: 160, z: 1.08 }, cam: { x: 760, y: 420, z: 1.25 },
     camP: { x: 520, y: 470, z: 1.3 }, move: 6.5,
@@ -477,11 +493,12 @@ const STORY_EPILOG = [
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
   BUEHNENWAGEN: () => BUEHNENWAGEN, STORY_CHAPTERS: () => STORY_CHAPTERS, STORY_DORF: () => STORY_DORF,
-  STORY_EPILOG: () => STORY_EPILOG, STORY_PROLOG: () => STORY_PROLOG, wagen: () => wagen,
+  STORY_EPILOG: () => STORY_EPILOG, STORY_PROLOG: () => STORY_PROLOG,
+  STORY_PROLOG_FUENF: () => STORY_PROLOG_FUENF, wagen: () => wagen,
 });
 
 export {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
-  storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PROLOG_FUENF, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS,
+  STORY_UP, storyChapterId, storyDorfStand, wagen,
 };

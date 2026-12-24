@@ -18,10 +18,12 @@ import { $, IS_TOUCH } from '../oberflaeche/dom.ts';
 import { introCalm, markIntroCalm, setShown, ui } from '../oberflaeche/ui.js';
 import { createMenu } from '../oberflaeche/menue.js';
 import { createUebersicht } from '../oberflaeche/uebersicht.js';
+import { knopfwerk } from '../oberflaeche/knopf.js';
+import { welle2 } from '../welle2.js';
 import {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
-  storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PROLOG_FUENF, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS,
+  STORY_UP, storyChapterId, storyDorfStand, wagen,
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
@@ -50,6 +52,8 @@ const storyRampe = (a, b = 0) => (k) => {
 /** Fall des Lichts aufs Brett im Bild (story.fall; Abnahme Ticket 11, 12): kurzer Anlauf (STORY_FLUG.anlauf), dann
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
+/** Die Tafeln des Prologs: sechs, mit ?w2=lampe fünf (Noas Lampe geht mit dem Tippen an) */
+const storyProlog = () => (welle2('lampe') ? STORY_PROLOG_FUENF : STORY_PROLOG);
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
 
 /**
@@ -245,6 +249,7 @@ const story = {
   fast: 1,            // Tippen in einer Zwischenszene: schneller
   tweens: [],
   waitTap: null,
+  lampeWartet: false, // das nächste Tippen knipst Noas Lampe an (playScene, Einstellung mit hinweis): Ring am Tipp-Punkt
   scene: null,        // Bühne für Prolog und Epilog (createStoryScene), beim ersten Gebrauch gebaut
   _covered: false,
   /** Die Bühne deckt das Spiel zu: Es zeichnet höchstens 30 Bilder/s (frameRate.fps), sobald sie ganz eingeblendet ist gar nicht mehr (sceneLoop) */
@@ -273,7 +278,7 @@ const story = {
     if (!urlSky) {
       this.setSky(this.dorfLaeuft() ? STORY_DORF.sky : STORY_CHAPTERS[this.steps[this.step]?.c ?? 0].sky, false);
     }
-    this.el.addEventListener('click', () => this.tap());
+    this.el.addEventListener('click', (e) => this.tap(e));
     this.skipBtn = $('btn-skip');
     this.skipBtn.addEventListener('click', (e) => { e.stopPropagation(); this.skip(); this.keepFocus(this.skipBtn); });
     this.buildScene();
@@ -679,7 +684,7 @@ const story = {
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
       this.setSky(ch.sky, true);
       // nach einem Neuladen zwischen Prolog und Wahl: nur das Angebot, auf dem letzten Bild des Prologs, ohne Fahrt
-      const shots = this.seen('prolog') ? [{ ...STORY_PROLOG.at(-1), text: '', act: null, move: 0 }] : STORY_PROLOG;
+      const shots = this.seen('prolog') ? [{ ...storyProlog().at(-1), text: '', act: null, move: 0 }] : storyProlog();
       const ueben = await this.playScene(shots, { skippable: !this.seen('prolog'), angebot });
       this.see('prolog');
       if (ueben) { this.inDorf = true; this.uebung = 0; index = this.currentIndex(); ch = STORY_DORF; }
@@ -1153,10 +1158,16 @@ const story = {
     this.covered = true;
     for (const shot of shots) {
       if (this.skipped) break;
+      if (shot.vor) { // was das Tippen auslöst, sofort (Klick der Lampe), mit dem Satz; die Fahrt folgt danach
+        sc.say(() => shot.text);
+        sc.hint(false);
+        await sc.act(shot.vor);
+        if (this.skipped) break;
+      }
       if (sc.gl) await sc.gl.bereit(shots.indexOf(shot)); // WebGL: Texturen der Fahrt fertig (meist schon im Ruhepunkt)
       // vor dem letzten Satz des Epilogs schon der Platz für «Zum Menü» (er rückt dann nicht mehr, Abnahme Ticket 12)
       if (actions && shot === shots.at(-1)) sc.say(() => shot.text, { umbau: () => sc.platzFuer(actions) });
-      else sc.say(() => shot.text);
+      else if (!shot.vor) sc.say(() => shot.text);
       sc.hint(false);
       if (shot.act) sc.act(shot.act);
       await sc.moveTo(shot);
@@ -1166,7 +1177,9 @@ const story = {
       if (actions && shot === shots.at(-1)) { sc.umbauLos?.(); sc.actions(actions); return; }
       // nach einem Neuladen (letztes Bild ohne Satz) gleich das Angebot, sonst erst nach dem Tippen wie jedes Bild
       if (angebot && shot === shots.at(-1) && !shot.text) break;
+      sc.hinweis(shot.hinweis);
       sc.hint(true);
+      this.lampeWartet = !!shot.hinweis;
       // ruhige Stelle: hier darf geladen und die Szene dahinter gezeichnet werden (ruhe), aber erst, wenn die Bühne die
       // Linien gestaffelt neu gerastert hat (ruheNachHalt; sonst raste beides zugleich)
       this.stillBild = true;
@@ -1176,9 +1189,9 @@ const story = {
       // (nur in diesem Ruhepunkt: schnell getippt, könnte schon der nächste stehen)
       const hier = shots.indexOf(shot), naechste = shots[hier + 1];
       this.ladeSperre = ['gather', 'carry'].includes(naechste?.act);
-      if (naechste) setTimeout(() => { if (this.stillBild && sc.running && sc.fahrtIndex === hier) { sc.vorSagen(() => naechste.text); if (naechste.act) sc.vorbereiten(naechste.act); } }, sc.ruheNachHalt);
+      if (naechste) setTimeout(() => { if (this.stillBild && sc.running && sc.fahrtIndex === hier) { sc.vorSagen(() => naechste.text); if (naechste.act) sc.vorbereiten(naechste.vor ?? naechste.act); } }, sc.ruheNachHalt);
       await this.untilTap();
-      this.stillBild = false;
+      this.stillBild = this.lampeWartet = false;
     }
     sc.skip.hidden = true; // Escape wirkt nur im Prolog (sonst ginge damit später eine Karte weiter)
     const ueben = angebot ? await this.offer(sc) : false;
@@ -1202,7 +1215,7 @@ const story = {
     if (!this.el.classList.contains('hidden')) return Promise.resolve();
     const sc = this.scene ??= this.makeScene();
     if (sc.el.classList.contains('prewarm')) return Promise.resolve();
-    this.prewarmScene(STORY_PROLOG);
+    this.prewarmScene(storyProlog());
     this.el.classList.add('gehalten'); // da, obwohl hidden (CSS): Wer «hidden» prüft, sieht weiter keine Bühne
     this.buehneWarm = true;
     return new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -2008,8 +2021,8 @@ const story = {
     (this.el.classList.contains('hidden') ? renderer.domElement : this.el).focus({ preventScroll: true });
   },
   untilTap() { return new Promise((resolve) => { this.waitTap = resolve; }); },
-  /** Tippen/Klicken auf die Geschichte (oder Enter): Karte weiter, in einer Zwischenszene schneller. */
-  tap() {
+  /** Tippen/Klicken auf die Geschichte (e; oder Enter, ohne e): Karte weiter, in einer Zwischenszene schneller. */
+  tap(e = null) {
     if (this.choosing) return; // Menü: nur seine Knöpfe
     if (!this.waitTap) {
       if (!this.landing) this.fast = 3; // die Landung (land) nicht: sie ist schon die Abkürzung
@@ -2021,6 +2034,7 @@ const story = {
     this.waitTap = null;
     this.fast = 1;
     audio.rotate();
+    if (this.lampeWartet && e && e.pointerType !== 'mouse') knopfwerk.ring(e.clientX, e.clientY);
     resolve();
   },
   /** Tasten in der Geschichte (das offene Menü nimmt sie vorher, menu.keydown); true: erledigt. */

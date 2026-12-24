@@ -1288,9 +1288,10 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     for (const s of ['', '?w2=', '?t=12&nointro']) {
       const { welle2, klassen } = mit(s);
       assert.deepEqual(klassen, [], s);
-      for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', '', undefined]) assert.equal(welle2(n), false, n);
+      for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', 'lampe', 'p7', '', undefined]) assert.equal(welle2(n), false, n);
     }
     assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
+    assert.ok(mit('?w2=p7').welle2('lampe') && !mit('?w2=p7').welle2('knoepfe'));
     assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
     assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
     assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);

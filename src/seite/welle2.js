@@ -5,7 +5,8 @@
 import './konfiguration.ts'; // Reihenfolge beim Laden: nach der Konfiguration, vor der Szene
 
 const W2_KURZ = { p6a: ['knoepfe', 'namen'], toene: ['tastenton'] }; // je Paket eine Zeile dazu
-W2_KURZ.neu = ['p6a'].flatMap((p) => W2_KURZ[p]);                      // alle Pakete, ohne Töne
+W2_KURZ.p7 = ['lampe'];
+W2_KURZ.neu = ['p6a', 'p7'].flatMap((p) => W2_KURZ[p]);                      // alle Pakete, ohne Töne
 
 const w2Namen = new Set((new URLSearchParams(globalThis.location?.search ?? '').get('w2') ?? '').split(',')
   .filter((n) => /^[a-z][a-z0-9-]*$/.test(n)).flatMap((n) => (Object.hasOwn(W2_KURZ, n) ? W2_KURZ[n] : [n])));

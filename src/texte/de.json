@@ -191,7 +191,11 @@
       "3": "Im Dorf erzählt man sich, dass der Polarstern jedes Licht sieht. Heute will Noa es ausprobieren und knipst die Taschenlampe an.",
       "4": "Aber das Licht kommt nicht weit. Der Weg zum Polarstern führt über die Sterne des Kleinen Wagens, und die schlafen noch.",
       "5": "Da blinkt etwas am Waldrand. Ein Schwarm Glühwürmchen fliegt heran und fängt das Licht ein.",
-      "6": "Jeder Stern des Wagens gehört zu einem fernen Ort und wacht erst auf, wenn dort Licht ankommt. Hilf mit, das Licht hinzubringen. Die Glühwürmchen machen den Anfang."
+      "6": "Jeder Stern des Wagens gehört zu einem fernen Ort und wacht erst auf, wenn dort Licht ankommt. Hilf mit, das Licht hinzubringen. Die Glühwürmchen machen den Anfang.",
+      "lampe": {
+        "touch": "Tippen knipst Noas Lampe an",
+        "maus": "Klicken knipst Noas Lampe an"
+      }
     },
     "dorf": {
       "titel": "Im Dorf",
@@ -251,6 +255,11 @@
       "1": "In dieser Nacht bleibt Noa noch lange auf dem Hügel sitzen und schaut hinauf.",
       "2": "Da blinkt der Polarstern. Einmal, zweimal, dreimal.",
       "3": "Noa lacht und blinkt zurück, auch dreimal. Über dem Dorf leuchten jetzt alle sieben Sterne."
+    },
+    "w2": {
+      "prolog": {
+        "2": "Jeden Abend klettert Noa auf den Hügel und schaut zum Polarstern hinauf. Im Dorf erzählt man sich, dass er jedes Licht sieht. Heute ist die Taschenlampe dabei."
+      }
     }
   },
   "fuehrung": {
