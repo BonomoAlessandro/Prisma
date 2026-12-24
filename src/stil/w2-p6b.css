@@ -72,7 +72,8 @@ html.w2-karte #solved .sr { /* nur fürs Vorlesen */
   /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal */
   html.w2-karte #solved.auftritt.blitz line.neu { animation: w2-karte-linie 400ms ease 280ms backwards; }
   html.w2-karte #solved.auftritt.blitz circle.neu { animation: w2-karte-stern 600ms ease-in-out 280ms backwards; }
-  html.w2-karte body.is-solved #controls { opacity: 0.55; } /* tritt zurück: «Weiter» ist dran, «Neustart» wirkt weiter */
+  /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
+  html.w2-karte body.is-solved :is(#controls, #btn-skip) { opacity: 0.55; }
 }
 @keyframes w2-karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
 @keyframes w2-karte-da { from { opacity: 0; } }
