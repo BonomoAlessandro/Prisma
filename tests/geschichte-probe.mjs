@@ -104,9 +104,18 @@ const KAPITEL = (w) => T('geschichte.kapitelKicker', { n: w + 1, titel: WELTEN[w
 // Texte der Geschichte vom Kleinen Wagen (Spec .scratch/kleiner-wagen/, «Texte»; Ticket 03): so sieht sie der Spieler
 // (seit Ticket 08 aus der Sprachdatei, src/texte/<sprache>.json)
 const PROLOG_SAETZE = [1, 2, 3, 4, 5, 6].map((n) => T(`geschichte.prolog.${n}`));
-/** Die Sätze der Folge, die auf der Bühne läuft: sechs Tafeln, mit ?w2=lampe fünf (story.scene.folge). */
-const prologSaetze = async () => (await ev(`${D}.story.scene.folge.length`) === 5
-  ? [PROLOG_SAETZE[0], T('geschichte.w2.prolog.2'), ...PROLOG_SAETZE.slice(3)] : PROLOG_SAETZE);
+/**
+ * Ist der Teil name der Welle 2 mit PRISMA_SCHALTER eingeschaltet (?w2=, Kurznamen wie in src/seite/welle2.js)? Aus dem
+ * Aufruf der Probe, nicht aus dem Spiel: So fällt auf, wenn ein Teil ohne Schalter an ist oder mit ihm aus.
+ */
+const W2 = new Set((new URLSearchParams(process.env.PRISMA_SCHALTER ?? '').get('w2') ?? '').split(','));
+const welle2 = (name, ...kurz) => [name, ...kurz, 'neu'].some((n) => W2.has(n));
+/** Die Sätze des Prologs: sechs Tafeln, mit ?w2=lampe fünf. */
+const PROLOG_JETZT = welle2('lampe', 'p7') ? [PROLOG_SAETZE[0], T('geschichte.w2.prolog.2'), ...PROLOG_SAETZE.slice(3)]
+  : PROLOG_SAETZE;
+/** Texte des Angebots nach dem Prolog: Satz und Knöpfe, mit ?w2=angebot die neuen. */
+const ANGEBOT_TEXT = Object.fromEntries([['satz', 'angebot'], ['ueben', 'ueben'], ['los', 'los']]
+  .map(([k, s]) => [k, T(`geschichte.${welle2('angebot', 'p7') ? 'w2.' : ''}dorf.${s}`)]));
 /** Untertitel bei der Ankunft in einer Welt (Einstieg und Reise), je Welt. */
 const ANKUNFT = STATIONEN.map((k) => T(`geschichte.kapitel.${k}.reise`));
 /** «Gelöst» nach dem letzten Level jeder Welt: Meldung und Knopf. */
@@ -714,7 +723,7 @@ async function pruefeSatz(sel, soll, was) {
 
 /**
  * Tippen, bis die Bühne fertig ist (Prolog: bis sie ausblendet; Epilog: bis die Knöpfe am Ende stehen). saetze: die
- * Sätze der Einstellungen der Reihe nach (prologSaetze, EPILOG_SAETZE), geprüft mit pruefeSatz.
+ * Sätze der Einstellungen der Reihe nach (PROLOG_JETZT, EPILOG_SAETZE), geprüft mit pruefeSatz.
  */
 /**
  * Noas Arm mit der Lampe zeigt zum Polarstern der Bühne (Abnahme Ticket 11), so wie man beide in der Einstellung mit
@@ -821,8 +830,8 @@ async function buehneDurch(name, { bisKnoepfe = false, saetze = null } = {}) {
 
 const ANGEBOT = '#story .scene .actions.angebot button';
 /**
- * Das Angebot nach dem Prolog (Ticket 07): «Im Dorf» über dem Satz, die Knöpfe «Üben» und «Gleich los», der Fokus auf
- * «Üben»; dann wählen wie ein Spieler (mitTaste: Enter bzw. Tab und Enter statt Klick oder Finger).
+ * Das Angebot nach dem Prolog (Ticket 07): «Im Dorf» über dem Satz, die Knöpfe «Üben» und «Gleich los» (Texte:
+ * ANGEBOT_TEXT, Kennung data-wahl), in dieser Reihenfolge auch für die Tabulatortaste, der Fokus auf «Üben»; dann wählen wie ein Spieler (mitTaste: Enter bzw. Tab und Enter statt Klick oder Finger).
  */
 async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
   await until(`document.querySelectorAll('${ANGEBOT}').length === 2`, `${was}: Angebot`, 60);
@@ -830,8 +839,8 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
     text: document.querySelector('#story .scene .line.on')?.textContent ?? '',
     knoepfe: [...document.querySelectorAll('${ANGEBOT}')].map((b) => b.textContent).join(),
     fokus: document.activeElement?.textContent ?? null })`);
-  const ueben = T('geschichte.dorf.ueben'), los = T('geschichte.dorf.los');
-  pruefe(a.kicker === T('geschichte.dorf.titel') && a.text.startsWith(anfang(T('geschichte.dorf.angebot')))
+  const { satz, ueben, los } = ANGEBOT_TEXT;
+  pruefe(a.kicker === T('geschichte.dorf.titel') && a.text.startsWith(anfang(satz))
     && a.knoepfe === `${ueben},${los}` && a.fokus === ueben, `${was}: Angebot ${JSON.stringify(a)}`);
   const knopf = wahl === 'Üben' ? ueben : los; // wahl: «Üben» oder «Gleich los» (wie im Deutschen)
   if (name) { await sleep(1800); await bild(name); }
@@ -839,7 +848,7 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
     if (wahl === 'Gleich los') await taste('Tab');
     pruefe(await ev('document.activeElement?.textContent') === knopf, `${was}: Fokus vor Enter nicht auf ${knopf}`);
     await taste('Enter');
-  } else await tippe(`${ANGEBOT}:nth-child(${wahl === 'Üben' ? 1 : 2})`, wahl);
+  } else await tippe(`${ANGEBOT}[data-wahl="${wahl === 'Üben' ? 'ueben' : 'los'}"]`, wahl);
   await until(`document.querySelectorAll('${ANGEBOT}').length === 0`, `${was}: ${wahl} gewählt`, 5);
   // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08)
   const fokus = await ev('document.activeElement?.id || document.activeElement?.tagName');
@@ -904,7 +913,7 @@ async function durchgang(g, erster) {
   await sofortZu(`${g}: Beginnen`);
   await until(`${storyMode} === 'scene'`, `${g}: Prolog`);
   if (erster) {
-    await buehneDurch(`${slug(g)}-prolog`, { saetze: await prologSaetze() });
+    await buehneDurch(`${slug(g)}-prolog`, { saetze: PROLOG_JETZT });
     await pruefeArm('reach', `${g}: Prolog 4`);
   } else {
     await sleep(2500);
@@ -1065,7 +1074,7 @@ async function ganzerDurchgang(g, erster) {
   await waehle(g, `Karte ${g}`);
   await sofortZu(`${g}: Beginnen`);
   await until(`${storyMode} === 'scene'`, `${g}: Prolog`);
-  await buehneDurch(`${slug(g)}-prolog`, { saetze: await prologSaetze() });
+  await buehneDurch(`${slug(g)}-prolog`, { saetze: PROLOG_JETZT });
   await ende(`${g}: Menü → Prolog bis zum Angebot`, { bis: 'knoepfe' });
   await messe({ abKlick: true });
   await angebot(g, 'Gleich los');

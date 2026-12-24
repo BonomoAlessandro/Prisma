@@ -570,7 +570,7 @@ const ABLAEUFE = {
     await until(`document.querySelectorAll('#story .scene .actions.angebot button').length === 2`, 'Angebot');
     await sleep(1500);
     await wechsle('Angebot');
-    await klick('#story .scene .actions.angebot button:nth-child(1)'); // «Üben»
+    await klick('#story .scene .actions.angebot button[data-wahl="ueben"]');
     await until(untertitelHaelt, 'Einstieg ins Dorf');
     await wechsle('Einstieg ins Dorf (Untertitel)');
     await tippeBis(`${levelSteht(0)} && ${D}.story.inDorf && ${D}.fuehrung.los`, 'Übung 1');
