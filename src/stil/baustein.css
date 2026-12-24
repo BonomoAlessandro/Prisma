@@ -50,8 +50,8 @@
 .gedrueckt { --druck: 0.1; }
 .gedrueckt.druck-rund { --druck: 0.14; }
 @media (prefers-reduced-motion: no-preference) {
-  .gedrueckt { scale: 0.96; }
-  .gedrueckt.druck-rund { scale: 0.9; }
+  .gedrueckt:not([aria-haspopup="menu"]) { scale: 0.96; } /* der Schalter der Sprache nicht: An ihm richtet sich seine Liste aus */
+  .gedrueckt.druck-rund:not([aria-haspopup="menu"]) { scale: 0.9; }
 }
 .leuchtet { animation: knopf-leuchten var(--leuchten, 300ms) ease-out; }
 @keyframes knopf-leuchten { 0%, 100% { --druck: 0; } 35% { --druck: 0.3; } }
