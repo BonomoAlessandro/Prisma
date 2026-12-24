@@ -77,6 +77,9 @@ html.w2-knoepfe #intro .start { border-radius: 14px; } /* ohne eigene Fläche: d
   html.w2-knoepfe .menue-sl-eintrag:not([aria-checked="true"]):hover { color: inherit; }
 }
 
+/* ========== glas-dicht: das Glas dichter (0,88 statt 0,8), damit Lava nicht durchscheint; Variante für die Vorschau ========== */
+html.w2-glas-dicht { --glas: rgba(8, 8, 16, 0.88); }
+
 /* ========== namen: die Namen der vier Knöpfe, einmal über der Kapsel (knopfwerk.namen) ========== */
 #knopfnamen {
   position: fixed; z-index: 4; box-sizing: border-box; display: flex; gap: 6px; height: 22px; padding: 0 3px;
