@@ -28,6 +28,8 @@ const knopfwerk = {
     if (welle2('knoepfe')) {
       ui.controls.classList.add('glas');
       for (const b of ui.controls.querySelectorAll('button')) b.classList.add('k-rund');
+      document.getElementById('btn-skip').classList.add('k-neben');
+      this.buehne();
       this.baueRing();
       const wo = { capture: true, passive: true };
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
@@ -40,6 +42,12 @@ const knopfwerk = {
   ziel(el) {
     const k = el?.closest?.('button, a[href], [role="button"]');
     return k && !k.disabled && !k.closest('[inert]') ? k : null;
+  },
+  /** «Überspringen» der Bühne entsteht mit ihr (buehne.js): seine Form, sobald sie da ist. */
+  buehne() {
+    const el = document.getElementById('story');
+    const form = () => { const b = el.querySelector('.scene .skip'); b?.classList.add('k-neben'); return !!b; };
+    if (!form()) new MutationObserver((_, o) => { if (form()) o.disconnect(); }).observe(el, { childList: true });
   },
 
   /* ---------- Drücken ---------- */
