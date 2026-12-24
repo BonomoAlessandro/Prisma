@@ -9,6 +9,7 @@ import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
+import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
@@ -628,6 +629,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
     else if (el) weigern(el, !antwort, p.type);
     else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
+    ui.weiterLeuchte(); // nur, solange «Gelöst» steht
   }
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);

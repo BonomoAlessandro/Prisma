@@ -290,6 +290,10 @@ const ui = {
     this.solved.classList.remove('auftritt');
     if (this.geloest?.stats) this.zahl.textContent = this.geloest.stats.turns;
   },
+  /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
+  weiterLeuchte() {
+    if (welle2('karte') && this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
+  },
   hideSolved() {
     if (welle2('karte')) cancelAnimationFrame(this.zaehlt); // sie blendet aus, wie sie gerade ist
     setShown(this.solved, false);
