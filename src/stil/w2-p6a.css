@@ -84,3 +84,16 @@ html.w2-knoepfe #intro .start { border-radius: 14px; } /* ohne eigene Fläche: d
 #knopfnamen span { flex: none; display: flex; justify-content: center; width: 44px; padding-left: 0.06em; box-sizing: border-box; }
 #knopfnamen span:first-child { margin-right: 8px; }
 @media (max-height: 500px) { #knopfnamen { display: none; } }
+
+/* ========== schliessen: «Schliessen» der Übersicht unten (Handy hochkant) ==========
+   genau am Ort des Knopfs «Übersicht»: auf und zu am selben Fleck */
+@media (max-width: 600px) and (orientation: portrait) {
+  html.w2-schliessen .ueb[data-modus="seiten"] .ueb-rahmen { padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 60px); }
+  html.w2-schliessen .ueb[data-modus="seiten"] .ueb-fuss {
+    position: fixed; z-index: 1; top: auto; box-sizing: border-box; width: 52px; height: 52px; padding: 3px;
+    right: calc(max(16px, env(safe-area-inset-right)) + 46px); bottom: max(12px, calc(env(safe-area-inset-bottom) - 4px));
+    border: 1px solid var(--glas-rand); border-radius: 50%; background-color: var(--glas); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
+  html.w2-schliessen .ueb[data-modus="seiten"] .ueb-schliessen { border-color: transparent; background-color: transparent; }
+  html.w2-schliessen .ueb[data-modus="seiten"] .ueb-kopf { padding: 0; } /* oben rechts ist frei */
+}
