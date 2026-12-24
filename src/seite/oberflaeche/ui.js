@@ -63,6 +63,7 @@ const ui = {
   hudIndex: null,  // die Kopfzeile zeigt dieses Level (showHud); ein Wechsel der Sprache schreibt sie neu
   ziel: [0, 0],    // so viele Ziele leuchten, von so vielen (showGoal)
   geloest: null,   // «Gelöst» zeigt(e) { index, stats } (showSolved)
+  kicker: null,    // ?w2=kopf: die Welt über dem Titel (kopfTexte)
   baut: 0,         // Glaskarte (?w2=karte): Uhr des Aufbaus am Abschluss einer Welt, 0: keiner läuft
 
   init() {
@@ -165,6 +166,24 @@ const ui = {
       this.title.textContent = levelTitel(lvl);
       this.sub.textContent = '';
     }
+    if (welle2('kopf')) this.kopfTexte(index);
+  },
+  /**
+   * ?w2=kopf (Ticket 11 von .scratch/aussehen/; Stil: src/stil/w2-p6c.css): In der Geschichte steht die Welt als kleine
+   * Zeile (Kicker) über dem Namen des Levels. Ausserhalb bleibt die Kopfzeile einzeilig, der Kicker verborgen.
+   */
+  kopfTexte(index) {
+    const zwei = story.drives(index);
+    if (!this.kicker) {
+      this.kicker = Object.assign(document.createElement('div'), { id: 'hud-kicker' });
+      this.hud.prepend(this.kicker);
+    }
+    this.kicker.hidden = !zwei;
+    this.hud.classList.toggle('zweistufig', zwei);
+    if (!zwei) return;
+    const { kicker, titel } = story.kopfTeile(index);
+    this.kicker.textContent = kicker;
+    this.title.textContent = titel;
   },
   /** Wie viele Ziele schon in ihrer Farbe leuchten – macht die Aufgabe in jedem Level sichtbar. */
   showGoal(lit, total) {

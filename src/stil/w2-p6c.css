@@ -1,0 +1,22 @@
+/* Welle 2 von .scratch/aussehen/, Paket P6c «Kopfzeile fürs Handy» (Ticket 11): alles hinter ?w2= (src/seite/welle2.js).
+   Nach der Wahl des Nutzers wandert das Gewählte in die übrigen Dateien, und diese fällt weg. */
+
+/* ========== kopf: die Welt klein über dem Namen des Levels (ui.kopfTexte) ==========
+   Alle Zeilen mit fester Höhe, keine bricht um: Die Kopfzeile ist in jedem Level der Geschichte gleich hoch (63 px).
+   Die Sperrung steht auch hinter dem letzten Zeichen, darum links derselbe Abstand (mittig). */
+html.w2-kopf #hud-kicker {
+  padding-left: 0.3em; font-size: 11px; font-weight: 300; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap;
+  color: rgba(232, 230, 240, 0.86); text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); /* wie .title */
+}
+html.w2-kopf #hud.zweistufig .title {
+  margin-top: 3px; padding-left: 0.24em; font-size: 16px; line-height: 22px; letter-spacing: 0.24em; white-space: nowrap;
+}
+html.w2-kopf #hud.zweistufig .goal { line-height: 16px; white-space: nowrap; }
+@media (max-height: 500px) { /* Handy quer: Kicker und Titel in einer Zeile, darunter die Ziele */
+  html.w2-kopf #hud.zweistufig { display: flex; flex-flow: row wrap; justify-content: center; align-items: baseline; column-gap: 1em; }
+  html.w2-kopf #hud.zweistufig .title { margin-top: 0; padding-left: 0; }
+  html.w2-kopf #hud.zweistufig :is(.goal, .sub) { flex: 0 0 100%; }
+}
+
+/* ---------- kicker-400: der Kicker kräftiger ---------- */
+html.w2-kopf.w2-kicker-400 #hud-kicker { font-weight: 400; }
