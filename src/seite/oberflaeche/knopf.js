@@ -17,6 +17,7 @@ const KNOPFWERTE = {
   rund: 48, breit: 361, hoch: 80, // bis hier gilt ein Knopf als rund; was breiter oder höher ist, bekommt nur den Ring
   weg: 10,                        // so weit gerutscht: nicht mehr gedrückt
   ringAus: 150,
+  pfeil: 450, pfeilKurve: 'cubic-bezier(0.3, 0, 0.2, 1)',
 };
 
 const knopfwerk = {
@@ -35,6 +36,7 @@ const knopfwerk = {
       document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
       for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
       document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
+      document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
     }
   },
 
@@ -139,6 +141,15 @@ const knopfwerk = {
     if (!+von) return;
     for (const a of el.getAnimations()) a.cancel();
     el.animate([{ opacity: von }, { opacity: 0 }], { duration: KNOPFWERTE.ringAus, easing: 'ease-out' });
+  },
+
+  /* ---------- Neustart-Pfeil ---------- */
+
+  dreheNeustart() {
+    if (wenigerBewegung()) return;
+    const svg = document.querySelector('#btn-restart svg');
+    for (const a of svg.getAnimations()) a.cancel();
+    svg.animate([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: KNOPFWERTE.pfeil, easing: KNOPFWERTE.pfeilKurve });
   },
 
 };
