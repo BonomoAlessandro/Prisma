@@ -60,10 +60,18 @@ const rezept = {
   },
   /** Steht das Rezept unter der Führung (?w2=schild)? */
   bleibt: () => welle2('schild') && fuehrung.fuehrt(game.levelIndex) && fuehrung.aktiv(),
-  /** Die Kopfzeile ist wieder da (nach Menü oder Übersicht): Das Rezept, das stehen soll, steht wieder. */
+  /**
+   * Die Kopfzeile ist wieder da (nach Menü oder Übersicht): Das Rezept, das stehen soll, steht wieder, und zwar dort, wo
+   * es stand (seither hat sich das Licht bewegt, ein neu gesuchter Platz wäre ein anderer).
+   */
   wieder() {
-    const el = this.stehend;
-    if (el && !this.ziel && this.bleibt() && flow.state === 'play' && game.board.elements[el.id] === el) this.zeige(el);
+    const { stehend: el, platz, bild, b } = this;
+    if (!el || this.ziel || !this.bleibt() || flow.state !== 'play' || game.board.elements[el.id] !== el) return;
+    this.zeige(el);
+    if (this.b !== b || this.bild.join() !== bild.join()) return; // andere Sprache, anderer Bildschirm
+    this.platz = platz;
+    this.el.dataset.seite = platz.seite;
+    this.platziere();
   },
   zeige(el) {
     clearTimeout(this.uhr);
