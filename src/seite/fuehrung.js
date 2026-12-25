@@ -220,6 +220,7 @@ const fuehrung = {
     if (!this.aktiv() || this.board !== game.board) return;
     if (game.result.solved) { this.beenden(); return; } // früher gelöst: gilt sofort
     if (!this.ereignis({ art: 'gedreht', el, delta })) this.ereignis({ art: 'strahl', board: this.board, result: game.result });
+    // Entscheid 8 (langes Drücken): Beide Fassungen, lang und lang-nur, antworten gleich und teilen diesen Zweig
     if ((welle2('lang') || welle2('lang-nur')) && !schrittRichtungErlaubt(this.aktuell(), delta)) this.zeigeLang(el);
   },
   /** Dreht im laufenden Schritt nur langes Drücken bzw. der Rechtsklick (?w2=lang-nur)? */
@@ -385,7 +386,7 @@ const fuehrung = {
     if (b.satz.textContent !== text) {
       b.satz.textContent = text;
       b.geste = null;
-      if (welle2('lang') || welle2('lang-nur')) this.trenneGeste(b, text);
+      if (welle2('lang') || welle2('lang-nur')) this.trenneGeste(b, text); // beide Fassungen von Entscheid 8, wie in gedreht
     }
     const neben = (b.nebenSchluessel ?? []).map((s) => t(s, { touch: IS_TOUCH })).join(' ');
     if (b.neben.textContent !== neben) b.neben.textContent = neben;
