@@ -8,7 +8,6 @@ import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
 import { rezept } from './rezept.js';
-import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
   isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
@@ -54,7 +53,9 @@ const FUEHRUNG = {
   // oberflaeche.css (ms), bei: Anteil, bei dem sie drückt bzw. der Ring voll ist; hin, zurueck: ms
   nicken: { winkel: Math.PI / 18, takt: { tippen: 1300, zurueck: 1800 }, bei: { tippen: 0.4, zurueck: 0.6 }, hin: 110, zurueck: 300 },
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms, ?w2=schein: Der Kegel gibt den roten Rand des festen Spiegels frei
-  leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
+  // «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf): Der Knopf wächst um gross und leuchtet, mit
+  // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
+  weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
 };
 
 /**
@@ -99,6 +100,7 @@ const fuehrung = {
   band: null,         // das Band unten (#band, bandTeile)
   nickt: null,        // ?w2=nicken: { obj, ab (performance.now), geste, winkel }, solange etwas nickt oder zurückfedert
   handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
+  weiterRuf: null,    // ?w2=ablauf: die Animation, mit der «Weiter» auf sich aufmerksam macht
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
@@ -251,9 +253,8 @@ const fuehrung = {
   beantworte(el, delta) {
     const s = this.aktuell();
     if (!s || !this.los || this.board !== game.board) return false;
-    if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
-      const { knopf } = this.bandTeile();
-      if (!knopf.hidden && !this.satzWechselt) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
+    if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»
+      if (!this.satzWechselt) this.zeigeWeiter();
       return true;
     }
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
@@ -265,6 +266,16 @@ const fuehrung = {
       return true;
     }
     return false;
+  },
+  /**
+   * «Weiter» macht auf sich aufmerksam: ein weicher Schwung auf und ab. Mit «weniger Bewegung» leuchtet es nur (als
+   * Animation im Skript, denn dort hält das CSS im Band jede an).
+   */
+  zeigeWeiter() {
+    const { dauer, gross, flaeche, schein } = FUEHRUNG.weiter, { knopf } = this.bandTeile();
+    this.weiterRuf?.cancel();
+    const hoch = { backgroundColor: flaeche, boxShadow: schein, ...(wenigerBewegung() ? {} : { scale: gross }) };
+    this.weiterRuf = knopf.animate([{ easing: 'ease-out' }, { ...hoch, offset: 0.28 }, { ...hoch, offset: 0.5, easing: 'ease-in-out' }, {}], dauer);
   },
   /** Die Hand zeigt die Geste jetzt vor, von vorn, auch wenn sie sie gerade zeigt (wechselt es, gleich danach). */
   zeigeSofort() {
