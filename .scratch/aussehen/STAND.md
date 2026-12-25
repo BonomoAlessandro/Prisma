@@ -400,6 +400,54 @@ sicher: Die drei Dateien liegen als Kopie in `uebergabe/vorschau-w2/seite/`. Die
   Morgen weniger Aufträge gleichzeitig messen lassen: erst Tests und P7 mergen, dann die zwei Reviews, die Aufnahmen
   zuletzt.
 
+## Stand am 25.12.2026 (gilt vor den beiden Abschnitten darüber)
+
+`feature/aussehen` steht lokal auf 706b324 (plus dieser Datei), gepusht weiter nur bis 536c3c9. Die fünf Punkte aus
+«Mitten in der Arbeit angehalten» sind erledigt bis auf die Korrekturen an der Kopfzeile und die Aufnahmen Teil 2.
+
+**Gemergt am 25.12.:** Korrekturen P7 Einstieg (e28aa24), Korrekturen P5 Dorf (706b324). Nach jedem Merge Build in
+Ordnung und grün: `logic` (2096), `testschnittstelle`, `texte`, `app`, `geschichte`, `loesungsplan`, `rezept`,
+`typecheck`, `golden` (842 Level); am Stand 564d907 auch `speicher`.
+
+**Reviews (Fable), alle «reif für die Vorschau»**
+- **P7 Einstieg:** acht «Sollte», sieben behoben, Punkt 8 gemildert (unter vierfach gebremstem Prozessor in 2 von 6
+  Läufen noch eine Lücke von 100 ms im ersten Bild nach «Beginnen»). «Üben»: Bühne weg nach 0,03 s (heute 1,66),
+  bedienbar nach 9,06 s (12,57). «Gleich in den Wald» ist etwas langsamer als heute (11,1 gegen 10,6 s, der Wald lädt
+  erst bei der Wahl). `tests/app-probe.mjs:81` und `tests/bildvergleich.mjs:411` wählen den Knopf noch per
+  `nth-child`: beim Aufräumen auf `data-wahl="ueben|los"` umstellen.
+- **P5 Dorf:** keine Sackgasse (246 Stände), Bildtakt in Ordnung, ohne Schalter gleich. Empfehlung zu Entscheid 8:
+  `lang-nur` (nur langes Drücken dreht), mit Netz: Ab dem dritten vergeblichen Tipp bleibt die Hand stehen und zeigt
+  das Drücken in Schleife (1,8 s je Runde). Strichring weglassen. `nicken` kostet Schattenläufe (5,8/s in Ruhe).
+  Behoben: Schild wartet nach dem Menü, «Weiter» wächst mit Schein, Füllring bricht ab, die Hand behält ihre Seite.
+- **P6c Kopfzeile:** alle Zustände in Ordnung, aber der Kontrast der Zeile der Ziele ist gefallen (Wüste 5,53 → 2,60,
+  Meer 4,85 → 2,20). **Korrekturauftrag läuft** (Arbeitskopie `…/p6c`): hellere Zeile und höherer Schleier als
+  Standard mit `kopf`, kräftiger Schleier als Schalter `schleier-kraeftig`, `html.w2-rauten` vor vier Regeln, kein
+  Wachsen der Raute beim ersten Anzeigen. Danach mergen, bauen, testen.
+
+**Vorschauseite «Prisma Vorschau Welle 2»:** als Artifact angelegt (privat; Adresse im Merkzettel). Quelle
+`uebergabe/vorschau-w2/`: `seite/daten.js` (sechs Ansichten, je Option die Schalter), `seite/aufbau.js`,
+`seite/baue.mjs` (Aufruf `node baue.mjs ../../vorschau-nach/index.html ../index.html`), `inhalt.json`
+(zusammengeführt aus `inhalt-<ansicht>.json`), `clips/`, `bilder/`. Drin sind «Knöpfe» (20 Vergleiche) und «Gelöst»
+(42); die Ansichten «Überblick», «Einstieg», «Dorf», «Kopfzeile» tragen in `daten.js` `folgt: true` und einen
+Hinweis, dass die Aufnahmen folgen. Zum Nachschieben: Vergleiche in `inhalt.json` aufnehmen, `folgt` entfernen, neu
+bauen, mit `publish_files` (Slug und letzte Version) nur die neuen Dateien samt `index.html` und `inhalt.json`
+schicken. Geprüft im Browser (breit und 412 Punkte) mit `…/leitung/w2-seite/pruef/schau.mjs` im Scratchpad.
+
+**Aufnahmen:** Teil 1 fertig (139 Dateien, 29,8 MB, «heute» aus `welle-2/vorher/`, «neu» von 564d907). **Teil 2
+(Einstieg, Dorf) läuft** von 706b324 (Arbeitskopie `…/aufnahme`); Grundfassung im Dorf
+`knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lang-nur,nicken,schein`. **Teil 3 (Kopfzeile, Überblick)**
+erst nach dem Merge der Korrekturen an der Kopfzeile.
+
+**Beim Durchsehen aufgefallen, ungeklärt**
+- In der Übersicht liegt der Kreis des Dorfs über dem Anfang von «IM DORF 4 / 4» (ob schon ohne Schalter so: prüfen).
+- `schliessen` wirkt nur auf die Übersicht, nicht auf das Menü.
+- `brett-probe` mit `w2=p6c` einmal 1 Pixel Lücke im Kernquader (vier Wiederholungen grün).
+- Letztes Level der Sterne: Der rote Strahl läuft unter der Karte bis an den Wagen.
+
+**Nach der Wahl des Nutzers:** Gewähltes wird Standard; Schalter, `w2-*.css` und `welle2.js` aufräumen; Proben
+anpassen (`geschichte-probe` für `karte` und `ablauf`, `app-probe`, `bildvergleich`). Offen beim Nutzer: Hörprobe der
+Töne am Poco, Abnahme am Gerät.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
