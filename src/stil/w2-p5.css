@@ -8,7 +8,7 @@ html.w2-ablauf #band .band-neben { animation: band-neben 0.3s ease-out; }
 /* ========== hand: am Handy 80 Prozent, um die Fingerspitze (der Ursprung der Zeichnung); Anflug vom Ärmel her ========== */
 @media (max-width: 520px) { html.w2-hand #fuehrung .fz-hand > g { transform: scale(0.8); } }
 html.w2-hand #fuehrung .fz-hand > g { animation: fz-hand 0.25s ease-out; }
-@keyframes fz-hand { from { opacity: 0; translate: 3px 9.5px; } }
+@keyframes fz-hand { from { opacity: 0; translate: calc(3px * var(--fz-seite, 1)) 9.5px; } }
 
 /* ========== kegel2: der zweite Kegel, wohin das Licht soll, matter und ohne Aufwachsen ========== */
 html.w2-kegel2 #fuehrung .fz-zweiter { animation: fz-zweiter 0.2s ease-out both; }
@@ -17,10 +17,20 @@ html.w2-kegel2 #fuehrung .fz-scheine .fz-zweiter { opacity: 0.5; }
 @keyframes fz-zweiter { from { opacity: 0; } }
 @keyframes fz-schon { from { transform: scale(var(--von)); } }
 /* die Hand von links, wenn das Ziel im Nachbarfeld rechts oder unten liegt */
-html.w2-kegel2 #fuehrung .fz-hand.gespiegelt > g { transform: scale(-1, 1); }
-html.w2-hand #fuehrung .fz-hand.gespiegelt > g { animation-name: fz-hand-links; }
-@media (max-width: 520px) { html.w2-hand #fuehrung .fz-hand.gespiegelt > g { transform: scale(-0.8, 0.8); } }
-@keyframes fz-hand-links { from { opacity: 0; translate: -3px 9.5px; } }
+html.w2-kegel2 #fuehrung .fz-hand.gespiegelt > g { --fz-seite: -1; scale: -1 1; }
+
+/* ========== lang-nur: Nach drei vergeblichen Tipps zeigt die Hand das lange Drücken in Schleife, wie es wirklich ist
+   (1,8 s): Der Finger setzt auf, der Ring füllt sich in 450 ms (INPUT.longPressMs) gegen den Uhrzeigersinn und so gross
+   wie der Füllring (#halten, Halbmesser 36), der Finger hebt ab, Pause. Drückt der Spieler selbst, zählt nur sein Ring;
+   ihrer kommt erst danach wieder, wenn sie nicht ohnehin geht (FUEHRUNG.handAus) ========== */
+html.w2-lang-nur #fuehrung .schleife .fz-halten .fz-finger { animation-name: fz-halt-schleife; }
+html.w2-lang-nur #fuehrung .schleife .fz-ring {
+  r: 36px; transform: scale(-1, 1) rotate(-90deg); animation-name: fz-halten-schleife; transition: visibility 0s 0.2s;
+}
+@media (max-width: 520px) { html.w2-lang-nur.w2-hand #fuehrung .schleife .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
+html.w2-lang-nur #halten.drueckt ~ #fuehrung .schleife .fz-ring { visibility: hidden; transition: none; }
+@keyframes fz-halt-schleife { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
+@keyframes fz-halten-schleife { 0%, 34.9% { stroke-dashoffset: 100; opacity: 0; } 35% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 67%, 100% { stroke-dashoffset: 0; opacity: 0; } }
 
 /* ========== schild: je Zutat ein hohler Ring, der pulst, bis ihr Licht am Kristall ankommt, dann ein voller Punkt ========== */
 html.w2-schild #rezept .zutat i {

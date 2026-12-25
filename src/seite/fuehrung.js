@@ -8,11 +8,10 @@ import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
 import { rezept } from './rezept.js';
-import { knopfwerk } from './oberflaeche/knopf.js';
 import { welle2 } from './welle2.js';
 import {
-  isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
-  schrittZiel, zelleVon,
+  isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittHandBleibt, schrittRichtungErlaubt,
+  schrittZellen, schrittZiel, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t, titelErsatz } from '../texte/sprache.js';
@@ -47,14 +46,22 @@ const FUEHRUNG = {
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
   zweiter: { radius: 0.6 },            // der zweite Kegel, wohin das Licht soll (?w2=kegel2), sonst wie der erste
+  // Von links zeigt die Hand, wenn das Element des zweiten Kegels im Nachbarfeld sonst unter ihr läge: Es liegt so weit
+  // nach rechts und unten (−1 … 1, Anteil des Abstands). Nach einer Geste der Kamera wechselt sie die Seite erst klar darüber
+  seite: { ab: -0.3, klar: 0.15 },
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
+  // ?w2=lang-nur, nach drei vergeblichen Tipps: Die Hand zeigt das lange Drücken in Schleife (Bewegung in w2-p5.css, im
+  // Takt von nicken.takt.zurueck). Nach einem Tipp steigt sie dort ein, kurz bevor der Finger aufsetzt (ms)
+  schleifeAb: 380,
   // ?w2=nicken: Das Drehteil nickt um winkel (rad) mit, wenn die Hand drückt. takt: Dauer der Bewegung in w2 bzw.
   // oberflaeche.css (ms), bei: Anteil, bei dem sie drückt bzw. der Ring voll ist; hin, zurueck: ms
   nicken: { winkel: Math.PI / 18, takt: { tippen: 1300, zurueck: 1800 }, bei: { tippen: 0.4, zurueck: 0.6 }, hin: 110, zurueck: 300 },
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms, ?w2=schein: Der Kegel gibt den roten Rand des festen Spiegels frei
-  leuchten: 300,                       // ms: «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf)
+  // «Weiter» nach einem Tipp aufs Brett in einer Erklärung (?w2=ablauf): Der Knopf wächst um gross und leuchtet, mit
+  // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
+  weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
 };
 
 /**
@@ -98,7 +105,10 @@ const fuehrung = {
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   nickt: null,        // ?w2=nicken: { obj, ab (performance.now), geste, winkel }, solange etwas nickt oder zurückfedert
+  vergeblich: 0,      // ?w2=lang-nur: blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
+  handSeite: null,    // ?w2=kegel2: { links, neu }: ihre Seite in diesem Schritt; neu: seither eine Geste der Kamera
   handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
+  weiterRuf: null,    // ?w2=ablauf: die Animation, mit der «Weiter» auf sich aufmerksam macht
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
@@ -135,7 +145,8 @@ const fuehrung = {
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
-    this.vorigesZiel = null;
+    this.vorigesZiel = this.handSeite = null;
+    this.vergeblich = 0;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
@@ -163,6 +174,8 @@ const fuehrung = {
     clearTimeout(this.wechselUhr);
     clearTimeout(this.satzUhr);
     this.hand = false;
+    this.handSeite = null;
+    this.vergeblich = 0;
     this.vorzeigen = !!(s && schrittGeste(s));
     this.wechselt = this.satzWechselt = weich;
     if (weich) {
@@ -185,12 +198,15 @@ const fuehrung = {
     if (!this.vorzeigen || !this.los || this.wechselt || story.choosing || !geste) return;
     this.vorzeigen = false;
     this.hand = true;
-    this.handUhr = setTimeout(() => {
-      this.hand = false;
-      this.zeichneBild();
-      this.handUhr = setTimeout(() => { this.vorzeigen = true; this.zeigeHand(); this.zeichneBild(); },
-        FUEHRUNG.handPause * 1000);
-    }, FUEHRUNG.hand[geste] * 1000);
+    this.handUhr = setTimeout(() => this.pausiereHand(), FUEHRUNG.hand[geste] * 1000);
+  },
+  /** Die Hand geht und zeigt nach FUEHRUNG.handPause s noch einmal vor. */
+  pausiereHand() {
+    clearTimeout(this.handUhr);
+    this.hand = false;
+    this.zeichneBild();
+    this.handUhr = setTimeout(() => { this.vorzeigen = true; this.zeigeHand(); this.zeichneBild(); },
+      FUEHRUNG.handPause * 1000);
   },
   /** Ereignis e (schrittErfuellt) für den laufenden Schritt; schaltet es weiter: true. Der letzte endet mit dem Lösen. */
   ereignis(e) {
@@ -213,17 +229,25 @@ const fuehrung = {
     if (!this.aktiv() || this.board !== game.board) return;
     if (game.result.solved) { this.beenden(); return; } // früher gelöst: gilt sofort
     if (!this.ereignis({ art: 'gedreht', el, delta })) this.ereignis({ art: 'strahl', board: this.board, result: game.result });
+    // Entscheid 8 (langes Drücken): Beide Fassungen, lang und lang-nur, antworten gleich und teilen diesen Zweig
     if ((welle2('lang') || welle2('lang-nur')) && !schrittRichtungErlaubt(this.aktuell(), delta)) this.zeigeLang(el);
+    else if (schrittHandBleibt(this.aktuell(), this.vergeblich)) { // lang gedrückt, der Schritt ist noch offen: Die Schleife endet
+      this.vergeblich = 0;
+      this.pausiereHand();
+    }
   },
   /** Dreht im laufenden Schritt nur langes Drücken bzw. der Rechtsklick (?w2=lang-nur)? */
   nurLang() { return welle2('lang-nur') && this.aktuell()?.richtung === -1; },
   /**
    * Antwort auf blosses Tippen, wo langes Drücken gefragt ist (Entscheid 8, ohne eigenen Satz): Die Hand zeigt die Geste
    * sofort vor, der Füllring läuft einmal um das Element, und das Wort der Geste im Band leuchtet. Kein Ton, kein Tadel.
+   * Dreht hier nur langes Drücken, bleibt die Hand ab dem dritten Tipp stehen und zeigt es in Schleife, bis lang gedrückt
+   * wird oder der Schritt endet; der Ring gehört dann zu ihr.
    */
   zeigeLang(el) {
+    if (this.nurLang() && !this.wechselt) this.vergeblich++;
     this.zeigeSofort();
-    halten.zeige(el);
+    if (!this.schleift()) halten.zeige(el);
     const { gold, zurueck } = FUEHRUNG.wort, wort = this.bandTeile().geste;
     if (!wort) return;
     for (const a of wort.getAnimations()) a.cancel();
@@ -251,9 +275,8 @@ const fuehrung = {
   beantworte(el, delta) {
     const s = this.aktuell();
     if (!s || !this.los || this.board !== game.board) return false;
-    if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»: Es leuchtet einmal auf
-      const { knopf } = this.bandTeile();
-      if (!knopf.hidden && !this.satzWechselt) knopfwerk.leuchte(knopf, FUEHRUNG.leuchten);
+    if (welle2('ablauf') && s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»
+      if (!this.satzWechselt) this.zeigeWeiter();
       return true;
     }
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
@@ -266,6 +289,16 @@ const fuehrung = {
     }
     return false;
   },
+  /**
+   * «Weiter» macht auf sich aufmerksam: ein weicher Schwung auf und ab. Mit «weniger Bewegung» leuchtet es nur (als
+   * Animation im Skript, denn dort hält das CSS im Band jede an).
+   */
+  zeigeWeiter() {
+    const { dauer, gross, flaeche, schein } = FUEHRUNG.weiter, { knopf } = this.bandTeile();
+    this.weiterRuf?.cancel();
+    const hoch = { backgroundColor: flaeche, boxShadow: schein, ...(wenigerBewegung() ? {} : { scale: gross }) };
+    this.weiterRuf = knopf.animate([{ easing: 'ease-out' }, { ...hoch, offset: 0.28 }, { ...hoch, offset: 0.5, easing: 'ease-in-out' }, {}], dauer);
+  },
   /** Die Hand zeigt die Geste jetzt vor, von vorn, auch wenn sie sie gerade zeigt (wechselt es, gleich danach). */
   zeigeSofort() {
     clearTimeout(this.handUhr);
@@ -273,15 +306,27 @@ const fuehrung = {
     this.hand = false;
     this.zeigeHand();
     if (!this.hand) return;
+    if (schrittHandBleibt(this.aktuell(), this.vergeblich)) clearTimeout(this.handUhr); // sie bleibt stehen
     this.zeichneBild();
-    for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = 0;
-    if (this.nickt) this.nickt.ab = performance.now();
+    const ab = this.schleift() ? FUEHRUNG.schleifeAb : 0;
+    for (const a of this.handEl.getAnimations({ subtree: true })) {
+      if (!ab || a.effect.getComputedTiming().iterations === Infinity) a.currentTime = ab; // in der Schleife ohne neuen Anflug
+    }
+    if (this.nickt) this.nickt.ab = performance.now() - ab;
+  },
+  /** Zeigt die Hand das lange Drücken in Schleife? Mit «weniger Bewegung» und mit der Maus steht sie nur da. */
+  schleift() {
+    return this.hand && schrittHandBleibt(this.aktuell(), this.vergeblich) && IS_TOUCH && !wenigerBewegung();
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
-  kamera() { if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera'); },
+  kamera() {
+    if (this.handSeite) this.handSeite.neu = true;
+    if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera');
+  },
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
   neustart() {
     this.neustarten = true;
+    halten.vorbei();
     if (this.nebenbei.includes('neustart')) this.nutze('neustart');
   },
   nutze(n) {
@@ -301,10 +346,12 @@ const fuehrung = {
   stoppeUhren() { clearTimeout(this.handUhr); clearTimeout(this.wechselUhr); clearTimeout(this.satzUhr); },
   /** Kopfzeile ausgeblendet (Menü, Übersicht, Levelwechsel, Zwischenszene): nichts über dem Brett. */
   verbergen() {
+    this.vergeblich = 0;
     clearTimeout(this.handUhr); // der Wechsel zum nächsten Schritt läuft weiter, die Hand wartet (zeigeHand)
     // mitten im Vorzeigen oder in der Pause danach: beim Zurückkommen zeigt sie noch einmal ganz vor
     if (!this.fertig) this.vorzeigen = true;
     this.hand = false;
+    halten.vorbei(); // auch mit «Dorf überspringen»
     if (this.band?.knopf.contains(document.activeElement)) this.band.knopf.blur(); // das Band ist nur ausgeblendet
     this.zeichneBild(true);
   },
@@ -364,12 +411,15 @@ const fuehrung = {
     if (b.satz.textContent !== text) {
       b.satz.textContent = text;
       b.geste = null;
-      if (welle2('lang') || welle2('lang-nur')) this.trenneGeste(b, text);
+      if (welle2('lang') || welle2('lang-nur')) this.trenneGeste(b, text); // beide Fassungen von Entscheid 8, wie in gedreht
     }
     const neben = (b.nebenSchluessel ?? []).map((s) => t(s, { touch: IS_TOUCH })).join(' ');
     if (b.neben.textContent !== neben) b.neben.textContent = neben;
     b.neben.hidden = !neben;
+    if (rezept.stehend && rezept.ziel) rezept.messeFeld(); // ?w2=schild: Es liegt nie über dem Band, auch wenn das höher wird
   },
+  /** Oberkante des Bands samt den Hinweisen darüber, in Pixeln der Oberfläche. */
+  bandOben() { return this.bandTeile().el.getBoundingClientRect().top / SEITE; },
 
   /** Verlangt der Satz langes Drücken, steht das Wort dafür in einem eigenen Element (zeigeLang lässt es leuchten). */
   trenneGeste(b, text) {
@@ -401,6 +451,7 @@ const fuehrung = {
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     if (hand && welle2('kegel2')) this.handEl.classList.toggle('gespiegelt', this.zielUnterHand());
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
+    if (hand && welle2('lang-nur')) this.handEl.classList.toggle('schleife', this.schleift());
     if (welle2('nicken')) this.nicke(hand, geste, aus);
     if (welle2('hand')) this.wechsleHand(hand, art, aus);
     else {
@@ -475,15 +526,20 @@ const fuehrung = {
     }
   },
   /**
-   * Läge die Hand über dem Element des zweiten Kegels? Es steht im Nachbarfeld, im Bild rechts oder unten neben dem
-   * des Schritts: Dann kommt sie gespiegelt von links (Kombinator in «Mischung»).
+   * Zeigt die Hand gespiegelt von links? Wenn das Element des zweiten Kegels im Nachbarfeld im Bild rechts oder unten
+   * neben dem des Schritts steht (Kombinator in «Mischung»): Sie läge darüber. Die Seite gilt für den ganzen Schritt, sonst
+   * wechselte sie an der Grenze mit dem Schweben der Kamera (solange die fliegt, gilt sie nur vorläufig).
    */
   zielUnterHand() {
     const [a, b] = [this.kegel[0], this.kegel.find((k) => k.zweiter)].map((k) => k?.el);
     if (!a || !b || Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) > 1) return false;
-    const [p, q] = [a, b].map((el) => this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kegel.hoehe));
-    const weit = Math.hypot(q.x - p.x, q.y - p.y);
-    return q.x - p.x > -0.3 * weit && q.y - p.y > -0.3 * weit;
+    const { ab, klar } = FUEHRUNG.seite, fliegt = story.running;
+    if (!this.handSeite || (this.handSeite.neu && !fliegt)) {
+      const [p, q] = [a, b].map((el) => this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kegel.hoehe));
+      const lage = Math.min(q.x - p.x, q.y - p.y) / Math.hypot(q.x - p.x, q.y - p.y) - ab;
+      if (!this.handSeite || Math.abs(lage) > klar) this.handSeite = { links: lage > 0, neu: fliegt };
+    }
+    return this.handSeite.links;
   },
   /**
    * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. zweites (?w2=kegel2):
@@ -590,6 +646,7 @@ const fuehrung = {
     const box = `0 0 ${w} ${h}`;
     if (this.bild.getAttribute('viewBox') !== box) this.bild.setAttribute('viewBox', box);
     camera.updateMatrixWorld();
+    if (rezept.wartet) rezept.kommtWieder(story.running); // ?w2=schild: nach Menü und Übersicht erst mit dem Brett
     const rechts = _fzRechts.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
     const rund = (x) => Math.round(x * 2) / 2;
     for (const k of this.kegel) {
