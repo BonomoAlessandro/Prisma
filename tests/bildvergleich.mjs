@@ -408,7 +408,7 @@ const ABLAEUFE = [
     await bild('prolog', { buehne: true });
     await klick('#story .scene .skip');
     await until(`document.querySelectorAll('#story .scene .actions.angebot button').length === 2`, 'Angebot');
-    await klick('#story .scene .actions.angebot button:nth-child(1)'); // «Üben»
+    await klick('#story .scene .actions.angebot button[data-wahl="ueben"]'); // «Mit Noa üben»
     for (let n = 0; n < 4; n++) {
       await untilTippen(`${levelSteht(0)} && ${D}.story.inDorf && ${D}.story.uebung === ${n} && ${D}.fuehrung.los`,
         `Übung ${n + 1}`);

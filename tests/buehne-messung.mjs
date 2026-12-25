@@ -12,9 +12,9 @@
 //   bilder: an jedem Ruhepunkt von Prolog und Epilog ein Bild, eingefroren auf dieselbe Zeit (Rauch, Glühwürmchen,
 //   Funkeln), in Desktop, Handy hoch und quer und zwei kleinen Handys (360 × 640, 320 × 568), nach
 //   tests/output/buehne/<ordner>/; mit --nur nur diese Ansichten, dazu handy-275 und quer-275 (Pixeldichte 2,75 wie das
-//   Poco, Massstab der Seite). Dazu in Prolog 4 die Andeutung der Linien des Kleinen Wagens mitten in der Fahrt
-//   (prolog-4-andeutung; Ticket 07 des Wagens), in Epilog 3 der Strahl, wenn er am hellsten ist (epilog-3-strahl), und
-//   in Prolog 4 und Epilog 3 der Winkel, in dem Noa zum Polarstern leuchtet: gleich in beiden, der Arm auf dem
+//   Poco, Massstab der Seite). Dazu in Prolog 3 die Andeutung der Linien des Kleinen Wagens mitten in der Fahrt
+//   (prolog-3-andeutung; Ticket 07 des Wagens), in Epilog 3 der Strahl, wenn er am hellsten ist (epilog-3-strahl), und
+//   in Prolog 3 und Epilog 3 der Winkel, in dem Noa zum Polarstern leuchtet: gleich in beiden, der Arm auf dem
 //   Polarstern, er im Bild, in Epilog 3 auch die Lampe (Abnahme Ticket 13, pruefeWinkel; Werte nach
 //   <ordner>/winkel.json, sonst scheitert der Lauf).
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -261,23 +261,23 @@ async function bilder() {
           const file = join(dir, `${view.name}-${epilog ? 'epilog' : 'prolog'}-${n}.png`);
           writeFileSync(file, Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
           console.log(`  Bild ${file}`);
-          // Noa leuchtet zum Polarstern: Prolog 4 (reach) und Epilog 3 (answer), im selben Winkel (Abnahme Ticket 13)
-          if (n === (epilog ? 3 : 4)) {
+          // Noa leuchtet zum Polarstern: Prolog 3 (reach) und Epilog 3 (answer), im selben Winkel (Abnahme Ticket 13)
+          if (n === 3) {
             const act = epilog ? 'answer' : 'reach', w = winkel[view.name][act] = await c.ev(armMessen(act));
-            console.log(`  ${epilog ? 'Epilog 3' : 'Prolog 4'}: Noa leuchtet ${(-w.soll).toFixed(1)}° über der Waagrechten, `
+            console.log(`  ${epilog ? 'Epilog 3' : 'Prolog 3'}: Noa leuchtet ${(-w.soll).toFixed(1)}° über der Waagrechten, `
               + `Arm ${(-w.arm).toFixed(1)}°, am Polarstern vorbei ${w.vorbei.toFixed(1)} px, Lampe bei `
               + `${w.noa.map((x) => x.toFixed(2)).join(' / ')}, Polarstern bei ${w.stern.map((x) => x.toFixed(2)).join(' / ')}`);
           }
           await c.ev(auftauen);
           if (!(await c.ev(wartetTippen))) break;
           await c.tippe('#story .scene .lines');
-          // Prolog 4: Die Linien des Kleinen Wagens zeichnen sich ab (Ticket 07 von .scratch/kleiner-wagen/), mitten in der
+          // Prolog 3: Die Linien des Kleinen Wagens zeichnen sich ab (Ticket 07 von .scratch/kleiner-wagen/), mitten in der
           // Fahrt, wenn sie am hellsten sind
-          if (!epilog && n === 3) {
+          if (!epilog && n === 2) {
             await c.until(`(() => { const sc = ${D}.story.scene;
-              return sc.wagenBei(sc.time).linie > 0.95 * BUEHNENWAGEN.andeutung.hell; })()`, 'Andeutung in Prolog 4', 20);
+              return sc.wagenBei(sc.time).linie > 0.95 * BUEHNENWAGEN.andeutung.hell; })()`, 'Andeutung in Prolog 3', 20);
             await c.ev(einfrieren);
-            const file = join(dir, `${view.name}-prolog-4-andeutung.png`);
+            const file = join(dir, `${view.name}-prolog-3-andeutung.png`);
             writeFileSync(file, Buffer.from((await c.send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
             console.log(`  Bild ${file}`);
             await c.ev(auftauen);
@@ -305,7 +305,7 @@ async function bilder() {
 }
 
 /**
- * Noas Arm in der Einstellung act (Prolog 4 reach, Epilog 3 answer; zu messen, wenn sie steht): arm (scene.arm) und
+ * Noas Arm in der Einstellung act (Prolog 3 reach, Epilog 3 answer; zu messen, wenn sie steht): arm (scene.arm) und
  * soll, die Richtung im Bild vom Drehpunkt des Arms (440, 592 in der Ebene von Noa, p = 1) zum Polarstern
  * (scene.starAt), in Grad (y nach unten, hinauf also negativ), unabhängig vom Spiel gerechnet wie in der
  * Geschichte-Probe (pruefeArm). vorbei: so weit (CSS-Pixel) liefe der Strahl mit dem Winkel des Arms am Polarstern
@@ -327,22 +327,22 @@ const armMessen = (act) => `(() => { const sc = ${D}.story.scene, i = sc.folge.f
  * statt der gerechneten: vorher 7–18°) fällt auf.
  */
 const WINKEL_TOLERANZ = 0.5;
-/** Winkel je Format: Prolog 4 und Epilog 3 gleich, der Arm zeigt auf den Polarstern, der im Bild steht. */
+/** Winkel je Format: Prolog 3 und Epilog 3 gleich, der Arm zeigt auf den Polarstern, der im Bild steht. */
 function pruefeWinkel(winkel) {
   const fehler = [];
-  console.log('\nNoa leuchtet (Grad über der Waagrechten): Prolog 4 | Epilog 3 | Unterschied');
+  console.log('\nNoa leuchtet (Grad über der Waagrechten): Prolog 3 | Epilog 3 | Unterschied');
   for (const [name, { reach, answer }] of Object.entries(winkel)) {
     if (!reach || !answer) { fehler.push(`${name}: Winkel nicht gemessen`); continue; }
     const d = answer.soll - reach.soll;
     console.log(`  ${name.padEnd(16)} ${(-reach.soll).toFixed(1).padStart(6)} | ${(-answer.soll).toFixed(1).padStart(6)} | `
       + `${(-d).toFixed(2)}`);
     if (Math.abs(d) > WINKEL_TOLERANZ) fehler.push(`${name}: Epilog 3 ${(-answer.soll).toFixed(1)}° statt `
-      + `${(-reach.soll).toFixed(1)}° wie Prolog 4`);
-    for (const [was, w] of [['Prolog 4', reach], ['Epilog 3', answer]]) {
+      + `${(-reach.soll).toFixed(1)}° wie Prolog 3`);
+    for (const [was, w] of [['Prolog 3', reach], ['Epilog 3', answer]]) {
       if (Math.abs(w.arm - w.soll) > WINKEL_TOLERANZ) fehler.push(`${name}, ${was}: Arm zeigt nicht zum Polarstern `
         + `(${(-w.arm).toFixed(1)}° statt ${(-w.soll).toFixed(1)}°)`);
       if (!w.stern.every((x) => x > 0 && x < 1)) fehler.push(`${name}, ${was}: Polarstern nicht im Bild`);
-      // Noa mit der Lampe im Bild: in Epilog 3 (in Prolog 4 schaut die Kamera hinauf, hoch und quer liegt die Lampe
+      // Noa mit der Lampe im Bild: in Epilog 3 (in Prolog 3 schaut die Kamera hinauf, hoch und quer liegt die Lampe
       // knapp am Rand des Bilds, so seit Ticket 11)
       if (w === answer && !(w.noa[0] >= 0 && w.noa[0] <= 1 && w.noa[1] > 0 && w.noa[1] < 1)) {
         fehler.push(`${name}, ${was}: Noas Lampe nicht im Bild`);
