@@ -35,7 +35,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `texte/`, die Übersetzungsschicht (Ticket 07 des Umbaus): Jeder Text, den der Spieler sieht, steht in einer
     JSON-Datei je Sprache (`de.json`; eine neue Sprache ist nur eine neue Datei `<kürzel>.json`, das Spiel findet sie
     mit `import.meta.glob`). Der Code nennt Schlüssel: `t('menue.aktion.weiter')`, mit Werten
-    `t('kopf.uebung', { n, N })` («Übung {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
+    `t('kopf.ziele', { n, N })` («Ziele {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
     «Tippen»/«Klicken»), und die Platzhalter `{Tippe}` und `{Drücke lang}` holen die Befehlsform je Gerät aus dem
     Bereich `geraet`. Fehlt ein Schlüssel in einer Sprache, gilt der deutsche Text. Die Titel der Level stehen im
     Bereich `titel` unter ihrem Namen (`levelTitel`; ohne Eintrag, etwa ein Kandidat der KI-Tester, der Name), die
