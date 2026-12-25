@@ -3,7 +3,7 @@
 
 /* ========== angebot: «Mit Noa üben» über die Breite, darüber leise «Gleich in den Wald» ========== */
 html.w2-angebot #story .scene .sub.angebot .actions {
-  flex-flow: column nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
+  flex-flow: column-reverse nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
   width: min(361px, 100%);
 }
 html.w2-angebot #story .scene .actions .k-leise:not(#x#x) { font-size: 13px; }
@@ -25,6 +25,6 @@ html.w2-blende-lang #story.ueberblendet { transition-duration: 1.6s; }
 
 /* ========== einstieg: Beim Fall aufs Brett steht keine Schrift darüber (story.fall, imFall) ========== */
 html.w2-einstieg.im-fall #story.hidden { transition-duration: 0.3s; }
-html.w2-einstieg.im-fall :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung) { opacity: 0 !important; pointer-events: none; }
+html.w2-einstieg.im-fall :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung, #controls) { opacity: 0 !important; pointer-events: none; }
 html.w2-einstieg.im-fall #hud::before { opacity: 0; } /* der dunkle Hof hinter den Zeilen */
-html.w2-einstieg.im-fall #band * { pointer-events: none; }
+html.w2-einstieg.im-fall :is(#band, #controls) * { pointer-events: none; }
