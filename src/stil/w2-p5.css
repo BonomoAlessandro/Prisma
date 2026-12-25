@@ -19,6 +19,12 @@ html.w2-kegel2 #fuehrung .fz-scheine .fz-zweiter { opacity: 0.5; }
 /* die Hand von links, wenn das Ziel im Nachbarfeld rechts oder unten liegt */
 html.w2-kegel2 #fuehrung .fz-hand.gespiegelt > g { --fz-seite: -1; scale: -1 1; }
 
+/* ========== lang-nur: Nach drei vergeblichen Tipps zeigt die Hand das lange Drücken in Schleife (FUEHRUNG.schleife): der
+   Finger setzt auf, der echte Füllring (#halten) füllt sich in 450 ms, der Finger hebt ab, Pause ========== */
+html.w2-lang-nur #fuehrung .fz-hand.schleife .fz-halten .fz-finger { animation-name: fz-halt-schleife; }
+html.w2-lang-nur #fuehrung .fz-hand.schleife .fz-ring { display: none; }
+@keyframes fz-halt-schleife { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
+
 /* ========== schild: je Zutat ein hohler Ring, der pulst, bis ihr Licht am Kristall ankommt, dann ein voller Punkt ========== */
 html.w2-schild #rezept .zutat i {
   position: relative; box-sizing: border-box; border: 1.5px solid currentColor; background: none; box-shadow: none;

@@ -693,6 +693,10 @@ const schrittErlaubt = (s, el) => !!s && s.weiter !== 'erklaerung' && schrittZel
 const schrittZiel = (s) => s?.ziel ?? null;
 /** Darf im Schritt s in die Richtung delta gedreht werden (?w2=lang-nur: im Schritt «langes Drücken» nur zurück)? */
 const schrittRichtungErlaubt = (s, delta) => !s?.richtung || Math.sign(delta) === s.richtung;
+/** So viele vergebliche Tipps in einem Schritt mit richtung, dann bleibt die Hand mit ihrer Geste da (?w2=lang-nur). */
+const SCHRITT_GEDULD = 3;
+/** Bleibt die Hand im Schritt s nach so vielen vergeblichen Tipps stehen, bis er geschafft ist? */
+const schrittHandBleibt = (s, vergeblich) => !!s?.richtung && vergeblich >= SCHRITT_GEDULD;
 
 /**
  * Würfel-Level (Format und Inhalt in src/daten/level.js, WUERFEL), getrennt von LEVELS, damit die Werkzeuge der
@@ -763,6 +767,7 @@ export {
   PLANE_A, FROM_PLANE, MIRROR_EDGE, planeDir, planeIndex, inPlane, reflect3, mirrorFrontNormal3, refractInPrism3,
   createBoard3, MIRROR_FRONT, MIRROR_FRONT3, PRISM_OUT, tracePass, LEVELS, TUTORIAL_COUNT, SCHRITTE_MAX,
   SCHRITT_WEITER, NEBENBEI, NEBENBEI_W2, schrittZellen, zelleVon, schrittGeste, strahlTrifft,
-  lichtBei, schrittErfuellt, schrittErlaubt, schrittZiel, schrittRichtungErlaubt, LEVELS_3D, STORY_LEVELS, RUHE_NACH_MS, RUHE_MIN_FPS, RUHE_FPS,
+  lichtBei, schrittErfuellt, schrittErlaubt, schrittZiel, schrittRichtungErlaubt, SCHRITT_GEDULD,
+  schrittHandBleibt, LEVELS_3D, STORY_LEVELS, RUHE_NACH_MS, RUHE_MIN_FPS, RUHE_FPS,
   ruhetaktAus, ruhtJetzt, bildrate, bildrateGrund,
 };

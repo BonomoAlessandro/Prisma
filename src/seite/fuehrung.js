@@ -10,8 +10,8 @@ import { story } from './geschichte/geschichte.js';
 import { rezept } from './rezept.js';
 import { welle2 } from './welle2.js';
 import {
-  isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittRichtungErlaubt, schrittZellen,
-  schrittZiel, zelleVon,
+  isRotatable, LEVELS, NEBENBEI, NEBENBEI_W2, schrittErfuellt, schrittErlaubt, schrittGeste, schrittHandBleibt, schrittRichtungErlaubt,
+  schrittZellen, schrittZiel, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t, titelErsatz } from '../texte/sprache.js';
@@ -52,6 +52,10 @@ const FUEHRUNG = {
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
+  // ?w2=lang-nur, nach drei vergeblichen Tipps: Die Hand zeigt das lange Drücken in Schleife, mit dem echten Füllring.
+  // takt wie nicken.takt.zurueck, ring: Der Finger ist unten, der Ring beginnt (450 ms später, bei nicken.bei.zurueck, ist
+  // er voll; Finger in w2-p5.css), ab: Hier steigt sie nach dem Tipp ein (ms)
+  schleife: { takt: 1800, ring: 630, ab: 380 },
   // ?w2=nicken: Das Drehteil nickt um winkel (rad) mit, wenn die Hand drückt. takt: Dauer der Bewegung in w2 bzw.
   // oberflaeche.css (ms), bei: Anteil, bei dem sie drückt bzw. der Ring voll ist; hin, zurueck: ms
   nicken: { winkel: Math.PI / 18, takt: { tippen: 1300, zurueck: 1800 }, bei: { tippen: 0.4, zurueck: 0.6 }, hin: 110, zurueck: 300 },
@@ -102,6 +106,7 @@ const fuehrung = {
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   nickt: null,        // ?w2=nicken: { obj, ab (performance.now), geste, winkel }, solange etwas nickt oder zurückfedert
+  vergeblich: 0,      // ?w2=lang-nur: blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
   handSeite: null,    // ?w2=kegel2: { links, neu }: ihre Seite in diesem Schritt; neu: seither eine Geste der Kamera
   handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
   weiterRuf: null,    // ?w2=ablauf: die Animation, mit der «Weiter» auf sich aufmerksam macht
@@ -142,6 +147,7 @@ const fuehrung = {
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
     this.vorigesZiel = this.handSeite = null;
+    this.vergeblich = 0;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
@@ -170,6 +176,7 @@ const fuehrung = {
     clearTimeout(this.satzUhr);
     this.hand = false;
     this.handSeite = null;
+    this.vergeblich = 0;
     this.vorzeigen = !!(s && schrittGeste(s));
     this.wechselt = this.satzWechselt = weich;
     if (weich) {
@@ -192,12 +199,15 @@ const fuehrung = {
     if (!this.vorzeigen || !this.los || this.wechselt || story.choosing || !geste) return;
     this.vorzeigen = false;
     this.hand = true;
-    this.handUhr = setTimeout(() => {
-      this.hand = false;
-      this.zeichneBild();
-      this.handUhr = setTimeout(() => { this.vorzeigen = true; this.zeigeHand(); this.zeichneBild(); },
-        FUEHRUNG.handPause * 1000);
-    }, FUEHRUNG.hand[geste] * 1000);
+    this.handUhr = setTimeout(() => this.pausiereHand(), FUEHRUNG.hand[geste] * 1000);
+  },
+  /** Die Hand geht und zeigt nach FUEHRUNG.handPause s noch einmal vor. */
+  pausiereHand() {
+    clearTimeout(this.handUhr);
+    this.hand = false;
+    this.zeichneBild();
+    this.handUhr = setTimeout(() => { this.vorzeigen = true; this.zeigeHand(); this.zeichneBild(); },
+      FUEHRUNG.handPause * 1000);
   },
   /** Ereignis e (schrittErfuellt) für den laufenden Schritt; schaltet es weiter: true. Der letzte endet mit dem Lösen. */
   ereignis(e) {
@@ -222,16 +232,23 @@ const fuehrung = {
     if (!this.ereignis({ art: 'gedreht', el, delta })) this.ereignis({ art: 'strahl', board: this.board, result: game.result });
     // Entscheid 8 (langes Drücken): Beide Fassungen, lang und lang-nur, antworten gleich und teilen diesen Zweig
     if ((welle2('lang') || welle2('lang-nur')) && !schrittRichtungErlaubt(this.aktuell(), delta)) this.zeigeLang(el);
+    else if (schrittHandBleibt(this.aktuell(), this.vergeblich)) { // lang gedrückt, der Schritt ist noch offen: Die Schleife endet
+      this.vergeblich = 0;
+      this.pausiereHand();
+    }
   },
   /** Dreht im laufenden Schritt nur langes Drücken bzw. der Rechtsklick (?w2=lang-nur)? */
   nurLang() { return welle2('lang-nur') && this.aktuell()?.richtung === -1; },
   /**
    * Antwort auf blosses Tippen, wo langes Drücken gefragt ist (Entscheid 8, ohne eigenen Satz): Die Hand zeigt die Geste
    * sofort vor, der Füllring läuft einmal um das Element, und das Wort der Geste im Band leuchtet. Kein Ton, kein Tadel.
+   * Dreht hier nur langes Drücken, bleibt die Hand ab dem dritten Tipp stehen und zeigt es in Schleife, bis lang gedrückt
+   * wird oder der Schritt endet; der Ring läuft dann mit ihr.
    */
   zeigeLang(el) {
+    if (this.nurLang() && !this.wechselt) this.vergeblich++;
     this.zeigeSofort();
-    halten.zeige(el);
+    if (!this.schleift()) halten.zeige(el);
     const { gold, zurueck } = FUEHRUNG.wort, wort = this.bandTeile().geste;
     if (!wort) return;
     for (const a of wort.getAnimations()) a.cancel();
@@ -290,9 +307,26 @@ const fuehrung = {
     this.hand = false;
     this.zeigeHand();
     if (!this.hand) return;
+    if (schrittHandBleibt(this.aktuell(), this.vergeblich)) clearTimeout(this.handUhr); // sie bleibt stehen
     this.zeichneBild();
-    for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = 0;
-    if (this.nickt) this.nickt.ab = performance.now();
+    const ab = this.schleift() ? FUEHRUNG.schleife.ab : 0, jetzt = performance.now();
+    for (const a of this.handEl.getAnimations({ subtree: true })) {
+      if (!ab || a.effect.getComputedTiming().iterations === Infinity) a.currentTime = ab; // in der Schleife ohne neuen Anflug
+    }
+    if (this.nickt) this.nickt.ab = jetzt - ab;
+    if (ab) this.fuelleRing(jetzt + FUEHRUNG.schleife.ring - ab);
+  },
+  /** Zeigt die Hand das lange Drücken in Schleife? Mit «weniger Bewegung» und mit der Maus steht sie nur da. */
+  schleift() {
+    return this.hand && schrittHandBleibt(this.aktuell(), this.vergeblich) && IS_TOUCH && !wenigerBewegung();
+  },
+  /** Der Füllring läuft mit der Schleife, das nächste Mal zur Zeit wann (performance.now); nicht, solange ein Finger drückt. */
+  fuelleRing(wann) {
+    this.handUhr = setTimeout(() => {
+      if (this.handZiel && (!halten.obj || halten.vor)) halten.zeige(this.handZiel);
+      const { takt } = FUEHRUNG.schleife;
+      this.fuelleRing(wann + takt * Math.max(1, Math.ceil((performance.now() - wann) / takt))); // Verpasstes (Tab im Hintergrund) entfällt
+    }, wann - performance.now());
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
@@ -322,6 +356,7 @@ const fuehrung = {
   stoppeUhren() { clearTimeout(this.handUhr); clearTimeout(this.wechselUhr); clearTimeout(this.satzUhr); },
   /** Kopfzeile ausgeblendet (Menü, Übersicht, Levelwechsel, Zwischenszene): nichts über dem Brett. */
   verbergen() {
+    this.vergeblich = 0;
     clearTimeout(this.handUhr); // der Wechsel zum nächsten Schritt läuft weiter, die Hand wartet (zeigeHand)
     // mitten im Vorzeigen oder in der Pause danach: beim Zurückkommen zeigt sie noch einmal ganz vor
     if (!this.fertig) this.vorzeigen = true;
@@ -426,6 +461,7 @@ const fuehrung = {
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     if (hand && welle2('kegel2')) this.handEl.classList.toggle('gespiegelt', this.zielUnterHand());
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
+    if (hand && welle2('lang-nur')) this.handEl.classList.toggle('schleife', this.schleift());
     if (welle2('nicken')) this.nicke(hand, geste, aus);
     if (welle2('hand')) this.wechsleHand(hand, art, aus);
     else {

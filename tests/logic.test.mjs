@@ -818,10 +818,11 @@ console.log('Führung im Dorf (Schritte)');
   // markierten Elemente aber beliebig drehen (zurück statt vor, mehrmals) und schaltet damit weiter; danach sind sie
   // gesperrt. Kein so erreichbarer Stand darf eine Sackgasse sein, aus der nur noch der Neustart hilft
   // Beide Abläufe, je mit freier Richtung (heute und ?w2=lang) und mit ?w2=lang-nur: Im Schritt «langes Drücken» dreht
-  // dort nur zurück, was in die andere Richtung nichts dreht, ändert keinen Stand. Neustart, Verlassen und Wiederkommen
-  // führen auf den Anfang oder denselben Stand, brauchen also keine eigenen Kanten
+  // dort nur zurück. Ein blosser Tipp zählt nur mit, ab dem dritten bleibt die Hand in der Schleife stehen; auch aus ihr
+  // heraus bringt langes Drücken weiter. Neustart, Verlassen und Wiederkommen führen auf den Anfang oder denselben Stand
+  // (mit Zähler 0), brauchen also keine eigenen Kanten
   test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
-    let staende = 0;
+    let staende = 0, schleifen = 0;
     for (const nur of [false, true]) for (const l of beide) {
       const s = l.schritte, letzter = s.length - 1, b0 = L.createBoard(l);
       const drehbar = b0.elements.map((e, i) => i).filter(i => L.isRotatable(b0.elements[i]));
@@ -836,28 +837,36 @@ console.log('Führung im Dorf (Schritte)');
         while (k < letzter && s[k].weiter === 'strahl' && L.schrittErfuellt(s[k], { art: 'strahl', board: b, result: r })) k++;
         return k;
       };
-      const schluessel = ([rots, k]) => rots.join() + '|' + k;
-      // alle erreichbaren Stände (Stellungen, Schritt) mit ihren Nachfolgern; geloest: eine Handlung löst
-      const graph = new Map(), start = [drehbar.map(i => stell(b0.elements[i])), ueberspringe(b0, 0)], offen = [start];
+      const schluessel = ([rots, k, tipps]) => rots.join() + '|' + k + '|' + tipps;
+      // alle erreichbaren Stände (Stellungen, Schritt, vergebliche Tipps) mit ihren Nachfolgern; geloest: eine Handlung löst
+      const graph = new Map(), start = [drehbar.map(i => stell(b0.elements[i])), ueberspringe(b0, 0), 0], offen = [start];
       graph.set(schluessel(start), null);
       while (offen.length) {
-        const [rots, k] = offen.pop(), b = brett(rots), nach = [];
-        let geloest = false;
-        if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1)]);
+        const [rots, k, tipps] = offen.pop(), b = brett(rots), nach = [], schleife = L.schrittHandBleibt(s[k], tipps);
+        let geloest = false, lang = false; // lang: langes Drücken löst oder schaltet weiter
+        if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1), 0]);
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
           for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
-            if (nur && d && !L.schrittRichtungErlaubt(s[k], d)) continue;
+            if (nur && d && !L.schrittRichtungErlaubt(s[k], d)) {
+              nach.push([rots, k, Math.min(tipps + 1, L.SCHRITT_GEDULD)]);
+              continue;
+            }
             const nb = brett(rots), ne = nb.elements[i];
             if (d) { if (ne.type === 'combiner') ne.dir = L.mod8(ne.dir + d); else ne.rot = L.mod8(ne.rot + d); }
             const r = L.traceBeams(nb);
-            if (d && r.solved) { geloest = true; continue; }
+            if (d && r.solved) { geloest = true; lang ||= d < 0; continue; }
             const e = d ? { art: 'gedreht', el: ne, delta: d } : { art: 'angetippt', el: ne };
             const weiter = k < letzter && (L.schrittErfuellt(s[k], e) || L.schrittErfuellt(s[k], { art: 'strahl', board: nb, result: r }));
-            nach.push([drehbar.map(j => stell(nb.elements[j])), weiter ? ueberspringe(nb, k + 1) : k]);
+            lang ||= weiter && d < 0;
+            nach.push([drehbar.map(j => stell(nb.elements[j])), weiter ? ueberspringe(nb, k + 1) : k, 0]);
           }
         }
-        graph.set(schluessel([rots, k]), { geloest, nach: nach.map(schluessel) });
+        if (schleife) {
+          assert.ok(lang, `${l.name}, Schritt ${k + 1}: Aus der Schleife der Hand heraus bringt langes Drücken nicht weiter`);
+          schleifen++;
+        }
+        graph.set(schluessel([rots, k, tipps]), { geloest, nach: nach.map(schluessel) });
         for (const n of nach) if (!graph.has(schluessel(n))) { graph.set(schluessel(n), null); offen.push(n); }
       }
       // rückwärts: von wo aus lässt sich die Übung noch lösen?
@@ -869,11 +878,12 @@ console.log('Führung im Dorf (Schritte)');
         }
       }
       const sackgassen = [...graph.keys()].filter(key => !gut.has(key));
-      assert.deepEqual(sackgassen, [], `${l.name}${nur ? ', lang-nur' : ''}: Sackgassen (Stellungen | Schritt)`);
+      assert.deepEqual(sackgassen, [], `${l.name}${nur ? ', lang-nur' : ''}: Sackgassen (Stellungen | Schritt | vergebliche Tipps)`);
       staende += graph.size;
       if (nur || process.env.STAENDE) console.log(`    ${l.name}, ${nur ? 'nur langes Drücken' : 'Richtung frei'}: ${graph.size} Stände`);
     }
-    console.log(`    zusammen ${staende} Stände, keine Sackgasse`);
+    assert.ok(schleifen > 0, 'die Schleife der Hand kommt vor');
+    console.log(`    zusammen ${staende} Stände, keine Sackgasse; ${schleifen} davon in der Schleife der Hand`);
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const [liste, erlaubt] of [[gefuehrt, L.NEBENBEI], [w2, L.NEBENBEI_W2]]) for (const l of liste) {
@@ -909,6 +919,11 @@ console.log('Führung im Dorf (Schritte)');
       });
     });
     assert.deepEqual(tipps, [[1, 1, 1], [2, 1], [1, 2, 2], [1, 2, 1, 1]]);
+  });
+  test('schrittHandBleibt: ab dem dritten vergeblichen Tipp, nur in einem Schritt mit richtung', () => {
+    const s = { weiter: 'drehen', bei: '5,1', richtung: -1 };
+    assert.deepEqual([0, 1, 2, 3, 4].map(n => L.schrittHandBleibt(s, n)), [false, false, false, true, true]);
+    assert.ok(!L.schrittHandBleibt({ weiter: 'drehen', bei: '5,1' }, 9) && !L.schrittHandBleibt(null, 9));
   });
   test('schrittRichtungErlaubt: nur ein Schritt mit richtung schränkt ein', () => {
     const s = { weiter: 'drehen', bei: '5,1', richtung: -1 };
