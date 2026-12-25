@@ -283,7 +283,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       </div>
     </div>
     <div class="sub"><div class="kicker"></div><div class="lines"><p class="line"></p><p class="line"></p></div><div class="hint"><span></span></div><div class="actions"></div></div>
-    <button class="skip" type="button">${t('geschichte.ueberspringen')}</button>
+    <button class="skip k-neben" type="button">${t('geschichte.ueberspringen')}</button>
   </div>`);
 
   const el = host.lastElementChild, q = (s) => el.querySelector(s);
@@ -348,7 +348,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   // Schal im Wind, der Polarstern atmet, der Strahl flackert
   const schal = schwinger(4, 2.3, 0), atem = schwinger(0.05, 1.7, 0, 1), flackern = schwinger(0.07, 23, 0, 0.93);
   // Arm (Grad), Kraft und Länge des Strahls (Anteil von STRAHL_L), Blinken des Polarsterns, Helligkeit der Linien des
-  // Wagens (Andeutung in Prolog 4, Nachglimmen im Epilog; scene.wagenBei) als Spuren (spur)
+  // Wagens (Andeutung in Prolog 3, Nachglimmen im Epilog; scene.wagenBei) als Spuren (spur)
   const armSpur = spur(75), kraft = spur(0), laenge = spur(0), stern = spur(0), wagenLinien = spur(0);
   const spuren = [armSpur, kraft, laenge, stern, wagenLinien];
   // Glimmen der Lampe, bevor Noa sie anknipst (act heben): nur ihr Leuchten, ohne Kegel; ab dieser Zeit der Bühne
@@ -1090,12 +1090,12 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     }
   });
   // Arm mit der Lampe zeigt zum Polarstern (Grad; er steht an der Spitze des Wagens, scene.wagenOrte), so wie man beide
-  // in der Einstellung sieht, in der Noa zu ihm hinauf leuchtet (Prolog 4 reach, schon beim Heben in lamp; Epilog 3
+  // in der Einstellung sieht, in der Noa zu ihm hinauf leuchtet (Prolog 3 reach, schon beim Heben davor; Epilog 3
   // answer), mit der Parallaxe von Himmel und Hügel (Abnahme Ticket 11; vorher wie bei Zoom 1, und der Strahl lief auf
   // dem Desktop links am Polarstern vorbei). Noa steht in der Ebene p = 1, ihr Arm dreht um (440, 592).
-  // In Epilog 3 im selben Winkel wie in Prolog 4 (Abnahme Ticket 13: dafür fährt die Kamera dort, scene.winkelKamera).
+  // In Epilog 3 im selben Winkel wie in Prolog 3 (Abnahme Ticket 13: dafür fährt die Kamera dort, scene.winkelKamera).
   const erhoben = (act) => {
-    const shot = scene.folge?.find((s) => s.act === (['lamp', 'heben', 'klick'].includes(act) ? 'reach' : act));
+    const shot = scene.folge?.find((s) => s.act === (['heben', 'klick'].includes(act) ? 'reach' : act));
     if (!shot || !scene.wagenOrte) {
       const [x, y] = scene.wagenOrte?.[wagen.polarstern - 1] ?? [1120, 150];
       return Math.atan2(y + 20 - 592, x - 440) * 180 / Math.PI;
@@ -1121,7 +1121,6 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     cam: { x: 800, y: 450, z: 1 },
     arm: 75, beamLen: 0, beamPower: 0, starBoost: 0,
     worms: 'idle', gatherAt: 0, carryAt: 0,
-    klickAt: 0,         // Zeit der Bühne, zu der die Lampe klickt (act lamp; Überspringen davor: kein Strahl)
     glimmtAb: Infinity, // Zeit der Bühne, ab der die Lampe glimmt (act heben), bis sie angeht
     moving: false,      // eine Kamerafahrt läuft (nur sie wird durch Tippen schneller)
     movedAt: 0,         // Beginn der Fahrt (Zeit der Bühne): ein Doppeltipp beschleunigt die nächste nicht gleich
@@ -1150,9 +1149,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       if (v === this.uhr.tempo) return;
       this.uhr = { t0: performance.now(), s0: this.time, tempo: v };
       if (this.tweenZeit) this.wecken(); // Ende der Tweens neu stellen (tweenWecker)
-      // übersprungen vor dem Klick der Lampe: kein Strahl (wie der Tween in act; die Spur zeigte ihn sonst kurz)
-      if (v >= 10 && this.time < this.klickAt) { kraft.zurueck(0); laenge.zurueck(0); }
-      if (v >= 10) this.glimmtAb = Infinity; // ebenso kein Glimmen
+      if (v >= 10) this.glimmtAb = Infinity; // übersprungen: kein Glimmen
       // die Uhr der Folge (anpassen legt sie beim Drehen mitten in einer Fahrt neu an) und die der Fahrt
       for (const a of [this.folgeUhr, this.laufend?.uhr]) a?.updatePlaybackRate(v);
     },
@@ -1175,7 +1172,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     },
     /**
      * Platz für den Wagen auf der Bühne (BUEHNENWAGEN.feld) als Anteile im ersten Bild des Epilogs { links, rechts,
-     * oben, unten }: so, dass er in jedem Bild des Epilogs (Anfang und jede Einstellung) und in Prolog 4 ganz zu sehen
+     * oben, unten }: so, dass er in jedem Bild des Epilogs (Anfang und jede Einstellung) und in Prolog 3 ganz zu sehen
      * ist, rand vom Rand des Bilds und über dem höchsten Grat der fernen Berge und des Bergwalds, den man dort sieht.
      * Gerechnet in der Ebene des Himmels (dort steht der Wagen fest).
      */
@@ -1234,7 +1231,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     },
     /**
      * Kamera c der Einstellung shot mit winkelWie (Epilog 3; Abnahme Ticket 13): Noa leuchtet darin im selben Winkel
-     * zum Polarstern wie in der Einstellung winkelWie des Prologs (Prolog 4), in jedem Format. Höhe und Zoom bleiben,
+     * zum Polarstern wie in der Einstellung winkelWie des Prologs (Prolog 3), in jedem Format. Höhe und Zoom bleiben,
      * waagrecht fährt die Kamera dorthin, wo der Polarstern in diesem Winkel über Noa steht (Noa zieht schneller durchs
      * Bild als der ferne Himmel; der Abstand im Bild hängt linear an c.x). Der Wagen liegt, wo ihn das Finale am Ende
      * zeigt (wagenLage), und das hängt über wagenFeld ein wenig auch an dieser Kamera: darum in ein paar Schritten;
@@ -1517,11 +1514,11 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       }, () => {}));
     },
     /**
-     * Im Ruhepunkt vor der Einstellung mit act name vorbereiten: Vor answer, lamp und klick hat der Strahl schon seine Länge,
+     * Im Ruhepunkt vor der Einstellung mit act name vorbereiten: Vor answer und klick hat der Strahl schon seine Länge,
      * noch aus (Kraft 0; act und reset setzen die Kraft über die Spur). Seine Shader übersetzt glBuehne beim Anlegen.
      */
     vorbereiten(name) {
-      if (['answer', 'lamp', 'klick'].includes(name) && kraft.wert(this.time) === 0) {
+      if (['answer', 'klick'].includes(name) && kraft.wert(this.time) === 0) {
         const l = name === 'answer' ? 0.55 : 0.3;
         this.beamLen = l;
         laenge.zurueck(l);
@@ -1532,20 +1529,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       // was sich bewegt, rechnet der Tween (Stand für die Logik) und zeigt die Spur (je Bild gezeichnet, glBuehne)
       const t = this.time, eben = (t0, d, ease) => (x) => ease(Math.min(1, Math.max(0, (x - t0) / d)));
       const hoch = erhoben(name);
-      if (name === 'lamp') { // Arm hoch, Klick, der Strahl wächst zum Himmel
-        this.tween(1.1, (k) => { this.arm = 75 + (hoch - 75) * k; }, storyEase, 0.4).then(() => {
-          if (this.speed >= 10) { kraft.zurueck(0); laenge.zurueck(0); return; } // übersprungen: kein Klick über dem Ausblenden
-          audio.rotate();
-          this.beamPower = 1;
-          this.tween(1.8, (k) => { this.beamLen = 0.3 * k; }, (k) => 1 - (1 - k) ** 3); // nah: nur ein Stück, sonst reicht er bis zum Stern
-        });
-        const e = eben(t + 0.4, 1.1, storyEase);
-        armSpur.dazu(t + 0.4, 1.1, (x) => 75 + (hoch - 75) * e(x));
-        this.klickAt = t + 1.5;
-        kraft.dazu(t + 1.5, 0, () => 1);
-        const w = eben(t + 1.5, 1.8, (k) => 1 - (1 - k) ** 3);
-        laenge.dazu(t + 1.5, 1.8, (x) => 0.3 * w(x));
-      } else if (name === 'heben') { // Arm hoch mit dem Ende der Fahrt, dann glimmt die Lampe, bis man tippt
+      if (name === 'heben') { // Arm hoch mit dem Ende der Fahrt, dann glimmt die Lampe, bis man tippt
         const [ab, dauer] = stehend() ? [0, 0] : [3, 1.1];
         this.tween(dauer, (k) => { this.arm = 75 + (hoch - 75) * k; }, storyEase, ab);
         const e = eben(t + ab, Math.max(dauer, 1e-6), storyEase);
@@ -1554,7 +1538,6 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       } else if (name === 'klick') { // getippt: Die Lampe geht an (den Klick spielt story.tap), der Strahl wächst
         const dauer = stehend() ? 0 : 0.5, heraus = (k) => 1 - (1 - k) ** 3;
         this.glimmtAb = Infinity;
-        this.klickAt = t;
         this.beamPower = 1;
         kraft.dazu(t, 0, () => 1);
         laenge.dazu(t, dauer, (x, u) => 0.3 * (dauer ? heraus(Math.min(1, u / dauer)) : 1));

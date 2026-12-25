@@ -20,9 +20,9 @@ import { t } from '../../texte/sprache.js';
    auf der Bühne, createStoryScene).
    Nach dem Startbildschirm wählt der Spieler im Menü einen Grad (createMenu, Ticket 05); jeder Grad hat seinen eigenen
    Durchgang (STORY_LEVELS) und seinen eigenen Stand (progress, prisma.noa.*): Platz, gelöste Level, gesehene Momente.
-   Prolog und Einstiege in die Welten kommen je Grad nur beim ersten Mal. Nach dem Prolog wählt der Spieler «Üben»
-   (Kapitel «Im Dorf», das Tutorial, STORY_DORF) oder «Gleich los». Prolog, Kapitel «Im Dorf» und Einstiege lassen
-   sich überspringen, die Reisen nicht (Entscheide 10, 28). Neuladen setzt dort fort, wo der Grad steht.
+   Prolog und Einstiege in die Welten kommen je Grad nur beim ersten Mal. Nach dem Prolog wählt der Spieler «Mit
+   Noa üben» (Kapitel «Im Dorf», das Tutorial, STORY_DORF) oder «Gleich in den Wald». Prolog, Kapitel «Im Dorf» und
+   Einstiege lassen sich überspringen, die Reisen nicht (Entscheide 10, 28). Neuladen setzt dort fort, wo der Grad steht.
    Ins Menü geht es mit «Menü» im Spiel (der Stand bleibt) und am Ende des Epilogs; dahinter schaut die Kamera in den
    Himmel. Die Würfel-Level gehören nicht zu dieser Geschichte.
    ===================================================================== */
@@ -338,9 +338,6 @@ const himmelsWagen = (() => {
 const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel'); }, sky: 'village',
   angebot: { get kicker() { return t('geschichte.dorf.titel'); }, get ueben() { return t('geschichte.dorf.ueben'); },
     get los() { return t('geschichte.dorf.los'); }, get text() { return t('geschichte.dorf.angebot'); } },
-  // mit ?w2=angebot (Ticket 09 von .scratch/aussehen/)
-  angebotNeu: { get kicker() { return t('geschichte.dorf.titel'); }, get ueben() { return t('geschichte.w2.dorf.ueben'); },
-    get los() { return t('geschichte.w2.dorf.los'); }, get text() { return t('geschichte.w2.dorf.angebot'); } },
   warte: 8000, // ms: so lange wartet die Bühne nach der Wahl höchstens auf den Himmel (story.offer)
   einstieg: { get kicker() { return t('geschichte.dorf.einstiegKicker'); }, traeger: null, moment: 'dorf', path: 0,
     get text() { return t('geschichte.dorf.einstieg'); } },
@@ -349,9 +346,9 @@ const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel')
 /** So lange (ms) kommt «Dorf überspringen» nach dem Ende eines Einstiegs ins Dorf noch nicht (story.skippable). */
 const STORY_SKIP_RUHE = 2000;
 /**
- * Stand des Dorfs im Speicherstand (prisma.noa.<grad>.dorf, nur nach «Üben»): { ende: null (das Kapitel läuft) |
- * 'gespielt' | 'uebersprungen' }; Unlesbares gilt als nicht gespielt (null). Seit Ticket 02 von .scratch/tutorial-neu/
- * merkt sich das Dorf keinen Platz mehr (Spec «Kein Stand im Dorf»): Wer es startet, beginnt bei Übung 1. Ein altes
+ * Stand des Dorfs im Speicherstand (prisma.noa.<grad>.dorf, nur nach «Mit Noa üben»): { ende: null (das Kapitel
+ * läuft) | 'gespielt' | 'uebersprungen' }; Unlesbares gilt als nicht gespielt (null). Seit Ticket 02 von
+ * .scratch/tutorial-neu/ merkt sich das Dorf keinen Platz mehr (Spec «Kein Stand im Dorf»): Wer es startet, beginnt bei Übung 1. Ein altes
  * Feld platz (bis 8, aus der Zeit der 9 Übungen) zählt nicht und fällt beim nächsten Speichern weg; ein beendetes Dorf
  * bleibt darum beendet, wie gross sein platz auch war.
  */
@@ -429,13 +426,13 @@ const STORY_PULS = {
  * und 7; Ticket 07): Er steht im Himmel der Bühne um ihren Polarstern, in der Form von wagen.form. Wo und wie gross,
  * folgt aus dem Ende des Finales (story.wagenEnde): Im ersten Bild des Epilogs steht er genau dort, wo der Wagen am
  * Himmel der Welt zuletzt stand (Wagen in Wagen), in jedem Format; der Prolog zeigt ihn an derselben Stelle. feld:
- * Platz, den er auf der Bühne hat (scene.wagenFeld), in jedem Bild des Epilogs und in Prolog 4: rand (Anteil der
+ * Platz, den er auf der Bühne hat (scene.wagenFeld), in jedem Bild des Epilogs und in Prolog 3: rand (Anteil der
  * kürzeren Bildseite) vom Rand des Bilds und über den Graten der Berge; darin höchstens hoehe dieses Platzes hoch
  * und breite so breit (sonst schaut das Finale am Ende weiter, mit grösserem Sichtfeld der Kamera), waagrecht bei
  * lage (0 am linken, 1 am rechten Rand des Platzes; Abnahme Ticket 11: weiter rechts, damit Noa nicht so steil
  * hinauf leuchtet; Noas Arm und Strahl zeigen zum Polarstern, erhoben).
  * Prolog: die sechs Sterne blass wie die schwächsten Hintergrundsterne (schlaf: Helligkeit, Durchmesser in
- * CSS-Pixeln), ohne Funkeln, ohne Linien; in Prolog 4 zeichnen sich die Linien einmal ab (andeutung: ab s nach dem
+ * CSS-Pixeln), ohne Funkeln, ohne Linien; in Prolog 3 zeichnen sich die Linien einmal ab (andeutung: ab s nach dem
  * Beginn der Einstellung, in auf s bis hell, in aus s wieder weg). Epilog: alle sieben wach wie am Himmel der Welten
  * (HIMMELSWAGEN.wach, die Linien wie HIMMELSWAGEN.linie bei Nacht); sie glimmen nach: ab halten s nach dem Beginn in
  * abklingen s auf glimmen, dann atmen sie (tiefe, periode s). Grösse und Helligkeit hat der Nutzer bei der
@@ -452,37 +449,23 @@ const BUEHNENWAGEN = {
  * cam: Bildmitte x, y und Zoom in der Ebene von Noa, im Hochformat camP (dort passt nur ein schmaler Streifen ins
  * Bild); from: Start der ersten Fahrt; move: Dauer der Fahrt (s); act: was dabei geschieht (siehe scene.act);
  * winkelWie: Noa leuchtet hier im selben Winkel zum Polarstern wie in dieser Einstellung des Prologs, die Kamera fährt
- * dafür waagrecht (x von cam bzw. camP gilt nur ohne Wagen; scene.winkelKamera, Abnahme Ticket 13).
+ * dafür waagrecht (x von cam bzw. camP gilt nur ohne Wagen; scene.winkelKamera, Abnahme Ticket 13); hinweis: was statt
+ * «Tippen zum Weitergehen» darunter steht; vor: was beim Tippen geschieht, bevor die Fahrt beginnt (story.playScene).
+ * In der zweiten Tafel hebt Noa die Lampe, sie glimmt, und erst das Tippen knipst sie an.
  */
 const STORY_PROLOG = [
   { from: { x: 820, y: 160, z: 1.08 }, fromP: { x: 760, y: 120, z: 1.08 }, cam: { x: 800, y: 470, z: 1 },
     camP: { x: 760, y: 470, z: 1 }, move: 6,
     get text() { return t('geschichte.prolog.1'); } },
-  { cam: { x: 520, y: 590, z: 2 }, move: 4.5,
-    get text() { return t('geschichte.prolog.2'); } },
-  { cam: { x: 560, y: 560, z: 2.2 }, move: 2.6, act: 'lamp',
-    get text() { return t('geschichte.prolog.3'); } },
-  { cam: { x: 900, y: 300, z: 1.35 }, camP: { x: 760, y: 330, z: 1.3 }, move: 5, act: 'reach',
-    get text() { return t('geschichte.prolog.4'); } },
-  { cam: { x: 760, y: 600, z: 1.55 }, camP: { x: 560, y: 600, z: 1.55 }, move: 4, act: 'gather',
-    get text() { return t('geschichte.prolog.5'); } },
-  { cam: { x: 1250, y: 560, z: 1.7 }, camP: { x: 1300, y: 590, z: 1.6 }, move: 5.5, act: 'carry',
-    get text() { return t('geschichte.prolog.6'); } },
-];
-/**
- * Der Prolog in fünf Tafeln (?w2=lampe, Ticket 09 von .scratch/aussehen/): Die Einstellungen 2 und 3 sind eine, mit der
- * Kamera der dritten. Noa hebt die Lampe, sie glimmt, und erst das Tippen knipst sie an. Dazu hinweis: was statt
- * «Tippen zum Weitergehen» darunter steht; vor: was beim Tippen geschieht, bevor die Fahrt beginnt (story.playScene).
- */
-const STORY_PROLOG_FUENF = [
-  STORY_PROLOG[0],
-  { cam: STORY_PROLOG[2].cam, move: STORY_PROLOG[1].move, act: 'heben',
-    get text() { return t('geschichte.w2.prolog.2'); },
+  { cam: { x: 560, y: 560, z: 2.2 }, move: 4.5, act: 'heben',
+    get text() { return t('geschichte.prolog.2'); },
     hinweis: () => t('geschichte.prolog.lampe', { touch: IS_TOUCH }) },
-  { cam: STORY_PROLOG[3].cam, camP: STORY_PROLOG[3].camP, move: STORY_PROLOG[3].move, vor: 'klick', act: 'reach',
+  { cam: { x: 900, y: 300, z: 1.35 }, camP: { x: 760, y: 330, z: 1.3 }, move: 5, vor: 'klick', act: 'reach',
+    get text() { return t('geschichte.prolog.3'); } },
+  { cam: { x: 760, y: 600, z: 1.55 }, camP: { x: 560, y: 600, z: 1.55 }, move: 4, act: 'gather',
     get text() { return t('geschichte.prolog.4'); } },
-  STORY_PROLOG[4],
-  STORY_PROLOG[5],
+  { cam: { x: 1250, y: 560, z: 1.7 }, camP: { x: 1300, y: 590, z: 1.6 }, move: 5.5, act: 'carry',
+    get text() { return t('geschichte.prolog.5'); } },
 ];
 const STORY_EPILOG = [
   { from: { x: 900, y: 120, z: 1.12 }, fromP: { x: 980, y: 160, z: 1.08 }, cam: { x: 760, y: 420, z: 1.25 },
@@ -497,12 +480,11 @@ const STORY_EPILOG = [
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
   BUEHNENWAGEN: () => BUEHNENWAGEN, STORY_CHAPTERS: () => STORY_CHAPTERS, STORY_DORF: () => STORY_DORF,
-  STORY_EPILOG: () => STORY_EPILOG, STORY_PROLOG: () => STORY_PROLOG,
-  STORY_PROLOG_FUENF: () => STORY_PROLOG_FUENF, wagen: () => wagen,
+  STORY_EPILOG: () => STORY_EPILOG, STORY_PROLOG: () => STORY_PROLOG, wagen: () => wagen,
 });
 
 export {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PROLOG_FUENF, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS,
-  STORY_UP, storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
+  storyChapterId, storyDorfStand, wagen,
 };

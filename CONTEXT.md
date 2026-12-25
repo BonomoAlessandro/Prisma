@@ -148,7 +148,7 @@ Ladezeichens: Polarstern oben links, Schale unten rechts) und steht an einer fes
 und des Dorfs; wechselt die Welt, bleibt er stehen. Zu sehen ist er, wenn die Kamera hinaufschaut (Einstieg, Ende
 einer Welt, Reise, Finale), nicht im Spiel und nicht hinter dem Menü (Entscheid des Nutzers). Wache Sterne und ihre
 Linien leuchten hell, auch bei Tag (Meer, Wüste); schlafende sind bei Nacht blasse Punkte und bei Tag unsichtbar, nur
-der Stern der Welt bleibt ein feiner Funke. Im Prolog schlafen alle sechs, in Prolog 4 zeichnen sich die Linien einmal
+der Stern der Welt bleibt ein feiner Funke. Im Prolog schlafen alle sechs, in Prolog 3 zeichnen sich die Linien einmal
 schwach ab; am Ende des Finales blendet der Wagen am Himmel in den über dem Dorf (Wagen in Wagen; die Kamera schaut
 dafür weiter, damit er über die Berge der Bühne passt), und im Epilog leuchten alle sieben. Menü, Übersicht und die
 Leiste unter dem Untertitel der Ankunft zeigen ihn im Stand des Grads. Im Code `wagen` (Form, Linien, Stand), am
@@ -175,26 +175,28 @@ ohne eigenes Feld im Speicherstand. Im Code `story.erwache`, der Stand `wagen.st
 
 **Im Dorf**:
 Das Kapitel der Geschichte zwischen Prolog und Bergwald, in dem Noa mit der Taschenlampe übt: die 4 Übungen, das sind
-die Level des Tutorials mit ihren Namen und Schritten (seit PLAN 1a.3 «Tutorial neu»: Erstes Licht mit Ziel, Spiegel,
-rund gegen eckig und Zurückdrehen; Brechung mit Block und Prisma; Farbenlehre mit Filter, farbigen Lampen und dem Ring
+die Level des Tutorials mit ihren Namen und Schritten (seit PLAN 1a.3 «Tutorial neu»: Erstes Licht mit Spiegel,
+rund gegen eckig und Zurückdrehen; Brechung, im Spiel «Drei Farben», mit Block und Prisma; Farbenlehre, im Spiel
+«Buntes Glas», mit Filter, farbigen Lampen und dem Ring
 am Kristall; Mischung mit Rezept, Mischen am Kristall und Kombinator; je ein eigenes Brett, dessen zwei unterste Reihen leer
-bleiben, weil auf dem Handy das Band dort liegt). Kopfzeile «Im Dorf – Brechung», darunter Ziele und Grad und
-«Übung 2 / 4»; der Satz des laufenden Schritts steht im Band, siehe Führung; einen festen Hinweissatz je Übung gibt es
-seit der Führung nicht mehr. Nach «Üben» im Angebot kommt der Einstieg ins Dorf, dann die Übungen
-der Reihe nach; nach der 4. meldet «Gelöst» «Das Dorf leuchtet» mit «In den Bergwald». Der Knopf «Dorf überspringen»
+bleiben, weil auf dem Handy das Band dort liegt). Kopfzeile «Im Dorf · Übung 2 von 4», darunter
+«Drei Farben» und die Ziele, ohne Grad; der Satz des laufenden Schritts steht im Band, siehe Führung; einen festen
+Hinweissatz je Übung gibt es seit der Führung nicht mehr. Nach «Mit Noa üben» im Angebot kommt der Einstieg ins Dorf,
+dann die Übungen der Reihe nach. Die Karte nach dem Lösen zeigt dort nur einen Satz («Das Licht ist angekommen.»), weder
+Zeit noch Drehungen; nach der 4. «Das Dorf leuchtet» mit «In den Bergwald». Der Knopf «Dorf überspringen»
 beendet das Kapitel jederzeit (nicht Esc: Das öffnet im Dorf wie in jedem Level das Menü). Gespielt oder übersprungen,
 folgt ein Satz zum Ende («Jetzt hat Noa den Dreh raus …», wartet auf Tippen), dann bringen die
-Glühwürmchen das Licht in den Bergwald wie nach «Gleich los». Es ist ein Kapitel, aber keine der sechs Welten: ohne
-Nummer, sein Einstieg ohne Träger, und die Übungen zählen nicht zu den 60 Leveln des Grads (im Menü steht der Grad dort
-auf «Dorf · 0 / 60»). Menü und Übersicht sind auch im Dorf erreichbar und behalten die laufende Übung und ihren
+Glühwürmchen das Licht in den Bergwald wie nach «Gleich in den Wald». Es ist ein Kapitel, aber keine der sechs Welten:
+ohne Nummer, sein Einstieg ohne Träger, und die Übungen zählen nicht zu den 60 Leveln des Grads (im Menü steht der Grad
+dort auf «Dorf · 0 / 60»). Menü und Übersicht sind auch im Dorf erreichbar und behalten die laufende Übung und ihren
 Schritt. Das Dorf merkt sich keinen Platz (Entscheid des Nutzers, 14.11.2026): Wer es startet, auch nach dem Neuladen
-mitten im Dorf, beginnt bei Übung 1. Die Übersicht zeigt das Dorf, sobald «Üben» gewählt ist, gelöste Übungen bleiben
-dort gelöst (auch nach dem Neuladen), und wer dort die nächste offene wählt, spielt ab ihr weiter; nach dem
+mitten im Dorf, beginnt bei Übung 1. Die Übersicht zeigt das Dorf, sobald «Mit Noa üben» gewählt ist, gelöste Übungen
+bleiben dort gelöst (auch nach dem Neuladen), und wer dort die nächste offene wählt, spielt ab ihr weiter; nach dem
 Überspringen sind alle Übungen frei, und eine Übung aus der Übersicht führt nach der 4. zurück in die Übersicht.
 Hintergrund ist Noas Dorf bei Nacht (Skybox `village`, `STORY_DORF.sky`); an seinem Himmel steht der Kleine Wagen wie
 im Prolog, alle sechs Sterne schlafend. Im Code `STORY_DORF` (Texte, Himmel), `story.inDorf` und `story.uebung` (die
 laufende Übung), im Stand `prisma.noa.<grad>.dorf` nur das Ende (`ende`: null, solange es läuft, sonst gespielt oder
-übersprungen), nur nach «Üben»; ein altes Feld `platz` zählt nicht, ein beendetes Dorf bleibt beendet.
+übersprungen), nur nach «Mit Noa üben»; ein altes Feld `platz` zählt nicht, ein beendetes Dorf bleibt beendet.
 _Vermeiden_: Tutorial (für das Kapitel; Tutorial heissen die 4 Level selbst, in den Werkzeugen und ausserhalb der
 Geschichte), Welt (für das Dorf)
 
@@ -213,9 +215,10 @@ _Vermeiden_: Tutorial (für die Führung), Hilfe
 
 **Band**:
 Das feste Band der Führung am unteren Rand, immer an derselben Stelle: der Satz des Schritts, ein Punkt je Schritt der
-Übung (● ● ○ ○: geschafft, der laufende mit Ring) und bei einer Erklärung der Knopf «Weiter»; darüber klein die
-Hinweise nebenbei. Es lässt die Knöpfe frei (über ihrer Reihe unten, auf dem Handy quer links von ihnen) und geht mit
-der Kopfzeile aus und ein. «Übung 2 / 4» bleibt in der Kopfzeile. Im Code `#band`, `fuehrung.zeichneBand`.
+Übung (● ○ ○: geschafft, der laufende mit Ring) und bei einer Erklärung der Knopf «Weiter»; darüber klein der
+Hinweis nebenbei. Es lässt die Knöpfe frei (über ihrer Reihe unten, auf dem Handy quer links von ihnen) und geht mit
+der Kopfzeile aus und ein; ist die Übung gelöst, steht an seinem Platz die Karte. Im Code `#band`,
+`fuehrung.zeichneBand`.
 _Vermeiden_: Leiste, Untertitel, Sprechblase
 
 **Lichtkegel**:
@@ -227,9 +230,11 @@ _Vermeiden_: Umriss, Spotlight, Markierung (für den Kegel selbst)
 **Sperre**:
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
 ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln ohne Blitz, kein Zug, keine
-Drehung). Bei einer Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird. Frei bleiben immer Kamera,
-Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code
-`schrittErlaubt`, `fuehrung.darf` und `fuehrung.vorrang`.
+Drehung). Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt stattdessen die Geste, ab dem
+dritten Tipp in Schleife. Bei einer Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs
+Brett lässt den Knopf aufleuchten. Frei bleiben immer Kamera, Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf
+überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`, `fuehrung.darf` und
+`fuehrung.vorrang`.
 _Vermeiden_: Blockade, Lock
 
 **Schritt**:
@@ -242,19 +247,20 @@ Band. Höchstens vier je Übung; der letzte ist eine Handlung und endet erst mit
 _Vermeiden_: Stufe, Hinweis (für einen Schritt)
 
 **Hinweis nebenbei**:
-Ein leiser Zusatz über dem Band zu Kamera oder Neustart (beide in «Brechung»): Er wartet auf nichts, zählt nicht zu den Punkten,
-verschwindet bei der ersten Benutzung (Kamerageste, Neustart) oder spätestens mit dem Lösen und kommt beim Neustart
-derselben Übung nicht wieder. Im Code `NEBENBEI`.
+Ein leiser Zusatz über dem Band zur Kamera, ab der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf nichts,
+zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht einmal
+gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
 
 **Angebot**:
-Die Frage nach dem Prolog, auf der Bühne: «Die Glühwürmchen wollen gleich los in den Wald. Möchtest du vorher mit Noa
-im Dorf üben?» mit «Üben» (das Kapitel «Im Dorf») und «Gleich los» (Einstieg in den Bergwald); der Fokus steht auf
-«Üben». Kommt einmal je Grad, auch nach dem Überspringen des Prologs, und nur, solange der Bergwald nicht gesehen ist.
-Die Wahl gilt sofort (gesehen: `angebot`); Neuladen vor der Wahl bringt nur das Angebot wieder, ohne den Prolog. Es
-hat kein eigenes Überspringen: «Gleich los» ist es. Im Code `story.offer`, Texte in `STORY_DORF.angebot`.
+Die Frage nach dem Prolog, auf der Bühne: «Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?» mit
+«Mit Noa üben» (das Kapitel «Im Dorf»; der Hauptknopf, zuunterst, mit dem Fokus) und darüber leise «Gleich in den Wald»
+(Einstieg in den Bergwald). Kommt einmal je Grad, auch nach dem Überspringen des Prologs, und nur, solange der Bergwald
+nicht gesehen ist. Die Wahl gilt sofort (gesehen: `angebot`); Neuladen vor der Wahl bringt nur das Angebot wieder, ohne
+den Prolog. Es hat kein eigenes Überspringen: «Gleich in den Wald» ist es. Im Code `story.offer`, Texte in
+`STORY_DORF.angebot`.
 
 **Einstieg ins Dorf**:
-Das Licht kommt nach «Üben» ins Dorf: ein Untertitel «Im Dorf · Erstes Licht» (Noa übt hinter dem Haus mit der
+Das Licht kommt nach «Mit Noa üben» ins Dorf: ein Untertitel «Im Dorf · Erstes Licht» (Noa übt hinter dem Haus mit der
 Taschenlampe) in der Mitte wie bei der Ankunft in einer Welt, die Leiste darunter mit allen Zeichen blass; der
 Lichtpunkt fällt ohne Träger aufs Brett, und die erste Übung wächst. Danach ist der Moment `dorf`
 gesehen; er kommt je Grad nur einmal. Überspringbar wie der Einstieg in eine Welt (Esc). Abgrenzung: kein Einstieg in
@@ -293,6 +299,34 @@ Was das Licht vom eben geweckten Stern in die nächste Welt trägt, je Welt eine
 Komet; die Sterne haben keinen, nach ihnen kommt das Finale. Beim Einstieg in eine Welt bringt es der Träger der Welt
 davor, in den Bergwald die Glühwürmchen des Prologs.
 
+**Kopfzeile**:
+Was in einem Level oben steht, vor einem dunklen Schleier: klein der Kicker, darunter der Titel des Levels, dann die
+Ziele und der Grad. Auf dem Handy quer stehen Kicker und Titel in einer Zeile. Im Code `#hud`, `ui.hudTexte`.
+_Vermeiden_: HUD, Titelleiste
+
+**Kicker**:
+Die kleine Zeile über einem Titel oder Satz, die sagt, wo man ist: in der Kopfzeile die Welt («Das Meer»), im Dorf
+«Im Dorf · Übung 2 von 4», bei einer Ankunft «Kapitel 2 · Das Meer», im Angebot «Im Dorf».
+_Vermeiden_: Unterzeile (die steht unter dem Titel), Überschrift
+
+**Raute** (der Ziele):
+Das Zeichen für einen Kristall in der Kopfzeile, so viele, wie das Level hat: voll, wenn einer in seiner Farbe leuchtet.
+Sie füllen sich von links und gehören keinem bestimmten Kristall; ohne Lichtfarbe. Vorgelesen wird «Ziele 1 / 3». Im
+Code `#hud-rauten`, `ui.rautenZeigen`.
+_Vermeiden_: Punkt (das sind die des Grads und des Bands)
+
+**Kapsel**:
+Die vier runden Knöpfe im Spiel (Neustart, Ton, Übersicht, Menü) auf einem gemeinsamen Grund aus Glas unten rechts, auf
+dem Handy quer rechts in der Mitte. Im Code `#controls`.
+_Vermeiden_: Leiste, Werkzeugleiste
+
+**Karte** (nach dem Lösen):
+Was nach dem Lösungsmoment am Platz des Bands steht, aus Glas: «Gelöst», die Drehungen und klein die Zeit, eine neue
+Bestmarke und «Weiter». Nach dem letzten Level einer Welt steht darüber ihr Satz («Der Wald leuchtet») mit dem
+Kleinen Wagen, in dem ihr Stern eben erwacht ist; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile oben anstelle der
+Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text `story.solvedText`.
+_Vermeiden_: Dialog, Meldung, Feld (für die ganze Karte)
+
 **Übersicht**:
 Die Level eines Grads als Himmel mit seinem Kleinen Wagen: um den Stern jeder Welt ihre 10 Level als kleine Sterne
 (gelöst hell, das nächste ungelöste mit Ring, spätere blass), dazu «Im Dorf» als eigener Haufen, sobald es gespielt
@@ -314,7 +348,7 @@ _Vermeiden_: Neu starten (setzt das Level auf dem Brett zurück), Von vorn (lös
 **Bestwerte**:
 Je Level die Bestzeit (in ganzen Sekunden) und die wenigsten Drehungen, je für sich über alle Lösungen, auch beim
 Wiederholen. Die Übersicht zeigt sie bei gelösten Leveln, je Welt die Summe der Bestzeiten und bei einem geschafften
-Grad die ganze Summe; verbessert eine Lösung einen schon vorhandenen Wert, meldet es das Feld «Gelöst» («Neue
+Grad die ganze Summe; verbessert eine Lösung einen schon vorhandenen Wert, meldet es die Karte «Gelöst» («Neue
 Bestzeit», «Weniger Drehungen»). Sie liegen je Grad getrennt vom Stand (`prisma.noa.<grad>.bestwerte`) und überleben
 «Von vorn» (Entscheid des Nutzers).
 _Vermeiden_: Rekord, Highscore, Statistik

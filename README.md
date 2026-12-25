@@ -35,7 +35,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `texte/`, die Übersetzungsschicht (Ticket 07 des Umbaus): Jeder Text, den der Spieler sieht, steht in einer
     JSON-Datei je Sprache (`de.json`; eine neue Sprache ist nur eine neue Datei `<kürzel>.json`, das Spiel findet sie
     mit `import.meta.glob`). Der Code nennt Schlüssel: `t('menue.aktion.weiter')`, mit Werten
-    `t('kopf.uebung', { n, N })` («Übung {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
+    `t('kopf.ziele', { n, N })` («Ziele {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
     «Tippen»/«Klicken»), und die Platzhalter `{Tippe}` und `{Drücke lang}` holen die Befehlsform je Gerät aus dem
     Bereich `geraet`. Fehlt ein Schlüssel in einer Sprache, gilt der deutsche Text. Die Titel der Level stehen im
     Bereich `titel` unter ihrem Namen (`levelTitel`; ohne Eintrag, etwa ein Kandidat der KI-Tester, der Name), die
@@ -491,21 +491,22 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     ungelösten Level, aus dem Menü die Übersicht eines geschafften Grads bis zum letzten Level und «Zur Übersicht»,
     «Von vorn» lässt die Bestwerte stehen; auf dem Handy Wischen, Stationen und Pfeile; auf dem Desktop dazu die Reise
     nach dem Wiederholen); `--dorf` das Kapitel «Im Dorf» (Ticket 07, seit PLAN 1a.3 mit den 4 Übungen, etwa 6 min:
-    Angebot nach dem Prolog mit Fokus auf «Üben», Einstieg ins Dorf, Übungen mit Kopfzeile und Führung (jeder Schritt
-    jeder Übung wie ein Spieler: Satz und Punkte im Band, «Weiter», Lichtkegel und Abdunkeln, Hand, Sperre der übrigen
-    Elemente, Text ganz im Bild, das Band verdeckt weder Knöpfe noch Elemente; in «Erstes Licht» Neustart, Hinweise
-    nebenbei und Menü), mitten in der Führung von «Farbenlehre» Neuladen: «Weiter» beginnt bei Übung 1 (kein Stand im
-    Dorf), Menü und Übersicht behalten Übung und Schritt, die offene Übung aus der Übersicht läuft im Ablauf weiter,
-    «Überspringen» mitten in einer Übung (danach bleibt von der Führung nichts stehen) und beim Herauswachsen, «Gleich
-    los», alle 4 Übungen bis zum Bergwald, Wiederholen einer Übung aus der Übersicht, Einstiege mit Esc übersprungen
-    (ohne Knopf «Überspringen») im Flug, im Fall und gleich zu Beginn: genau ein Level wächst, kein leeres Brett, Tempo
-    des Einstiegs, Drehung der Kamera je Bild); `--dorf-raender` Randfälle des Dorfs (etwa 6 min: Wiederholen im
-    laufenden Kapitel, Bergwald 1 aus der Übersicht mitten im Dorf, Neuladen im Einstieg, «Dorf überspringen» beim
-    Versinken, Einstieg überspringen, während er aufs Versinken wartet, ein altes gespieltes Dorf mit `platz` 8 bleibt
-    beendet, mitten in der Führung in einen anderen Grad und zurück zu Übung 1, «Dorf überspringen» im Wechsel zwischen
-    zwei Schritten). Nach dem Prolog wählen die übrigen Abläufe «Gleich los».
-    `--ganz` (Abnahme Ticket 08; etwa 7 min je Grad, Zeitrahmen 14 min je Grad): der ganze Durchgang je Grad in einer
-    Sitzung vom Menü bis zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder
+    Angebot nach dem Prolog mit Fokus auf «Mit Noa üben», Einstieg ins Dorf, Übungen mit Kopfzeile und Führung (jeder
+    Schritt jeder Übung wie ein Spieler: Satz und Punkte im Band, «Weiter», Lichtkegel und Abdunkeln, Hand, Sperre der
+    übrigen Elemente, Text ganz im Bild, das Band verdeckt weder Knöpfe noch Elemente; in «Erstes Licht» Neustart,
+    Hinweis nebenbei, Menü und Tippen, wo nur langes Drücken dreht), mitten in der Führung von «Farbenlehre» Neuladen:
+    «Weiter» beginnt bei Übung 1 (kein Stand im Dorf), Menü und Übersicht behalten Übung und Schritt, die offene Übung
+    aus der Übersicht läuft im Ablauf weiter, «Überspringen» mitten in einer Übung (danach bleibt von der Führung nichts
+    stehen) und beim Herauswachsen, «Gleich in den Wald», alle 4 Übungen bis zum Bergwald, Wiederholen einer Übung aus
+    der Übersicht, Einstiege mit Esc übersprungen (ohne Knopf «Überspringen») im Flug, im Fall und gleich zu Beginn:
+    genau ein Level wächst, kein leeres Brett, Tempo des Einstiegs, Drehung der Kamera je Bild); `--dorf-raender`
+    Randfälle des Dorfs (etwa 6 min: Wiederholen im laufenden Kapitel, Bergwald 1 aus der Übersicht mitten im Dorf,
+    Neuladen im Einstieg, «Dorf überspringen» beim Versinken, Einstieg überspringen, während er aufs Versinken wartet,
+    ein altes gespieltes Dorf mit `platz` 8 bleibt beendet, mitten in der Führung in einen anderen Grad und zurück zu
+    Übung 1, «Dorf überspringen» im Wechsel zwischen zwei Schritten). Nach dem Prolog wählen die übrigen Abläufe «Gleich
+    in den
+    Wald». `--ganz` (Abnahme Ticket 08; etwa 7 min je Grad, Zeitrahmen 14 min je Grad): der ganze Durchgang je Grad in
+    einer Sitzung vom Menü bis zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder
     Zwischenszene (Prolog, Einstieg, fünf Reisen, Finale, Epilog). `--handy` 390 × 844 (mit `--groesse` ein anderes
     Handy, etwa 360x640), `--quer` 844 × 390, beide mit Touch (`Input.dispatchTouchEvent`),
     sonst 1440 × 900 mit der Maus. `--sprache en` (Ticket 08): Chrome meldet Englisch, die erwarteten Texte kommen aus
@@ -632,14 +633,14 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Tutorial-Level.
 - **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
   sich dabei ein Ring um das Element), Ziehen dreht die Kamera rund ums Feld.
-  Schaltflächen unten rechts: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der Geschichte), Menü.
-  Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in der Übersicht
-  schliesst L sie wieder), Enter weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab, Pfeile, Pos1/Ende und
-  Enter, mit Finger oder Stift Wischen über Karte, Reiter und Stand zum Nachbargrad; in der Übersicht Pfeile (auch
-  über die Grenze einer Welt), Pos1/Ende (mit Strg: der ganze Grad), Bild↑/↓, Tab, Enter und Esc; in den
-  Zwischenszenen Enter oder Leertaste weiter, Esc überspringt den Prolog. Level und Hintergrund wählt die Geschichte
-  (Entscheide 21 und 26 der Spec `.scratch/noa-geschichte/`): Der Hintergrund-Knopf und die Tasten N, P und H sind
-  mit Ticket 04 weggefallen, die Levelauswahl ersetzt die Übersicht (Ticket 06).
+  Schaltflächen unten rechts in einer Kapsel aus Glas: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der
+  Geschichte), Menü. Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in
+  der Übersicht schliesst L sie wieder), Enter oder Leertaste weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab,
+  Pfeile, Pos1/Ende und Enter, mit Finger oder Stift Wischen über Karte, Reiter und Stand zum Nachbargrad; in der
+  Übersicht Pfeile (auch über die Grenze einer Welt), Pos1/Ende (mit Strg: der ganze Grad), Bild↑/↓, Tab, Enter und Esc;
+  in den Zwischenszenen Enter oder Leertaste weiter, Esc überspringt den Prolog. Level und Hintergrund wählt die
+  Geschichte (Entscheide 21 und 26 der Spec `.scratch/noa-geschichte/`): Der Hintergrund-Knopf und die Tasten N, P und H
+  sind mit Ticket 04 weggefallen, die Levelauswahl ersetzt die Übersicht (Ticket 06).
 - **Würfel-Level (Prototyp, Branch `feature/3d-wuerfel`):** Level in einem 7×7×7-Würfel (`LEVELS_3D`, `dim: 3`), seit
   Noas Geschichte (Ticket 04) alle im Vorrat (`tools/vorrat/wuerfel.js`, zurückzuholen mit `tools/vorrat.mjs`). Jedes
   Element dreht um eine feste Achse in einem Ring (Achszapfen zeigen sie) und wirkt in der Ebene senkrecht dazu wie im
@@ -667,7 +668,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   ohne Einstieg, Reise und Untertitel, «Weiter» zum nächsten Level der Reihe, beim Wechsel der Welt blendet nur der
   Himmel; beim nächsten ungelösten Level gilt wieder der normale Ablauf, nach dem letzten eines geschafften Grads
   kommt die Übersicht. Der Platz im Speicherstand fällt dabei nie zurück, und das Wiederholen eines geschafften Grads
-  ändert den zuletzt gespielten Grad nicht. Eine neue Bestmarke meldet das Feld «Gelöst» («Neue Bestzeit», «Weniger
+  ändert den zuletzt gespielten Grad nicht. Eine neue Bestmarke meldet die Karte «Gelöst» («Neue Bestzeit», «Weniger
   Drehungen»), aber nur, wenn es schon einen Wert gab. Die Level je Grad und Welt stehen im Datenblock
   `STORY_LEVELS` (`REISE` in `src/daten/level.js`, geschrieben von `tools/geschichte.mjs spiel`). Speicherstand je Grad unter
   `prisma.noa.<grad>` (`sehr schwer` als `sehr-schwer`; Platz in der Reise, gelöste Level nach Namen, gesehene
@@ -676,26 +677,29 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   gewählte Grad unter `prisma.noa.zuletzt`; Neuladen setzt dort fort. Die alten Schlüssel (`prisma.solvedLevels`,
   `prisma.current`, `prisma.sky`, `prisma.signal`, `prisma.signal.seen`) liest das Spiel nicht mehr. Das Tutorial
   steht im Spiel, kommt im Ablauf aber erst mit dem Kapitel «Im Dorf» (Ticket 07).
-  **Ladezeichen** (`ladeZeichen`, `#lade`): Wartet die Geschichte auf den Himmel einer Welt (Einstieg nach «Üben»,
-  «Weiter» in eine Welt, deren Himmel noch fehlt, «Gleich los», solange der Wald lädt), zeichnet sich nach 0,4 s der
+  **Ladezeichen** (`ladeZeichen`, `#lade`): Wartet die Geschichte auf den Himmel einer Welt (Einstieg nach «Mit Noa
+  üben», «Weiter» in eine Welt, deren Himmel noch fehlt, «Gleich in den Wald», solange der Wald lädt), zeichnet sich
+  nach 0,4 s der
   Kleine Wagen Stern für Stern, etwas über der Mitte, über der Bühne oben im Himmel (auf dem Handy rund 135 px breit, auf grossen Bildschirmen bis
   2,2-mal so gross, `?wagen=<faktor>` setzt die Grösse fest zum Ausprobieren); steht der Himmel, blendet er aus. Unter Menü und Übersicht nicht,
   und nicht, solange ein Satz auf Tippen wartet (am Ende des Dorfs lädt der Wald schon, während man liest).
   Nur Deckkraft und Transform in CSS, damit er auch läuft, während das Laden den Hauptthread anhält. Gewählt aus dem
   Prototyp mit sechs Varianten (Branch `prototyp/ladeindikator`, `.scratch/ladeindikator/prototyp.html`).
-  Kopfzeile: «Das Meer – Sandbank» (Welt und Titel des Levels, `levelTitel`), darunter in einer Zeile die
-  Ziele, die schon in ihrer Farbe leuchten, und der Grad («Ziele 1 / 3 · ●○○○ Leicht»; Kapitel, Level und Bedienung
-  stehen seit dem 09.11.2026 nicht mehr da). Der Ring am Ziel hat einen festen Platz je Grundfarbe
+  Kopfzeile in zwei Stufen vor einem dunklen Schleier: klein der Kicker, die Welt («Das Meer»), darunter der Titel des
+  Levels (`levelTitel`), dann in einer Zeile die Ziele, je Kristall eine Raute (voll: er leuchtet in seiner Farbe), und
+  der Grad («Ziele ◆◇◇ · ●○○○ Leicht»; vorgelesen «Ziele 1 / 3»). Im Dorf steht im Kicker die Übung («Im Dorf · Übung 2
+  von 4»), ohne Grad. Der Ring am Ziel hat einen festen Platz je Grundfarbe
   (Rot links, Grün rechts, Blau vorne) und zeigt, aus welchen die gesuchte Farbe besteht. Kommt eine gebrauchte
   Grundfarbe an, wird ihr Bogen heller; kommt eine an, die das Ziel nicht braucht, flackert sie in ihrem leeren
   Platz. Ist der letzte Strahl angekommen, folgt der Lösungsmoment (Zeiten in `src/loesungsplan.js`): Strahlen und
   Bloom atmen 0,25 s ein, dann läuft ein Lichtstoss von den Lampen die Strahlen entlang, und jeder Kristall antwortet mit
   Ton und Funken seiner Farbe, wenn er ihn erreicht (im Dorf ohne Funken). Spätestens nach 0,77 s erklingt der Akkord,
-  und eine Lichtwelle läuft aus der Brettmitte über die Platte; 0,9 s danach "Level gelöst" mit Weiter-Button. Von der
-  lösenden Drehung bis «Weiter» oder Neustart lässt sich nichts verdrehen. Beim Wechsel versinkt das alte Feld, das neue
-  wächst in Rollen heraus, zuerst die Lampen, zuletzt die Kristalle, die in ihre Schwebe fallen; ein Element ist
-  bedienbar, sobald es steht, im Dorf erst, wenn alles steht (`src/wechselplan.js`; in der Geschichte zwischen den
-  Welten eine ruhigere Welle). Ton komplett per Web Audio erzeugt.
+  und eine Lichtwelle läuft aus der Brettmitte über die Platte; 0,9 s danach kommt die Karte «Gelöst» mit Drehungen,
+  Zeit und «Weiter», nach dem letzten Level einer Welt mit ihrem Satz und dem Kleinen Wagen, im Dorf mit einem Satz ohne
+  Zahlen. Von der lösenden Drehung bis «Weiter» oder Neustart lässt sich nichts verdrehen. Beim Wechsel versinkt das
+  alte Feld, das neue wächst in Rollen heraus, zuerst die Lampen, zuletzt die Kristalle, die in ihre Schwebe fallen; ein
+  Element ist bedienbar, sobald es steht, im Dorf erst, wenn alles steht (`src/wechselplan.js`; in der Geschichte
+  zwischen den Welten eine ruhigere Welle). Ton komplett per Web Audio erzeugt.
   `?nointro` überspringt den Startbildschirm (nutzen die Screenshot-Tests; `INTRO=1` zeigt ihn), `?sky=<id>` zeigt
   einen Hintergrund statt dem der Welt (Tests). Testschnittstelle für Werkzeuge und Proben (`__prismaDebug`, das Spiel
   ruft sie nie auf): `zeige(index)` zeigt ein Level ausserhalb der Geschichte (ohne Speicherstand), `loese()` löst das
@@ -1357,12 +1361,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nie ändern (Schlüssel des Speicherstands). Die Übungen im Dorf schreibt kein Werkzeug; sie ändert man von Hand.
 - **Levels:** in `LEVELS` (Spiellogik, Daten in `src/daten/level.js`): zuerst das Tutorial (`tutorial: true`; seit PLAN 1a.3 «Tutorial neu» 4 Level
   mit je höchstens vier geführten Schritten `schritte` mit je einem oder zwei kurzen Sätzen im Band unten, Lichtkegel
-  und Hand am Element, strikt: nur das markierte Element reagiert; dazu Hinweise nebenbei `nebenbei` zu Kamera und
-  Neustart in «Brechung»; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Ziel, Spiegel, rund
-  gegen eckig, Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall;
-  Mischung: Rezept am Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04
-  (Noas Geschichte) genau die 240 Level der Geschichte (ihr Titel in der Übersetzungsschicht, die Reise in
-  `STORY_LEVELS`), in der
+  und Hand am Element, strikt: nur das markierte Element reagiert; dazu ab «Brechung» ein Hinweis nebenbei `nebenbei`
+  zur Kamera; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Spiegel, rund gegen eckig,
+  Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall; Mischung: Rezept am
+  Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04 (Noas Geschichte) genau die 240 Level
+  der Geschichte (ihr Titel in der Übersetzungsschicht, die Reise in `STORY_LEVELS`), in der
   Reihenfolge der Reihe; die übrigen der 538 flachen Level (500, die 15 neuen sehr schweren aus Ticket 01 und die 23
   aus Ticket 09, über `ordne-level.mjs --ausbau` in die Reihe eingefügt) liegen im Vorrat. Die Reihe: 150 Level, seit
   Ticket 15 nach der Schwierigkeit der Beurteilung geordnet (`tools/ordne-level.mjs`): Ohne die KI-Tester wandert kein
@@ -1386,7 +1389,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nicht versioniert); die Namen wandern mit ihren Leveln, umbenannt wurde nichts. Jede Lösung steht als Kommentar und
   im Feld `solution`. Jedes Level nach dem Tutorial trägt seinen Grad im Feld `grad` (leicht 1–31, mittel 32–105,
   schwer 106–137, sehr schwer 138–150). Das Spiel zeigt ihn (Ticket 17, `GRAD_ANZEIGE`) als Punkte von leicht ●○○○
-  bis sehr schwer ●●●● mit dem Text dazu: in Noas Geschichte in der Unterzeile der Kopfzeile und auf den Karten des
+  bis sehr schwer ●●●● mit dem Text dazu: in Noas Geschichte in der Kopfzeile hinter den Zielen und auf den Karten des
   Menüs, bei einem Level ausserhalb der Geschichte (Testschnittstelle) hinter dem Namen (auf dem Handy
   hochkant in einer eigenen Zeile darunter). Das Tutorial hat keinen Grad. Eigene Farben haben die Grade nicht, weil
   Rot, Grün und Blau Lichtfarben sind: Volle und leere Punkte unterscheiden sich in der Form, und Screenreader lesen den

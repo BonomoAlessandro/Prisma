@@ -1,14 +1,9 @@
 // Knopfwerk (Ticket 07 von .scratch/aussehen/, P6a): was alle Knöpfe gemeinsam haben. Drücken, Ring am Tipp-Punkt und
-// Aufleuchten, dazu der Pfeil von «Neustart», die Namen der vier Knöpfe und der Tastenton. Die Formen stehen in
-// src/stil/baustein.css. Jeder Teil hängt an seinem Schalter der Welle 2 (src/seite/welle2.js).
+// Aufleuchten, dazu der Pfeil von «Neustart» und der Tastenton. Die Formen stehen in src/stil/baustein.css.
 import { ui } from './ui.js';
-import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
-import { welle2 } from '../welle2.js';
-import { flow } from '../levelfluss.js';
-import { game } from '../brett/feld.js';
+import { wenigerBewegung } from '../konfiguration.ts';
 import { audio } from '../ton.js';
 import { story } from '../geschichte/geschichte.js';
-import { t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -23,49 +18,30 @@ const KNOPFWERTE = {
   weg: 10,                        // so weit gerutscht: nicht mehr gedrückt
   ringAus: 150,
   pfeil: 450, pfeilKurve: 'cubic-bezier(0.3, 0, 0.2, 1)',
-  namenEin: 300, namen: 2500, namenAus: 400, namenWarten: 200,
 };
 
 const knopfwerk = {
   druck: null,     // { el, id, x, y, weg }: der Knopf unter dem Finger, weg: die Animation des Drückens (oder des Rings)
   spaeter: null,   // Loslassen, das nach einem kurzen Tipp noch wartet, bis der Knopf ganz gedrückt war
   ringEl: null, ringUhr: 0,
-  zeile: null,     // die Namen der Knöpfe, solange sie stehen
-  namenUhr: 0,
 
   init() {
-    if (welle2('knoepfe')) {
-      ui.controls.classList.add('glas');
-      for (const b of ui.controls.querySelectorAll('button')) b.classList.add('k-rund');
-      document.getElementById('btn-skip').classList.add('k-neben');
-      this.buehne();
-      new MutationObserver(() => this.haltBreite()).observe(ui.controls, { attributeFilter: ['class'] });
-      this.baueRing();
-      const wo = { capture: true, passive: true };
-      document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
-      for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
-      document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
-      window.addEventListener('blur', () => this.loese());
-      document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
-    }
-    if (welle2('namen')) {
-      new MutationObserver(() => this.pruefeNamen()).observe(ui.controls, { attributeFilter: ['class'] });
-      new MutationObserver(() => { if (ui.solvedVisible()) this.namenWeg(); }).observe(ui.solved, { attributeFilter: ['class'] });
-    }
+    new MutationObserver(() => this.haltBreite()).observe(ui.controls, { attributeFilter: ['class'] });
+    this.baueRing();
+    const wo = { capture: true, passive: true };
+    document.addEventListener('pointerdown', (e) => this.druecke(e), wo);
+    for (const art of ['pointerup', 'pointercancel']) document.addEventListener(art, (e) => this.hoch(e), wo);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.loese(); });
+    window.addEventListener('blur', () => this.loese());
+    document.getElementById('btn-restart').addEventListener('click', () => this.dreheNeustart());
     // vor den Zuhörern der Knöpfe: Manche halten den Klick auf (stopPropagation)
-    if (welle2('tastenton')) document.addEventListener('click', (e) => this.taste(e), true);
+    document.addEventListener('click', (e) => this.taste(e), true);
   },
 
   /** Der Knopf oder Link unter dem Ziel eines Ereignisses; gesperrt oder verborgen (inert) keiner. */
   ziel(el) {
     const k = el?.closest?.('button, a[href], [role="button"]');
     return k && !k.disabled && !k.closest('[inert]') ? k : null;
-  },
-  /** «Überspringen» der Bühne entsteht mit ihr (buehne.js): seine Form, sobald sie da ist. */
-  buehne() {
-    const el = document.getElementById('story');
-    const form = () => { const b = el.querySelector('.scene .skip'); b?.classList.add('k-neben'); return !!b; };
-    if (!form()) new MutationObserver((_, o) => { if (form()) o.disconnect(); }).observe(el, { childList: true });
   },
   /**
    * Beim ersten Level der Sitzung kommt die Kapsel, während sich der Blick noch senkt (story.begin), «Übersicht» aber
@@ -155,7 +131,6 @@ const knopfwerk = {
     this.ringUhr = setTimeout(() => this.ringAus(), KNOPFWERTE.hin);
   },
   ringAn(x, y) {
-    if (!this.ringEl) this.baueRing();
     this.sofort(); // ein Loslassen, das noch auf den Ring des letzten Tipps wartet: Der bricht gleich ab
     clearTimeout(this.ringUhr);
     const el = this.ringEl;
@@ -181,49 +156,6 @@ const knopfwerk = {
     svg.animate([{ rotate: '0deg' }, { rotate: '-360deg' }], { duration: KNOPFWERTE.pfeil, easing: KNOPFWERTE.pfeilKurve });
   },
 
-  /* ---------- Namen der Knöpfe, einmal je Spielstand (Moment «knoepfe») ---------- */
-
-  /** Die Kapsel kam oder ging: Zeile zeigen, sobald das Level steht, bzw. gleich wegnehmen. */
-  pruefeNamen() {
-    if (ui.controls.classList.contains('hidden')) { this.namenWeg(); clearTimeout(this.namenUhr); return; }
-    if (this.zeile) return;
-    clearTimeout(this.namenUhr);
-    // mit stehender Zeit (?t=) nicht: Standbilder ruhen
-    if (FIXED_TIME !== null || !story.stand || story.inDorf || story.seen('knoepfe')) return;
-    // das Level wächst noch: später wieder schauen (nichts je Bild)
-    if (flow.state !== 'play') { this.namenUhr = setTimeout(() => this.pruefeNamen(), KNOPFWERTE.namenWarten); return; }
-    const hochkant = matchMedia(seiteMedia('(max-width: 600px) and (orientation: portrait)')).matches;
-    if (hochkant && story.drives(game.levelIndex) && !ui.solvedVisible()) this.zeigeNamen();
-  },
-  zeigeNamen() {
-    const el = this.zeile = document.createElement('div');
-    el.id = 'knopfnamen';
-    el.setAttribute('aria-hidden', 'true'); // die Knöpfe haben ihre Namen schon
-    for (const name of [t('steuerung.kurz.neustart'), t('steuerung.kurz.ton'), t('steuerung.kurz.uebersicht'),
-      t('steuerung.kurz.menue')]) el.appendChild(document.createElement('span')).textContent = name;
-    ui.controls.after(el);
-    const r = el.getBoundingClientRect(), text = (i) => {
-      const bereich = document.createRange();
-      bereich.selectNodeContents(el.children[i]);
-      return bereich.getBoundingClientRect();
-    };
-    const fehlt = ((r.right - text(3).right) - (text(0).left - r.left)) / SEITE; // «Neustart» ist breiter als «Menü»
-    if (fehlt > 0) el.style.paddingLeft = `${3 + fehlt}px`;
-    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: KNOPFWERTE.namenEin, easing: 'ease-out' });
-    this.namenUhr = setTimeout(() => {
-      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: KNOPFWERTE.namenAus, easing: 'ease-in', fill: 'forwards' });
-      this.namenUhr = setTimeout(() => this.namenWeg(), KNOPFWERTE.namenAus);
-    }, KNOPFWERTE.namenEin + KNOPFWERTE.namen);
-  },
-  /** Zeile aus dem Dokument (nicht nur verborgen: ein Wechsel der Sprache fände sonst alten Text) und gesehen. */
-  namenWeg() {
-    if (!this.zeile) return;
-    clearTimeout(this.namenUhr);
-    this.zeile.remove();
-    this.zeile = null;
-    story.see('knoepfe');
-  },
-
   /* ---------- Tastenton ---------- */
 
   /**
@@ -233,7 +165,7 @@ const knopfwerk = {
   taste(e) {
     const el = e.isTrusted && this.ziel(e.target);
     if (!el || el.matches('.fuehrung-weiter') || el.matches('#story .skip') && story.waitTap) return;
-    const hoeher = el.matches('.k-haupt, #btn-next');
+    const hoeher = el.matches('.k-haupt');
     // nach dem Klick: «Ton» schaltet dann schon aus (stumm) oder an (der Ton bestätigt es)
     setTimeout(() => { if (!audio.muted) audio.taste(hoeher); }, 0);
   },

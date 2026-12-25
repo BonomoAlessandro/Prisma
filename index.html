@@ -83,8 +83,9 @@ if (SEITE !== 1) {
 <body>
 <div id="perf" hidden></div>
 <div id="hud" class="hidden">
+  <div id="hud-kicker" hidden></div>
   <div class="title"><span id="hud-title">Prisma</span><span class="tier" id="hud-tier" hidden></span></div>
-  <div class="goal" id="hud-goal"><span id="hud-ziele"></span><span class="tier" id="hud-grad" hidden></span></div>
+  <div class="goal" id="hud-goal"><span id="hud-ziele"></span><span id="hud-rauten" aria-hidden="true"><span></span><span class="reihe"></span></span><span class="tier" id="hud-grad" hidden></span></div>
   <div class="sub" id="hud-sub"></div>
   <!-- Band der Führung (fuehrung.zeichneBand): fest am unteren Rand, geht mit der Kopfzeile aus und ein -->
   <div id="band" class="aus">
@@ -101,26 +102,29 @@ if (SEITE !== 1) {
      in der Kopfzeile, weil das Schild zwischendurch display: none ist -->
 <div id="rezept" aria-hidden="true"><div class="rezept-schild"></div></div>
 
-<nav id="controls" class="hidden" inert data-t-aria-label="steuerung.name">
-  <button id="btn-restart" data-t-title="steuerung.neustart.titel" data-t-aria-label="steuerung.neustart.name">
+<nav id="controls" class="hidden glas" inert data-t-aria-label="steuerung.name">
+  <button id="btn-restart" class="k-rund" data-t-title="steuerung.neustart.titel" data-t-aria-label="steuerung.neustart.name">
     <svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.2h3.2"/></svg>
   </button>
-  <button id="btn-sound" data-t-title="steuerung.ton.titel" data-t-aria-label="steuerung.ton.aus" data-zustand="aria-label" aria-pressed="false">
+  <button id="btn-sound" class="k-rund" data-t-title="steuerung.ton.titel" data-t-aria-label="steuerung.ton.aus" data-zustand="aria-label" aria-pressed="false">
     <svg viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path class="on" d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
   </button>
-  <button id="btn-overview" data-t-title="steuerung.uebersicht.titel" data-t-aria-label="steuerung.uebersicht.name" hidden>
+  <button id="btn-overview" class="k-rund" data-t-title="steuerung.uebersicht.titel" data-t-aria-label="steuerung.uebersicht.name" hidden>
     <svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="5.5" height="5.5" rx="1"/><rect x="14" y="4.5" width="5.5" height="5.5" rx="1"/><rect x="4.5" y="14" width="5.5" height="5.5" rx="1"/><rect x="14" y="14" width="5.5" height="5.5" rx="1"/></svg>
   </button>
-  <button id="btn-menu" data-t-title="steuerung.menue.titel" data-t-aria-label="steuerung.menue.name">
+  <button id="btn-menu" class="k-rund" data-t-title="steuerung.menue.titel" data-t-aria-label="steuerung.menue.name">
     <svg viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg>
   </button>
 </nav>
 
-<div id="solved" class="hidden" inert aria-live="polite">
+<!-- «Gelöst» als Glaskarte (ui.showSolved); Kleiner Wagen und Satz nur am Abschluss einer Welt -->
+<div id="solved" class="hidden glas" inert aria-live="polite">
+  <div id="solved-wagen" aria-hidden="true" hidden></div>
+  <div id="solved-satz" hidden></div>
   <div class="msg" id="solved-msg" data-t="geloest.level" data-zustand="text"></div>
   <div class="best" id="solved-best"></div>
   <div class="stats" id="solved-stats"></div>
-  <button id="btn-next" data-t="geloest.weiter" data-zustand="text"></button>
+  <button id="btn-next" class="k-haupt" data-t="geloest.weiter" data-zustand="text"></button>
 </div>
 
 <div id="story" class="hidden" inert aria-live="polite" tabindex="-1">
@@ -131,7 +135,7 @@ if (SEITE !== 1) {
     <div class="tap"></div>
   </div>
 </div>
-<button id="btn-skip" class="hidden" type="button" data-t="geschichte.dorfUeberspringen" inert></button>
+<button id="btn-skip" class="hidden k-neben" type="button" data-t="geschichte.dorfUeberspringen" inert></button>
 <div id="lade" aria-hidden="true"></div> <!-- Ladezeichen: der Kleine Wagen, solange die Geschichte auf einen Himmel wartet (ladeZeichen) -->
 
 <div id="menue"></div> <!-- Menü der Geschichte (createMenu füllt es) -->

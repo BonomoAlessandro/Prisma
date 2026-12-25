@@ -43,18 +43,10 @@
     "menue": {
       "titel": "Menü (Esc)",
       "name": "Menü"
-    },
-    "kurz": {
-      "neustart": "Neustart",
-      "ton": "Ton",
-      "uebersicht": "Übersicht",
-      "menue": "Menü"
     }
   },
   "kopf": {
-    "titel": "{kapitel} – {titel}",
     "dorfKicker": "{kapitel} · Übung {n} von {N}",
-    "uebung": "Übung {n} / {N}",
     "ziele": "Ziele {n} / {N}",
     "zieleWort": "Ziele",
     "wuerfel": "Würfel {n} / {N} – {titel}",
@@ -189,11 +181,10 @@
     "kapitelKicker": "Kapitel {n} · {titel}",
     "prolog": {
       "1": "Hoch in den Bergen liegt ein kleines Dorf. Aus den Kaminen steigt Rauch, und über den Dächern funkeln die Sterne.",
-      "2": "Jeden Abend klettert Noa auf den Hügel hinter den Häusern und schaut zum Polarstern hinauf. Er ist der einzige Stern, der immer am selben Platz bleibt.",
-      "3": "Im Dorf erzählt man sich, dass der Polarstern jedes Licht sieht. Heute will Noa es ausprobieren und knipst die Taschenlampe an.",
-      "4": "Aber das Licht kommt nicht weit. Der Weg zum Polarstern führt über die Sterne des Kleinen Wagens, und die schlafen noch.",
-      "5": "Da blinkt etwas am Waldrand. Ein Schwarm Glühwürmchen fliegt heran und fängt das Licht ein.",
-      "6": "Jeder Stern des Wagens gehört zu einem fernen Ort und wacht erst auf, wenn dort Licht ankommt. Hilf mit, das Licht hinzubringen. Die Glühwürmchen machen den Anfang.",
+      "2": "Jeden Abend klettert Noa auf den Hügel und schaut zum Polarstern hinauf. Im Dorf erzählt man sich, dass er jedes Licht sieht. Heute ist die Taschenlampe dabei.",
+      "3": "Aber das Licht kommt nicht weit. Der Weg zum Polarstern führt über die Sterne des Kleinen Wagens, und die schlafen noch.",
+      "4": "Da blinkt etwas am Waldrand. Ein Schwarm Glühwürmchen fliegt heran und fängt das Licht ein.",
+      "5": "Jeder Stern des Wagens gehört zu einem fernen Ort und wacht erst auf, wenn dort Licht ankommt. Hilf mit, das Licht hinzubringen. Die Glühwürmchen machen den Anfang.",
       "lampe": {
         "touch": "Tippen knipst Noas Lampe an",
         "maus": "Klicken knipst Noas Lampe an"
@@ -201,9 +192,9 @@
     },
     "dorf": {
       "titel": "Im Dorf",
-      "ueben": "Üben",
-      "los": "Gleich los",
-      "angebot": "Die Glühwürmchen wollen gleich los in den Wald. Möchtest du vorher mit Noa im Dorf üben?",
+      "ueben": "Mit Noa üben",
+      "los": "Gleich in den Wald",
+      "angebot": "Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?",
       "einstiegKicker": "Im Dorf · Erstes Licht",
       "einstieg": "Hinter dem Haus übt Noa mit der Taschenlampe. Mit einem alten Spiegel und einem Stück buntem Glas lässt sich das Licht überallhin schicken.",
       "ende": "Jetzt hat Noa den Dreh raus. Am Waldrand warten schon die Glühwürmchen.",
@@ -262,61 +253,11 @@
       "1": "In dieser Nacht bleibt Noa noch lange auf dem Hügel sitzen und schaut hinauf.",
       "2": "Da blinkt der Polarstern. Einmal, zweimal, dreimal.",
       "3": "Noa lacht und blinkt zurück, auch dreimal. Über dem Dorf leuchten jetzt alle sieben Sterne."
-    },
-    "w2": {
-      "prolog": {
-        "2": "Jeden Abend klettert Noa auf den Hügel und schaut zum Polarstern hinauf. Im Dorf erzählt man sich, dass er jedes Licht sieht. Heute ist die Taschenlampe dabei."
-      },
-      "dorf": {
-        "angebot": "Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?",
-        "ueben": "Mit Noa üben",
-        "los": "Gleich in den Wald"
-      }
     }
   },
   "fuehrung": {
     "weiter": "Weiter",
     "schritt": {
-      "erstesLicht": {
-        "1": "Bring das Licht zum Kristall. Es läuft geradeaus, Spiegel lenken es um.",
-        "2": "{Tippe} den Spiegel an. Er dreht sich und lenkt das Licht weiter.",
-        "3": "{Tippe} den Spiegel auf dem eckigen Sockel an und schau, was passiert.",
-        "4": "Eckige Sockel stehen fest, runde drehen sich. {Drücke lang} auf diesen Spiegel, dann dreht er zurück."
-      },
-      "brechung": {
-        "1": "Durch einen Block kommt kein Licht. Er schluckt alles, was ihn trifft.",
-        "2": "{Tippe} den Spiegel, bis das Licht beim Prisma ankommt.",
-        "3": "Ein Prisma teilt weisses Licht in Rot, Grün und Blau.",
-        "4": "{Tippe} das Prisma, bis jede Farbe den Kristall in ihrer Farbe trifft."
-      },
-      "farbenlehre": {
-        "1": "Ein Filter lässt nur seine eigene Farbe durch. Aus dem weissen Licht wird hier Grün.",
-        "2": "Am Ring siehst du, welche Farbe ein Kristall braucht. Eine falsche Farbe flackert darin.",
-        "3": "{Tippe} den Spiegel, bis das Grün beim grünen Kristall ankommt.",
-        "4": "Die andere Lampe leuchtet von selbst rot. {Tippe} ihren Spiegel, bis Rot beim roten Kristall ankommt."
-      },
-      "mischung": {
-        "1": "{Tippe} den Kristall an. So siehst du bei jedem Kristall, welche Farben er braucht.",
-        "2": "{Tippe} den Spiegel, bis Rot und Grün zusammen beim Kristall ankommen.",
-        "3": "Der Kombinator mischt alles Licht, das hineinfällt, und schickt es als einen Strahl weiter.",
-        "4": "{Tippe} den Kombinator, bis sein Gelb beim zweiten Kristall ankommt."
-      }
-    },
-    "nebenbei": {
-      "kamera": {
-        "touch": "Wisch mit einem Finger, dann dreht sich die Ansicht. Mit zwei Fingern zoomst du.",
-        "maus": "Zieh mit der Maus, dann dreht sich die Ansicht. Mit dem Mausrad zoomst du."
-      },
-      "neustart": {
-        "touch": "Tippst du auf den Kreispfeil, fängt die Übung von vorn an.",
-        "maus": "Klickst du auf den Kreispfeil oder drückst R, fängt die Übung von vorn an."
-      }
-    },
-    "w2": {
-      "titel": {
-        "brechung": "Drei Farben",
-        "farbenlehre": "Buntes Glas"
-      },
       "erstesLicht": {
         "1": "Das Licht soll zum Kristall. {Tippe} den Spiegel an, er lenkt es um.",
         "2": "{Tippe} den Spiegel auf dem eckigen Sockel an und schau, was passiert.",
@@ -336,7 +277,9 @@
         "2": "Grün ist schon da. {Tippe} den Spiegel, bis auch das Rot ankommt.",
         "3": "Rot und Grün ergeben Gelb. Licht mischt sich anders als Farbe aus dem Malkasten.",
         "4": "Der Kombinator mischt genauso, sein Strahl ist gelb. {Tippe} ihn, bis er den zweiten Kristall trifft."
-      },
+      }
+    },
+    "nebenbei": {
       "kamera": {
         "touch": "Ein Finger dreht die Ansicht, zwei Finger zoomen.",
         "maus": "Ziehen dreht die Ansicht, das Mausrad zoomt."
@@ -358,8 +301,8 @@
   },
   "titel": {
     "Erstes Licht": "Erstes Licht",
-    "Brechung": "Brechung",
-    "Farbenlehre": "Farbenlehre",
+    "Brechung": "Drei Farben",
+    "Farbenlehre": "Buntes Glas",
     "Mischung": "Mischung",
     "Wasserfarbe": "Moospolster",
     "Lichtblick": "Farnwedel",
