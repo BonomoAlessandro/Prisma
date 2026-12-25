@@ -402,10 +402,11 @@ sicher: Die drei Dateien liegen als Kopie in `uebergabe/vorschau-w2/seite/`. Die
 
 ## Stand am 25.12.2026 (gilt vor den beiden Abschnitten darüber)
 
-`feature/aussehen` steht lokal auf 706b324 (plus dieser Datei), gepusht weiter nur bis 536c3c9. Die fünf Punkte aus
-«Mitten in der Arbeit angehalten» sind erledigt bis auf die Korrekturen an der Kopfzeile und die Aufnahmen Teil 2.
+`feature/aussehen` steht lokal auf 2246fcc (plus dieser Datei), gepusht weiter nur bis 536c3c9. Die fünf Punkte aus
+«Mitten in der Arbeit angehalten» sind erledigt bis auf die Aufnahmen Teil 2 und 3.
 
-**Gemergt am 25.12.:** Korrekturen P7 Einstieg (e28aa24), Korrekturen P5 Dorf (706b324). Nach jedem Merge Build in
+**Gemergt am 25.12.:** Korrekturen P7 Einstieg (e28aa24), Korrekturen P5 Dorf (706b324), Korrekturen P6c Kopfzeile
+(2246fcc; danach `testschnittstelle texte app geschichte typecheck` grün). Nach jedem Merge Build in
 Ordnung und grün: `logic` (2096), `testschnittstelle`, `texte`, `app`, `geschichte`, `loesungsplan`, `rezept`,
 `typecheck`, `golden` (842 Level); am Stand 564d907 auch `speicher`.
 
@@ -420,23 +421,26 @@ Ordnung und grün: `logic` (2096), `testschnittstelle`, `texte`, `app`, `geschic
   das Drücken in Schleife (1,8 s je Runde). Strichring weglassen. `nicken` kostet Schattenläufe (5,8/s in Ruhe).
   Behoben: Schild wartet nach dem Menü, «Weiter» wächst mit Schein, Füllring bricht ab, die Hand behält ihre Seite.
 - **P6c Kopfzeile:** alle Zustände in Ordnung, aber der Kontrast der Zeile der Ziele ist gefallen (Wüste 5,53 → 2,60,
-  Meer 4,85 → 2,20). **Korrekturauftrag läuft** (Arbeitskopie `…/p6c`): hellere Zeile und höherer Schleier als
-  Standard mit `kopf`, kräftiger Schleier als Schalter `schleier-kraeftig`, `html.w2-rauten` vor vier Regeln, kein
-  Wachsen der Raute beim ersten Anzeigen. Danach mergen, bauen, testen.
+  Meer 4,85 → 2,20). **Korrigiert und gemergt:** hellere Zeile und Schleier von 164 px als Standard mit `kopf` (Ziele
+  Wüste 3,65, Meer 3,07), kräftiger Schleier als Schalter `schleier-kraeftig` (5,24 und 4,53; auf Sand als dunkleres
+  Band zu sehen), alle Regeln der Rauten hinter `html.w2-rauten`, vor der ersten Drehung wächst keine Raute (27 von
+  244 Leveln beginnen mit einem leuchtenden Ziel), Schleier reicht unter den Hinweis ausserhalb der Geschichte (dort
+  auch `.sub` in der Farbe des Kickers). Belege in `uebergabe/welle-2/p6c/korr/`.
 
 **Vorschauseite «Prisma Vorschau Welle 2»:** als Artifact angelegt (privat; Adresse im Merkzettel). Quelle
 `uebergabe/vorschau-w2/`: `seite/daten.js` (sechs Ansichten, je Option die Schalter), `seite/aufbau.js`,
 `seite/baue.mjs` (Aufruf `node baue.mjs ../../vorschau-nach/index.html ../index.html`), `inhalt.json`
-(zusammengeführt aus `inhalt-<ansicht>.json`), `clips/`, `bilder/`. Drin sind «Knöpfe» (20 Vergleiche) und «Gelöst»
-(42); die Ansichten «Überblick», «Einstieg», «Dorf», «Kopfzeile» tragen in `daten.js` `folgt: true` und einen
+(zusammengeführt aus `inhalt-<ansicht>.json`), `clips/`, `bilder/`. Drin sind «Knöpfe» (20 Vergleiche), «Gelöst» (42)
+und «Kopfzeile» (23 Bildvergleiche aus `welle-2/p6c/korr/kopfzeile/`, ohne `knoepfe` aufgenommen; der Film zum
+Treffer der Raute fehlt noch); die Ansichten «Überblick», «Einstieg», «Dorf» tragen in `daten.js` `folgt: true` und einen
 Hinweis, dass die Aufnahmen folgen. Zum Nachschieben: Vergleiche in `inhalt.json` aufnehmen, `folgt` entfernen, neu
 bauen, mit `publish_files` (Slug und letzte Version) nur die neuen Dateien samt `index.html` und `inhalt.json`
 schicken. Geprüft im Browser (breit und 412 Punkte) mit `…/leitung/w2-seite/pruef/schau.mjs` im Scratchpad.
 
 **Aufnahmen:** Teil 1 fertig (139 Dateien, 29,8 MB, «heute» aus `welle-2/vorher/`, «neu» von 564d907). **Teil 2
 (Einstieg, Dorf) läuft** von 706b324 (Arbeitskopie `…/aufnahme`); Grundfassung im Dorf
-`knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lang-nur,nicken,schein`. **Teil 3 (Kopfzeile, Überblick)**
-erst nach dem Merge der Korrekturen an der Kopfzeile.
+`knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lang-nur,nicken,schein`. **Teil 3 (Film zum Treffer der Raute, Überblick mit allem)**
+von 2246fcc, sobald Teil 2 fertig ist.
 
 **Beim Durchsehen aufgefallen, ungeklärt**
 - In der Übersicht liegt der Kreis des Dorfs über dem Anfang von «IM DORF 4 / 4» (ob schon ohne Schalter so: prüfen).
