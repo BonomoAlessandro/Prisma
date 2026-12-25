@@ -403,7 +403,7 @@ sicher: Die drei Dateien liegen als Kopie in `uebergabe/vorschau-w2/seite/`. Die
 ## Stand am 25.12.2026 (gilt vor den beiden Abschnitten darüber)
 
 `feature/aussehen` steht lokal auf 2246fcc (plus dieser Datei), gepusht weiter nur bis 536c3c9. Die fünf Punkte aus
-«Mitten in der Arbeit angehalten» sind erledigt bis auf die Aufnahmen Teil 2 und 3.
+«Mitten in der Arbeit angehalten» sind erledigt. **Die Vorschauseite ist vollständig; es fehlt die Wahl des Nutzers.**
 
 **Gemergt am 25.12.:** Korrekturen P7 Einstieg (e28aa24), Korrekturen P5 Dorf (706b324), Korrekturen P6c Kopfzeile
 (2246fcc; danach `testschnittstelle texte app geschichte typecheck` grün). Nach jedem Merge Build in
@@ -430,23 +430,33 @@ Ordnung und grün: `logic` (2096), `testschnittstelle`, `texte`, `app`, `geschic
 **Vorschauseite «Prisma Vorschau Welle 2»:** als Artifact angelegt (privat; Adresse im Merkzettel). Quelle
 `uebergabe/vorschau-w2/`: `seite/daten.js` (sechs Ansichten, je Option die Schalter), `seite/aufbau.js`,
 `seite/baue.mjs` (Aufruf `node baue.mjs ../../vorschau-nach/index.html ../index.html`), `inhalt.json`
-(zusammengeführt aus `inhalt-<ansicht>.json`), `clips/`, `bilder/`. Drin sind «Knöpfe» (20 Vergleiche), «Gelöst» (42)
-und «Kopfzeile» (23 Bildvergleiche aus `welle-2/p6c/korr/kopfzeile/`, ohne `knoepfe` aufgenommen; der Film zum
-Treffer der Raute fehlt noch); die Ansichten «Überblick», «Einstieg», «Dorf» tragen in `daten.js` `folgt: true` und einen
-Hinweis, dass die Aufnahmen folgen. Zum Nachschieben: Vergleiche in `inhalt.json` aufnehmen, `folgt` entfernen, neu
-bauen, mit `publish_files` (Slug und letzte Version) nur die neuen Dateien samt `index.html` und `inhalt.json`
-schicken. Geprüft im Browser (breit und 412 Punkte) mit `…/leitung/w2-seite/pruef/schau.mjs` im Scratchpad.
+(zusammengeführt aus `inhalt-<ansicht>.json`), `clips/`, `bilder/`. Drin sind alle sechs Ansichten mit 26 Fragen und 129
+Vergleichen (292 Dateien): Überblick 7, Knöpfe 20, «Gelöst» 42, Einstieg 12, Dorf 22, Kopfzeile 26 (23 Bildvergleiche
+aus `welle-2/p6c/korr/kopfzeile/`, ohne `knoepfe` aufgenommen, dazu drei Filme zum Treffer der Raute). Zum Ändern:
+`daten.js` oder `inhalt-<ansicht>.json` anpassen, `inhalt.json` neu zusammenführen, neu bauen, mit `publish_files`
+(Slug und letzte Version) nur die geänderten Dateien schicken. Geprüft im Browser (breit und 412 Punkte) mit `…/leitung/w2-seite/pruef/schau.mjs` im Scratchpad.
 
-**Aufnahmen:** Teil 1 fertig (139 Dateien, 29,8 MB, «heute» aus `welle-2/vorher/`, «neu» von 564d907). **Teil 2
-(Einstieg, Dorf) läuft** von 706b324 (Arbeitskopie `…/aufnahme`); Grundfassung im Dorf
-`knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lang-nur,nicken,schein`. **Teil 3 (Film zum Treffer der Raute, Überblick mit allem)**
-von 2246fcc, sobald Teil 2 fertig ist.
+**Aufnahmen (alle fertig):** Knöpfe und «Gelöst» von 564d907, Einstieg und Dorf von 706b324, Raute und Überblick von
+2246fcc; «heute» im Dorf, bei Knöpfen und «Gelöst» aus `welle-2/vorher/`, sonst neu ohne Schalter aufgenommen.
+Grundfassung im Dorf `knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lang-nur,nicken,schein`; «alles Neue» im
+Überblick ist `w2=neu` ausgeschrieben. Werkzeuge `uebergabe/werkzeug/w2v-*`.
 
 **Beim Durchsehen aufgefallen, ungeklärt**
 - In der Übersicht liegt der Kreis des Dorfs über dem Anfang von «IM DORF 4 / 4» (ob schon ohne Schalter so: prüfen).
 - `schliessen` wirkt nur auf die Übersicht, nicht auf das Menü.
 - `brett-probe` mit `w2=p6c` einmal 1 Pixel Lücke im Kernquader (vier Wiederholungen grün).
 - Letztes Level der Sterne: Der rote Strahl läuft unter der Karte bis an den Wagen.
+- Der Ring der zeigenden Hand füllt sich beim langen Drücken im Uhrzeigersinn und ist klein, der echte Füllring läuft
+  gegen den Uhrzeigersinn und ist grösser (die Korrektur 87cbd10 gilt nur für die Schleife nach drei Tipps; heute
+  schon so). Die Hand bleibt während des eigenen Drückens stehen und verdeckt einen Teil des echten Rings.
+- Die Antwort auf den ersten und zweiten blossen Tipp (`lang`, `lang-nur`): zwei Ringe laufen ineinander, unklar.
+- Ränder: Kapsel und «Dorf überspringen» stehen rund 12 px vom Rand, Karte, Band und «Mit Noa üben» rund 16 px.
+- Überblendung ins Dorf: etwa 0,3 s zwei Polarsterne zugleich (beim Weg in den Wald auch zwei Schwärme Glühwürmchen).
+- «Gleich in den Wald»: nach der Wahl etwa 2 s gemaltes Bild ohne Text; nicht schneller als heute.
+- Kurz nach dem Erscheinen des Angebots Lücken von 140 bis 350 ms um den Tipp auf «Üben», heute wie neu (mit 8 s
+  Ruhe davor weg); beim Weg vom Menü in die Wüste rund 270 ms, heute wie neu. Ursache nicht gesucht.
+- Die Namenszeile der Knöpfe erscheint, während die Strahlen einlaufen; ein sofortiger erster Zug ist ungeprüft.
+- «Tippen» unter dem ersten Satz im Dorf liegt auf dem hellen Berggrat, kaum lesbar (heute wie neu).
 
 **Nach der Wahl des Nutzers:** Gewähltes wird Standard; Schalter, `w2-*.css` und `welle2.js` aufräumen; Proben
 anpassen (`geschichte-probe` für `karte` und `ablauf`, `app-probe`, `bildvergleich`). Offen beim Nutzer: Hörprobe der
