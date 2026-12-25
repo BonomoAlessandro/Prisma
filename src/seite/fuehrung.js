@@ -293,6 +293,7 @@ const fuehrung = {
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
   neustart() {
     this.neustarten = true;
+    halten.vorbei();
     if (this.nebenbei.includes('neustart')) this.nutze('neustart');
   },
   nutze(n) {
@@ -316,6 +317,7 @@ const fuehrung = {
     // mitten im Vorzeigen oder in der Pause danach: beim Zurückkommen zeigt sie noch einmal ganz vor
     if (!this.fertig) this.vorzeigen = true;
     this.hand = false;
+    halten.vorbei(); // auch mit «Dorf überspringen»
     if (this.band?.knopf.contains(document.activeElement)) this.band.knopf.blur(); // das Band ist nur ausgeblendet
     this.zeichneBild(true);
   },

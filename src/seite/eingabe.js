@@ -296,6 +296,8 @@ const halten = {
     this.svg.style.opacity = 0;
     this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
   },
+  /** Das Vorzeigen bricht ab (Menü, Neustart, «Dorf überspringen»). Drückt gerade ein Finger, bleibt es bei seinem Ring. */
+  vorbei() { if (this.vor) this.aus(); },
   baue() {
     const tmp = document.createElement('div');
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
