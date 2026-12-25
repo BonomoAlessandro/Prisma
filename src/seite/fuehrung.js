@@ -46,6 +46,9 @@ const FUEHRUNG = {
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
   zweiter: { radius: 0.6 },            // der zweite Kegel, wohin das Licht soll (?w2=kegel2), sonst wie der erste
+  // Von links zeigt die Hand, wenn das Element des zweiten Kegels im Nachbarfeld sonst unter ihr läge: Es liegt so weit
+  // nach rechts und unten (−1 … 1, Anteil des Abstands). Nach einer Geste der Kamera wechselt sie die Seite erst klar darüber
+  seite: { ab: -0.3, klar: 0.15 },
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
@@ -99,6 +102,7 @@ const fuehrung = {
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   nickt: null,        // ?w2=nicken: { obj, ab (performance.now), geste, winkel }, solange etwas nickt oder zurückfedert
+  handSeite: null,    // ?w2=kegel2: { links, neu }: ihre Seite in diesem Schritt; neu: seither eine Geste der Kamera
   handWeg: null,      // ?w2=hand: die Animation, mit der die Hand gerade geht
   weiterRuf: null,    // ?w2=ablauf: die Animation, mit der «Weiter» auf sich aufmerksam macht
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
@@ -137,7 +141,7 @@ const fuehrung = {
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
-    this.vorigesZiel = null;
+    this.vorigesZiel = this.handSeite = null;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
@@ -165,6 +169,7 @@ const fuehrung = {
     clearTimeout(this.wechselUhr);
     clearTimeout(this.satzUhr);
     this.hand = false;
+    this.handSeite = null;
     this.vorzeigen = !!(s && schrittGeste(s));
     this.wechselt = this.satzWechselt = weich;
     if (weich) {
@@ -289,7 +294,10 @@ const fuehrung = {
     if (this.nickt) this.nickt.ab = performance.now();
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
-  kamera() { if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera'); },
+  kamera() {
+    if (this.handSeite) this.handSeite.neu = true;
+    if (this.nebenbei.length && this.nebenbei.includes('kamera')) this.nutze('kamera');
+  },
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
   neustart() {
     this.neustarten = true;
@@ -491,15 +499,20 @@ const fuehrung = {
     }
   },
   /**
-   * Läge die Hand über dem Element des zweiten Kegels? Es steht im Nachbarfeld, im Bild rechts oder unten neben dem
-   * des Schritts: Dann kommt sie gespiegelt von links (Kombinator in «Mischung»).
+   * Zeigt die Hand gespiegelt von links? Wenn das Element des zweiten Kegels im Nachbarfeld im Bild rechts oder unten
+   * neben dem des Schritts steht (Kombinator in «Mischung»): Sie läge darüber. Die Seite gilt für den ganzen Schritt, sonst
+   * wechselte sie an der Grenze mit dem Schweben der Kamera (solange die fliegt, gilt sie nur vorläufig).
    */
   zielUnterHand() {
     const [a, b] = [this.kegel[0], this.kegel.find((k) => k.zweiter)].map((k) => k?.el);
     if (!a || !b || Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z)) > 1) return false;
-    const [p, q] = [a, b].map((el) => this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kegel.hoehe));
-    const weit = Math.hypot(q.x - p.x, q.y - p.y);
-    return q.x - p.x > -0.3 * weit && q.y - p.y > -0.3 * weit;
+    const { ab, klar } = FUEHRUNG.seite, fliegt = story.running;
+    if (!this.handSeite || (this.handSeite.neu && !fliegt)) {
+      const [p, q] = [a, b].map((el) => this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kegel.hoehe));
+      const lage = Math.min(q.x - p.x, q.y - p.y) / Math.hypot(q.x - p.x, q.y - p.y) - ab;
+      if (!this.handSeite || Math.abs(lage) > klar) this.handSeite = { links: lage > 0, neu: fliegt };
+    }
+    return this.handSeite.links;
   },
   /**
    * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. zweites (?w2=kegel2):
