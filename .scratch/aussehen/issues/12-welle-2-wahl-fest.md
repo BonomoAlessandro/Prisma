@@ -3,7 +3,7 @@
 **Spec:** ../spec.md (Welle 2) · Wahl: ../welle-2-wahl.md (wörtlich, mit der Liste «wird Standard» und «fällt weg») ·
 Nahtstellen der Schalter: 06-welle-2-nahtstellen.md · Übergabe: ../STAND.md, Abschnitt «Stand am 25.12.2026»
 
-**Status:** ready-for-agent
+**Status:** erledigt (gemergt als edf156a am 25.12.2026)
 
 **Blocked by:** nichts (07 bis 11 sind gemergt)
 

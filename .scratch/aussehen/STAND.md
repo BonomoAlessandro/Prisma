@@ -489,6 +489,38 @@ Hörprobe), am Abschluss einer Welt Satz und Kleiner Wagen, kein Schild mit dem 
   Band golden.
 - Reise ins Meer und in die Wüste: Kicker und «Tippen» auf hellem Himmel schwach lesbar.
 
+## Pause am 25.12.2026, Abend (hier weitermachen; gilt vor dem Abschnitt darüber)
+
+Der Nutzer hat pausiert («pausiere alles, wir werden morgen weitermachen»). Es läuft kein Agent und kein Lauf.
+
+**Erledigt**
+- **Aufräumen gemergt (edf156a, lokal):** `?w2=`, `welle2.js` und `w2-*.css` sind weg, das Gewählte ist Standard
+  (42 Dateien, +929 −1834). Umsetzer: 192 Stände im Handyformat vorher mit Schalterliste gegen nachher ohne, 177 mit
+  Abweichung 0, 15 mit höchstens 1/255 (Streuung der Rasterung, durch Wiederholung belegt); Node-Tests, Golden,
+  Typecheck und die Proben `geschichte-probe`, `app-probe`, `sprachwechsel-probe` grün. Unabhängiges Review (Fable):
+  «mergen», kein «Muss»; 7310 Knopfzustände mit Maus im Handyformat ohne sichtbare Abweichung; die eine Zeile im
+  README ist berichtigt (172e923). Nach dem Merge: Build in Ordnung; die Tests sind auf dem gemergten Stand nicht noch
+  einmal gelaufen (der Baum ist bis auf `.scratch/` derselbe wie auf dem Branch).
+- **Angenommene Abweichung:** Eintrag der Sprachliste mit stehengebliebenem Hover und Tastaturfokus zeigt jetzt die
+  Fokusfläche und weisse Schrift (vorher von einer Rücksetzregel unterdrückt).
+- **Aufnahmen des fertigen Stands:** `uebergabe/neu2/` (Stand cca6aff, im Code gleich wie edf156a; 19 Filme, 89
+  Kontaktbögen, 127 Standbilder, 1,6 GB; Einstieg `neu2/filme.md`). Beobachtungen des Aufnahme-Agenten und des
+  Umsetzers, ungeprüft: `neu2/auffaellig.md`.
+
+**Als Nächstes**
+1. **Neubenotung:** sechs Gutachten (Fable) nach `gutachten/welle-2/` (Ordner ist angelegt, leer): `elemente`,
+   `licht`, `animation`, `spielfluss`, `steuerung`, `oberflaeche`. Grundlage: `neu2/filme.md`, die früheren Gutachten
+   (`gutachten/<x>.md`, `gutachten/welle-1/<x>.md`), `spec.md` (Massstab, Erwartung der Noten), `welle-2-wahl.md`;
+   `neu2/auffaellig.md` nur als Hinweis, wo hinsehen. Aufbau wie `gutachten/welle-1/` (Note, Urteil, frühere Befunde,
+   neu aufgefallen, was zur 8 fehlt, nicht geprüft), je Punkt: Nacharbeit zu Welle 2, Paket von Welle 3 oder ungeplant.
+2. **Nacharbeit zu Welle 2** aus den Gutachten und den ungeklärten Punkten, hinter einem Schalter, mit Vorschauseite.
+3. Welle 3 gibt der Nutzer frei.
+
+**Aufräumen (zur Liste unten dazu):** Arbeitskopien `fest`, `neu2` (beide mit Junction `node_modules`: zuerst die
+Junction mit nicht-rekursivem `rmdir` entfernen), Branch `feature/aussehen-w2-fest`; `uebergabe/neu2-verworfen/`
+(957 MB) und in `uebergabe/welle-2/fest/` alles ausser `vorher-1`, `vorher-2`, `nachher-2`, `gruppen.txt`,
+`bericht.md` und den Bögen; die unbenutzte Regel `.k-haupt.k-zwei` in `src/stil/baustein.css` (schon vor Welle 2 tot).
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
