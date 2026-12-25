@@ -76,7 +76,7 @@ try {
   await bis(`flow.state === 'story' || !document.querySelector('#story').classList.contains('hidden')`, 'Prolog');
   assert.equal(await ev('zurueckTaste()'), true);
   schritt('Prolog: Zurück überspringt');
-  // das Angebot «Üben» / «Gleich los»: gleich los in den Bergwald
+  // das Angebot «Mit Noa üben» / «Gleich in den Wald»: gleich in den Bergwald
   await bis(`document.querySelectorAll('#story .scene .actions.angebot button').length === 2`, 'Angebot');
   await ev(`document.querySelector('#story .scene .actions.angebot button[data-wahl="los"]').click()`);
   // der Einstieg des Kapitels wartet auf Tippen (wie im Bildvergleich: tippen, bis das Level steht)

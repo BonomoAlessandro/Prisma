@@ -399,7 +399,7 @@ const ABLAEUFE = [
     await until(`${D}.ui.canStart && document.getElementById('intro').classList.contains('ready')`, 'Startbildschirm');
     await bild('start');
   } },
-  { name: 'dorf', async ablauf() { // neuer Spieler: Prolog, «Üben», die vier Übungen im Dorf
+  { name: 'dorf', async ablauf() { // neuer Spieler: Prolog, «Mit Noa üben», die vier Übungen im Dorf
     await laden('nointro');
     await until(`${D}.menu.offen`, 'Menü');
     await klick('#menue .menue-weiter'); // «Leicht» mit dem Prolog
