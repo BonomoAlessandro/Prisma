@@ -24,8 +24,8 @@ import { alsGlobal } from './testschnittstelle.ts';
  * Es nimmt nie Tippen an (CSS). Seinen Platz wählt es beim Zeigen so, dass es möglichst wenig verdeckt (besterPlatz),
  * und behält ihn, während es der Kamera folgt (platziere je Bild, solange es zu sehen ist).
  * Mit ?w2=schild (Ticket 10 von .scratch/aussehen/) bleibt es unter der Führung stehen, bis sein Kristall erfüllt ist und
- * kein Schritt mehr auf ihn zeigt, auch über Menü und Übersicht hinweg (stehend, wieder). Je Zutat sieht man, ob ihr
- * Licht schon angekommen ist: ein hohler Ring, der pulst, oder ein voller Punkt (pruefe).
+ * kein Schritt mehr auf ihn zeigt, auch über Menü und Übersicht hinweg (stehend, wieder), und liegt nie über ihrem Band.
+ * Je Zutat sieht man, ob ihr Licht schon angekommen ist: ein hohler Ring, der pulst, oder ein voller Punkt (pruefe).
  */
 const REZEPT = {
   dauer: 4,                       // s bis zum Ausblenden
@@ -43,10 +43,11 @@ const rezept = {
   farbe: 0,     // die zuletzt gezeigte Farbe (0: noch keine), für den Wechsel der Sprache
   platz: null,  // { seite, versatz } (besterPlatz)
   b: 0, h: 0,   // Grösse des Schilds
-  feld: null,   // wo es liegen darf: unter der Kopfzeile, neben den Knöpfen
+  feld: null,   // wo es liegen darf: unter der Kopfzeile, neben den Knöpfen (messeFeld)
   lage: '',
   uhr: 0,       // setTimeout: Ende
   stehend: null,                 // ?w2=schild: der Kristall, dessen Rezept unter der Führung stehen bleibt
+  wartet: false,                 // dazu nach Menü oder Übersicht: Es kommt wieder, sobald sein Kristall im Bild liegt
   zutaten: new Map(),            // dazu je Grundfarbe ihr Teil im Schild
   erfuellt: false, erfuelltAb: 0, // ob alles angekommen ist und seit wann (performance.now)
   el: null, schild: null, vorlesen: null, // #rezept, das Schild darin, #rezept-vorlesen in der Kopfzeile
@@ -55,18 +56,32 @@ const rezept = {
   getippt(el) {
     const zeigt = el?.type === 'target' && flow.state === 'play' && !flow.solved && game.board.elements[el.id] === el
       && fuehrung.darf(el);
-    if (zeigt) this.zeige(el); else if (!this.ziel || !this.bleibt()) this.aus();
+    if (zeigt) this.zeige(el); else if (!this.bleibt()) this.aus();
     return zeigt;
   },
   /** Steht das Rezept unter der Führung (?w2=schild)? */
   bleibt: () => welle2('schild') && fuehrung.fuehrt(game.levelIndex) && fuehrung.aktiv(),
   /**
-   * Die Kopfzeile ist wieder da (nach Menü oder Übersicht): Das Rezept, das stehen soll, steht wieder, und zwar dort, wo
-   * es stand (seither hat sich das Licht bewegt, ein neu gesuchter Platz wäre ein anderer).
+   * Die Kopfzeile ist wieder da (nach Menü oder Übersicht): Das Rezept, das stehen soll, kommt wieder, aber erst mit dem
+   * Brett (kommtWieder): Jetzt schaut die Kamera noch in den Himmel.
    */
   wieder() {
-    const { stehend: el, platz, bild, b } = this;
-    if (!el || this.ziel || !this.bleibt() || flow.state !== 'play' || game.board.elements[el.id] !== el) return;
+    const el = this.stehend;
+    this.wartet = !!el && !this.ziel && this.bleibt() && flow.state === 'play' && game.board.elements[el.id] === el;
+  },
+  /**
+   * Je Bild, solange es wartet (fuehrung.platziere): Es blendet ein, sobald es neben seinem Kristall ganz ins Feld passt,
+   * sonst, wenn die Kamera steht (fliegt: noch nicht), und zwar dort, wo es stand (seither hat sich das Licht bewegt, ein
+   * neu gesuchter Platz wäre ein anderer).
+   */
+  kommtWieder(fliegt) {
+    const { stehend: el, platz, bild, b, h } = this;
+    if (!this.bleibt() || game.board.elements[el.id] !== el) { this.wartet = false; return; }
+    if (fliegt) {
+      this.messeFeld();
+      const k = this.kreis(el, REZEPT.kristall), y = (feld) => schildAm(platz, k, b, h, REZEPT.abstand, feld).y;
+      if (k.r <= 0 || Math.abs(y(this.feld) - y({ ...this.feld, oben: -Infinity, unten: Infinity })) > 1) return;
+    }
     this.zeige(el);
     if (this.b !== b || this.bild.join() !== bild.join()) return; // andere Sprache, anderer Bildschirm
     this.platz = platz;
@@ -75,6 +90,7 @@ const rezept = {
   },
   zeige(el) {
     clearTimeout(this.uhr);
+    this.wartet = false;
     if (!this.bleibt()) this.uhr = setTimeout(() => this.aus(), REZEPT.dauer * 1000);
     if (this.ziel === el) return;
     this.stehend = this.bleibt() ? el : null;
@@ -88,6 +104,7 @@ const rezept = {
     this.el.animate([{ opacity: 0 }, { opacity: 1 }], 180); // auch beim Wechsel von einem Kristall zum nächsten
   },
   aus() {
+    this.wartet = false;
     if (!this.ziel) return;
     clearTimeout(this.uhr);
     this.ziel = this.board = null;
@@ -171,18 +188,24 @@ const rezept = {
     return { ...fuehrung.bildpunkt(obj, REZEPT.hoehe),
       r: halb * canvasEl.clientHeight / 2 * camera.projectionMatrix.elements[5] / tiefe };
   },
-  /** Grösse, Feld und Platz für das gezeigte Rezept (beim Zeigen, beim Wechsel der Sprache und der Bildschirmgrösse). */
-  messe() {
+  /** Das Feld; steht das Rezept unter der Führung, reicht es nur bis an ihr Band (auch neu, wenn das seine Höhe ändert). */
+  messeFeld() {
     const w = canvasEl.clientWidth, h = canvasEl.clientHeight, rand = REZEPT.rand;
-    this.bild = [w, h];
-    this.b = this.schild.offsetWidth;
-    this.h = this.schild.offsetHeight;
     // getBoundingClientRect misst in Pixeln des Layouts (SEITE); die Knöpfe stehen unten in einer Reihe oder, auf dem
     // Handy quer, rechts übereinander
     const kopf = $('hud').getBoundingClientRect(), knoepfe = $('controls').getBoundingClientRect();
     const stehend = knoepfe.height > knoepfe.width;
+    const unten = Math.min(stehend ? h : knoepfe.top / SEITE, this.bleibt() ? fuehrung.bandOben() : Infinity);
     this.feld = { links: rand, oben: kopf.bottom / SEITE + rand,
-      rechts: (stehend ? knoepfe.left / SEITE : w) - rand, unten: (stehend ? h : knoepfe.top / SEITE) - rand };
+      rechts: (stehend ? knoepfe.left / SEITE : w) - rand, unten: unten - rand };
+  },
+  /** Grösse, Feld und Platz für das gezeigte Rezept (beim Zeigen, beim Wechsel der Sprache und der Bildschirmgrösse). */
+  messe() {
+    const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
+    this.bild = [w, h];
+    this.b = this.schild.offsetWidth;
+    this.h = this.schild.offsetHeight;
+    this.messeFeld();
     camera.updateMatrixWorld();
     const punkt = (x, z) => {
       const v = gridToWorld(x, z, BEAM_Y, _rzMitte).project(camera);

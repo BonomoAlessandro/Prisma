@@ -369,7 +369,10 @@ const fuehrung = {
     const neben = (b.nebenSchluessel ?? []).map((s) => t(s, { touch: IS_TOUCH })).join(' ');
     if (b.neben.textContent !== neben) b.neben.textContent = neben;
     b.neben.hidden = !neben;
+    if (rezept.stehend && rezept.ziel) rezept.messeFeld(); // ?w2=schild: Es liegt nie über dem Band, auch wenn das höher wird
   },
+  /** Oberkante des Bands samt den Hinweisen darüber, in Pixeln der Oberfläche. */
+  bandOben() { return this.bandTeile().el.getBoundingClientRect().top / SEITE; },
 
   /** Verlangt der Satz langes Drücken, steht das Wort dafür in einem eigenen Element (zeigeLang lässt es leuchten). */
   trenneGeste(b, text) {
@@ -590,6 +593,7 @@ const fuehrung = {
     const box = `0 0 ${w} ${h}`;
     if (this.bild.getAttribute('viewBox') !== box) this.bild.setAttribute('viewBox', box);
     camera.updateMatrixWorld();
+    if (rezept.wartet) rezept.kommtWieder(story.running); // ?w2=schild: nach Menü und Übersicht erst mit dem Brett
     const rechts = _fzRechts.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
     const rund = (x) => Math.round(x * 2) / 2;
     for (const k of this.kegel) {
