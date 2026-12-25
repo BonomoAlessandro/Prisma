@@ -808,7 +808,8 @@ console.log('Führung im Dorf (Schritte)');
   // markierten Elemente aber beliebig drehen (zurück statt vor, mehrmals) und schaltet damit weiter; danach sind sie
   // gesperrt. Kein so erreichbarer Stand darf eine Sackgasse sein, aus der nur noch der Neustart hilft
   // Im Schritt «langes Drücken» dreht nur zurück (fuehrung.nurLang). Ein blosser Tipp zählt nur mit, ab dem dritten
-  // bleibt die Hand in der Schleife stehen; auch aus ihr heraus bringt langes Drücken weiter. Neustart, Verlassen und Wiederkommen führen auf den Anfang oder denselben Stand
+  // bleibt die Hand in der Schleife stehen; auch aus ihr heraus bringt langes Drücken weiter. Neustart, Verlassen und
+  // Wiederkommen führen auf den Anfang oder denselben Stand
   // (mit Zähler 0), brauchen also keine eigenen Kanten
   test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
     let staende = 0, schleifen = 0;
