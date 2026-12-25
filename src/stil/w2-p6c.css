@@ -6,7 +6,7 @@
    Die Sperrung steht auch hinter dem letzten Zeichen, darum links derselbe Abstand (mittig). Kicker, Ziele, Grad und
    der Rand leerer Rauten haben eine Farbe: Mit --ink-hinweis und --ink-dim trug die Zeile der Ziele auf Sand nicht. */
 html.w2-kopf #hud { --kopf-ink: rgba(232, 230, 240, 0.86); }
-html.w2-kopf #hud :is(.goal:not(.done), .tier) { color: var(--kopf-ink); }
+html.w2-kopf #hud :is(.goal:not(.done), .tier, .sub) { color: var(--kopf-ink); }
 html.w2-kopf #hud-kicker {
   padding-left: 0.3em; font-size: 11px; font-weight: 300; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap;
   color: var(--kopf-ink); text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); /* wie .title */
@@ -25,16 +25,16 @@ html.w2-kopf #hud.zweistufig .goal { line-height: 16px; white-space: nowrap; }
 html.w2-kopf.w2-kicker-400 #hud-kicker { font-weight: 400; }
 
 /* ========== kopf: Schleier vom oberen Rand über die ganze Breite statt des runden Hofs (oberflaeche.css) ==========
-   Er beginnt über dem sicheren Rand und wächst mit ihm: Die Schrift liegt immer an derselben Stelle des Verlaufs. Hinter
-   der Zeile der Ziele deckt er noch rund 0,31; auf dem Handy quer endet er wie das Band der Schrift vor dem Brett und
-   hält dafür länger */
+   Er beginnt über dem sicheren Rand und reicht --kopf-auslauf unter die letzte Zeile, auch unter den Hinweis eines
+   Levels ausserhalb der Geschichte. In der Geschichte ist er 164 px hoch und deckt hinter der Zeile der Ziele rund 0,31;
+   auf dem Handy quer läuft er am Brett schon aus (72 px) und hält dafür länger */
 html.w2-kopf #hud::before {
   --kopf-oben: max(24px, env(safe-area-inset-top)); /* top von #hud */
-  left: 0; top: calc(-1 * var(--kopf-oben)); width: 100%; height: calc(var(--kopf-oben) + 140px); transform: none;
+  left: 0; top: calc(-1 * var(--kopf-oben)); width: 100%; height: calc(var(--kopf-oben) + 100% + var(--kopf-auslauf, 77px)); transform: none;
   background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.3) var(--kopf-halb, 50%), rgba(3, 3, 8, 0));
 }
 @media (max-height: 500px) {
-  html.w2-kopf #hud::before { --kopf-oben: max(8px, env(safe-area-inset-top)); --kopf-halb: 60%; height: calc(var(--kopf-oben) + 64px); }
+  html.w2-kopf #hud::before { --kopf-oben: max(8px, env(safe-area-inset-top)); --kopf-auslauf: 24px; --kopf-halb: 60%; }
 }
 
 /* ---------- schleier-kraeftig: gleich hoch, aber bis unter die Zeile der Ziele fast gehalten (dort rund 0,45) ---------- */
