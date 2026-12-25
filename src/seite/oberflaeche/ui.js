@@ -223,7 +223,10 @@ const ui = {
     r.voll = 0;
     r.reihe.replaceChildren();
   },
-  /** Die Rauten zum Stand der Ziele: Bei einem Treffer wächst die letzte neu gefüllte einmal. */
+  /**
+   * Die Rauten zum Stand der Ziele: Bei einem Treffer wächst die letzte neu gefüllte einmal. Vor der ersten Drehung
+   * nicht: Ein Ziel, das schon beim Beginn des Levels leuchtet, ist kein Treffer des Spielers.
+   */
   rautenZeigen(lit, total) {
     const r = this.rauten;
     if (!r) return; // vor der ersten Kopfzeile
@@ -233,7 +236,7 @@ const ui = {
     if (lit === r.voll) return;
     const rauten = [...r.reihe.children];
     rauten.forEach((el, k) => el.classList.toggle('voll', k < lit));
-    if (lit > Math.max(r.voll, r.still) && !wenigerBewegung() && FIXED_TIME === null) {
+    if (lit > Math.max(r.voll, r.still) && game.stats.turns && !wenigerBewegung() && FIXED_TIME === null) {
       rauten[lit - 1].animate([{ scale: 1 }, { scale: RAUTE.gross, offset: 0.4 }, { scale: 1 }], { duration: RAUTE.ms, easing: 'ease-in-out' });
     }
     r.voll = lit;
