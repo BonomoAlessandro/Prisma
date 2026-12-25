@@ -324,7 +324,7 @@ _Vermeiden_: Leiste, Werkzeugleiste
 Was nach dem Lösungsmoment am Platz des Bands steht, aus Glas: «Gelöst», die Drehungen und klein die Zeit, eine neue
 Bestmarke und «Weiter». Nach dem letzten Level einer Welt steht darüber ihr Satz («Der Wald leuchtet») mit dem
 Kleinen Wagen, in dem ihr Stern eben erwacht ist; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile oben anstelle der
-Kopfzeile. Im Code `#solved`, `ui.showSolved`, ihr Text `story.solvedText`.
+Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text `story.solvedText`.
 _Vermeiden_: Dialog, Meldung, Feld (für die ganze Karte)
 
 **Übersicht**:
