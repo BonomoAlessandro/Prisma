@@ -267,8 +267,7 @@ const audio = {
   },
 
   /**
-   * Ein Knopf ist angetippt (knopfwerk, ?w2=tastenton): ein kurzer, weicher Ton; hoeher: eine Terz höher, für die
-   * Hauptknöpfe.
+   * Ein Knopf ist angetippt (knopfwerk.taste): ein kurzer, weicher Ton; hoeher: eine Terz höher, für die Hauptknöpfe.
    */
   taste(hoeher = false) {
     this._bell(STERN_HZ[hoeher ? 3 : 2], { gain: 0.018, attack: 0.002, decay: 0.16, partials: [[1, 1], [2, 0.14]], wet: 0.3 });
@@ -305,11 +304,6 @@ const audio = {
       this._bell(hz * 2, { when: when + 0.04, out, gain: g * 0.35, attack: 0.03, decay: 3.0, wet: 0.9 });
     }
     this._bell(110, { when, out, gain: g * 1.2, attack: 0.1, decay: 5, partials: [[1, 1], [2, 0.4]], wet: 0.6 });
-  },
-
-  /** «Gelöst» steht (?w2=glocke): ein leiser Glockenton. */
-  glocke(when = 0, { out = null } = {}) {
-    this._bell(STERN_HZ[5], { when, out, gain: 0.022, attack: 0.004, decay: 1.6, partials: [[1, 1], [2, 0.14]], wet: 0.8 });
   },
 };
 audio.muted = einstellungen.stumm(); // Standard (kein Stand, nicht lesbar): Ton an

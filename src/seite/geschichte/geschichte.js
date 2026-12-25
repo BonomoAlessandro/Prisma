@@ -19,11 +19,10 @@ import { introCalm, markIntroCalm, setShown, ui } from '../oberflaeche/ui.js';
 import { createMenu } from '../oberflaeche/menue.js';
 import { createUebersicht } from '../oberflaeche/uebersicht.js';
 import { knopfwerk } from '../oberflaeche/knopf.js';
-import { welle2 } from '../welle2.js';
 import {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PROLOG_FUENF, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS,
-  STORY_UP, storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
+  storyChapterId, storyDorfStand, wagen,
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
@@ -52,9 +51,7 @@ const storyRampe = (a, b = 0) => (k) => {
 /** Fall des Lichts aufs Brett im Bild (story.fall; Abnahme Ticket 11, 12): kurzer Anlauf (STORY_FLUG.anlauf), dann
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
-/** Die Tafeln des Prologs: sechs, mit ?w2=lampe fünf (Noas Lampe geht mit dem Tippen an) */
-const storyProlog = () => (welle2('lampe') ? STORY_PROLOG_FUENF : STORY_PROLOG);
-/** Einstieg ins Dorf aus der Bühne (?w2=vorladen): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
+/** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
 
@@ -110,10 +107,10 @@ introCalm.then(async () => {
 });
 
 /**
- * Ladezeichen: Wartet die Geschichte auf den Himmel einer Welt (story.skyOf: Einstieg nach «Üben», Fortsetzen, erster
- * Himmel nach dem Start; story.offer: «Gleich los», solange der Wald fehlt), zeichnet sich nach 0,4 s der Kleine Wagen:
- * Stern für Stern vom Polarstern bis zur Schale, dann blenden alle aus, und er beginnt von vorn. Gewählt vom Nutzer aus
- * dem Prototyp (Branch prototyp/ladeindikator, .scratch/ladeindikator/). Die Wartestellen melden etwa alle 0,1 s mit
+ * Ladezeichen: Wartet die Geschichte auf den Himmel einer Welt (story.skyOf: Einstieg nach «Mit Noa üben», Fortsetzen,
+ * erster Himmel nach dem Start; story.offer: «Gleich in den Wald», solange er fehlt), zeichnet sich nach 0,4 s der Kleine
+ * Wagen: Stern für Stern vom Polarstern bis zur Schale, dann blenden alle aus, und er beginnt von vorn. Gewählt vom
+ * Nutzer aus dem Prototyp (Branch prototyp/ladeindikator, .scratch/ladeindikator/). Die Wartestellen melden etwa alle 0,1 s mit
  * warte(true), ob sie noch warten, am Ende warte(false). Unter Menü und Übersicht nicht (dann warte(false)). Versteckt
  * laufen keine Animationen.
  */
@@ -251,9 +248,9 @@ const story = {
   fast: 1,            // Tippen in einer Zwischenszene: schneller
   tweens: [],
   waitTap: null,
-  buehneSteht: false, // nach der Wahl im Angebot steht die Bühne noch, bis der Einstieg sie ausblendet (?w2=vorladen, aufdecken)
+  buehneSteht: false, // nach der Wahl im Angebot steht die Bühne noch, bis der Einstieg sie ausblendet (aufdecken)
   dorfFolgt: false,   // das Dorf kommt hinter die Bühne, sobald sie deckt (dorfHinterBuehne)
-  himmelBis: Infinity, // performance.now(): Bis dahin wartet skyOf höchstens (nach der Wahl im Angebot, ?w2=vorladen)
+  himmelBis: Infinity, // performance.now(): Bis dahin wartet skyOf höchstens (nach der Wahl im Angebot, offer)
   lampeWartet: false, // das nächste Tippen knipst Noas Lampe an (playScene, Einstellung mit hinweis): Ring am Tipp-Punkt
   scene: null,        // Bühne für Prolog und Epilog (createStoryScene), beim ersten Gebrauch gebaut
   _covered: false,
@@ -281,8 +278,8 @@ const story = {
     const last = progress.last();
     if (last) this.setGrade(last);
     if (!urlSky) {
-      // steht der Prolog mit dem Angebot bevor, mit ?w2=vorladen gleich das Dorf: nie zwei Himmel, der Wald erst mit der Wahl
-      const dorf = this.dorfLaeuft() || welle2('vorladen') && this.angebotSteht();
+      // steht der Prolog mit dem Angebot bevor, gleich das Dorf: nie zwei Himmel, der Wald erst mit der Wahl
+      const dorf = this.dorfLaeuft() || this.angebotSteht();
       this.setSky(dorf ? STORY_DORF.sky : STORY_CHAPTERS[this.steps[this.step]?.c ?? 0].sky, false);
     }
     this.el.addEventListener('click', (e) => this.tap(e));
@@ -318,7 +315,7 @@ const story = {
   /** Das Kapitel «Im Dorf» ist begonnen und noch nicht zu Ende (gespielt oder übersprungen). */
   dorfLaeuft() { return this.stand?.dorf?.ende === null; },
   /**
-   * Das Angebot «Üben» / «Gleich los» steht noch bevor: nur vor dem ersten Level des Grads (ein älterer Stand ohne
+   * Das Angebot nach dem Prolog (offer) steht noch bevor: nur vor dem ersten Level des Grads (ein älterer Stand ohne
    * «angebot» bekommt es nicht mitten im Wald); ohne gewählten Grad (neue Spieler) ja.
    */
   angebotSteht() { return !this.stand || !this.seen('angebot') && !this.seen(storyChapterId(STORY_CHAPTERS[0])); },
@@ -663,7 +660,7 @@ const story = {
     this.done();
   },
   /**
-   * Prolog (nur beim ersten Mal je Grad) mit dem Angebot «Üben» / «Gleich los» (Entscheid 18), dann bringt der Träger
+   * Prolog (nur beim ersten Mal je Grad) mit dem Angebot, zu üben (offer; Entscheid 18), dann bringt der Träger
    * das Licht in die Welt, in der es weitergeht, bzw. das Licht kommt ins Dorf. Ein altes Feld (Menü oder Übersicht aus
    * dem Spiel, nach dem Epilog) versinkt dabei unbemerkt: Die Kamera schaut in den Himmel bzw. die Bühne deckt es zu.
    * Läuft das Kapitel «Im Dorf», beginnt es bei Übung 1 (kein Stand im Dorf). Wiederholen (replay) kommt immer ohne
@@ -693,11 +690,11 @@ const story = {
     if (!this.seen('prolog') || angebot) {
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
-      // mit ?w2=vorladen schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
-      if (angebot && welle2('vorladen')) this.dorfHinterBuehne();
+      // vor dem Angebot schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
+      if (angebot) this.dorfHinterBuehne();
       else this.setSky(ch.sky, true);
       // nach einem Neuladen zwischen Prolog und Wahl: nur das Angebot, auf dem letzten Bild des Prologs, ohne Fahrt
-      const shots = this.seen('prolog') ? [{ ...storyProlog().at(-1), text: '', act: null, move: 0 }] : storyProlog();
+      const shots = this.seen('prolog') ? [{ ...STORY_PROLOG.at(-1), text: '', act: null, move: 0 }] : STORY_PROLOG;
       const ueben = await this.playScene(shots, { skippable: !this.seen('prolog'), angebot });
       this.see('prolog');
       if (ueben) { this.inDorf = true; this.uebung = 0; index = this.currentIndex(); ch = STORY_DORF; }
@@ -708,7 +705,7 @@ const story = {
     this.done();
   },
   /**
-   * Himmel des Dorfs hinter der Bühne wählen (?w2=vorladen). Steht noch ein anderer (neuer Grad nach einem gespielten),
+   * Himmel des Dorfs hinter der Bühne wählen. Steht noch ein anderer (neuer Grad nach einem gespielten),
    * erst wenn die Bühne ihn ganz zudeckt: Dann geht er sofort, statt gehalten zu werden, bis das Dorf geladen ist.
    */
   async dorfHinterBuehne() {
@@ -736,14 +733,13 @@ const story = {
     if (this.endeWartet) { this.endeWartet = false; this.dorfEnde('uebersprungen'); }
   },
   /**
-   * Das Angebot nach dem Prolog (auch nach «Überspringen») auf der Bühne: «Im Dorf», der Satz und die Knöpfe «Üben» und
-   * «Gleich los», der Fokus auf «Üben». Der Prolog ist gesehen, sobald das Angebot steht; die Wahl gilt sofort (gesehen:
-   * angebot; nach «Üben» stand.dorf, und der Himmel des Dorfs kommt hinter der Bühne, die ihn noch ganz zudeckt). Mit
-   * ?w2=angebot «Mit Noa üben» als Hauptknopf zuunterst, darüber leise «Gleich in den Wald».
-   * Zurück: true bei «Üben».
+   * Das Angebot nach dem Prolog (auch nach «Überspringen») auf der Bühne: «Im Dorf», der Satz, «Mit Noa üben» als
+   * Hauptknopf zuunterst (mit dem Fokus) und darüber leise «Gleich in den Wald». Der Prolog ist gesehen, sobald das
+   * Angebot steht; die Wahl gilt sofort (gesehen: angebot; beim Üben stand.dorf). Fehlt der Himmel der Wahl noch,
+   * bleibt die Bühne stehen, bis er da ist. Zurück: true bei «Mit Noa üben».
    */
   async offer(sc) {
-    const neu = welle2('angebot'), a = neu ? STORY_DORF.angebotNeu : STORY_DORF.angebot;
+    const a = STORY_DORF.angebot;
     // übersprungen: Die Fahrt läuft im Zeitraffer zu Ende (sonst klickte die Lampe noch unter dem Angebot)
     for (let t = 0; sc.laeuft && t < 40; t++) await storySleep(50);
     sc.speed = 1;
@@ -753,20 +749,18 @@ const story = {
     let knoepfe;
     const umgebaut = sc.say(() => a.text, { umbau: (alt) => {
       sc.kicker(() => a.kicker);
-      if (neu) sc.leere(alt);
+      sc.leere(alt);
       knoepfe = new Promise((resolve) => {
-        // in der Reihenfolge der Tabulatortaste; mit ?w2=angebot steht der Hauptknopf im Bild zuunterst (CSS)
-        sc.actions([[() => a.ueben, () => resolve(true), { wahl: 'ueben', klasse: neu && 'k-haupt' }],
-          [() => a.los, () => resolve(false), { wahl: 'los', klasse: neu && 'k-leise' }]], { angebot: true });
+        // in der Reihenfolge der Tabulatortaste; im Bild steht der Hauptknopf zuunterst (CSS)
+        sc.actions([[() => a.ueben, () => resolve(true), { wahl: 'ueben', klasse: 'k-haupt' }],
+          [() => a.los, () => resolve(false), { wahl: 'los', klasse: 'k-leise' }]], { angebot: true });
       });
     } });
     this.see('prolog'); // schon jetzt: Ein Neuladen vor der Wahl bringt nur noch das Angebot (begin)
     await umgebaut;
     sc.el.querySelector('.actions button')?.focus({ preventScroll: true });
-    // sobald das Angebot steht (wie bis Ticket 12, nicht schon, während der letzte Satz ausblendet), lädt der Wald
-    // fertig (ruhe), was in den Pausen des Prologs nicht fertig wurde: Die Fahrt ist vorbei, der Spieler liest. So ist
-    // er nach «Gleich los» bereit (sonst Schwarz, bis er geladen war). Nach «Üben» ist er nicht mehr gewählt und lädt
-    // nicht weiter (Review Ticket 07)
+    // sobald das Angebot steht (nicht schon, während der letzte Satz ausblendet), lädt das Dorf fertig (ruhe), was in
+    // den Pausen des Prologs nicht fertig wurde: Die Fahrt ist vorbei, der Spieler liest
     this.stillBild = true;
     this.ladeSperre = false;
     // erst wenn die Linien des letzten Halts getauscht sind (nach dem Überspringen kommt das Angebot gleich danach)
@@ -775,31 +769,23 @@ const story = {
     sceneLoop.wake(); // was hinter der Bühne liegen blieb, jetzt zeichnen (mayDraw)
     // (ohne Knöpfe: Der Umbau entfiel, weil die Bühne inzwischen neu begann; dann wie bis Ticket 12 keine Wahl mehr)
     const ueben = await (knoepfe ?? new Promise(() => {}));
-    const vorladen = welle2('vorladen');
-    if (neu || vorladen) { // die Einladung geht mit der Wahl: Steht die Bühne noch, weil der Himmel lädt, bleibt nur ihr Bild
-      sc.knoepfeWeg();
-      sc.say('');
-      sc.kicker('');
-    } else sc.actions([]); // nur eine Wahl (Doppelklick)
+    // die Einladung geht mit der Wahl: Steht die Bühne noch, weil der Himmel lädt, bleibt nur ihr Bild
+    sc.knoepfeWeg();
+    sc.say('');
+    sc.kicker('');
     this.keepFocus(); // der Knopf ist weg: Fokus gleich zurück (nicht erst nach dem Warten unten)
-    // «Gleich los», der Wald aber noch nicht da (vor den Flügen der Glühwürmchen lädt er nicht, Ticket 18): die Bühne
-    // bleibt stehen, bis er da ist (höchstens 8 s), statt schwarz
-    // (nach der Uhr, nicht gezählt: Zeitgeber in einem verborgenen Tab sind gedrosselt)
-    // mit ?w2=vorladen ist es umgekehrt: Das Dorf lud im Prolog, der Wald lädt erst jetzt; gewartet wird bei beiden
-    if (vorladen && (!ueben || this.dorfFolgt)) this.setSky((ueben ? STORY_DORF : STORY_CHAPTERS[0]).sky, false);
+    // Das Dorf lud im Prolog, der Wald lädt erst jetzt. Die Bühne bleibt stehen, bis der Himmel da ist (höchstens
+    // STORY_DORF.warte), statt schwarz (nach der Uhr, nicht gezählt: Zeitgeber in einem verborgenen Tab sind gedrosselt)
+    if (!ueben || this.dorfFolgt) this.setSky((ueben ? STORY_DORF : STORY_CHAPTERS[0]).sky, false);
     this.dorfFolgt = false;
-    const bis = performance.now() + STORY_DORF.warte;
-    if (vorladen) this.himmelBis = bis; // der Einstieg wartet danach nicht noch einmal so lang (skyOf)
-    if (vorladen || !ueben) while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
-    // nach 8 s ohne Wald wartet gleich der Einstieg weiter (skyOf): Der Wagen bleibt stehen, statt aus- und einzublenden
-    if (ueben && !vorladen || skyTheme.ready) ladeZeichen.warte(false);
+    const bis = this.himmelBis = performance.now() + STORY_DORF.warte; // der Einstieg wartet danach nicht noch einmal so lang (skyOf)
+    while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
+    // fehlt er auch dann noch, nimmt der Einstieg das Ladezeichen (skyOf): Es bleibt stehen, statt aus- und einzublenden
+    if (skyTheme.ready) ladeZeichen.warte(false);
     this.stillBild = false;
     this.keepFocus();
     this.fast = 1; // «Überspringen» des Prologs tippt (fast = 3): Der Einstieg danach läuft wieder in seinem Tempo
-    if (ueben) {
-      this.stand.dorf = { ende: null };
-      if (!vorladen) this.setSky(STORY_DORF.sky, false);
-    }
+    if (ueben) this.stand.dorf = { ende: null };
     this.see('angebot');
     return ueben;
   },
@@ -1162,7 +1148,7 @@ const story = {
    * Prolog oder Epilog auf der Bühne: je Einstellung eine Kamerafahrt mit einem Satz, weiter mit Tippen. Tippen
    * während einer Fahrt macht sie schneller. actions: Knöpfe nach der letzten Einstellung (Epilog), die Bühne bleibt
    * dann stehen; sonst blendet sie aus. angebot: nach dem Tippen auf die letzte Einstellung oder dem Überspringen das
-   * Angebot (offer), danach blendet sie aus; zurück die Wahl (true: «Üben»), sonst false.
+   * Angebot (offer), danach blendet sie aus; zurück die Wahl (true: «Mit Noa üben»), sonst false.
    */
   async playScene(shots, { skippable = false, actions = null, soft = false, angebot = false } = {}) {
     const sc = this.scene ??= this.makeScene();
@@ -1237,7 +1223,7 @@ const story = {
     sc.kicker('');
     sc.hint(false);
     // Die Bühne bleibt stehen, bis der Einstieg dahinter sein erstes Bild zeigt (enter, aufdecken): nie ein leeres Bild
-    if (angebot && welle2('vorladen')) { this.buehneSteht = true; return ueben; }
+    if (angebot) { this.buehneSteht = true; return ueben; }
     await sc.hide();
     this.covered = false;
     return ueben;
@@ -1255,7 +1241,7 @@ const story = {
     if (!this.el.classList.contains('hidden')) return Promise.resolve();
     const sc = this.scene ??= this.makeScene();
     if (sc.el.classList.contains('prewarm')) return Promise.resolve();
-    this.prewarmScene(storyProlog());
+    this.prewarmScene(STORY_PROLOG);
     this.el.classList.add('gehalten'); // da, obwohl hidden (CSS): Wer «hidden» prüft, sieht weiter keine Bühne
     this.buehneWarm = true;
     return new Promise((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -1642,7 +1628,7 @@ const story = {
    * 19.11.2026): Tippen genügt, das Licht hält ohnehin nur, bis der Spieler tippt.
    */
   async enter(index, ch, sunk, wie = {}) {
-    prepareLevel(index); // nach «Üben» ein anderes als in begin
+    prepareLevel(index); // nach «Mit Noa üben» ein anderes als in begin
     const c = STORY_CHAPTERS.indexOf(ch), fl = this.flare, carrier = this.carrier;
     const { path = ch.station, traeger = c > 0 ? STORY_CHAPTERS[c - 1].carrier : 'glow',
       moment = storyChapterId(ch) } = wie;
@@ -1650,7 +1636,7 @@ const story = {
     const inhalt = () => ({ kicker: wie.kicker ?? t('geschichte.kapitelKicker', { n: c + 1, titel: ch.title }),
       text: wie.text ?? ch.travel, path, tap: t('geschichte.tippen'), warte: true });
     const e = this.entering = { skip: false };
-    this.himmelStand(); // nach «Üben» das Dorf, nach dem Dorf der Bergwald
+    this.himmelStand(); // nach «Mit Noa üben» das Dorf, nach dem Dorf der Bergwald
     this.fast = 1; // ein Tippen davor (Prolog, Bühne) beschleunigt den Einstieg nicht; Tippen während seiner schon
     const steht = this.buehneSteht; // die Bühne deckt noch (playScene): dahinter fertig laden, dann überblenden
     if (steht) this.stillBild = true;
@@ -1675,7 +1661,7 @@ const story = {
       weg = this.bogen([azS + side * F.einstieg.von / Math.cos(elS), elS + F.einstieg.hoeher],
         this.vorbeiAn(stern, az1), [az1, el1], F.einstieg.amStern);
     } else {
-      // aus der Bühne heraus (?w2=vorladen) nur ein kurzes Stück: Weiter seitlich steigt der Hang schräg durchs Bild
+      // aus der Bühne heraus nur ein kurzes Stück: Weiter seitlich steigt der Hang schräg durchs Bild
       const az0 = az1 + side * (steht ? DORF_SEITE : 1), el0 = Math.max(0.03, up - (steht ? DORF_TIEF : 0.4));
       weg = (k) => [az0 + (az1 - az0) * k, el0 + (el1 - el0) * k];
     }
@@ -1714,7 +1700,7 @@ const story = {
     if (e.skip) { await this.land(index, moment, sunk); return; }
     await this.fall(index, fl.position.clone(), moment, e);
   },
-  /** Die Welt hinter der stehenden Bühne einmal zeichnen, bevor sie ausblendet (?w2=vorladen, aufdecken). */
+  /** Die Welt hinter der stehenden Bühne einmal zeichnen, bevor sie ausblendet (aufdecken). */
   async dahinterZeichnen() {
     this.covered = false;
     const n = renderer.info.render.frame;
@@ -1722,17 +1708,14 @@ const story = {
     await nextFrame();
   },
   /**
-   * Die Bühne nach dem Angebot in den Einstieg überblenden (?w2=vorladen): Sie blendet in 0,8 s aus (wie jede Ebene der
-   * Geschichte; mit ?w2=blende-lang 1,6 s, CSS), dahinter läuft der Flug schon; dann ruht sie. Der Untertitel kommt
-   * danach: Beide teilen sich #story.
+   * Die Bühne nach dem Angebot in den Einstieg überblenden: Sie blendet in 0,8 s aus (wie jede Ebene der Geschichte,
+   * CSS #story), dahinter läuft der Flug schon; dann ruht sie. Der Untertitel kommt danach: Beide teilen sich #story.
    */
   async aufdecken() {
-    this.el.classList.add('ueberblendet');
     this.close();
-    await storySleep(welle2('blende-lang') ? 1600 : 800);
+    await storySleep(800);
     // unsichtbar zum Untertitel wechseln: Der Grund der Bühne (deckend) blendete sonst mit ihm noch einmal ein
     this.el.style.transition = 'none';
-    this.el.classList.remove('ueberblendet');
     this.el.dataset.mode = 'caption';
     void this.el.offsetWidth;
     this.el.style.transition = '';
@@ -1765,9 +1748,10 @@ const story = {
     this.kameraNach(von);
     const s0 = from.clone().project(camera), r0 = from.distanceTo(cam), s1 = new THREE.Vector3();
     const brett = new THREE.Vector3(), dreh = new THREE.Quaternion(), q = new THREE.Quaternion(), keine = q.clone();
-    // mit ?w2=einstieg geht der Untertitel schon jetzt, und die Kopfzeile kommt erst, wenn das Brett steht (imFall)
-    let entered = false, closed = welle2('einstieg');
-    if (closed) { this.imFall(true); this.close(); }
+    // der Untertitel der Reise oder des Einstiegs geht schon jetzt, die Kopfzeile kommt erst, wenn das Brett steht (imFall)
+    let entered = false;
+    this.imFall(true);
+    this.close();
     await this.tween(F.dauer, (t) => {
       const k = storyFall(t), c = kamera(t);
       // wo das Brett im Bild steht, wenn die Kamera ganz unten ist (sie wiegt sich leise, darum je Bild)
@@ -1795,7 +1779,6 @@ const story = {
         setShown(ui.controls, true); // nach dem Menü wieder da
         this.see(moment); // hier beginnt das erste Level dieser Welt: ihr Einstieg ist gesehen
       }
-      if (!closed && k > 0.8) { closed = true; this.close(); } // Untertitel der Reise oder des Einstiegs
     }, storyLinear, 0, e);
     if (!entered) { await this.land(index, moment); return; } // übersprungen, bevor das Level wuchs
     this.imFall(false);
@@ -1803,8 +1786,8 @@ const story = {
     carrier.stop();
   },
   /**
-   * Das Licht fällt (?w2=einstieg): Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und
-   * Knöpfe unten sind unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
+   * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
+   * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
    * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land).
    */
   imFall(an, sofort = false) {
@@ -1962,7 +1945,7 @@ const story = {
     el.querySelector('.text').textContent = text;
     el.classList.toggle('mitte', path !== undefined);
     el.classList.toggle('warte', warte);
-    // hat der Stern schon auf der Karte «Gelöst» geblitzt (?w2=welt-wagen), steht er hier gleich wach
+    // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());
     el.querySelector('.tap').textContent = tap;
     this.licht = null; // neu messen (lichtHoch)
@@ -2151,57 +2134,33 @@ const story = {
   /* ---------- Kopfzeile und Meldung ---------- */
 
   /**
-   * Kopfzeile: [«Das Meer – Brandung»] (Kapitel und Level stehen seit dem 09.11.2026 nicht mehr in der Unterzeile);
-   * im Dorf [«Im Dorf – Brechung», «Übung 2 / 4»]. Grad und Hinweis: ui.
+   * Kopfzeile in zwei Stufen: kicker, die Welt klein darüber (im Dorf «Im Dorf · Übung 2 von 4»), und titel, der Name
+   * des Levels. Grad und Hinweis: ui.
    */
   hudText(index) {
-    if (this.inDorf) {
-      return [t('kopf.titel', { kapitel: STORY_DORF.title, titel: levelTitel(LEVELS[index]) }),
-        t('kopf.uebung', { n: this.uebung + 1, N: TUTORIAL_COUNT })];
-    }
-    return [t('kopf.titel', { kapitel: STORY_CHAPTERS[this.steps[this.step].c].title, titel: levelTitel(LEVELS[index]) })];
-  },
-  /**
-   * Dieselbe Kopfzeile in zwei Stufen (?w2=kopf): kicker, die Welt klein darüber (im Dorf «Im Dorf · Übung 2 von 4»),
-   * und titel, der Name des Levels.
-   */
-  kopfTeile(index) {
     const kicker = this.inDorf ? t('kopf.dorfKicker', { kapitel: STORY_DORF.title, n: this.uebung + 1, N: TUTORIAL_COUNT })
       : STORY_CHAPTERS[this.steps[this.step].c].title;
     return { kicker, titel: levelTitel(LEVELS[index]) };
   },
   /**
-   * Meldung und Knopf nach dem Lösen: im Kapitel «Gelöst» / «Weiter», am Ende der Welt ihr Satz und wohin es geht
-   * (beim Wiederholen ebenso, nur ohne Reise); nach dem letzten Level eines geschafften Grads beim Wiederholen zurück
-   * in die Übersicht statt ins Finale.
+   * Die Karte nach dem Lösen (ui.geloestTexte): satz, und weiter, der Text des Knopfs. stufe 'level': im Kapitel
+   * «Gelöst» / «Weiter»; 'abschluss': am Ende einer Welt ihr Satz und wohin es geht (beim Wiederholen ebenso, nur ohne
+   * Reise; nach dem letzten Level eines geschafften Grads zurück in die Übersicht statt ins Finale), dazu wagen, der
+   * Kleine Wagen { wach, linien (wagen.stand), neu: der eben erwachte Stern, beim Wiederholen null }, sonst null; 'dorf':
+   * je Übung ein Satz ohne Zeit und Drehungen, nach der letzten in den Bergwald (beim Wiederholen in die Übersicht).
    */
   solvedText() {
-    if (this.inDorf) { // nach der letzten Übung in den Bergwald, beim Wiederholen nach dem Kapitel in die Übersicht
-      if (this.uebung + 1 < TUTORIAL_COUNT) return [t('geloest.kurz'), t('geloest.weiter')];
-      return [STORY_DORF.done, this.replay && !this.dorfLaeuft() ? t('geloest.zurUebersicht') : STORY_DORF.next];
-    }
-    const cur = this.steps[this.step], next = this.steps[this.step + 1], ch = STORY_CHAPTERS[cur.c];
-    if (next && next.c === cur.c) return [t('geloest.kurz'), t('geloest.weiter')];
-    return !next && this.replay && this.stand.geschafft ? [ch.done, t('geloest.zurUebersicht')] : [ch.done, ch.next];
-  },
-
-  /**
-   * Stufe der Glaskarte «Gelöst» (?w2=karte) mit ihrem Satz und dem Text von «Weiter» (solvedText): 'level', oder
-   * 'abschluss', wo eine Welt oder das Dorf geschafft ist; mit dorf-satz im Dorf immer 'dorf', nur ein Satz ohne Zeit
-   * und Drehungen. wagen: am Ende einer Welt der Kleine Wagen { wach, linien
-   * (wagen.stand), neu: der eben erwachte Stern, beim Wiederholen null }, sonst null.
-   */
-  geloestStufe() {
-    const [satz, weiter] = this.solvedText();
     if (this.inDorf) {
-      const n = this.uebung + 1, letzte = n === TUTORIAL_COUNT;
-      if (welle2('dorf-satz')) return { stufe: 'dorf', satz: letzte ? satz : t(`geschichte.dorf.geloest.${n}`), weiter, wagen: null };
-      return { stufe: letzte ? 'abschluss' : 'level', satz, weiter, wagen: null };
+      const n = this.uebung + 1;
+      if (n < TUTORIAL_COUNT) return { stufe: 'dorf', satz: t(`geschichte.dorf.geloest.${n}`), weiter: t('geloest.weiter'), wagen: null };
+      return { stufe: 'dorf', satz: STORY_DORF.done,
+        weiter: this.replay && !this.dorfLaeuft() ? t('geloest.zurUebersicht') : STORY_DORF.next, wagen: null };
     }
-    const { c } = this.steps[this.step];
-    if (this.steps[this.step + 1]?.c === c) return { stufe: 'level', satz, weiter, wagen: null };
+    const { c } = this.steps[this.step], next = this.steps[this.step + 1], ch = STORY_CHAPTERS[c];
+    if (next?.c === c) return { stufe: 'level', satz: t('geloest.kurz'), weiter: t('geloest.weiter'), wagen: null };
     const { wach, linien } = this.wagenStand();
-    return { stufe: 'abschluss', satz, weiter, wagen: { wach, linien, neu: this.replay ? null : c + 1 } };
+    return { stufe: 'abschluss', satz: ch.done, weiter: !next && this.replay && this.stand.geschafft ? t('geloest.zurUebersicht') : ch.next,
+      wagen: { wach, linien, neu: this.replay ? null : c + 1 } };
   },
 
   /* ---------- Zeitachse (läuft mit animate, Zeit der Szene) ---------- */
@@ -2527,7 +2486,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM') ui.toggleSound();
   else if (e.code === 'Escape') story.toMenu();
   else if (e.code === 'KeyL') story.toOverview();
-  else if ((e.code === 'Enter' || (e.code === 'Space' && welle2('karte'))) && ui.solvedVisible()) {
+  else if ((e.code === 'Enter' || e.code === 'Space') && ui.solvedVisible()) {
     e.preventDefault();
     ui.advance();
   } else if (e.code === 'KeyR') {

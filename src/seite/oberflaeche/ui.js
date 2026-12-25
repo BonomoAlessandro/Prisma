@@ -12,7 +12,6 @@ import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
-import { welle2 } from '../welle2.js';
 import { knopfwerk } from './knopf.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
@@ -46,29 +45,29 @@ let markIntroCalm;
 const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
 /**
- * Auftritt der Glaskarte in ms (?w2=karte; Wege, Kurven und Takte der Teile: w2-p6b.css): ab wann die Drehungen zählen
+ * Auftritt der Glaskarte «Gelöst» in ms (Wege, Kurven und Takte der Teile: oberflaeche.css): ab wann die Drehungen zählen
  * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange kommt am
  * Abschluss etwas dazu; blitz: ab dann hat der neue Stern geblitzt; heben: so lange hebt sie sich; weg: danach ist sie aus.
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
-/** Eine Raute der Kopfzeile wächst beim Treffer einmal (?w2=rauten): auf das gross-Fache und zurück, in ms zusammen. */
+/** Eine Raute der Kopfzeile wächst beim Treffer einmal: auf das gross-Fache und zurück, in ms zusammen. */
 const RAUTE = { gross: 1.5, ms: 420 };
 
 const ui = {
-  hud: $('hud'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'), ziele: $('hud-ziele'),
-  grad: $('hud-grad'), sub: $('hud-sub'),
+  hud: $('hud'), kicker: $('hud-kicker'), title: $('hud-title'), tier: $('hud-tier'), goal: $('hud-goal'),
+  ziele: $('hud-ziele'), grad: $('hud-grad'), sub: $('hud-sub'),
   controls: $('controls'), sound: $('btn-sound'),
-  solved: $('solved'), solvedMsg: $('solved-msg'), solvedBest: $('solved-best'), solvedStats: $('solved-stats'),
+  solved: $('solved'), solvedWagen: $('solved-wagen'), solvedSatz: $('solved-satz'), solvedMsg: $('solved-msg'), solvedBest: $('solved-best'), solvedStats: $('solved-stats'),
   next: $('btn-next'), overview: $('btn-overview'),
   intro: $('intro'),
   canStart: false, // „Klicken zum Starten“ ist da (siehe init)
   hudIndex: null,  // die Kopfzeile zeigt dieses Level (showHud); ein Wechsel der Sprache schreibt sie neu
   ziel: [0, 0],    // so viele Ziele leuchten, von so vielen (showGoal)
   geloest: null,   // «Gelöst» zeigt(e) { index, stats } (showSolved)
-  kicker: null,    // ?w2=kopf: die Welt über dem Titel (kopfTexte)
-  rauten: null,    // ?w2=rauten: { wort, reihe, voll, still, brett } (rautenLeer)
-  baut: 0,         // Glaskarte (?w2=karte): Uhr des Aufbaus am Abschluss einer Welt, 0: keiner läuft
+  // je Kristall eine Raute; voll: so viele sind gefüllt, still und brett: rautenLeer
+  rauten: { wort: $('hud-rauten').firstElementChild, reihe: $('hud-rauten').lastElementChild, voll: 0, still: 0, brett: null },
+  baut: 0,         // Karte «Gelöst»: Uhr des Aufbaus am Abschluss einer Welt, 0: keiner läuft
 
   init() {
     $('btn-restart').addEventListener('click', () => restartLevel());
@@ -79,7 +78,6 @@ const ui = {
     this.intro.addEventListener('click', () => this.start());
     this.intro.querySelector('.start span').textContent = t('start.tippen', { touch: IS_TOUCH });
     this.updateSound();
-    if (welle2('karte')) this.karteBauen();
     beiSprachwechsel(() => this.sprachwechsel());
     // Enthüllung starten, sobald die Schrift geladen ist (spätestens nach 0,8 s), ohne auf die Szene zu warten (Ticket 03
     // der Leistung). Kein sichtbares Bild: Die Szene liegt hinter dem deckenden Startbildschirm und wird davor nur einmal
@@ -112,54 +110,46 @@ const ui = {
   },
 
   /**
-   * Kopfzeile. In Noas Geschichte: «Das Meer – Brandung» (Kapitel und Titel des Levels), darunter die Ziele mit dem
-   * Grad dahinter («Ziele 0 / 3 · ●●○○ Mittel»; Kapitel, Level und Bedienung stehen seit dem 09.11.2026 nicht mehr
-   * da, Wunsch des Nutzers); im Dorf «Im Dorf – Brechung», darunter ebenso Ziele und Grad, dann «Übung 2 / 4» (der Satz
-   * des laufenden Schritts steht seit .scratch/tutorial-neu/ im Band unten, fuehrung). Ein Level ausserhalb der
-   * Geschichte (Testschnittstelle zeige): Titel oder Name mit dem Grad dahinter, im Tutorial darunter der erste
-   * Schritt, im Würfel der Hinweis.
+   * Kopfzeile. In Noas Geschichte zweistufig: klein der Kicker («Das Meer»), darunter der Name des Levels
+   * («Brandung»), dann die Ziele als Rauten mit dem Grad dahinter («Ziele ◆◇◇ · ●●○○ Mittel»); im Dorf der Kicker mit der
+   * Übung («Im Dorf · Übung 2 von 4») und kein Grad (der Satz des laufenden Schritts steht im Band unten, fuehrung). Ein
+   * Level ausserhalb der Geschichte (Testschnittstelle zeige) in einer Stufe ohne Kicker: Titel oder Name mit dem Grad
+   * dahinter, darunter die Ziele, im Tutorial der erste Schritt, im Würfel der Hinweis.
    */
   showHud(index) {
     const lvl = LEVELS[index];
     this.hud.classList.toggle('tutorial', !!lvl.tutorial || lvl.dim === 3);
-    this.hud.classList.toggle('geschichte', story.drives(index)); // Handy quer: die Unterzeile bleibt (CSS)
+    this.hud.classList.toggle('geschichte', story.drives(index)); // zweistufig (CSS)
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
-    if (welle2('rauten')) this.rautenLeer();
+    this.rautenLeer();
     this.showGoal(0, game.board.elements.filter(e => e.type === 'target').length);
     // unter dem offenen Menü nicht (ein Level, das beim Öffnen gerade wechselte, wächst dahinter fertig heraus)
     this.hud.classList.toggle('hidden', story.choosing);
     if (story.choosing) fuehrung.verbergen(); else fuehrung.zeigen();
   },
-  /** Die Texte der Kopfzeile zum Level index: Titel, Grad, Unterzeile (showHud, Wechsel der Sprache). */
+  /** Die Texte der Kopfzeile zum Level index: Kicker, Titel, Grad, Unterzeile (showHud, Wechsel der Sprache). */
   hudTexte(index) {
-    const lvl = LEVELS[index];
+    const lvl = LEVELS[index], { kicker, titel } = story.drives(index) ? story.hudText(index) : { kicker: '' };
+    this.kicker.textContent = kicker; // ausserhalb der Geschichte leer: sonst bliebe die alte Sprache stehen
+    this.kicker.hidden = !story.drives(index);
     fillTier(this.tier, lvl);
     fillTier(this.grad, {}); // verborgen und leer (sonst stünde dort der Grad eines früheren Levels, alte Sprache)
     // eine Übung ausserhalb der Führung zeigt ihren ersten Schritt (Testschnittstelle zeige)
     const hinweis = () => (lvl.schritte ? t(lvl.schritte[0].text, { touch: IS_TOUCH }) : '');
     if (story.drives(index)) {
-      const [title, info] = story.hudText(index);
-      this.title.textContent = title;
+      this.title.textContent = titel;
       this.tier.hidden = true; // der Grad steht hinter den Zielen
-      // eine Übung im Dorf hat keinen Grad: der gewählte
-      fillTier(this.grad, lvl.tutorial ? { grad: story.grade } : lvl);
-      const zeile = [];
-      if (info) { // im Dorf «Übung 2 / 4», am Stück: Auf dem Handy hochkant bräche es sonst vor der 4 um
-        const teil = document.createElement('span');
-        teil.className = 'teil';
-        teil.textContent = info;
-        zeile.push(teil);
-      }
+      fillTier(this.grad, lvl); // eine Übung im Dorf hat keinen
+      this.sub.replaceChildren();
       // geführt: der Satz des Schritts steht im Band unten (fuehrung.zeichneBand, seit .scratch/tutorial-neu/)
-      if (lvl.tutorial && !fuehrung.fuehrt(index)) { // Übung im Dorf ohne Führung: ihr erster Schritt in eigener Zeile
+      if (lvl.tutorial && !fuehrung.fuehrt(index)) { // Übung im Dorf ohne Führung: ihr erster Schritt in der Unterzeile
         const h = document.createElement('span');
         h.className = 'hinweis';
         h.textContent = hinweis();
-        zeile.push(h);
+        this.sub.append(h);
       }
-      this.sub.replaceChildren(...zeile);
     } else if (lvl.dim === 3) {
       this.title.textContent = t('kopf.wuerfel', { n: index - CUBE_START + 1, N: LEVELS.length - CUBE_START,
         titel: levelTitel(lvl) });
@@ -171,29 +161,6 @@ const ui = {
       this.title.textContent = levelTitel(lvl);
       this.sub.textContent = '';
     }
-    if (welle2('kopf')) this.kopfTexte(index);
-  },
-  /**
-   * ?w2=kopf (Ticket 11 von .scratch/aussehen/; Stil: src/stil/w2-p6c.css): In der Geschichte steht die Welt als kleine
-   * Zeile (Kicker) über dem Namen des Levels, im Dorf mit der Übung statt der dritten Zeile und ohne Grad. Ausserhalb
-   * bleibt die Kopfzeile einzeilig, der Kicker verborgen.
-   */
-  kopfTexte(index) {
-    const zwei = story.drives(index);
-    if (!this.kicker) {
-      this.kicker = Object.assign(document.createElement('div'), { id: 'hud-kicker' });
-      this.hud.prepend(this.kicker);
-    }
-    this.kicker.hidden = !zwei;
-    this.hud.classList.toggle('zweistufig', zwei);
-    const { kicker, titel } = zwei ? story.kopfTeile(index) : { kicker: '' }; // leer: sonst bliebe die alte Sprache stehen
-    this.kicker.textContent = kicker;
-    if (!zwei) return;
-    this.title.textContent = titel;
-    if (LEVELS[index].tutorial) { // im Dorf: die Übung steht im Kicker, der Grad fällt weg; ein Hinweis bleibt
-      fillTier(this.grad, {});
-      this.sub.querySelector('.teil')?.remove();
-    }
   },
   /** Wie viele Ziele schon in ihrer Farbe leuchten – macht die Aufgabe in jedem Level sichtbar. */
   showGoal(lit, total) {
@@ -201,22 +168,14 @@ const ui = {
     const text = t('kopf.ziele', { n: lit, N: total });
     if (this.ziele.textContent !== text) this.ziele.textContent = text;
     this.goal.classList.toggle('done', lit === total); // hellt nur die Ziele auf, der Grad hat seine eigene Farbe
-    if (welle2('rauten')) this.rautenZeigen(lit, total);
+    this.rautenZeigen(lit, total);
   },
   /**
-   * ?w2=rauten: je Kristall eine Raute statt der Ziffern; sie zählen von links und gehören keinem bestimmten Kristall.
+   * Je Kristall eine Raute statt der Ziffern; sie zählen von links und gehören keinem bestimmten Kristall.
    * «Ziele 0 / 3» bleibt für Bildschirmleser daneben stehen (CSS). Hier alle leer, neu gebaut und darum ohne Übergang
    * (showHud). still: so viele füllen sich ohne Wachsen, wenn dasselbe Brett wiederkommt (aus Menü oder Übersicht).
    */
   rautenLeer() {
-    if (!this.rauten) {
-      const el = Object.assign(document.createElement('span'), { id: 'hud-rauten' });
-      el.setAttribute('aria-hidden', 'true');
-      this.rauten = { wort: document.createElement('span'), reihe: document.createElement('span') };
-      this.rauten.reihe.className = 'reihe';
-      el.append(this.rauten.wort, this.rauten.reihe);
-      this.ziele.after(el);
-    }
     const r = this.rauten;
     r.still = r.brett === game.board ? r.voll : 0;
     r.brett = game.board;
@@ -228,9 +187,7 @@ const ui = {
    * nicht: Ein Ziel, das schon beim Beginn des Levels leuchtet, ist kein Treffer des Spielers.
    */
   rautenZeigen(lit, total) {
-    const r = this.rauten;
-    if (!r) return; // vor der ersten Kopfzeile
-    const wort = t('kopf.zieleWort');
+    const r = this.rauten, wort = t('kopf.zieleWort');
     if (r.wort.textContent !== wort) r.wort.textContent = wort;
     while (r.reihe.childElementCount < total) r.reihe.append(document.createElement('i'));
     if (lit === r.voll) return;
@@ -259,7 +216,7 @@ const ui = {
    * und „Weiter“ führt dorthin; ausserhalb der Geschichte (Testschnittstelle) gibt es kein „Weiter“. Eine neue
    * Bestmarke (flow.record, Entscheid 24) steht darunter, die Zahl dazu leuchtet auf. Unter dem offenen Menü oder der
    * Übersicht nicht: Wer mitten im Lösungsmoment dorthin geht, sieht sie, wenn er ins Level zurückkehrt (story.resume).
-   * auftritt: Sie kommt aus der Feier (celebration.update); die Glaskarte hebt sich dann (?w2=karte), sonst steht sie gleich.
+   * auftritt: Sie kommt aus der Feier (celebration.update) und hebt sich dann, sonst steht sie gleich.
    */
   showSolved(index, stats, { auftritt = false } = {}) {
     if (story.choosing) return;
@@ -270,50 +227,19 @@ const ui = {
     if (inStory) story.preloadNext();
     setShown(this.solved, true);
     document.body.classList.add('is-solved'); // Handy quer: Meldung ersetzt die Kopfzeile
-    if (welle2('karte')) this.karteZeigen(auftritt && !wenigerBewegung() && FIXED_TIME === null);
-  },
-  /** Texte von «Gelöst» zum Level index: Zeit, Drehungen, Bestmarke, Meldung, «Weiter» (showSolved, Sprachwechsel). */
-  geloestTexte(index, stats) {
-    if (welle2('karte')) { this.karteTexte(index, stats); return; }
-    const r = flow.record;
-    const stat = (num, unit, best) => {
-      const el = document.createElement('span'), n = document.createElement('span'), u = document.createElement('span');
-      n.className = best ? 'num best' : 'num'; n.textContent = num;
-      u.className = 'unit'; u.textContent = unit;
-      el.append(n, ' ', u); // Leerzeichen für Screenreader
-      return el;
-    };
-    this.solvedStats.replaceChildren(...(stats ? [
-      stat(formatDuration(stats.seconds), t('geloest.zeit'), r?.neueBestzeit), ' ',
-      stat(stats.turns, t(stats.turns === 1 ? 'geloest.drehung' : 'geloest.drehungen'), r?.wenigerDrehungen)] : []));
-    // in der Zeile oben (Handy quer: dort ohne Zeit und Drehungen) und für den Bildschirmleser (aria-live)
-    this.solvedBest.textContent = [r?.neueBestzeit && t('geloest.neueBestzeit'),
-      r?.wenigerDrehungen && t('geloest.wenigerDrehungen')].filter(Boolean).join(' · ');
-    // ausserhalb der Geschichte nur die Meldung («Weiter» ist dort verborgen, showSolved)
-    const [meldung, weiter] = story.drives(index) ? story.solvedText() : [t('geloest.level'), t('geloest.weiter')];
-    this.solvedMsg.textContent = meldung;
-    this.next.textContent = weiter;
+    this.karteZeigen(auftritt && !wenigerBewegung() && FIXED_TIME === null);
   },
 
-  /* ---------- «Gelöst» als Glaskarte (?w2=karte, Ticket 08 von .scratch/aussehen/; Stil: src/stil/w2-p6b.css) ---------- */
+  /* ---------- «Gelöst» als Glaskarte (Ticket 08 von .scratch/aussehen/) ---------- */
 
-  /** Die Karte: dieselben Elemente wie der Stapel, davor zwei für den Abschluss einer Welt (Kleiner Wagen, Satz). */
-  karteBauen() {
-    this.solved.classList.add('glas');
-    this.next.classList.add('k-haupt');
-    const neu = (id) => Object.assign(document.createElement('div'), { id, hidden: true });
-    this.solvedWagen = neu('solved-wagen');
-    this.solvedWagen.setAttribute('aria-hidden', 'true');
-    this.solvedSatz = neu('solved-satz');
-    this.solved.prepend(this.solvedWagen, this.solvedSatz);
-  },
   /**
-   * Texte der Karte zum Level index: links die Meldung, rechts zuerst die Drehungen, dahinter klein die Zeit (mit
-   * zeit-best nur eine neue Bestzeit, mit zeit-gross so gross wie die Drehungen), darunter die Bestmarke und «Weiter».
+   * Texte der Karte zum Level index (showSolved, Sprachwechsel): links die Meldung, rechts zuerst die Drehungen,
+   * dahinter klein die Zeit, darunter die Bestmarke und «Weiter». Ausserhalb der Geschichte nur die Meldung («Weiter»
+   * ist dort verborgen, showSolved).
    */
-  karteTexte(index, stats) {
-    const r = flow.record, gross = welle2('zeit-gross');
-    const { stufe, satz, weiter, wagen: stern } = story.drives(index) ? story.geloestStufe()
+  geloestTexte(index, stats) {
+    const r = flow.record;
+    const { stufe, satz, weiter, wagen: stern } = story.drives(index) ? story.solvedText()
       : { stufe: 'level', satz: t('geloest.level'), weiter: t('geloest.weiter'), wagen: null };
     const teil = (klasse, text) => Object.assign(document.createElement('span'), { className: klasse, textContent: text });
     const wert = (klasse, ...teile) => {
@@ -328,12 +254,11 @@ const ui = {
       const zahl = this.zahl = teil(r?.wenigerDrehungen ? 'num best' : 'num', stats.turns);
       zahl.setAttribute('aria-hidden', 'true');
       werte.push(wert('drehungen', zahl, teil('sr', stats.turns), teil('unit', t(stats.turns === 1 ? 'geloest.drehung' : 'geloest.drehungen'))));
-      if (gross || !welle2('zeit-best') || r?.neueBestzeit) {
-        const zeit = teil(r?.neueBestzeit ? 'num best' : 'num', formatDuration(stats.seconds)), wort = t('geloest.zeit');
-        werte.push(' ', gross ? wert('zeit gross', zeit, teil('unit', wort)) : wert('zeit', teil('sr', wort), zeit));
-      }
+      werte.push(' ', wert('zeit', teil('sr', t('geloest.zeit')),
+        teil(r?.neueBestzeit ? 'num best' : 'num', formatDuration(stats.seconds))));
     }
     this.solvedStats.replaceChildren(...werte);
+    // unter der Zeile, auf dem Handy quer in ihr (dort ohne Zeit und Drehungen), und für den Bildschirmleser (aria-live)
     this.solvedBest.textContent = stufe === 'dorf' ? '' : [r?.neueBestzeit && t('geloest.neueBestzeit'),
       r?.wenigerDrehungen && t('geloest.wenigerDrehungen')].filter(Boolean).join(' · ');
     this.solved.dataset.stufe = stufe;
@@ -341,10 +266,9 @@ const ui = {
     this.solvedMsg.textContent = abschluss ? t('geloest.kurz') : satz;
     this.solvedSatz.textContent = abschluss ? satz : '';
     this.solvedSatz.hidden = !abschluss;
-    this.solvedWagen.hidden = !stern || !welle2('welt-wagen');
-    this.solvedWagen.innerHTML = this.solvedWagen.hidden ? '' : this.wagenBild(stern);
+    this.solvedWagen.hidden = !stern;
+    this.solvedWagen.innerHTML = stern ? this.wagenBild(stern) : '';
     this.next.textContent = weiter;
-    if (gross) this.zeitPasst();
   },
   /** Der Kleine Wagen in seiner Form: Sterne als Punkte (schlafend blass), Linien zwischen wachen; .neu: eben erwacht. */
   wagenBild({ wach, linien, neu }) {
@@ -360,14 +284,6 @@ const ui = {
         const k = i + 1, [x, y] = ort(k), klasse = [wach.includes(k) && 'wach', k === neu && 'neu'];
         return `<circle class="${klasse.filter(Boolean).join(' ')}" cx="${x}" cy="${y}" r="1.5"/>`;
       }).join('') + '</svg>';
-  },
-  /** zeit-gross: Bleiben zwischen Meldung und Zahlen weniger als 12 px, steht die Zeit ohne ihr Wort da. */
-  zeitPasst() {
-    this.solvedStats.classList.remove('ohne-wort');
-    const wort = document.createRange();
-    wort.selectNodeContents(this.solvedMsg);
-    const frei = this.solvedStats.getBoundingClientRect().left - wort.getBoundingClientRect().right;
-    this.solvedStats.classList.toggle('ohne-wort', frei / SEITE < 12);
   },
   /**
    * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem
@@ -418,7 +334,7 @@ const ui = {
   /** Vor dem Blitz abgebrochen (Tipp, schnelles «Weiter»): Der neue Stern hat auf der Karte noch nicht geblitzt. */
   blitzPruefen() { if (performance.now() < this.blitzBei) Object.assign(this, { geblitzt: null, blitzBei: 0 }); },
   /** Hat der neue Stern auf der Karte zum eben gelösten Level geblitzt? Sonst blitzt er in der Leiste der Reise. */
-  sternGezeigt() { return welle2('welt-wagen') && !!this.geloest && this.geblitzt === this.geloest.index; },
+  sternGezeigt() { return !!this.geloest && this.geblitzt === this.geloest.index; },
   /** Die sichtbare Zahl der Drehungen; geschrieben wird nur, was sich ändert. */
   zahlSteht(n) { if (this.zahl.textContent !== String(n)) this.zahl.textContent = n; },
   /** Endzustand der Karte: nichts zählt oder bewegt sich mehr. */
@@ -431,10 +347,10 @@ const ui = {
   },
   /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
   weiterLeuchte() {
-    if (welle2('karte') && this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
+    if (this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
   },
   hideSolved() {
-    if (welle2('karte') && this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
+    if (this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
       cancelAnimationFrame(this.zaehlt);
       if (this.baut) this.aufbauAus();
       this.blitzPruefen();
@@ -475,9 +391,10 @@ const ui = {
       this.hudTexte(this.hudIndex);
       this.showGoal(...this.ziel);
     }
-    if (this.geloest && welle2('karte')) this.karteFertig(); // auch mitten im Auftritt
-    if (this.geloest) this.geloestTexte(this.geloest.index, this.geloest.stats);
-    else [this.solvedMsg.textContent, this.next.textContent] = [t('geloest.level'), t('geloest.weiter')];
+    if (this.geloest) {
+      this.karteFertig(); // auch mitten im Auftritt
+      this.geloestTexte(this.geloest.index, this.geloest.stats);
+    } else [this.solvedMsg.textContent, this.next.textContent] = [t('geloest.level'), t('geloest.weiter')];
   },
 
   /** Startbildschirm verlassen: Ton freischalten, dann das Menü (story.start); die Knöpfe kommen mit dem Level. */

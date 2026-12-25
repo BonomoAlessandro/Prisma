@@ -89,7 +89,7 @@
   display: flex; flex-direction: column; justify-content: space-between; gap: 4px;
   padding: 9px 9px 8px;
   border: 1px solid var(--ueb-rand); border-radius: 8px;
-  background: rgba(12, 12, 28, 0.84);
+  background-color: rgba(12, 12, 28, 0.84);
   transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
 }
 .ueb-nr { font-size: 12px; letter-spacing: 0.12em; color: var(--ueb-dim); font-variant-numeric: tabular-nums; line-height: 1; }
@@ -112,16 +112,16 @@
   min-height: 14px; font-size: 11.5px; line-height: 1; color: rgba(232, 230, 240, 0.82); font-variant-numeric: tabular-nums;
 }
 .ueb-unten .ueb-ico { font-size: 12px; }
-.ueb-kachel:not(.ueb-gesperrt):hover { border-color: rgba(232, 230, 240, 0.62); background: rgba(30, 30, 56, 0.86); }
+@media (hover: hover) { .ueb-kachel:not(.ueb-gesperrt):hover { border-color: rgba(232, 230, 240, 0.62); background-color: rgba(30, 30, 56, 0.86); } }
 /* offen: das nächste Level, hell und mit Hof wie der Hauptknopf «Weiter» im Menü */
 .ueb-offen {
-  border-color: rgba(255, 255, 255, 0.8); background: rgba(22, 22, 46, 0.9);
+  border-color: rgba(255, 255, 255, 0.8); background-color: rgba(22, 22, 46, 0.9);
   box-shadow: 0 0 22px rgba(var(--ueb-glow), 0.34), inset 0 0 14px rgba(255, 255, 255, 0.07);
 }
 .ueb-los { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: #fff; }
 .ueb-los .ueb-ico { font-size: 11px; }
 /* gesperrt: sichtbar, aber zurückgenommen; gestrichelter Rand und Schloss, nicht nur die Farbe */
-.ueb-gesperrt { border-style: dashed; border-color: rgba(232, 230, 240, 0.2); background: rgba(6, 6, 14, 0.74); cursor: default; }
+.ueb-gesperrt { border-style: dashed; border-color: rgba(232, 230, 240, 0.2); background-color: rgba(6, 6, 14, 0.74); cursor: default; }
 .ueb-gesperrt .ueb-nr, .ueb-gesperrt .ueb-name, .ueb-gesperrt .ueb-unten { color: var(--ueb-blass); }
 /* frei (Übungen «Im Dorf» nach «Überspringen», Ticket 07): spielbar wie das offene, ohne dessen Hof */
 .ueb-frei .ueb-los { color: var(--ueb-dim); }
@@ -152,10 +152,10 @@
   font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
   padding: 13px 26px 13px calc(26px + 0.18em);
   border: 1px solid var(--ueb-rand); border-radius: 999px;
-  background: rgba(3, 3, 8, 0.6);
+  background-color: rgba(3, 3, 8, 0.6);
   transition: border-color 0.25s ease, background-color 0.25s ease;
 }
-.ueb-schliessen:hover { border-color: var(--ueb-dim); background: rgba(40, 40, 60, 0.6); }
+@media (hover: hover) { .ueb-schliessen:hover { border-color: var(--ueb-dim); background-color: rgba(40, 40, 60, 0.6); } }
 /* Hinweis (gesperrte Kachel): kurz über dem Fuss */
 .ueb-hinweis {
   /* links und rechts 16 px, so breit wie der Text und mittig (mit left: 50% bräche er schon ab der halben Breite um) */
@@ -195,14 +195,14 @@
 /* Station: ein rundes Ziel über ihrem Haufen; die gezeigte trägt einen Hof */
 .ueb-tab { position: absolute; border-radius: 50%; }
 .ueb-tab::before { content: ""; position: absolute; inset: 0; border-radius: 50%; transition: background-color 0.25s ease, border-color 0.25s ease; border: 1px solid transparent; }
-.ueb-tab:hover::before { border-color: rgba(232, 230, 240, 0.3); }
+@media (hover: hover) { .ueb-tab:hover::before { border-color: rgba(232, 230, 240, 0.3); } }
 .ueb-tab[aria-current="true"]::before { background: rgba(var(--ueb-glow), 0.12); border-color: rgba(255, 255, 255, 0.55); }
 .ueb-pager { grid-area: pager; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; }
 .ueb-schritt {
   width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-size: 20px; color: var(--ueb-dim);
   border: 1px solid var(--ueb-faint); transition: border-color 0.25s ease, opacity 0.25s ease;
 }
-.ueb-schritt:hover { border-color: var(--ueb-dim); color: var(--ueb-ink); }
+@media (hover: hover) { .ueb-schritt:hover { border-color: var(--ueb-dim); color: var(--ueb-ink); } }
 .ueb-schritt:disabled { opacity: 0.25; cursor: default; }
 .ueb-seitentitel { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px 16px; min-width: 0; }
 .ueb-seitenname { display: inline-flex; align-items: center; gap: 12px; font-size: 19px; }

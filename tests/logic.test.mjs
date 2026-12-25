@@ -632,27 +632,23 @@ test('Tutorial: führt alle Elementarten ein', () => {
 test('Tutorial-Schritte: jeder Satz ist ein Schlüssel der deutschen Texte', () => {
   for (const l of L.LEVELS.filter(q => q.tutorial)) {
     for (const s of l.schritte) assert.ok(s.text.startsWith('fuehrung.schritt.') && deutsch(s.text) !== s.text, `${l.name}: ${s.text}`);
-    for (const s of l.schritteW2) assert.ok(s.text.startsWith('fuehrung.w2.') && deutsch(s.text) !== s.text, `${l.name}: ${s.text}`);
   }
 });
 
 console.log('Führung im Dorf (Schritte)');
 {
   const gefuehrt = L.LEVELS.slice(0, L.TUTORIAL_COUNT).filter(l => l.schritte);
-  // dieselben Übungen mit dem Ablauf der Welle 2 (?w2=ablauf, Ticket 10 von .scratch/aussehen/); beide: für die Regeln
-  const w2 = gefuehrt.map(l => ({ ...l, name: `${l.name} (w2)`, schritte: l.schritteW2, nebenbei: l.nebenbeiW2 }));
-  const beide = [...gefuehrt, ...w2];
   const am = (l, z) => l.elements.find(e => `${e.x},${e.z}` === z);
   test('Schritte: alle Übungen geführt', () => assert.equal(gefuehrt.length, L.TUTORIAL_COUNT));
   // seit .scratch/tutorial-neu/ höchstens vier (bisher drei); Länge und Sätze je Sprache: tests/texte.test.mjs
   test('Schritte: höchstens vier', () => {
     assert.equal(L.SCHRITTE_MAX, 4);
-    for (const l of beide) {
+    for (const l of gefuehrt) {
       assert.ok(l.schritte.length >= 1 && l.schritte.length <= L.SCHRITTE_MAX, `${l.name}: ${l.schritte.length} Schritte`);
     }
   });
   test('Schritte: was weiterschaltet ist bekannt, das Element dazu steht auf dem Brett', () => {
-    for (const l of beide) for (const s of l.schritte) {
+    for (const l of gefuehrt) for (const s of l.schritte) {
       assert.ok(L.SCHRITT_WEITER.includes(s.weiter), `${l.name}: weiter «${s.weiter}»`);
       const zellen = s.bei === undefined ? [] : [].concat(s.bei);
       if (s.weiter !== 'erklaerung') assert.ok(zellen.length > 0, `${l.name}: «${s.text}» ohne Element`);
@@ -678,7 +674,7 @@ console.log('Führung im Dorf (Schritte)');
     }
   });
   test('Schritte: ein festes Element zum Antippen hat kein drehbares im Nachbarfeld (Handy: das drehbare gewönne)', () => {
-    for (const l of beide) for (const s of l.schritte.filter(q => q.weiter === 'antippen')) {
+    for (const l of gefuehrt) for (const s of l.schritte.filter(q => q.weiter === 'antippen')) {
       for (const z of [].concat(s.bei)) {
         const f = am(l, z);
         if (!f.fixed) continue;
@@ -695,50 +691,44 @@ console.log('Führung im Dorf (Schritte)');
     const typ = (n, z) => am(u(n), z).type, zelle = (q) => `${q.x},${q.z}`;
     assert.deepEqual(L.LEVELS.slice(0, L.TUTORIAL_COUNT).map(q => q.name),
       ['Erstes Licht', 'Brechung', 'Farbenlehre', 'Mischung']);
-    // Erstes Licht (neu mit Ticket 01 von .scratch/tutorial-neu/): das Ziel (Erklärung mit Lichtkegel auf dem
-    // Kristall), Tippen dreht (bis das Licht den festen Spiegel trifft), den festen Spiegel antippen (er wackelt),
+    // Erstes Licht: Tippen dreht (bis das Licht den festen Spiegel trifft), den festen Spiegel antippen (er wackelt),
     // rund gegen eckig und zurückdrehen: Der hintere Spiegel steht eine Stufe zu weit, einmal zurück löst die Übung
     const e = u('Erstes Licht'), es = e.schritte;
-    assert.equal(art('Erstes Licht'), 'erklaerung strahl antippen drehen-zurück');
-    assert.equal(am(e, es[0].bei).type, 'target');
-    assert.ok(am(e, es[1].bei).type === 'mirror' && L.isRotatable(am(e, es[1].bei)) && es[1].trifft === es[2].bei);
-    assert.ok(am(e, es[2].bei).type === 'mirror' && am(e, es[2].bei).fixed, 'fester Spiegel zum Antippen');
-    assert.ok(/eckig/.test(deutsch(es[2].text)) && /[Ee]ckige.*runde/.test(deutsch(es[3].text)), 'rund gegen eckig');
-    assert.equal(L.mod8(am(e, es[3].bei).rot - 1) % 4, e.solution[es[3].bei] % 4, 'eine Stufe zu weit');
-    assert.deepEqual(Object.keys(e.solution).sort(), [es[1].bei, es[3].bei].sort(), 'genau die beiden runden Spiegel');
-    // Brechung: der Block (Erklärung, zu Beginn fällt das Licht auf ihn), den Spiegel drehen, bis das Licht das Prisma
-    // trifft, das Prisma (Erklärung), es drehen bis zur Lösung
-    const b = u('Brechung'), bs = b.schritte;
-    assert.equal(art('Brechung'), 'erklaerung strahl erklaerung drehen');
-    assert.ok(typ('Brechung', bs[0].bei) === 'blocker' && L.strahlTrifft(L.traceBeams(L.createBoard(b)),
-      L.createBoard(b).elements.find(q => zelle(q) === bs[0].bei)), 'zu Beginn fällt das Licht auf den Block');
-    assert.ok(typ('Brechung', bs[1].bei) === 'mirror' && typ('Brechung', bs[1].trifft) === 'prism');
-    assert.ok(bs[2].bei === bs[1].trifft && bs[3].bei === bs[1].trifft, 'Erklärung und Drehung am Prisma');
-    // Farbenlehre: der Filter, der Ring an den Kristallen (zu Beginn flackert dort eine falsche Farbe), das Grün an
-    // seinen Platz, dann der Spiegel der roten Lampe
-    const f = u('Farbenlehre'), fs = f.schritte, fr = L.traceBeams(L.createBoard(f)), fb = L.createBoard(f);
-    assert.equal(art('Farbenlehre'), 'erklaerung erklaerung strahl drehen');
-    assert.equal(typ('Farbenlehre', fs[0].bei), 'filter');
-    assert.ok([].concat(fs[1].bei).every(z => typ('Farbenlehre', z) === 'target'), 'Ring: die Kristalle');
-    assert.ok([].concat(fs[1].bei).some(z => {
-      const t = fb.elements.find(q => zelle(q) === z), hit = fr.hits.get(t.id) ?? 0;
-      return hit && hit !== t.color;
-    }), 'zu Beginn eine falsche Farbe in einem Ring');
+    assert.equal(art('Erstes Licht'), 'strahl antippen drehen-zurück');
+    assert.ok(/Kristall/.test(deutsch(es[0].text)), 'der erste Satz nennt das Ziel');
+    assert.ok(am(e, es[0].bei).type === 'mirror' && L.isRotatable(am(e, es[0].bei)) && es[0].trifft === es[1].bei);
+    assert.ok(am(e, es[1].bei).type === 'mirror' && am(e, es[1].bei).fixed, 'fester Spiegel zum Antippen');
+    assert.ok(/eckig/.test(deutsch(es[1].text)) && /[Ee]ckige.*runde/.test(deutsch(es[2].text)), 'rund gegen eckig');
+    assert.equal(L.mod8(am(e, es[2].bei).rot - 1) % 4, e.solution[es[2].bei] % 4, 'eine Stufe zu weit');
+    assert.deepEqual(Object.keys(e.solution).sort(), [es[0].bei, es[2].bei].sort(), 'genau die beiden runden Spiegel');
+    // Brechung: den Spiegel drehen, bis das Licht das Prisma trifft (zu Beginn fällt es auf den Block, der Satz nennt
+    // ihn), dann das Prisma bis zur Lösung
+    const b = u('Brechung'), bs = b.schritte, bb = L.createBoard(b);
+    assert.equal(art('Brechung'), 'strahl drehen');
+    assert.ok(L.strahlTrifft(L.traceBeams(bb), bb.elements.find(q => q.type === 'blocker')) && /Block/.test(deutsch(bs[0].text)),
+      'zu Beginn fällt das Licht auf den Block');
+    assert.ok(typ('Brechung', bs[0].bei) === 'mirror' && typ('Brechung', bs[0].trifft) === 'prism');
+    assert.ok(bs[1].bei === bs[0].trifft && /Prisma/.test(deutsch(bs[1].text)), 'Drehung am Prisma');
+    // Farbenlehre: der Ring am Kristall (zu Beginn flackert dort eine falsche Farbe), das Grün aus dem Filter an seinen
+    // Platz, dann der Spiegel der roten Lampe
+    const f = u('Farbenlehre'), fs = f.schritte, fb = L.createBoard(f), fr = L.traceBeams(fb);
+    assert.equal(art('Farbenlehre'), 'erklaerung strahl drehen');
+    const ring = fb.elements.find(q => zelle(q) === fs[0].bei), hit = fr.hits.get(ring.id) ?? 0;
+    assert.ok(ring.type === 'target' && hit && hit !== ring.color, 'zu Beginn eine falsche Farbe in seinem Ring');
+    assert.ok(f.elements.some(q => q.type === 'filter') && /Filter/.test(deutsch(fs[1].text)), 'der Filter');
     assert.ok(f.elements.some(q => q.type === 'source' && q.color && q.color !== 'white'), 'farbige Lampe');
-    assert.ok(typ('Farbenlehre', fs[2].bei) === 'mirror' && typ('Farbenlehre', fs[3].bei) === 'mirror');
-    // Mischung: den Kristall antippen (er zeigt sein Rezept), der Spiegel, bis Rot und Grün ihn zusammen treffen, der
-    // Kombinator (Erklärung), ihn drehen bis zur Lösung
+    assert.ok(typ('Farbenlehre', fs[1].bei) === 'mirror' && typ('Farbenlehre', fs[2].bei) === 'mirror');
+    // Mischung: den Kristall antippen (er zeigt sein Rezept), der Spiegel, bis Rot und Grün ihn zusammen treffen, eine
+    // Erklärung dazu, der Kombinator bis zur Lösung
     const m = u('Mischung'), ms = m.schritte;
     assert.equal(art('Mischung'), 'antippen strahl erklaerung drehen');
     assert.ok(typ('Mischung', ms[0].bei) === 'target' && ms[1].trifft === ms[0].bei && ms[1].farbe === 'yellow');
-    assert.ok(typ('Mischung', ms[2].bei) === 'combiner' && ms[3].bei === ms[2].bei);
-    // Hinweise nebenbei: Kamera und Neustart in «Brechung», sonst keine
-    assert.deepEqual(Object.fromEntries(L.LEVELS.slice(0, L.TUTORIAL_COUNT).filter(q => q.nebenbei).map(q => [q.name, q.nebenbei])),
-      { Brechung: ['kamera', 'neustart'] });
+    assert.ok(ms[2].bei === ms[0].bei && typ('Mischung', ms[3].bei) === 'combiner');
+    // Hinweise nebenbei: die Kamera ab «Brechung», bis man sie einmal gedreht hat (fuehrung.kameraBenutzt)
+    assert.deepEqual(gefuehrt.map(q => q.nebenbei), [undefined, ['kamera'], ['kamera'], ['kamera']]);
     // die Elemente der Lehrinhalte stehen im Lichtkegel eines Schritts
     const beleuchtet = (n, t) => u(n).schritte.some(s => [].concat(s.bei ?? []).some(z => typ(n, z) === t));
-    for (const [n, t] of [['Brechung', 'blocker'], ['Brechung', 'prism'], ['Farbenlehre', 'filter'],
-      ['Farbenlehre', 'target'], ['Mischung', 'target'], ['Mischung', 'combiner']]) {
+    for (const [n, t] of [['Brechung', 'prism'], ['Farbenlehre', 'target'], ['Mischung', 'target'], ['Mischung', 'combiner']]) {
       assert.ok(beleuchtet(n, t), `${n}: ${t}`);
     }
   });
@@ -751,7 +741,7 @@ console.log('Führung im Dorf (Schritte)');
     }
   });
   test('Schritte: der letzte ist eine Handlung (er endet erst mit dem Lösen), jede Handlung hat ein Element, das reagiert', () => {
-    for (const l of beide) {
+    for (const l of gefuehrt) {
       assert.notEqual(l.schritte.at(-1).weiter, 'erklaerung', `${l.name}: letzter Schritt`);
       for (const s of l.schritte.filter(q => q.weiter !== 'erklaerung')) {
         const reagiert = [].concat(s.bei).map(z => am(l, z)).filter(el => L.isRotatable(el) || ((el.fixed || el.type === 'target') && s.weiter === 'antippen'));
@@ -771,7 +761,7 @@ console.log('Führung im Dorf (Schritte)');
       return { ...b, elements, grid };
     };
     const steckt = [];
-    for (const l of beide) {
+    for (const l of gefuehrt) {
       const s = l.schritte, letzter = s.length - 1;
       let b = L.createBoard(l), k = 0;
       const ueberspringe = () => {
@@ -817,13 +807,12 @@ console.log('Führung im Dorf (Schritte)');
   // Review Ticket 01 von .scratch/tutorial-neu/: Der Test davor folgt nur dem kürzesten Weg. Ein Spieler darf die
   // markierten Elemente aber beliebig drehen (zurück statt vor, mehrmals) und schaltet damit weiter; danach sind sie
   // gesperrt. Kein so erreichbarer Stand darf eine Sackgasse sein, aus der nur noch der Neustart hilft
-  // Beide Abläufe, je mit freier Richtung (heute und ?w2=lang) und mit ?w2=lang-nur: Im Schritt «langes Drücken» dreht
-  // dort nur zurück. Ein blosser Tipp zählt nur mit, ab dem dritten bleibt die Hand in der Schleife stehen; auch aus ihr
-  // heraus bringt langes Drücken weiter. Neustart, Verlassen und Wiederkommen führen auf den Anfang oder denselben Stand
+  // Im Schritt «langes Drücken» dreht nur zurück (fuehrung.nurLang). Ein blosser Tipp zählt nur mit, ab dem dritten
+  // bleibt die Hand in der Schleife stehen; auch aus ihr heraus bringt langes Drücken weiter. Neustart, Verlassen und Wiederkommen führen auf den Anfang oder denselben Stand
   // (mit Zähler 0), brauchen also keine eigenen Kanten
   test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
     let staende = 0, schleifen = 0;
-    for (const nur of [false, true]) for (const l of beide) {
+    for (const l of gefuehrt) {
       const s = l.schritte, letzter = s.length - 1, b0 = L.createBoard(l);
       const drehbar = b0.elements.map((e, i) => i).filter(i => L.isRotatable(b0.elements[i]));
       const stell = (el) => (el.type === 'combiner' ? el.dir : el.rot);
@@ -848,7 +837,7 @@ console.log('Führung im Dorf (Schritte)');
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
           for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
-            if (nur && d && !L.schrittRichtungErlaubt(s[k], d)) {
+            if (d && !L.schrittRichtungErlaubt(s[k], d)) {
               nach.push([rots, k, Math.min(tipps + 1, L.SCHRITT_GEDULD)]);
               continue;
             }
@@ -878,33 +867,28 @@ console.log('Führung im Dorf (Schritte)');
         }
       }
       const sackgassen = [...graph.keys()].filter(key => !gut.has(key));
-      assert.deepEqual(sackgassen, [], `${l.name}${nur ? ', lang-nur' : ''}: Sackgassen (Stellungen | Schritt | vergebliche Tipps)`);
+      assert.deepEqual(sackgassen, [], `${l.name}: Sackgassen (Stellungen | Schritt | vergebliche Tipps)`);
       staende += graph.size;
-      if (nur || process.env.STAENDE) console.log(`    ${l.name}, ${nur ? 'nur langes Drücken' : 'Richtung frei'}: ${graph.size} Stände`);
+      console.log(`    ${l.name}: ${graph.size} Stände`);
     }
     assert.ok(schleifen > 0, 'die Schleife der Hand kommt vor');
     console.log(`    zusammen ${staende} Stände, keine Sackgasse; ${schleifen} davon in der Schleife der Hand`);
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
-    for (const [liste, erlaubt] of [[gefuehrt, L.NEBENBEI], [w2, L.NEBENBEI_W2]]) for (const l of liste) {
+    for (const l of gefuehrt) {
       const n = l.nebenbei ?? [];
-      assert.ok(n.every(k => k in erlaubt) && new Set(n).size === n.length, `${l.name}: ${n}`);
+      assert.ok(n.every(k => k in L.NEBENBEI) && new Set(n).size === n.length, `${l.name}: ${n}`);
     }
     // der Satz: ein Schlüssel der Übersetzungsschicht (Länge je Sprache: tests/texte.test.mjs)
-    for (const [k, { text }] of [...Object.entries(L.NEBENBEI), ...Object.entries(L.NEBENBEI_W2)]) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
+    for (const [k, { text }] of Object.entries(L.NEBENBEI)) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
   });
-  test('Schritte der Welle 2: 3, 2, 3 und 4, zwei mit «Weiter», Ziel und Zahl der Tipps je Schritt (Ticket 10)', () => {
-    assert.deepEqual(w2.map(l => l.schritte.length), [3, 2, 3, 4]);
-    const alle = w2.flatMap(l => l.schritte);
+  test('Schritte: 3, 2, 3 und 4, zwei mit «Weiter», einer mit langem Drücken, Zahl der Tipps je Schritt', () => {
+    assert.deepEqual(gefuehrt.map(l => l.schritte.length), [3, 2, 3, 4]);
+    const alle = gefuehrt.flatMap(l => l.schritte);
     assert.equal(alle.filter(s => s.weiter === 'erklaerung').length, 2);
-    assert.deepEqual(alle.filter(s => s.richtung === -1).map(s => s.text), ['fuehrung.w2.erstesLicht.3']);
-    assert.ok(alle.every(s => L.schrittZiel(s) === (s.ziel ?? null)) && L.schrittZiel(null) === null);
-    for (const l of w2) for (const s of l.schritte.filter(q => q.ziel)) {
-      assert.ok(['target', 'prism'].includes(am(l, s.ziel)?.type) && ![].concat(s.bei).includes(s.ziel), `${l.name}: ziel ${s.ziel}`);
-    }
-    assert.deepEqual(w2.map(l => l.nebenbei), [undefined, ['kamera'], ['kamera'], ['kamera']]);
+    assert.deepEqual(alle.filter(s => s.richtung === -1).map(s => s.text), ['fuehrung.schritt.erstesLicht.3']);
     // wie ein Spieler, der jedem Satz folgt: so oft tippen (bzw. lang drücken), bis der Schritt weiterschaltet oder löst
-    const tipps = w2.map(l => {
+    const tipps = gefuehrt.map(l => {
       const b = L.createBoard(l);
       return l.schritte.map((s, k) => {
         if (s.weiter === 'erklaerung' || s.weiter === 'antippen') return 1;
@@ -1337,47 +1321,22 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.equal(kette[0], 'src/seite/konfiguration.ts');
     for (const h of hilfen) assert.ok(!/^import /m.test(lies(h)), `${h} importiert etwas (darf nur importiert werden)`);
   });
-  test('src/seite/welle2.js: ohne ?w2= ist jeder Name aus, Kurznamen lösen auf, Unbekanntes und Unsinn schaden nicht', () => {
-    const code = lies('src/seite/welle2.js').replace(/^import .*$/m, '').replace('export const welle2', 'const welle2');
-    const mit = (search) => {
-      const klassen = [], documentElement = { classList: { add: (k) => klassen.push(k) } };
-      const seite = { location: { search }, document: { documentElement } };
-      return { welle2: new Function('globalThis', `${code}\nreturn welle2;`)(seite), klassen };
-    };
-    for (const s of ['', '?w2=', '?t=12&nointro']) {
-      const { welle2, klassen } = mit(s);
-      assert.deepEqual(klassen, [], s);
-      for (const n of ['knoepfe', 'namen', 'schliessen', 'tastenton', 'p6a', 'lampe', 'p7', '', undefined]) assert.equal(welle2(n), false, n);
-    }
-    assert.deepEqual(mit('?w2=p6a').klassen, ['w2-knoepfe', 'w2-namen']);
-    assert.deepEqual(mit('?w2=p6b').klassen, ['w2-karte', 'w2-welt-wagen', 'w2-dorf-satz']);
-    assert.ok(mit('?w2=toene').welle2('glocke') && mit('?w2=neu').welle2('karte') && !mit('?w2=neu').welle2('glocke'));
-    const p5 = mit('?w2=p5');
-    assert.ok(p5.welle2('lang-nur') && !p5.welle2('lang') && !p5.welle2('strichring') && mit('?w2=neu').welle2('ablauf'));
-    assert.deepEqual(mit('?w2=p7').klassen, ['lampe', 'angebot', 'angebot-gold', 'vorladen', 'einstieg'].map((n) => `w2-${n}`));
-    assert.deepEqual(mit('?w2=p6c').klassen, ['w2-kopf', 'w2-rauten']);
-    assert.ok(mit('?w2=neu').welle2('rauten') && !mit('?w2=neu').welle2('kopf-ohne-grad'));
-    assert.ok(mit('?w2=neu').welle2('knoepfe') && !mit('?w2=neu').welle2('tastenton'), 'neu: ohne Töne');
-    assert.ok(mit('?w2=toene').welle2('tastenton') && !mit('?w2=toene').welle2('knoepfe'));
-    assert.deepEqual(mit('?w2=schliessen,knoepfe,knoepfe').klassen, ['w2-schliessen', 'w2-knoepfe']);
-    assert.deepEqual(mit('?w2=a%20b,<x>,constructor').klassen, ['w2-constructor']); // nie ein Fehler beim Laden
-  });
-  test('kopfTeile (Kopfzeile in zwei Stufen, ?w2=kopf): in einer Welt ihr Name, im Dorf dazu die Übung', () => {
-    const methode = html.match(/^  kopfTeile\(index\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('kopfTeile nicht gefunden');
+  test('hudText (Kopfzeile in zwei Stufen): in einer Welt ihr Name, im Dorf dazu die Übung', () => {
+    const methode = html.match(/^  hudText\(index\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('hudText nicht gefunden');
     const teile = (stand, index) => Object.assign(new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't', 'levelTitel', 'LEVELS',
       `return { ${methode} };`)({ title: 'Dorf' }, [{ title: 'Welt 0' }, { title: 'Welt 1' }], 4,
-      (k, w) => `${k} ${w.kapitel} ${w.n}/${w.N}`, (l) => `Titel ${l}`, ['a', 'b', 'c']), stand).kopfTeile(index);
+      (k, w) => `${k} ${w.kapitel} ${w.n}/${w.N}`, (l) => `Titel ${l}`, ['a', 'b', 'c']), stand).hudText(index);
     assert.deepEqual(teile({ inDorf: false, step: 1, steps: [{ c: 0 }, { c: 1 }] }, 2), { kicker: 'Welt 1', titel: 'Titel c' });
     assert.deepEqual(teile({ inDorf: true, uebung: 1 }, 1), { kicker: 'kopf.dorfKicker Dorf 2/4', titel: 'Titel b' });
   });
-  test('geloestStufe (Glaskarte, ?w2=karte): Level, Abschluss mit und ohne neuen Stern, letzte Welt, Dorf mit und ohne Satz', () => {
-    const methode = (name) => html.match(new RegExp(`^  ${name}\\(\\) \\{[\\s\\S]*?^  \\},`, 'm'))?.[0] ?? assert.fail(`${name} nicht gefunden`);
-    const stufe = (stand, an = []) => {
-      const story = new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't', 'welle2',
-        `return { ${methode('solvedText')} ${methode('geloestStufe')} };`)({ done: 'Dorf fertig', next: 'In den Wald' },
-        [0, 1].map((c) => ({ done: `Welt ${c} fertig`, next: `weiter ${c}` })), 4, (k) => k, (n) => an.includes(n));
+  test('solvedText (Karte «Gelöst»): Level, Abschluss mit und ohne neuen Stern, letzte Welt, Dorf', () => {
+    const methode = html.match(/^  solvedText\(\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('solvedText nicht gefunden');
+    const stufe = (stand) => {
+      const story = new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't',
+        `return { ${methode} };`)({ done: 'Dorf fertig', next: 'In den Wald' },
+        [0, 1].map((c) => ({ done: `Welt ${c} fertig`, next: `weiter ${c}` })), 4, (k) => k);
       return Object.assign(story, { inDorf: false, replay: false, dorfLaeuft: () => true, stand: { geschafft: false },
-        steps: [{ c: 0 }, { c: 0 }, { c: 1 }], wagenStand: () => ({ wach: [1], linien: [], naechster: 2 }) }, stand).geloestStufe();
+        steps: [{ c: 0 }, { c: 0 }, { c: 1 }], wagenStand: () => ({ wach: [1], linien: [], naechster: 2 }) }, stand).solvedText();
     };
     const wagen = (neu) => ({ wach: [1], linien: [], neu });
     assert.deepEqual(stufe({ step: 0 }), { stufe: 'level', satz: 'geloest.kurz', weiter: 'geloest.weiter', wagen: null });
@@ -1385,11 +1344,10 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.deepEqual(stufe({ step: 1, replay: true }).wagen, wagen(null), 'beim Wiederholen kein neuer Stern');
     assert.deepEqual(stufe({ step: 2 }), { stufe: 'abschluss', satz: 'Welt 1 fertig', weiter: 'weiter 1', wagen: wagen(2) });
     assert.equal(stufe({ step: 2, replay: true, stand: { geschafft: true } }).weiter, 'geloest.zurUebersicht');
-    const dorf = (uebung, an) => { const s = stufe({ inDorf: true, uebung }, an); return [s.stufe, s.satz, s.weiter, s.wagen]; };
-    assert.deepEqual(dorf(0), ['level', 'geloest.kurz', 'geloest.weiter', null]);
-    assert.deepEqual(dorf(3), ['abschluss', 'Dorf fertig', 'In den Wald', null]);
-    for (const n of [1, 2, 3]) assert.deepEqual(dorf(n - 1, ['dorf-satz']), ['dorf', `geschichte.dorf.geloest.${n}`, 'geloest.weiter', null]);
-    assert.deepEqual(dorf(3, ['dorf-satz']), ['dorf', 'Dorf fertig', 'In den Wald', null]);
+    const dorf = (uebung, stand) => { const s = stufe({ inDorf: true, uebung, ...stand }); return [s.stufe, s.satz, s.weiter, s.wagen]; };
+    for (const n of [1, 2, 3]) assert.deepEqual(dorf(n - 1), ['dorf', `geschichte.dorf.geloest.${n}`, 'geloest.weiter', null]);
+    assert.deepEqual(dorf(3), ['dorf', 'Dorf fertig', 'In den Wald', null]);
+    assert.deepEqual(dorf(3, { replay: true, dorfLaeuft: () => false }), ['dorf', 'Dorf fertig', 'geloest.zurUebersicht', null]);
   });
   const feste = ['src/zufall.js', 'src/logik.js', 'src/hall.js', 'src/daten/level.js'];
   for (const pfad of feste) {

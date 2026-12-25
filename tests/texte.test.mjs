@@ -112,8 +112,8 @@ function genannteSchluessel() {
     geh(sf);
   }
   for (const m of lies('index.html').matchAll(/\bdata-t(?:-[a-z-]+)?="([^"]+)"/g)) fest.add(m[1]);
-  for (const l of L.LEVELS.filter((x) => x.tutorial)) for (const s of [...l.schritte, ...l.schritteW2]) fest.add(s.text);
-  for (const n of [...Object.values(L.NEBENBEI), ...Object.values(L.NEBENBEI_W2)]) fest.add(n.text);
+  for (const l of L.LEVELS.filter((x) => x.tutorial)) for (const s of l.schritte) fest.add(s.text);
+  for (const n of Object.values(L.NEBENBEI)) fest.add(n.text);
   return { fest, muster };
 }
 const { fest: FEST, muster: MUSTER } = genannteSchluessel();
@@ -137,7 +137,7 @@ test('Schritte: je ein oder zwei kurze Sätze (3–18 Wörter, höchstens 105 Ze
   for (const [k, texte] of Object.entries(SPRACHEN)) {
     const t = uebersetzer(SPRACHEN, k);
     for (const l of L.LEVELS.filter((x) => x.tutorial)) {
-      for (const s of [...l.schritte, ...l.schritteW2]) {
+      for (const s of l.schritte) {
         assert.ok(nachschlagen(texte, s.text) !== undefined, `${k}: ${s.text} fehlt`);
         for (const touch of [true, false]) {
           const x = t(s.text, { touch });
@@ -152,7 +152,7 @@ test('Schritte: je ein oder zwei kurze Sätze (3–18 Wörter, höchstens 105 Ze
 test('Hinweise nebenbei: höchstens 16 Wörter, ohne Platzhalter, auf beiden Geräten', () => {
   for (const k of Object.keys(SPRACHEN)) {
     const t = uebersetzer(SPRACHEN, k);
-    for (const [n, { text }] of [...Object.entries(L.NEBENBEI), ...Object.entries(L.NEBENBEI_W2)]) {
+    for (const [n, { text }] of Object.entries(L.NEBENBEI)) {
       for (const touch of [true, false]) {
         const x = t(text, { touch });
         assert.ok(x !== text && wort(x) <= 16 && !/[{}]/.test(x), `${k}, ${n}: «${x}»`);
@@ -290,11 +290,11 @@ test('index.html: Seitentitel und Beschreibung wie in de.json; sonst kein Elemen
 console.log('Englisch und Ton (Ticket 08)');
 /** Texte, die sich vorlesen: die Geschichte (ohne Knöpfe und Titel) und die Führung. */
 const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende)$'
-  + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei|w2)\\.)');
+  + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei)\\.)');
 test('Geschichte und Führung ohne Gedankenstrich, Doppelpunkt und Strichpunkt (PLAN 1a.2), je Sprache', () => {
   for (const [k, texte] of Object.entries(SPRACHEN)) {
     const erzaehlt = [...blaetter(texte)].filter(([s]) => ERZAEHLT.test(s));
-    assert.ok(erzaehlt.length >= 35, `${k}: nur ${erzaehlt.length} Texte`);
+    assert.ok(erzaehlt.length >= 34, `${k}: nur ${erzaehlt.length} Texte`);
     for (const [s, w] of erzaehlt) for (const x of varianten(w)) assert.ok(!/[–—:;]| - /.test(x), `${k}: ${s} «${x}»`);
   }
 });
@@ -354,8 +354,8 @@ test('t: Text, Werte, Wörter je Gerät, Texte je Gerät; fehlt ein Schlüssel, 
   const echt = uebersetzer(SPRACHEN, 'de');
   assert.equal(echt('fuehrung.schritt.erstesLicht.2', { touch: true }).split(' ')[0], 'Tippe');
   assert.equal(echt('fuehrung.schritt.erstesLicht.2', { touch: false }).split(' ')[0], 'Klicke');
-  assert.match(echt('fuehrung.schritt.erstesLicht.4', { touch: true }), /Drücke lang auf/);
-  assert.match(echt('fuehrung.schritt.erstesLicht.4', { touch: false }), /Rechtsklicke auf/);
+  assert.match(echt('fuehrung.schritt.erstesLicht.3', { touch: true }), /Drücke lang auf/);
+  assert.match(echt('fuehrung.schritt.erstesLicht.3', { touch: false }), /Rechtsklicke auf/);
 });
 test('Titel: aus dem Bereich titel, sonst Deutsch, sonst der Name', () => {
   const sp = { de: { titel: { 'Erstes Licht': 'Erstes Licht', a: 'Alpha' } }, en: { titel: { a: 'Alpha (en)' } } };
@@ -397,7 +397,7 @@ test('Wechsel (sprachSchicht, Ticket 01 von .scratch/sprachwahl/): t, titel und 
   // dasselbe t (wie es Module importieren) gibt jetzt Englisch, schon in den Abonnenten
   assert.equal(t('menue.aktion.weiter'), SPRACHEN.en.menue.aktion.weiter);
   assert.notEqual(SPRACHEN.en.menue.aktion.weiter, DE.menue.aktion.weiter);
-  assert.equal(t('kopf.uebung', { n: 2, N: 4 }), SPRACHEN.en.kopf.uebung.replace('{n}', 2).replace('{N}', 4));
+  assert.equal(t('kopf.ziele', { n: 2, N: 4 }), SPRACHEN.en.kopf.ziele.replace('{n}', 2).replace('{N}', 4));
   assert.equal(t('start.tippen', { touch: true }), SPRACHEN.en.start.tippen.touch);
   assert.equal(s.titel(name), SPRACHEN.en.titel[name]);
   assert.deepEqual(gehoert, [['a', { sprache: 'en', vorher: 'de' }, SPRACHEN.en.menue.aktion.weiter],

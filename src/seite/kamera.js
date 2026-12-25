@@ -44,7 +44,6 @@ const cameraRig = {
   cubeHeight: 0,          // seine Zahl der Ebenen
   lift: 0,                // Höhe des Blickpunkts (Würfel: seine Mitte)
   zoom: 1,                // Abstandsfaktor (Würfel: CUBE.cameraZoom)
-  feier: 1,               // welle2('rueckfahrt'): Abstandsfaktor am Abschluss einer Welt (celebration.fahre)
   tilt: 0,                // zusätzliche Neigung (Würfel: CUBE.cameraTilt, flacher – die Höhe wird lesbar)
   turn: 0,                // zusätzlicher Azimut (Würfel: CUBE.cameraTurn, schräg auf eine Kante)
   wide: 1,                // 0 = Hochformat … 1 = Querformat (fitCameraDistance)
@@ -158,8 +157,7 @@ function updateCamera(t, dt) {
 
   const theta = cameraRig.baseTheta + cameraRig.turn + cameraRig.userTheta + Math.sin(t * 0.13) * 0.035;
   const phi = cameraRig.basePhi + cameraRig.tilt + cameraRig.userPhi + Math.sin(t * 0.21 + 1.3) * 0.018;
-  // welle2('rueckfahrt'): der Faktor feier, ohne den Schalter immer 1
-  const r = cameraRig.radius * cameraRig.zoom * cameraRig.feier * cameraRig.userZoom * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
+  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
 
   cameraRig.target.set(cameraRig.lead * Math.sin(theta), cameraRig.lift, cameraRig.lead * Math.cos(theta));
   _stopDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));

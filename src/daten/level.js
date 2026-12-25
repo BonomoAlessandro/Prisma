@@ -33,8 +33,6 @@
  *             { text, bei, weiter, richtung?, trifft?, farbe? }, siehe SCHRITT_WEITER; text ist der Schlüssel des Satzes,
  *             fuehrung.schritt.<übung>.<n>), dazu nebenbei: Hinweise nebenbei (NEBENBEI). Einen Hinweis (hint) haben
  *             sie seit Ticket 03 der Führung nicht mehr
- *   schritteW2, nebenbeiW2: der Ablauf der Welle 2 (.scratch/aussehen/, Ticket 10); mit ?w2=ablauf treten sie an die
- *             Stelle von schritte und nebenbei (fuehrung.js), dazu ziel: die Zelle des zweiten Lichtkegels
  *   solution: { "x,z": rot bzw. dir } für jedes drehbare Element – die einzige Lösung.
  *             Die Elemente stehen zu Beginn in ihrer Startstellung (nie bereits gelöst).
  * UEBUNGEN: das Tutorial, seit .scratch/tutorial-neu/ vier Übungen: Erstes Licht (Ziel, Spiegel, drehbar und fest),
@@ -44,26 +42,16 @@
 const UEBUNGEN = [
   {
     // Lösung: Spiegel (2,4) rot 3 – Ost → Nord; fester Spiegel (2,1) – Nord → Ost; Spiegel (5,1) rot 1 – Ost → Süd
-    //   → Ziel (5,4). Neu mit Ticket 01 von .scratch/tutorial-neu/ (vier Schritte, strikte Führung): zuerst das Ziel,
-    //   dann Tippen dreht (der vordere Spiegel wirft das Licht zu Beginn zurück, ein Tippen schickt es zum festen),
-    //   dann den festen Spiegel antippen (er wackelt), zuletzt rund gegen eckig und zurückdrehen: Der hintere Spiegel
-    //   steht eine Stufe zu weit (rot 2 = 1 + 1), langes Drücken löst die Übung. Zwischen dem festen Spiegel und den
-    //   drehbaren liegt mindestens ein Feld.
+    //   → Ziel (5,4). Brett von Ticket 01 von .scratch/tutorial-neu/ (strikte Führung), drei Schritte: Tippen dreht (der
+    //   vordere Spiegel wirft das Licht zu Beginn zurück, ein Tippen schickt es zum festen), dann den festen Spiegel
+    //   antippen (er wackelt), zuletzt rund gegen eckig und zurückdrehen: Der hintere Spiegel steht eine Stufe zu weit
+    //   (rot 2 = 1 + 1), langes Drücken löst die Übung. Zwischen dem festen Spiegel und den drehbaren liegt mindestens
+    //   ein Feld.
     name: 'Erstes Licht', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.erstesLicht.1', bei: '5,4',
-        weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.erstesLicht.2', bei: '2,4',
-        weiter: 'strahl', trifft: '2,1' },
-      { text: 'fuehrung.schritt.erstesLicht.3', bei: '2,1',
-        weiter: 'antippen' },
-      { text: 'fuehrung.schritt.erstesLicht.4',
-        bei: '5,1', weiter: 'drehen', richtung: -1 },
-    ],
-    schritteW2: [
-      { text: 'fuehrung.w2.erstesLicht.1', bei: '2,4', weiter: 'strahl', trifft: '2,1', ziel: '5,4' },
-      { text: 'fuehrung.w2.erstesLicht.2', bei: '2,1', weiter: 'antippen' },
-      { text: 'fuehrung.w2.erstesLicht.3', bei: '5,1', weiter: 'drehen', richtung: -1, ziel: '5,4' },
+      { text: 'fuehrung.schritt.erstesLicht.1', bei: '2,4', weiter: 'strahl', trifft: '2,1' },
+      { text: 'fuehrung.schritt.erstesLicht.2', bei: '2,1', weiter: 'antippen' },
+      { text: 'fuehrung.schritt.erstesLicht.3', bei: '5,1', weiter: 'drehen', richtung: -1 },
     ],
     elements: [
       { type: 'source', x: 0, z: 4, dir: 0 },
@@ -76,25 +64,18 @@ const UEBUNGEN = [
   },
   {
     // Lösung: Spiegel (2,4) rot 1 – Süd → Ost; Prisma (4,4) rot 7 – Fächer nach Nordost: Rot → Nord → Ziel (4,1),
-    //   Grün → Nordost → Ziel (6,2), Blau → Ost → Ziel (6,4). Neu mit Ticket 02 von .scratch/tutorial-neu/ (vier
-    //   Schritte): Zu Beginn wirft der Spiegel das Licht nach Westen in den Block (0,4), der erste Schritt erklärt ihn.
-    //   Zwei Tippen (über «zurück zur Lampe») schicken es nach Osten ins Prisma; dort fächert es zuerst falsch auf (rot 6:
+    //   Grün → Nordost → Ziel (6,2), Blau → Ost → Ziel (6,4). Brett von Ticket 02 von .scratch/tutorial-neu/, zwei
+    //   Schritte: Zu Beginn wirft der Spiegel das Licht nach Westen in den Block (0,4), der erste Satz nennt ihn. Zwei
+    //   Tippen (über «zurück zur Lampe») schicken es nach Osten ins Prisma; dort fächert es zuerst falsch auf (rot 6:
     //   Grün und Blau treffen die falschen Kristalle), ein Tippen löst. Unten (z = 5, 6) steht nichts: Dort liegt auf dem
-    //   Handy quer und bei 360 × 640 das Band. Nebenbei Kamera und Neustart.
+    //   Handy quer und bei 360 × 640 das Band. Nebenbei, bis man es einmal getan hat, die Kamera (auch in den nächsten
+    //   beiden Übungen).
     name: 'Brechung', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.brechung.1', bei: '0,4',
-        weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.brechung.2', bei: '2,4', weiter: 'strahl', trifft: '4,4' },
-      { text: 'fuehrung.schritt.brechung.3', bei: '4,4', weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.brechung.4', bei: '4,4', weiter: 'drehen' },
+      { text: 'fuehrung.schritt.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4' },
+      { text: 'fuehrung.schritt.brechung.2', bei: '4,4', weiter: 'drehen' },
     ],
-    nebenbei: ['kamera', 'neustart'],
-    schritteW2: [
-      { text: 'fuehrung.w2.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4', ziel: '4,4' },
-      { text: 'fuehrung.w2.brechung.2', bei: '4,4', weiter: 'drehen' }, // drei Kristalle: kein zweiter Kegel
-    ],
-    nebenbeiW2: ['kamera'],
+    nebenbei: ['kamera'],
     elements: [
       { type: 'source', x: 2, z: 1, dir: 2 },
       { type: 'mirror', x: 2, z: 4, rot: 3 },
@@ -108,27 +89,17 @@ const UEBUNGEN = [
   },
   {
     // Lösung: Grünfilter (2,2) – aus Weiss wird Grün; Spiegel (4,2) rot 3 – Ost → Nord → Ziel (4,0); die rote Lampe
-    //   (6,1) – Süd; Spiegel (6,4) rot 3 – Süd → West → Ziel (4,4). Neu mit Ticket 02 von .scratch/tutorial-neu/ (vier
-    //   Schritte): Zu Beginn fällt das Grün auf den roten Kristall (4,4) und flackert in seinem Ring, wenn der zweite
-    //   Schritt den Ring erklärt; das Rot läuft am Ostrand hinaus. Zuerst kommt das Grün an seinen Platz (zwei Tippen),
+    //   (6,1) – Süd; Spiegel (6,4) rot 3 – Süd → West → Ziel (4,4). Brett von Ticket 02 von .scratch/tutorial-neu/, drei
+    //   Schritte: Zu Beginn fällt das Grün auf den roten Kristall (4,4) und flackert in seinem Ring, das erklärt der
+    //   erste Schritt; das Rot läuft am Ostrand hinaus. Zuerst kommt das Grün an seinen Platz (zwei Tippen),
     //   erst dann das Rot: Andersherum mischten sich auf dem roten Kristall beide Farben. Unten (z = 5, 6) steht nichts.
     name: 'Farbenlehre', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.farbenlehre.1', bei: '2,2',
-        weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.farbenlehre.2',
-        bei: ['4,4', '4,0'], weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.farbenlehre.3', bei: '4,2', weiter: 'strahl',
-        trifft: '4,0', farbe: 'green' },
-      { text: 'fuehrung.schritt.farbenlehre.4',
-        bei: '6,4', weiter: 'drehen' },
+      { text: 'fuehrung.schritt.farbenlehre.1', bei: '4,4', weiter: 'erklaerung' },
+      { text: 'fuehrung.schritt.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green' },
+      { text: 'fuehrung.schritt.farbenlehre.3', bei: '6,4', weiter: 'drehen' },
     ],
-    schritteW2: [
-      { text: 'fuehrung.w2.farbenlehre.1', bei: '4,4', weiter: 'erklaerung' },
-      { text: 'fuehrung.w2.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green', ziel: '4,0' },
-      { text: 'fuehrung.w2.farbenlehre.3', bei: '6,4', weiter: 'drehen', ziel: '4,4' },
-    ],
-    nebenbeiW2: ['kamera'],
+    nebenbei: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 2, dir: 0 },
       { type: 'filter', x: 2, z: 2, color: 'green' },
@@ -142,29 +113,20 @@ const UEBUNGEN = [
   },
   {
     // Lösung: Spiegel (3,1) rot 1 – Rot von West → Süd → Ziel (3,3), dort mit dem Grün von West zu Gelb gemischt;
-    //   Kombinator (5,2) dir 0 – mischt Rot von Nord und Grün von Süd zu Gelb → Ost → Ziel (6,2). Neu mit Ticket 02
-    //   von .scratch/tutorial-neu/ (vier Schritte): zuerst den Kristall antippen (er zeigt sein Rezept «Rot + Grün =
-    //   Gelb», rezept.js; so lernt man auch, dass das bei jedem Kristall geht), dann Mischen am Ziel (zu Beginn läuft
-    //   das Rot oben hinaus, nur Grün kommt an; zwei Tippen), dann der Kombinator, der schon beide Farben mischt (ein
-    //   Tippen). Zwei rote und zwei grüne Lampen, damit beide Arten zu mischen dieselbe Farbe ergeben. Gelb, weil Licht
+    //   Kombinator (5,2) dir 0 – mischt Rot von Nord und Grün von Süd zu Gelb → Ost → Ziel (6,2). Brett von
+    //   Ticket 02 von .scratch/tutorial-neu/, vier Schritte: zuerst den Kristall antippen (er zeigt sein Rezept «Rot +
+    //   Grün = Gelb», rezept.js; so lernt man auch, dass das bei jedem Kristall geht), dann Mischen am Ziel (zu Beginn
+    //   läuft das Rot oben hinaus, nur Grün kommt an; zwei Tippen) und eine Erklärung dazu, dann der Kombinator, der
+    //   schon beide Farben mischt (ein Tippen). Zwei rote und zwei grüne Lampen, damit beide Arten zu mischen dieselbe Farbe ergeben. Gelb, weil Licht
     //   sich gerade hier anders mischt als Malfarbe (bis Dezember 2026 Magenta). Unten (z = 5, 6) steht nichts.
     name: 'Mischung', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.mischung.1', bei: '3,3',
-        weiter: 'antippen' },
-      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl',
-        trifft: '3,3', farbe: 'yellow' },
-      { text: 'fuehrung.schritt.mischung.3', bei: '5,2',
-        weiter: 'erklaerung' },
+      { text: 'fuehrung.schritt.mischung.1', bei: '3,3', weiter: 'antippen' },
+      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow' },
+      { text: 'fuehrung.schritt.mischung.3', bei: '3,3', weiter: 'erklaerung' },
       { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen' },
     ],
-    schritteW2: [
-      { text: 'fuehrung.w2.mischung.1', bei: '3,3', weiter: 'antippen' },
-      { text: 'fuehrung.w2.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow', ziel: '3,3' },
-      { text: 'fuehrung.w2.mischung.3', bei: '3,3', weiter: 'erklaerung' },
-      { text: 'fuehrung.w2.mischung.4', bei: '5,2', weiter: 'drehen', ziel: '6,2' },
-    ],
-    nebenbeiW2: ['kamera'],
+    nebenbei: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 1, dir: 0, color: 'red' },
       { type: 'mirror', x: 3, z: 1, rot: 3 },

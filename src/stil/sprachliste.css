@@ -40,12 +40,12 @@
 .menue-sl.menue-sl-oben.menue-sl-aus { transform: translateY(6px); }
 .menue-sl-eintrag {
   display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 20px 6px 10px; margin: 0;
-  border: 0; border-radius: 9px; background: none; cursor: pointer;
+  border: 0; border-radius: 9px; background-color: transparent; cursor: pointer;
   font: inherit; font-size: 13px; letter-spacing: 0.12em; text-align: left; white-space: nowrap; color: inherit;
   -webkit-tap-highlight-color: transparent;
   transition: color 0.2s ease, background-color 0.2s ease;
 }
-.menue-sl-eintrag:hover { color: var(--menue-ink, #e8e6f0); background: rgba(255, 255, 255, 0.05); }
+@media (hover: hover) { .menue-sl-eintrag:hover { color: var(--menue-ink, #e8e6f0); background-color: rgba(255, 255, 255, 0.05); } }
 .menue-sl-eintrag[aria-checked="true"] { color: #fff; }
 .menue-sl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .menue-sl-haken { display: inline-flex; width: 14px; flex: none; }
@@ -54,11 +54,11 @@
 /* Tastaturfokus: innen (die Liste schneidet einen Rahmen aussen ab), hell mit Hof wie im Menü; nach Zeiger oder Finger
    keiner (.menue-zeiger, createMenu) */
 .menue-sl .menue-sl-eintrag:focus-visible {
-  outline: none; color: #fff; background: rgba(255, 255, 255, 0.07);
+  outline: none; color: #fff; background-color: rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72), 0 0 16px rgba(var(--menue-glow, 170, 180, 255), 0.35);
 }
-.menue.menue-zeiger .menue-sl .menue-sl-eintrag:focus-visible { box-shadow: none; }
-.menue.menue-zeiger .menue-sl .menue-sl-eintrag:focus-visible:not(:hover) { background: none; }
+.menue.menue-zeiger .menue-sl .menue-sl-eintrag:focus-visible { box-shadow: none; background-color: transparent; }
+@media (hover: hover) { .menue.menue-zeiger .menue-sl .menue-sl-eintrag:focus-visible:hover { background-color: rgba(255, 255, 255, 0.07); } }
 /* Finger: Trefferflächen von mindestens 44 px */
 @media (pointer: coarse) {
   .menue-sl-eintrag { min-height: 46px; font-size: 14px; }
