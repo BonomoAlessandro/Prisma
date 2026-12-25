@@ -462,6 +462,33 @@ Grundfassung im Dorf `knoepfe,karte,dorf-satz,ablauf,band,hand,kegel2,schild,lan
 anpassen (`geschichte-probe` für `karte` und `ablauf`, `app-probe`, `bildvergleich`). Offen beim Nutzer: Hörprobe der
 Töne am Poco, Abnahme am Gerät.
 
+## Wahl des Nutzers für Welle 2 (25.12.2026, Nachmittag; gilt vor dem Abschnitt darüber)
+
+Die Wahl steht wörtlich in `welle-2-wahl.md` (20 Namen werden Standard, 14 fallen weg; Bemerkung des Nutzers: «die
+knöpfe brauchen keine namen»). Abweichend von der Empfehlung: Glas dichter, keine Namen, Tastenton übernommen (ohne
+Hörprobe), am Abschluss einer Welt Satz und Kleiner Wagen, kein Schild mit dem Rezept, Kegel beim Weigern.
+
+**Ablauf danach (wie nach Welle 1):**
+1. **Aufräumen (Ticket 12):** Branch `feature/aussehen-w2-fest`, Arbeitskopie `../prisma.worktrees/fest`. Der Schalter
+   `?w2=`, `welle2.js` und `w2-*.css` fallen weg, das Gewählte ist Standard. Beleg des Umsetzers in
+   `uebergabe/welle-2/fest/` (192 Stände im Handyformat vorher mit Schalterliste gegen nachher ohne; Kontaktbögen
+   `blatt-*.jpg`). Ein unabhängiges Review läuft; gemergt wird nach dem Review.
+2. **Aufnahmen des fertigen Stands** nach `uebergabe/neu2/` (Aufbau wie `uebergabe/neu/`, aus der Arbeitskopie
+   `../prisma.worktrees/neu2`, losgelöst auf dem Stand des Aufräumens).
+3. **Neubenotung** der sechs Blickwinkel nach `gutachten/welle-2/`.
+4. **Nacharbeit zu Welle 2** hinter einem Schalter, mit Vorschauseite für den Nutzer: die ungeklärten Punkte aus dem
+   Abschnitt darüber, soweit die Wahl sie nicht erledigt hat (die Namenszeile entfällt), und was die Gutachten finden.
+5. Danach Welle 3 (`spec.md`); den Bau gibt der Nutzer frei.
+
+**Beim Durchsehen der gewählten Zusammenstellung aufgefallen (Umsetzer des Aufräumens, nichts geändert):**
+- Handy quer: Die Karte ist nur eine Zeile oben, ohne Drehungen, Zeit und Kleinen Wagen (schon mit Schalter so).
+- Dorf, Übung 1: Der Satz nennt den Kristall, im Lichtkegel steht nur der Spiegel (kein zweiter Kegel gewählt).
+- Dorf, «Mischung»: Ohne Schild steht das Rezept nur kurz am Kristall; bei «Rot und Grün ergeben Gelb» ist es weg.
+- Dorf: «Ein Finger dreht die Ansicht …» steht ab Übung 2 in jedem Schritt ab dem zweiten, bis man einmal dreht.
+- Neben der Kapsel ohne Namen steht im Dorf «Dorf überspringen» in Worten; «Weiter» auf der Karte ist dunkel, im
+  Band golden.
+- Reise ins Meer und in die Wüste: Kicker und «Tippen» auf hellem Himmel schwach lesbar.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
