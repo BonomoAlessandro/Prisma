@@ -52,10 +52,9 @@ const FUEHRUNG = {
   // Hand am Handy mit ?w2=hand (80 Prozent, w2-p5.css): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (?w2=lang, lang-nur)
-  // ?w2=lang-nur, nach drei vergeblichen Tipps: Die Hand zeigt das lange Drücken in Schleife, mit dem echten Füllring.
-  // takt wie nicken.takt.zurueck, ring: Der Finger ist unten, der Ring beginnt (450 ms später, bei nicken.bei.zurueck, ist
-  // er voll; Finger in w2-p5.css), ab: Hier steigt sie nach dem Tipp ein (ms)
-  schleife: { takt: 1800, ring: 630, ab: 380 },
+  // ?w2=lang-nur, nach drei vergeblichen Tipps: Die Hand zeigt das lange Drücken in Schleife (Bewegung in w2-p5.css, im
+  // Takt von nicken.takt.zurueck). Nach einem Tipp steigt sie dort ein, kurz bevor der Finger aufsetzt (ms)
+  schleifeAb: 380,
   // ?w2=nicken: Das Drehteil nickt um winkel (rad) mit, wenn die Hand drückt. takt: Dauer der Bewegung in w2 bzw.
   // oberflaeche.css (ms), bei: Anteil, bei dem sie drückt bzw. der Ring voll ist; hin, zurueck: ms
   nicken: { winkel: Math.PI / 18, takt: { tippen: 1300, zurueck: 1800 }, bei: { tippen: 0.4, zurueck: 0.6 }, hin: 110, zurueck: 300 },
@@ -243,7 +242,7 @@ const fuehrung = {
    * Antwort auf blosses Tippen, wo langes Drücken gefragt ist (Entscheid 8, ohne eigenen Satz): Die Hand zeigt die Geste
    * sofort vor, der Füllring läuft einmal um das Element, und das Wort der Geste im Band leuchtet. Kein Ton, kein Tadel.
    * Dreht hier nur langes Drücken, bleibt die Hand ab dem dritten Tipp stehen und zeigt es in Schleife, bis lang gedrückt
-   * wird oder der Schritt endet; der Ring läuft dann mit ihr.
+   * wird oder der Schritt endet; der Ring gehört dann zu ihr.
    */
   zeigeLang(el) {
     if (this.nurLang() && !this.wechselt) this.vergeblich++;
@@ -309,24 +308,15 @@ const fuehrung = {
     if (!this.hand) return;
     if (schrittHandBleibt(this.aktuell(), this.vergeblich)) clearTimeout(this.handUhr); // sie bleibt stehen
     this.zeichneBild();
-    const ab = this.schleift() ? FUEHRUNG.schleife.ab : 0, jetzt = performance.now();
+    const ab = this.schleift() ? FUEHRUNG.schleifeAb : 0;
     for (const a of this.handEl.getAnimations({ subtree: true })) {
       if (!ab || a.effect.getComputedTiming().iterations === Infinity) a.currentTime = ab; // in der Schleife ohne neuen Anflug
     }
-    if (this.nickt) this.nickt.ab = jetzt - ab;
-    if (ab) this.fuelleRing(jetzt + FUEHRUNG.schleife.ring - ab);
+    if (this.nickt) this.nickt.ab = performance.now() - ab;
   },
   /** Zeigt die Hand das lange Drücken in Schleife? Mit «weniger Bewegung» und mit der Maus steht sie nur da. */
   schleift() {
     return this.hand && schrittHandBleibt(this.aktuell(), this.vergeblich) && IS_TOUCH && !wenigerBewegung();
-  },
-  /** Der Füllring läuft mit der Schleife, das nächste Mal zur Zeit wann (performance.now); nicht, solange ein Finger drückt. */
-  fuelleRing(wann) {
-    this.handUhr = setTimeout(() => {
-      if (this.handZiel && (!halten.obj || halten.vor)) halten.zeige(this.handZiel);
-      const { takt } = FUEHRUNG.schleife;
-      this.fuelleRing(wann + takt * Math.max(1, Math.ceil((performance.now() - wann) / takt))); // Verpasstes (Tab im Hintergrund) entfällt
-    }, wann - performance.now());
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
