@@ -4,6 +4,7 @@ import { rezept } from '../rezept.js';
 import { fuehrung } from '../fuehrung.js';
 import { nextFrame, ruhe, sceneLoop } from '../szene.js';
 import { game } from '../brett/feld.js';
+import { hellerHimmel } from '../brett/brett.js';
 import { audio } from '../ton.js';
 import { CUBE_START, fillTier, flow, restartLevel } from '../levelfluss.js';
 import { $, IS_TOUCH } from './dom.ts';
@@ -58,8 +59,6 @@ const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 5
  * Karte stiesse an die Brettkante; darum um neigung (Grad) gekippt. sterne: Radius schlafend, wach; hof: um den neuen.
  */
 const WAGEN_GROSS = { massstab: 0.8, neigung: -8, sterne: [1.7, 2.4], hof: 13 };
-/** Himmel mit hellem Grund: Dort trägt der Schleier der Kopfzeile auch mit der Nacharbeit «kopf» nicht dichter auf. */
-const HELLE_HIMMEL = ['beach', 'desert'];
 /** Eine Raute der Kopfzeile wächst beim Treffer einmal: auf das gross-Fache und zurück, in ms zusammen. */
 const RAUTE = { gross: 1.5, ms: 420 };
 
@@ -129,7 +128,7 @@ const ui = {
     const lvl = LEVELS[index];
     this.hud.classList.toggle('tutorial', !!lvl.tutorial || lvl.dim === 3);
     this.hud.classList.toggle('geschichte', story.drives(index)); // zweistufig (CSS)
-    this.hud.classList.toggle('hell', HELLE_HIMMEL.includes(skyTheme.current));
+    this.hud.classList.toggle('hell', hellerHimmel(skyTheme.current)); // dort trägt der Schleier mit ?nach=kopf nicht dichter auf (CSS)
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
