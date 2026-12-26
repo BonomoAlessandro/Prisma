@@ -31,6 +31,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 .ueb.ueb-zu { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.4s ease, visibility 0s 0.4s; }
+/* Die Zeilen der Kopfzeile des Levels kommen erst, wenn die Übersicht bis auf 4 Prozent weg ist (0,3 s von 0,4 s oben): Die
+   Klasse steht so lange wie die Animation (KOPF_WARTET in uebersicht.js). Ihr Schleier wartet nicht, er löst den dunklen
+   Grund der Übersicht ab; sonst blitzte dazwischen der helle Himmel auf */
+html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s; }
+@keyframes kopf-wartet { from, 37.5% { opacity: 0; } }
 /* einmal unsichtbar zeichnen (vorwaermen): fast durchsichtig, aber gezeichnet */
 .ueb.ueb-zu.ueb-vorwaermen { opacity: 0.002; visibility: visible; transition: none; }
 :where(.ueb) button { /* Grundform ohne Gewicht: die Klassen unten setzen Rand und Fläche */
@@ -315,4 +320,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ueb, .ueb.ueb-zu, .ueb-kachel, .ueb-hinweis { transition-duration: 0.01s; }
+  html.ueb-geht #hud > * { animation: none; }
 }

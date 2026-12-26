@@ -2093,6 +2093,8 @@ const WELT_SAETZE = {
     all: 0,                                                             // D «Lösung»
   }),
 };
+/** Ist der Grund unter dem Himmel id hell (Sand, Meer)? Fest je Himmel; uWeltHell folgt dem Überblenden. */
+const hellerHimmel = (id) => Object.hasOwn(WELT_SAETZE, id) && WELT_SAETZE[id].uWeltHell > 0.5;
 const weltwerte = {
   uWeltBoden: { value: new THREE.Color(0, 0, 0) }, uWeltHorizont: { value: new THREE.Color(0, 0, 0) },
   uWeltZenit: { value: new THREE.Color(0, 0, 0) },
@@ -2460,6 +2462,6 @@ alsGlobal({
 });
 
 export {
-  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
+  boardReflection, boardTheme, hellerHimmel, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
   weltwerte,
 };

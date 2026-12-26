@@ -3,6 +3,8 @@
 import '../kamera.js';
 import { weltwerte } from './brett.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
+import { nacharbeit } from '../nacharbeit.js';
+import { skyTheme } from '../himmel/skybox.js';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
@@ -1376,6 +1378,36 @@ function gefastesPrisma(pivot, R, H) {
   ])), MAT.metalDark)));
 }
 
+/**
+ * Nacharbeit «filter» (?nach=): Auf Sand, Meer und im Dorf legte sich der helle Himmel als weisse Spiegelung auf das
+ * Glas und wusch die Farbe aus. Dort ist es tief gefärbt und dichter, spiegelt und schillert kaum noch und hat Kanten in
+ * seiner Farbe. farbe: so viel der Durchlassfarbe, dunkle und helle Farben (brightTame); glas: Werte des Materials
+ * (schillern über 0, sonst übersetzt es den Shader neu); kante: Weiss und Deckkraft; strahl: Leuchten im Licht. satt()
+ * folgt dem Überblenden der Welten (0 … 1), auf dunklen Brettern 0.
+ */
+const FILTER_SATT = {
+  farbe: [0.5, 0.25], kante: [0.2, 0.4], strahl: 0.35,
+  glas: { opacity: 0.9, envMapIntensity: 0.5, clearcoat: 0.6, specularIntensity: 0.6, iridescence: 0.001 },
+  satt: () => Math.max(weltwerte.uWeltHell.value, skyTheme.weight.village ?? 0),
+};
+
+/** Führt Glas und Kanten eines Filters mit FILTER_SATT.satt() nach (in jedem Bild gerufen); gibt den Wert zurück. */
+function filterSatt(glas, kanten, tint, col, bt) {
+  const lerp = THREE.MathUtils.lerp, weiss = new THREE.Color(1, 1, 1), ziel = FILTER_SATT, kante = kanten.color.clone(), deckt = kanten.opacity;
+  const farbe = col.clone().multiplyScalar(lerp(...ziel.farbe, bt)), kanteSatt = col.clone().lerp(weiss, ziel.kante[0]);
+  const werte = Object.entries(ziel.glas).map(([name, neu]) => [name, glas[name], neu]);
+  let satt = 0;
+  return () => {
+    if (satt === ziel.satt()) return satt;
+    satt = ziel.satt();
+    glas.color.lerpColors(tint, farbe, satt);
+    for (const [name, alt, neu] of werte) glas[name] = lerp(alt, neu, satt);
+    kanten.color.lerpColors(kante, kanteSatt, satt);
+    kanten.opacity = lerp(deckt, ziel.kante[1], satt);
+    return satt;
+  };
+}
+
 /** Farbfilter: schwebender, sechseckig geschliffener Kristall in seiner Durchlassfarbe. */
 function makeFilter(el) {
   const root = new THREE.Group();
@@ -1398,6 +1430,7 @@ function makeFilter(el) {
   root.add(crystal);
   const edges = glassEdges(geo, 0.22);
   crystal.add(edges);
+  const saettige = nacharbeit('filter') ? filterSatt(crystal.material, edges.material, tint, col, bt) : () => 0;
 
   const coreMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.5) });
   const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), coreMat);
@@ -1419,7 +1452,7 @@ function makeFilter(el) {
     crystal.position.y = BEAM_Y + Math.sin(t * 0.9 + u.phase) * 0.012;
     coreMat.color.copy(col).multiplyScalar(0.5 + u.glow * 4.5);
     ringMat.color.copy(col).multiplyScalar(0.5 + u.glow * 2.0);
-    crystal.material.emissiveIntensity = idleGlow + u.glow * 0.8;
+    crystal.material.emissiveIntensity = idleGlow + u.glow * THREE.MathUtils.lerp(0.8, FILTER_SATT.strahl, saettige());
   };
   return root;
 }

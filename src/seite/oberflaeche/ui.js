@@ -4,6 +4,7 @@ import { rezept } from '../rezept.js';
 import { fuehrung } from '../fuehrung.js';
 import { nextFrame, ruhe, sceneLoop } from '../szene.js';
 import { game } from '../brett/feld.js';
+import { hellerHimmel } from '../brett/brett.js';
 import { audio } from '../ton.js';
 import { CUBE_START, fillTier, flow, restartLevel } from '../levelfluss.js';
 import { $, IS_TOUCH } from './dom.ts';
@@ -12,6 +13,8 @@ import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
+import { nacharbeit } from '../nacharbeit.js';
+import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
@@ -51,6 +54,11 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
+/**
+ * Nacharbeit «abschluss» (?nach=): der Wagen gross, 96 × 39 Punkte. In seiner Form wäre er bei 96 Breite 55 hoch, und die
+ * Karte stiesse an die Brettkante; darum um neigung (Grad) gekippt. sterne: Radius schlafend, wach; hof: um den neuen.
+ */
+const WAGEN_GROSS = { massstab: 0.8, neigung: -8, sterne: [1.7, 2.4], hof: 13 };
 /** Eine Raute der Kopfzeile wächst beim Treffer einmal: auf das gross-Fache und zurück, in ms zusammen. */
 const RAUTE = { gross: 1.5, ms: 420 };
 
@@ -120,6 +128,7 @@ const ui = {
     const lvl = LEVELS[index];
     this.hud.classList.toggle('tutorial', !!lvl.tutorial || lvl.dim === 3);
     this.hud.classList.toggle('geschichte', story.drives(index)); // zweistufig (CSS)
+    this.hud.classList.toggle('hell', hellerHimmel(skyTheme.current)); // dort trägt der Schleier mit ?nach=kopf nicht dichter auf (CSS)
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
@@ -267,7 +276,7 @@ const ui = {
     this.solvedSatz.textContent = abschluss ? satz : '';
     this.solvedSatz.hidden = !abschluss;
     this.solvedWagen.hidden = !stern;
-    this.solvedWagen.innerHTML = stern ? this.wagenBild(stern) : '';
+    this.solvedWagen.innerHTML = !stern ? '' : nacharbeit('abschluss') ? this.wagenGross(stern) : this.wagenBild(stern);
     this.next.textContent = weiter;
   },
   /** Der Kleine Wagen in seiner Form: Sterne als Punkte (schlafend blass), Linien zwischen wachen; .neu: eben erwacht. */
@@ -284,6 +293,28 @@ const ui = {
         const k = i + 1, [x, y] = ort(k), klasse = [wach.includes(k) && 'wach', k === neu && 'neu'];
         return `<circle class="${klasse.filter(Boolean).join(' ')}" cx="${x}" cy="${y}" r="1.5"/>`;
       }).join('') + '</svg>';
+  },
+  /**
+   * Der Kleine Wagen als Sternbild: jede Linie, die noch nicht gezogene blass (wie auf der Sternkarte), die Sterne
+   * grösser; der eben erwachte (neu) steht in einem Hof, der beim Auftritt aufleuchtet (CSS).
+   */
+  wagenGross({ wach, linien, neu }) {
+    const { massstab: m, neigung, sterne, hof } = WAGEN_GROSS, a = neigung * Math.PI / 180;
+    const p = wagen.form.map(([x, y]) => [(x * Math.cos(a) - y * Math.sin(a)) * m, (x * Math.sin(a) + y * Math.cos(a)) * m]);
+    const links = Math.min(...p.map((q) => q[0])), oben = Math.min(...p.map((q) => q[1])), f = (v) => v.toFixed(1);
+    const ort = (k) => [p[k - 1][0] - links, p[k - 1][1] - oben], alle = p.map((_, i) => i + 1);
+    const breit = Math.max(...alle.map((k) => ort(k)[0])), hoch = Math.max(...alle.map((k) => ort(k)[1]));
+    const linie = (x, klasse) => {
+      const [ax, ay] = ort(x[0]), [bx, by] = ort(x[1]);
+      return `<line${klasse ? ` class="${klasse}"` : ''} style="--len:${f(Math.hypot(bx - ax, by - ay) + 1)}" x1="${f(ax)}" y1="${f(ay)}" x2="${f(bx)}" y2="${f(by)}"/>`;
+    };
+    const kreis = (k, r, klasse, stil = '') => `<circle class="${klasse}" cx="${f(ort(k)[0])}" cy="${f(ort(k)[1])}" r="${r}"${stil}/>`;
+    return `<svg viewBox="0 0 ${f(breit)} ${f(hoch)}" width="${f(breit)}" height="${f(hoch)}">`
+      + '<defs><radialGradient id="karte-hof"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.3" stop-color="#cdd4ff" stop-opacity="0.45"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/></radialGradient></defs>'
+      + wagen.linien.map((x) => linie(x, 'geist')).join('')
+      + linien.map((x) => linie(x, x.includes(neu) ? 'neu' : '')).join('')
+      + (neu ? kreis(neu, hof, 'hof', ' style="fill:url(#karte-hof)"') : '')
+      + alle.map((k) => kreis(k, sterne[+wach.includes(k)], [wach.includes(k) && 'wach', k === neu && 'neu'].filter(Boolean).join(' '))).join('') + '</svg>';
   },
   /**
    * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem
