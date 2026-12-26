@@ -63,7 +63,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
     Elemente), `brett/feld.js` (`game`: Logik und Darstellung verbunden, Laden, Drehen, Würfel), `brett/strahlen.js`,
     `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, nur in der App; still, bis `@capacitor/haptics` eingebunden ist), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt),
-    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `rezept.js` (Rezept eines angetippten Kristalls, sein
+    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf; `brett/feld.js` meldet ihr mit `fuehrung.licht`, sobald das
+    Licht sichtbar an einem Kristall ankommt; `src/stil/nach-b.css` trägt den Stil ihrer Schalter `?nach=`), `rezept.js` (Rezept eines angetippten Kristalls, sein
     Platz in `src/rezeptlage.js`), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
     Startbildschirm; `sprachliste.js` Liste der Sprachen am Schalter im Menü; `menue.js`; `uebersicht.js`),
     `geschichte/` (`daten.js` Kapitel und Texte, `buehne.js` Bühne von Prolog und Epilog, `geschichte.js` Ablauf
@@ -72,7 +73,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
     (Drehung), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
-    `wechselplan.js` (Levelwechsel).
+    `wechselplan.js` (Levelwechsel). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
+    Führung mit `?nach=ziel` ausspart).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -256,6 +258,14 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Dateien (kein Worker aus einem Blob) und Source-Map auf die Module, der gebaute Worker des Halls rechnet
     bitgleich) und den Dev-Server (Version, Module einzeln, Worker übersetzt, kein Service Worker, `vendor/` und
     `backgrounds/` roh); braucht `npm install`.
+    Im Block „Führung im Dorf (Schritte)“ prüft er die Schritte der Übungen und die Führung des Spiels
+    (`src/seite/fuehrung.js`, `rezept.js`), ohne `?nach=`, mit jedem Schalter der Nacharbeit im Dorf und mit allen. Ein
+    Test sucht alle Stände ab, die man mit Tippen, langem Drücken und «Weiter» erreicht: überall dieselben wie nach der
+    Regel der Schritte und ohne Sackgasse. Er kennt nur die Regeln, gezeichnet wird nichts, und die Uhren laufen nicht. Ein
+    zweiter spielt jede Übung einmal durch, mit einem falschen Stein vor jedem Schritt, mit laufenden Uhren und dem Code,
+    der zeichnet, auf einem Dokument aus Attrappen: Nichts wirft, Lichtkegel, Ziele und Rezept stehen je Schritt richtig,
+    mit «Weiter» ist das Rezept zu, nach dem Lösen bleibt nichts übrig. Aussehen, Stil und Eingabe im Browser prüft
+    `geschichte-probe.mjs --dorf`.
   - `node tests/golden.mjs` vergleicht die Strahlbilder aller flachen Level (Start- und Lösungsstellung) mit
     `tests/golden.json`, dazu den Löser für eine Stichprobe aus Spiel und Vorrat: das Tutorial, je Grad der Geschichte
     jedes 10. Level (das erste jeder Welt), jedes 10. flache Level des Vorrats und jedes 10. Würfel-Level (seit Ticket
