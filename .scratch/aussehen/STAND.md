@@ -521,6 +521,35 @@ Junction mit nicht-rekursivem `rmdir` entfernen), Branch `feature/aussehen-w2-fe
 (957 MB) und in `uebergabe/welle-2/fest/` alles ausser `vorher-1`, `vorher-2`, `nachher-2`, `gruppen.txt`,
 `bericht.md` und den Bögen; die unbenutzte Regel `.k-haupt.k-zwei` in `src/stil/baustein.css` (schon vor Welle 2 tot).
 
+## Neubenotung nach Welle 2 (26.12.2026, nur Handy; gilt vor dem Abschnitt «Pause am 25.12.»)
+
+Gutachten in `gutachten/welle-2/`, Aufnahmen des fertigen Stands (cca6aff, im Code gleich wie edf156a) in
+`uebergabe/neu2/` (`filme.md`, `auffaellig.md`).
+
+| Blickwinkel | 21.12. | 23.12. | 26.12. | Kern | Zur 8 |
+|---|---|---|---|---|---|
+| Spielsteine | 5 | 6,5 | 7 | der halbe Punkt kommt aus der Nacharbeit zu Welle 1; lesbar, aber nicht begehrenswert (Kristall flach, Glas milchig, Filter auf Sand blass) | mit Nacharbeit und P10 rund 7,5; die 8 braucht ein ungeplantes Paket «Kristall und Glas» |
+| Licht und Strahlen | 6 | 7,5 | 8 | Komet, Trefferring und Lichtstoss tragen auf Sand; knapp, weil Rot und Blau dort ohne heissen Kern sind | erreicht; Bestätigung am Poco im Tageslicht fehlt |
+| Animation | 6 | 7 | 7,5 | saubere kleine Bewegungen neu; harte Schnitte, ein Textsprung und doppelte Sterne an den Nahtstellen des Einstiegs | mit der Nacharbeit knapp 8, mit P10, P7c, P7b sicher; Ton ungehört |
+| Spielfluss | 6 | 6 | 7 | Dorf auf Studio-Niveau (zwölf Schritte, zwei «Weiter»), Angebot eindeutig; erste Drehung erst nach 70,6 s, Weg aus dem Dorf unverändert | 7,5 mit P7c, 8 mit Nacharbeit, P7b und bestandenem Test mit einer fremden Person |
+| Steuerung | 6 | 7 | 7,5 | Brett und Knöpfe antworten auf jedem Grund; Kamera ohne Weg zurück, Ring fürs lange Drücken in drei Gestalten | auf der Kippe mit P9a; belastbar erst mit Hörprobe oder Haptik |
+| Oberfläche | 6,5 | 6,5 | 7,5 | Kapsel, Karte und Kopfzeile tragen in jedem Level; Kollisionen in der Übersicht, zwei Randmasse, Reise und Start noch alt | mit Nacharbeit, P9b und P7b die 8 am unteren Rand |
+
+**Nacharbeit zu Welle 2 (Ticket 13, meine Auswahl aus den Gutachten):** drei Pakete nebeneinander, Branches
+`feature/aussehen-nach-a` (Einstieg), `-nach-b` (Dorf), `-nach-c` (Oberfläche), Arbeitskopien
+`../prisma.worktrees/nach-a|b|c`. Fehler (harte Schnitte im Angebot, doppelte Sterne in den Überblendungen,
+Textsprung beim Abschied, Kegel erlischt in einem Bild, Füllring schliesst nicht, zwei Kopfzeilen beim Schliessen der
+Übersicht) ohne Schalter; zwölf Vorschläge hinter `?nach=<liste>` (`src/seite/nacharbeit.js`, `neu` = alle): `ring`,
+`nein`, `ziel`, `rezept`, `kamerahinweis`, `prolog`, `rand`, `uebersicht`, `hauptknopf`, `kopf`, `abschluss`,
+`filter`. Danach Review, Vorschauseite, Wahl des Nutzers.
+
+**Nicht in der Nacharbeit, für Welle 3 vorgemerkt (P10):** heisser Kern für Rot und Blau auf Sand als Vergleich,
+Weiss und Gelb auf Sand so breit wie Rot, feine Teile auf Mindestgrösse, Zenitfarbe im Spiegelglas. **Bewusst nicht:**
+die Kante der Spiegel wieder heller (der Nutzer hat am 23.12. die dunkelste Stufe gewählt). **Für P7c:** Wer «Gleich
+in den Wald» wählt, bekommt nie eine Geste gezeigt (die Textwahl sieht keinen Satz vor, `spec.md` P7c schon: beim
+Zuschnitt von Welle 3 klären). **Beim Nutzer:** Hörprobe am Poco, Test mit einer fremden Person (ohne ihn vergibt der
+Gutachter beim Spielfluss keine 8), Haptik.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
