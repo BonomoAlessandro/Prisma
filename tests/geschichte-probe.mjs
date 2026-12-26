@@ -837,15 +837,23 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
     && a.knoepfe === `${ueben},${los}` && a.fokus === ueben, `${was}: Angebot ${JSON.stringify(a)}`);
   const knopf = wahl === 'Üben' ? ueben : los; // wahl: «Üben» oder «Gleich los» (wie im Deutschen)
   if (name) { await sleep(1800); await bild(name); }
+  // von hier an je Bild, wo der Fokus liegt, bis die Knöpfe weg sind (auch in den Bildern gleich nach der Wahl)
+  await ev(`(() => { const l = window.__fokusWeg = []; (function f() {
+    l.push(document.activeElement?.id || document.activeElement?.tagName || 'nichts');
+    if (document.querySelectorAll('${ANGEBOT}').length) requestAnimationFrame(f); })(); return true; })()`);
   if (mitTaste) {
     if (wahl === 'Gleich los') await taste('Tab');
     pruefe(await ev('document.activeElement?.textContent') === knopf, `${was}: Fokus vor Enter nicht auf ${knopf}`);
     await taste('Enter');
   } else await tippe(`${ANGEBOT}[data-wahl="${wahl === 'Üben' ? 'ueben' : 'los'}"]`, wahl);
   await until(`document.querySelectorAll('${ANGEBOT}').length === 0`, `${was}: ${wahl} gewählt`, 5);
-  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08)
-  const fokus = await ev('document.activeElement?.id || document.activeElement?.tagName');
-  pruefe(fokus === 'story', `${was}: Fokus nach «${wahl}» auf ${fokus}`);
+  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08); aufs Spielfeld, wenn sie schon
+  // ausblendet (die Knöpfe blenden seit Ticket 13 von .scratch/aussehen/ erst aus, knoepfeWeg; dann beginnt der Einstieg)
+  const { fokus, weg, spur } = await ev(`({ fokus: document.activeElement?.id || document.activeElement?.tagName,
+    weg: document.getElementById('story').classList.contains('hidden'), spur: [...new Set(window.__fokusWeg)] })`);
+  pruefe(fokus === 'story' || (weg && fokus === 'CANVAS'), `${was}: Fokus nach «${wahl}» auf ${fokus}`);
+  pruefe(!spur.includes('BODY') && !spur.includes('nichts'), `${was}: Fokus nach «${wahl}» zwischendurch auf body (${spur})`);
+  console.log(`  ${was}: Fokus nach «${wahl}» ${spur.join(' → ')}`);
 }
 
 /** Ein Level spielen: warten, bis es läuft, Kopfzeile prüfen, lösen, warten auf «gelöst», Weiter. */

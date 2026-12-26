@@ -31,6 +31,7 @@ import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { progress } from '../../spielstand.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { nacharbeit } from '../nacharbeit.js';
 
 // wie der Rückflug der Kamera; die flachere Kurve aus leistung-11 ist zurückgenommen (Ursache der Ruckler war die
 // DOM-Bühne, Nutzer: Tempo wieder wie am Anfang, Ticket 19)
@@ -54,6 +55,9 @@ const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
+// ?nach=prolog: so lange nach dem Tippen kommt der nächste Hinweis (story.hinweisInDerFahrt). Der Satz ist nach 1,1 s zu
+// lesen (er blendet ab 0,5 s in 1,2 s ein) und steht dann 2,5 s
+const HINWEIS_NACH_MS = 3600;
 
 /**
  * Das Menü der Geschichte (createMenu); den Stand liefert story.menuStand, die Aktionen nimmt story.pick. Ein
@@ -266,6 +270,7 @@ const story = {
   skipped: false,     // Prolog übersprungen
   stillBild: false,   // die Bühne wartet auf Tippen oder steht mit dem Angebot: eine ruhige Stelle (ruhe) ab stillAb
   ladeSperre: false,  // Ruhepunkt vor einem Flug der Glühwürmchen: dort lädt nichts Grosses hinter der Bühne (ruhe)
+  frueh: null,        // früher Hinweis in der Fahrt (?nach=prolog, hinweisInDerFahrt): { uhr, tippen }, Zeitgeber und waitTap
   stillAb: 0,         // performance.now(), ab wann (nach dem gestaffelten Vorbereiten der nächsten Fahrt)
   buehneWarm: false,  // die Bühne des Prologs ist vorgewärmt und bleibt bis zum Prolog gerastert (vorwaermen)
   ersterHimmel: true, // noch keiner seit dem Start abgewartet (skyOf): Fehlt er, ist das Laden markiert (ruhe.lade)
@@ -903,7 +908,8 @@ const story = {
     // wartet der Einstieg dann nicht mehr auf ihn (Review Ticket 07)
     const wald = this.skyOf(STORY_CHAPTERS[0]);
     await this.untilTap();
-    this.el.querySelector('.caption .tap').textContent = ''; // getippt: die Aufforderung geht sofort
+    // getippt: die Aufforderung geht sofort, ihr Platz bleibt (geleert fiele ihre Zeile weg, und der Satz rückte hinab)
+    this.el.querySelector('.caption').classList.add('warte');
     await wald;
     await leistung.waehrend('einstieg', this.enter(index, STORY_CHAPTERS[0], sunk));
     this.done();
@@ -1152,6 +1158,7 @@ const story = {
    */
   async playScene(shots, { skippable = false, actions = null, soft = false, angebot = false } = {}) {
     const sc = this.scene ??= this.makeScene();
+    this.fruehWeg(); // reset bricht eine Fahrt ab: Ihr früher Hinweis darf nicht in dieser Folge kommen
     sc.reset(shots[0], shots);
     // eine bis hier gehaltene Bühne (vorwaermen) zeigt sich jetzt, schon gerastert, und blendet wie sonst aus 0 ein
     // (vor dem Wegnehmen von prewarm: bis open gilt sonst kein Modus, und die Ebenen fielen weg)
@@ -1164,13 +1171,14 @@ const story = {
     }
     sc.el.classList.remove('prewarm');
     this.stillBild = false;
-    sc.skip.hidden = !skippable;
+    sc.skip.hidden = true;
     this.skipped = false;
     // soft: Die Welt dahinter versinkt langsam in der Nacht, während die Bühne einblendet (CSS #story.slow); erst
     // danach ist sie ganz verdeckt
     this.el.classList.toggle('slow', soft);
     this.open('scene');
     sc.show();
+    sc.skip.hidden = !skippable; // erst jetzt: So blendet es mit dem ersten Satz ein (CSS), nicht schon über dem Menü
     if (soft) {
       await this.wait(1.9);
       this.el.classList.remove('slow');
@@ -1182,6 +1190,7 @@ const story = {
     this.covered = true;
     for (const shot of shots) {
       if (this.skipped) break;
+      let gesagt = performance.now(); // seit wann ihr Satz kommt (hinweisInDerFahrt)
       if (shot.vor) { // was das Tippen auslöst, sofort (Klick der Lampe), mit dem Satz; die Fahrt folgt danach
         sc.say(() => shot.text);
         sc.hint(false);
@@ -1192,10 +1201,14 @@ const story = {
       // vor dem letzten Satz des Epilogs schon der Platz für «Zum Menü» (er rückt dann nicht mehr, Abnahme Ticket 12)
       if (actions && shot === shots.at(-1)) sc.say(() => shot.text, { umbau: () => sc.platzFuer(actions) });
       else if (!shot.vor) sc.say(() => shot.text);
+      if (!shot.vor) gesagt = performance.now();
       sc.hint(false);
       if (shot.act) sc.act(shot.act);
+      const fahrt = nacharbeit('prolog') && angebot && shot.text ? this.hinweisInDerFahrt(sc, shot, gesagt) : null;
       await sc.moveTo(shot);
+      const getippt = fahrt?.();
       if (this.skipped) break;
+      if (getippt) continue;
       // (war die Fahrt kürzer als das Ausblenden des vorigen Satzes, jetzt gleich umbauen: sonst nähme der Umbau die
       // Knöpfe danach wieder weg)
       if (actions && shot === shots.at(-1)) { sc.umbauLos?.(); sc.actions(actions); return; }
@@ -1227,6 +1240,39 @@ const story = {
     await sc.hide();
     this.covered = false;
     return ueben;
+  },
+  /**
+   * ?nach=prolog: «Tippen» schon, während die Fahrt zur Einstellung shot ausläuft, sobald ihr Satz HINWEIS_NACH_MS steht
+   * (seit gesagt), bei der Lampe erst, wenn sie glimmt. Ein Tippen zählt dann schon: Die Fahrt läuft schneller zu Ende.
+   * Nicht, solange noch Arbeit auf den Ruhepunkt wartet (ruhe.wartend) oder der Himmel des Dorfs fehlt: Der bleibt dann so
+   * lang wie sonst; auf langsamen Geräten fehlte dem Dorf sonst die Zeit zum Laden (gemessen mit vierfach gebremstem
+   * Prozessor). Zurück: eine Funktion für das Ende der Fahrt; true, wenn schon getippt ist.
+   */
+  hinweisInDerFahrt(sc, shot, gesagt) {
+    let getippt = false;
+    const glimmt = Number.isFinite(sc.glimmtAb) ? (sc.glimmtAb - sc.time) * 1000 : 0;
+    const frueh = this.frueh = { uhr: 0, tippen: null };
+    frueh.uhr = setTimeout(() => {
+      if (this.skipped || !sc.moving || ruhe.wartend || !skyTheme.ready) return;
+      sc.hinweis(shot.hinweis);
+      sc.hint(true);
+      this.lampeWartet = !!shot.hinweis;
+      this.untilTap().then(() => {
+        getippt = true;
+        this.lampeWartet = false;
+        sc.hint(false);
+        if (sc.moving && sc.speed < 10) sc.speed = 4;
+      });
+      frueh.tippen = this.waitTap;
+    }, Math.max(gesagt + HINWEIS_NACH_MS - performance.now(), glimmt));
+    return () => { this.fruehWeg(); return getippt; };
+  },
+  /** Der frühe Hinweis gilt nicht mehr (Ende oder Abbruch der Fahrt): Er kommt nicht mehr und nimmt kein Tippen mehr an. */
+  fruehWeg() {
+    if (!this.frueh) return;
+    clearTimeout(this.frueh.uhr);
+    if (this.waitTap && this.waitTap === this.frueh.tippen) this.waitTap = null;
+    this.frueh = null;
   },
   /**
    * Vorwärmen der Bühne für den Prolog: Unter dem Startbildschirm die Bühne einmal unsichtbar zeichnen (erste
@@ -1680,7 +1726,10 @@ const story = {
     };
     follow(0);
     this.gaze = 1;
-    if (steht) await this.dahinterZeichnen();
+    if (steht) {
+      await Promise.all([this.dahinterZeichnen(), this.scene.himmelWeg()]);
+      this.fast = 1; // bis hier stand noch die Bühne: auch ein zweites Tippen auf den Knopf des Angebots beschleunigt nicht
+    }
     let gezuckt = !stern;
     // aus der Bühne heraus läuft er schon unter der Überblendung und wird immer ruhiger: nie ein stehendes Bild
     const flug = e.skip ? null : this.tween(F.einstieg.dauer, (k) => {

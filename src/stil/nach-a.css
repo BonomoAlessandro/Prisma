@@ -1,0 +1,5 @@
+/* Nacharbeit zu Welle 2, Paket A «Einstieg» (Ticket 13 von .scratch/aussehen/), hinter ?nach=prolog */
+/* «Tippen knipst Noas Lampe an» (scene.hinweis, .eigen): hell, auch im Tal des Pulses nicht unter 86 % */
+html.nach-prolog #story .scene .hint.eigen { color: var(--ink); }
+html.nach-prolog #story .scene .hint.eigen span { animation-name: nach-prolog-puls; }
+@keyframes nach-prolog-puls { 50% { opacity: 0.88; } }

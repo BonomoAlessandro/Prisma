@@ -6,6 +6,7 @@ import { audio } from '../ton.js';
 import { IS_TOUCH } from '../oberflaeche/dom.ts';
 import { storyEase, storyLinear, storySleep } from './geschichte.js';
 import { mulberry32 } from '../../zufall.js';
+import { nacharbeit } from '../nacharbeit.js';
 import { beiSprachwechsel, t } from '../../texte/sprache.js';
 
 /**
@@ -210,6 +211,12 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     grass += `M${n(x - 6)} ${n(y)}L${n(x - 3)} ${n(y - r(8, 18))}L${n(x)} ${n(y)}L${n(x + 2)} ${n(y - r(10, 24))}L${n(x + 5)} ${n(y)}Z`;
   }
 
+  // Boden: davor eine dunkle Fläche mit waagrechter Kante bei y = 884. ?nach=prolog: keine Fläche, Noas Hügel wird nach
+  // unten weich so dunkel wie sie. Die Farben decken: Durchscheinendes läge doppelt, wo zwei Stufen liegen (stufen)
+  const weich = nacharbeit('prolog');
+  const boden = [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1].map((k) => { const a = k * k * (3 - 2 * k); // weicher Beginn, weiches Ende
+    return `<stop offset="${k}" stop-color="rgb(${[[8, 3], [8, 3], [27, 9]].map(([von, bis]) => (von + (bis - von) * a).toFixed(1))})"/>`; }).join('');
+
   // ein Teil, der sich bewegt: Drehpunkt an (x, y), der Inhalt darum herum (Ausschnitt dx, dy, b, h um den Drehpunkt)
   const teil = (cls, x, y, [dx, dy, b, h], inhalt, innen = '@') =>
     `<div class="teil ${cls}" style="left:${x}px;top:${y}px">${innen.replace('@', svg(dx, dy, b, h, inhalt))}</div>`;
@@ -237,7 +244,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
           <linearGradient id="s-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3070" stop-opacity="0"/><stop offset="0.5" stop-color="#2c3070" stop-opacity="0.5"/><stop offset="1" stop-color="#2c3070" stop-opacity="0"/></linearGradient>
           <radialGradient id="s-win"><stop offset="0" stop-color="#ffb35a" stop-opacity="0.55"/><stop offset="0.4" stop-color="#ff9c3a" stop-opacity="0.16"/><stop offset="1" stop-color="#ff9c3a" stop-opacity="0"/></radialGradient>
           <radialGradient id="s-gw"><stop offset="0" stop-color="#e4ff8a" stop-opacity="0.9"/><stop offset="0.3" stop-color="#c2ff4a" stop-opacity="0.3"/><stop offset="1" stop-color="#c2ff4a" stop-opacity="0"/></radialGradient>
-          <radialGradient id="s-smoke"><stop offset="0" stop-color="#5c6190" stop-opacity="0.55"/><stop offset="0.6" stop-color="#5c6190" stop-opacity="0.2"/><stop offset="1" stop-color="#5c6190" stop-opacity="0"/></radialGradient>
+          <radialGradient id="s-smoke"><stop offset="0" stop-color="#5c6190" stop-opacity="0.55"/><stop offset="0.6" stop-color="#5c6190" stop-opacity="0.2"/><stop offset="1" stop-color="#5c6190" stop-opacity="0"/></radialGradient>${weich ? `<linearGradient id="s-boden" gradientUnits="userSpaceOnUse" x1="0" y1="780" x2="0" y2="890">${boden}</linearGradient>` : ''}
         </defs>
         <rect x="-3000" y="-3000" width="7600" height="4400" fill="url(#s-sky)"/>
         <g transform="rotate(-16 900 150)">${milky}<g fill="#dfe3ff">${band}</g></g>
@@ -261,7 +268,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       </div>
       <div class="ebene" data-p="1">
         ${linie(BILD, rim(ground, '#2a2e62', 0.55, 3))}${BILD(`${pfade(`${firRow(1110, 2200, [22, 40], [170, 330], (x) => yAt(ground, x) + r(0, 8))}${firRow(-700, 230, [26, 48], [120, 260], (x) => yAt(ground, x) + r(0, 8))}`, 'fill="#0a0a20"')}
-        <path d="${area(ground)}" fill="#08081b"/>
+        <path d="${area(ground)}" fill="${weich ? 'url(#s-boden)' : '#08081b'}"/>
         ${pfade(`${firRow(1150, 2200, [30, 60], [120, 240], (x) => yAt(ground, x) + 12)}${firRow(-700, 160, [40, 70], [110, 210], (x) => yAt(ground, x) + 12)}`, 'fill="#050515"')}
         <g fill="#05050f">${fence}</g>
         <g fill="#03030a">
@@ -279,7 +286,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       </div>
       <div class="ebene" data-p="1.35">
         ${BILD(`<path d="${fir(-140, 905, 780)}${fir(60, 910, 520)}${fir(2060, 905, 720)}${fir(2200, 912, 460)}" fill="#020208"/>
-        ${pfade(`${grass}`, 'fill="#030309"')}<rect x="-3000" y="884" width="7600" height="1800" fill="#030309"/>`)}
+        ${pfade(`${grass}`, 'fill="#030309"')}${weich ? '' : '<rect x="-3000" y="884" width="7600" height="1800" fill="#030309"/>'}`)}
       </div>
     </div>
     <div class="sub"><div class="kicker"></div><div class="lines"><p class="line"></p><p class="line"></p></div><div class="hint"><span></span></div><div class="actions"></div></div>
@@ -953,6 +960,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         kamera.right = bw; kamera.bottom = bh; kamera.updateProjectionMatrix();
       }
       const t = scene.zeitBei(ts), c = kameraBei(), posen = layers.map(({ p }) => pose(c, p, q)), echt = ts / 1000;
+      const da = 1 - smooth01((ts - scene.himmelAus) / HIMMEL_AUS_MS); // himmelWeg
       for (const g of gruppen) {
         for (const bild of g.zeigt?.teile ?? []) zeigBild(bild, posen[g.ebene]);
       }
@@ -975,13 +983,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         if (orte) {
           wagenSetzen(orte);
           u.uPose.value.set(ps.s, ps.ox, ps.oy); u.uAufl.value.set(bw, bh);
-          u.uHell.value.fill(w.hell, 0, nS).fill(w.linie, nS);
+          u.uHell.value.fill(w.hell * da, 0, nS).fill(w.linie * da, nS);
           u.uGroesse.value.fill(w.punkt * q, 0, nS).fill(H.linie.breite * q, nS);
           u.uLuecke.value = H.linie.luecke * q;
         }
       }
       if (polarT) zeig(polarT.s, dreh(0, ...(scene.wagenOrte?.[wagen.polarstern - 1] ?? polarT.ort),
-        (1 + 1.8 * stern.wert(t)) * atem.wert(t)), 1, polarT.ebene);
+        (1 + 1.8 * stern.wert(t)) * atem.wert(t)), da, polarT.ebene);
       for (const r of rauch) {
         const k = (((t + r.off * 20) % 20) + 20) % 20 / 20, size = 3 + k * 10, dx = k * 34 + Math.sin(4 * Math.PI * k - 3 * r.off) * 3;
         zeig(r.s, [size, 0, 0, size, r.ort[0] + dx, r.ort[1] - k * 85], Math.sin(Math.PI * k) ** 1.5 * 0.5, layers.findIndex((l) => l.p === r.s.p));
@@ -1006,7 +1014,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         for (const { w, s } of wuermer) {
           const [x, y, g] = scene.worms === 'idle' ? [w.hx + Math.sin(t * w.a + w.ph) * 16, w.hy + Math.cos(t * w.b + w.ph) * 9, 1]
             : scene.wurmOrt(w, t, tx, ty), blink = 0.45 + 0.55 * Math.sin(w.fl * t + w.ph) ** 2;
-          zeig(s, [g, 0, 0, g, x, y], blink);
+          zeig(s, [g, 0, 0, g, x, y], blink * da);
         }
       }
       r3.render(welt, kamera);
@@ -1110,6 +1118,8 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   // nächsten Fahrt (glBuehne, nachfuehren); so lang wie bis Ticket 19 (Wartezeit, gestaffelte Ebenen, Tausch der Linien)
   const RUHE_NACH_HALT = 1050;
   const ZEILE_AUS_MS = 600; // so lange blendet ein Satz der Bühne aus (CSS #story .scene .line; Rückfall in say)
+  const KNOEPFE_AUS_MS = 180; // so lange blenden die Knöpfe des Angebots nach der Wahl aus (knoepfeWeg)
+  const HIMMEL_AUS_MS = 150; // so lange gehen Polarstern, Wagen und Glühwürmchen vor der Blende aus (himmelWeg)
 
   scene = {
     el, skip: q('.skip'), gl,
@@ -1131,7 +1141,9 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     folgeZeit: null,    // { start, zeiten, kameras, key } der Folge
     fahrtIndex: -1,     // Einstellung der Fahrt, die läuft oder zuletzt lief
     haltZeit: 0,        // Zeitgeber: der Halt bleibt unbegrenzt (haltWachen)
+    knoepfeAus: null,   // die Knöpfe blenden aus (knoepfeWeg): { an, zeit }, Animation und Zeitgeber
     wagenOrte: null,    // Orte der sieben Sterne des Wagens im Himmel, Massen der Szene (wagenLegen)
+    himmelAus: Infinity, // performance.now, ab der Polarstern, Wagen und Glühwürmchen ausgehen (himmelWeg)
 
     /** Zeit der Bühne (s); setzen rückt die Spuren mit. */
     get time() { const u = this.uhr; return u.s0 + (performance.now() - u.t0) / 1000 * u.tempo; },
@@ -1390,7 +1402,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       this.beamLen = this.beamPower = this.starBoost = 0;
       armSpur.zurueck(75);
       for (const s of [kraft, laenge, stern, wagenLinien]) s.zurueck(0);
-      this.glimmtAb = Infinity;
+      this.glimmtAb = this.himmelAus = Infinity;
       this.worms = 'idle';
       this.cam = { ...((this.portrait() && shot.fromP) || shot.from || shot.cam) };
       this.folgeStart(folge);
@@ -1467,6 +1479,15 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       el.classList.remove('lit');
       await storySleep(1600);
       if (!el.classList.contains('lit')) { this.running = false; this.ruhen(); }
+    },
+    /**
+     * Was auch hinter der Bühne steht, geht vor der Blende in den Einstieg (story.enter): Polarstern, Wagen und
+     * Glühwürmchen. Sonst stünden in der Blende zwei Sterne, zwei Wagen und zwei Schwärme. Zurück: erfüllt, sobald sie aus
+     * sind; reset bringt sie wieder.
+     */
+    himmelWeg() {
+      this.himmelAus = performance.now();
+      return storySleep(HIMMEL_AUS_MS + 17);
     },
     /** Schon ausgeblendet (mit der Geschichte, story.aufdecken): anhalten und ruhen. */
     weg() {
@@ -1640,6 +1661,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       if (quelle) quellen.set(s, quelle);
       else if (!quellen.delete(s)) return;
       s.textContent = quelle ? quelle() : t('geschichte.weitergehen', { touch: IS_TOUCH });
+      q('.hint').classList.toggle('eigen', !!quelle); // ?nach=prolog (CSS): der Hinweis zur Lampe hell
     },
     /** Zeile über dem Untertitel (Angebot nach dem Prolog: «Im Dorf»; Text oder Funktion); leer: blendet aus. */
     kicker(quelle) {
@@ -1648,6 +1670,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         k.textContent = text;
         quellen.set(k, quelle);
         q('.sub').classList.add('angebot');
+        void getComputedStyle(k).opacity; // leer ist die Zeile nicht da (:empty): Erst mit einem Stil davor blendet sie ein
       }
       k.classList.toggle('on', !!text);
     },
@@ -1655,6 +1678,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
      *  Bausteins, wahl: Kennung für Fokus und Proben, data-wahl); angebot: mit dem Satz ein (CSS). */
     actions(list, { angebot = false } = {}) {
       const box = q('.actions');
+      this.knoepfeFort();
       box.classList.toggle('angebot', angebot);
       for (const b of box.children) quellen.delete(b);
       box.replaceChildren();
@@ -1665,7 +1689,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         if (wahl) b.dataset.wahl = wahl;
         b.textContent = wert(label);
         quellen.set(b, label);
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); b.classList.add('gewaehlt'); fn(); });
         box.append(b);
       }
     },
@@ -1680,12 +1704,30 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       box.classList.add('platz');
       box.replaceChildren();
     },
-    /** Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. */
+    /**
+     * Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. Sie blenden
+     * kurz aus, der gewählte bleibt dabei gedrückt (CSS .weg); bedienen lassen sie sich schon jetzt nicht mehr (inert).
+     */
     knoepfeWeg() {
       const box = q('.actions');
+      this.knoepfeFort();
       box.style.minHeight = `${box.offsetHeight}px`;
-      box.classList.add('platz');
-      box.replaceChildren();
+      box.classList.add('platz', 'weg');
+      box.inert = true;
+      // von der jetzigen Deckkraft aus: Gewählt wird vielleicht schon, während sie noch einblenden
+      const an = box.animate([{ opacity: getComputedStyle(box).opacity }, { opacity: 0 }],
+        { duration: KNOEPFE_AUS_MS, easing: 'ease', fill: 'forwards' });
+      // (nach der Uhr: In einem verborgenen Tab ruhen Animationen; zwei Bilder Reserve für ihren Beginn)
+      this.knoepfeAus = { an, zeit: setTimeout(() => { box.replaceChildren(); this.knoepfeFort(); }, KNOEPFE_AUS_MS + 34) };
+    },
+    /** Das Ausblenden der Knöpfe ist zu Ende oder abgebrochen (neue Knöpfe, reset). */
+    knoepfeFort() {
+      const box = q('.actions');
+      clearTimeout(this.knoepfeAus?.zeit);
+      this.knoepfeAus?.an.cancel();
+      this.knoepfeAus = null;
+      box.classList.remove('weg');
+      box.inert = false;
     },
 
     /**

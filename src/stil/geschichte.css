@@ -149,6 +149,10 @@
 #story .scene .sub.angebot .hint { display: none; }
 @keyframes story-angebot { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { #story .scene .actions.angebot { animation: none; } }
+/* nach der Wahl blenden sie aus (scene.knoepfeWeg), der gewählte bleibt bis dahin gedrückt: !important gilt vor der
+   Animation, mit der knopfwerk ihn beim Loslassen zurückfedern lässt */
+#story .scene .actions.weg .gewaehlt.druck { --druck: 0.1 !important; }
+@media (prefers-reduced-motion: no-preference) { #story .scene .actions.weg .gewaehlt.druck { scale: 0.96 !important; } }
 /* «Mit Noa üben» über die Breite in der Farbe der Führung (.fuehrung-weiter), darüber leise «Gleich in den Wald» */
 #story .scene .sub.angebot .actions {
   flex-flow: column-reverse nowrap; align-items: stretch; gap: 16px; /* zwischen den Tippflächen: ein Fehltipp übersprang das Dorf */
@@ -167,6 +171,11 @@
   transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 0.6s ease;
 }
 #story .scene .skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
+/* auf der Bühne kommt es mit dem ersten Satz (.line.on) und geht kurz, am Ende des Prologs; verborgen ([hidden]) bleibt
+   es dafür da, aber ohne Bild, Finger, Tasten und Vorlesen. Tippen lässt es sich erst, wenn es zu sehen ist (visibility) */
+#story .scene .skip:not([hidden]) { transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 1.2s ease 0.5s, visibility 0s linear 0.55s; }
+#story .scene .skip[hidden] { display: inline-flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s linear 0.2s; }
+@media (prefers-reduced-motion: reduce) { #story .scene .skip:not([hidden]) { transition-duration: 0.25s, 0.25s, 0.25s, 0.2s, 0s; transition-delay: 0s, 0s, 0s, 0.5s, 0.5s; } }
 #story.hidden .scene * { animation-play-state: paused; }
 /* «Dorf überspringen» für das Kapitel «Im Dorf» (Ticket 07; den Prolog überspringt der Knopf der Bühne, in einem
    Einstieg genügt Tippen): oben rechts wie dort. Auf dem Handy hochkant unten links, die Kopfzeile im Dorf reicht dort
@@ -188,6 +197,7 @@ html.im-fall :is(#band, #controls) * { pointer-events: none; }
 #lade.an { opacity: 1; transition-duration: 0.4s; }
 /* über der Bühne (nach der Wahl im Angebot): oben im Nachthimmel, in der Mitte lägen Berge und Dorf */
 #lade.oben { top: 25%; }
+#lade.oben:not(.an) { transition-duration: 0.15s; } /* mit dem Himmel der Bühne weg (scene.himmelWeg), vor der Blende */
 #lade .stern { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); opacity: 0.16;
   background: radial-gradient(circle closest-side, #f4f6ff 0 15%, rgba(210, 220, 255, 0.5) 22%, rgba(210, 220, 255, 0.12) 55%, rgba(210, 220, 255, 0)); }
 #lade .kante { position: absolute; height: 0; transform-origin: 0 0; }
