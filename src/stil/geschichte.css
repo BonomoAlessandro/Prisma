@@ -132,6 +132,10 @@
 #story .scene .hint { margin-top: 16px; font-size: 11px; letter-spacing: 0.28em; padding-left: 0.28em; text-transform: uppercase; color: var(--ink-hinweis); opacity: 0; transition: opacity 0.8s ease; will-change: opacity; }
 #story .scene .hint.on { opacity: 1; }
 #story .scene .hint span { display: inline-block; animation: intro-pulse 2.4s ease-in-out infinite; }
+/* «Tippen knipst Noas Lampe an» (scene.hinweis): hell, auch im Tal des Pulses nicht unter 86 % */
+#story .scene .hint.eigen { color: var(--ink); }
+#story .scene .hint.eigen span { animation-name: story-hinweis; }
+@keyframes story-hinweis { 50% { opacity: 0.88; } }
 #story .scene .actions { pointer-events: auto; margin-top: 22px; }
 #story .scene .actions.platz { display: flex; } /* Platz für Knöpfe, die gleich kommen (scene.platzFuer) */
 /* Angebot nach dem Prolog (Ticket 07): «Im Dorf» über dem Satz, die Knöpfe blenden mit ihm ein */

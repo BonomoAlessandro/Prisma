@@ -374,7 +374,7 @@ const DIAG = new Set((new URLSearchParams(location.search).get('diag') ?? '').sp
 const ruhe = {
   calm: false,    // Startbildschirm ruhig (introCalm)
   laden: 0,       // markiertes Laden hinter einer Überblendung (lade)
-  wartend: 0,     // so viel Arbeit wartet auf eine ruhige Stelle (?nach=prolog: story.hinweisInDerFahrt)
+  wartend: 0,     // so viel Arbeit wartet auf eine ruhige Stelle (story.hinweisInDerFahrt)
   jetzt(klein = false) {
     if (this.laden) return true;
     if (flow.state === 'intro') return !ui.intro.classList.contains('go') || this.calm;
