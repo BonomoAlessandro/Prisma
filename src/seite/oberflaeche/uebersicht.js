@@ -177,7 +177,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   let himmelWas = '';   // was der Himmel zeigt: dasselbe nicht neu zeichnen
   let datenWas = '';    // mit welchen Daten Kopf und Kacheln gezeichnet sind (zeichne)
   let himmelPlan = 0;   // Himmel im nächsten Bild (himmelBald)
-  let wisch = null, gewischtUm = -Infinity, gezeigtUm = -Infinity, fahrt = null, hinweisUhr = 0;
+  let wisch = null, gewischtUm = -Infinity, gezeigtUm = -Infinity, fahrt = null, hinweisUhr = 0, gehtUhr = 0;
 
   /**
    * Reihen der Übersicht: «Im Dorf» (falls gespielt), dann die Welten. Zustand je Level: gelöst (spielbar), offen (das
@@ -658,6 +658,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
    */
   function show(d, wahl = {}) {
     gezeigtUm = performance.now();
+    geht(false);
     daten = d;
     reihen = baueReihen(d);
     zeichne();
@@ -679,9 +680,19 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     // die Welt erst nach dem Öffnen ansagen, wenn geblättert wird (sonst doppelt mit dem Fokus)
     requestAnimationFrame(() => { if (offen) seitentitel.setAttribute('aria-live', 'polite'); });
   }
+  /**
+   * Solange die Übersicht ausblendet (0,4 s, .ueb-zu), trägt <html> die Klasse ueb-geht: Die Kopfzeile des Levels wartet
+   * so lange (CSS), sonst ständen zwei Köpfe übereinander.
+   */
+  function geht(an) {
+    clearTimeout(gehtUhr);
+    document.documentElement.classList.toggle('ueb-geht', an);
+    if (an) gehtUhr = setTimeout(() => geht(false), 400);
+  }
   function hide() {
     if (!offen) return;
     offen = false;
+    geht(true);
     beendeFahrt();
     wisch = null;
     removeEventListener('keydown', taste, true);
