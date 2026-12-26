@@ -65,6 +65,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
   const WISCH = { min: 50, schwelle: 10, steigung: 0.6, gummi: 0.3, ms: 280, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' };
+  const KOPF_WARTET = 850; // ms: so lange steht beim Schliessen ueb-geht (geht; kopf-wartet in uebersicht.css dauert 0,8 s)
   /** wie GRAD_ANZEIGE im Spiel (der Name erst beim Lesen, in der aktuellen Sprache) */
   const GRADE = {
     'leicht': { get name() { return t('grad.leicht'); }, punkte: 1 },
@@ -707,13 +708,14 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     requestAnimationFrame(() => { if (offen) seitentitel.setAttribute('aria-live', 'polite'); });
   }
   /**
-   * Solange die Übersicht ausblendet (0,4 s, .ueb-zu), trägt <html> die Klasse ueb-geht: Die Kopfzeile des Levels wartet
-   * so lange (CSS), sonst ständen zwei Köpfe übereinander.
+   * Beim Schliessen trägt <html> kurz die Klasse ueb-geht: Die Zeilen der Kopfzeile des Levels warten, bis die Übersicht
+   * ausgeblendet ist (.ueb-zu), sonst ständen zwei Köpfe übereinander. KOPF_WARTET ist die Dauer von kopf-wartet in
+   * uebersicht.css und etwas Luft (kürzer, und die Zeilen sprängen auf ihre Deckkraft).
    */
   function geht(an) {
     clearTimeout(gehtUhr);
     document.documentElement.classList.toggle('ueb-geht', an);
-    if (an) gehtUhr = setTimeout(() => geht(false), 400);
+    if (an) gehtUhr = setTimeout(() => geht(false), KOPF_WARTET);
   }
   function hide() {
     if (!offen) return;
