@@ -9,8 +9,8 @@ export const NACHARBEIT = ['ring', 'nein', 'ziel', 'rezept', 'kamerahinweis', 'p
   'hauptknopf', 'kopf', 'abschluss', 'filter'];
 
 const gewaehlt = (new URLSearchParams(globalThis.location?.search ?? '').get('nach') ?? '').split(',');
-const aktiv = new Set(gewaehlt.includes('neu') ? NACHARBEIT : gewaehlt.filter((n) => NACHARBEIT.includes(n)));
-for (const n of aktiv) globalThis.document?.documentElement.classList.add(`nach-${n}`);
+const gesetzt = new Set(gewaehlt.includes('neu') ? NACHARBEIT : gewaehlt.filter((n) => NACHARBEIT.includes(n)));
+for (const n of gesetzt) globalThis.document?.documentElement.classList.add(`nach-${n}`);
 
 /** Ist die Nacharbeit `name` eingeschaltet? */
-export const nacharbeit = (name) => aktiv.has(name);
+export const nacharbeit = (name) => gesetzt.has(name);
