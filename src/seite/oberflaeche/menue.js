@@ -1,6 +1,9 @@
 // Menü der Geschichte (Sternkarte mit Reitern) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { createSprachliste } from './sprachliste.js';
-import { beiSprachwechsel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
+import { nacharbeit } from '../nacharbeit.js';
+import { progress } from '../../spielstand.js';
+import { LEVELS, STORY_LEVELS } from '../../logik.js';
+import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
 
 /* =====================================================================
    MENÜ DER GESCHICHTE (Ticket 05; seit Ticket 08 von .scratch/kleiner-wagen/ «Sternkarte mit Reitern», Variante F des
@@ -149,7 +152,16 @@ const createMenu = (() => {
   const weltName = (g) => (g.dorf ? t('welt.dorf') : WELTEN[g.welt].name);
   const ariaStand = (g) => (g.art === 'geschafft' ? t('menue.aria.geschafft') : g.art === 'neu' ? t('menue.neu')
     : t('menue.aria.begonnen', { wo: g.dorf ? t('menue.imDorf') : weltName(g), n: g.geloest, N: LEVEL }));
-  const wohin = (g) => (g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
+  /**
+   * Nacharbeit «hauptknopf» (?nach=): Name und Zahlen des Grads stehen schon über dem Knopf (Handy quer: in seinem
+   * Reiter). Er nennt darum das Level, mit dem es weitergeht; wo es keines gibt (neu, im Dorf, geschafft), nichts.
+   */
+  const naechstesLevel = (g) => {
+    if (g.art !== 'begonnen' || g.dorf) return '';
+    const namen = STORY_LEVELS[g.id].flat(), { platz } = progress.load(g.id, namen.length), lvl = LEVELS.find((l) => l.name === namen[platz]);
+    return lvl ? t('menue.wohin.level', { n: platz % JE_WELT + 1, titel: levelTitel(lvl) }) : '';
+  };
+  const wohin = (g) => (nacharbeit('hauptknopf') ? naechstesLevel(g) : g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
     : g.art === 'geschafft' ? t('menue.wohin.geschafft', { grad: g.name })
       : t('menue.wohin.begonnen', { grad: g.name, welt: weltName(g), n: g.geloest, N: LEVEL }));
   /** Was als Nächstes am Himmel des Grads geschieht (Handy hoch, unter der Karte). */

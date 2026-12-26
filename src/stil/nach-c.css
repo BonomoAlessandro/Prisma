@@ -37,3 +37,26 @@ html.nach-uebersicht .ueb .ueb-haken { font-size: 16px; stroke-width: 1.8; color
   }
   html.nach-uebersicht .ueb[data-modus="seiten"] [data-art="dorf"] .ueb-unten { grid-column: 3; gap: 4px; }
 }
+
+/* ---------- hauptknopf: überall derselbe Satz (.k-haupt) ---------- */
+html.nach-hauptknopf .menue-weiter { font-weight: 400; letter-spacing: 0.16em; padding-left: calc(34px + 0.16em); }
+html.nach-hauptknopf .menue-wohin { font-weight: 300; }
+html.nach-hauptknopf .menue-wohin:empty { display: none; }
+@media (max-width: 600px) and (orientation: portrait) { /* so hoch wie .k-zwei, auch einzeilig: Die Karte darüber springt nicht */
+  html.nach-hauptknopf .menue-weiter { height: 64px; gap: 4px; padding-block: 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) { html.nach-hauptknopf .menue-weiter { min-height: 52px; padding-left: calc(20px + 0.16em); } }
+html.nach-hauptknopf #band .fuehrung-weiter { font-size: 13px; font-weight: 400; letter-spacing: 0.16em; }
+@media not all and (max-height: 500px) {
+  html.nach-hauptknopf #band .fuehrung-weiter { min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em); border-radius: 22px; }
+}
+/* «Dorf überspringen»: nur Text (.k-leise), eine Zeile. Der Schatten hält ihn auf dem Brett lesbar */
+html.nach-hauptknopf #btn-skip {
+  border-color: transparent; background-color: transparent; color: var(--ink-leise); font-size: 12px; font-weight: 300;
+  letter-spacing: 0.18em; white-space: nowrap; text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9);
+}
+@media (hover: hover) { html.nach-hauptknopf #btn-skip:hover { color: var(--ink); } }
+@media (max-width: 520px) { /* die Schrift beginnt am Rand, wo auch das Band beginnt */
+  html.nach-hauptknopf #btn-skip { width: auto; min-width: 0; max-width: none; margin-left: -8px; padding: 0 8px; letter-spacing: 0.06em; }
+}
+@media (max-width: 385px) { html.nach-hauptknopf #btn-skip { text-transform: none; letter-spacing: 0.01em; } }
