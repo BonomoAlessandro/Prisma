@@ -953,6 +953,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         kamera.right = bw; kamera.bottom = bh; kamera.updateProjectionMatrix();
       }
       const t = scene.zeitBei(ts), c = kameraBei(), posen = layers.map(({ p }) => pose(c, p, q)), echt = ts / 1000;
+      const da = 1 - smooth01((ts - scene.himmelAus) / HIMMEL_AUS_MS); // himmelWeg
       for (const g of gruppen) {
         for (const bild of g.zeigt?.teile ?? []) zeigBild(bild, posen[g.ebene]);
       }
@@ -975,13 +976,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         if (orte) {
           wagenSetzen(orte);
           u.uPose.value.set(ps.s, ps.ox, ps.oy); u.uAufl.value.set(bw, bh);
-          u.uHell.value.fill(w.hell, 0, nS).fill(w.linie, nS);
+          u.uHell.value.fill(w.hell * da, 0, nS).fill(w.linie * da, nS);
           u.uGroesse.value.fill(w.punkt * q, 0, nS).fill(H.linie.breite * q, nS);
           u.uLuecke.value = H.linie.luecke * q;
         }
       }
       if (polarT) zeig(polarT.s, dreh(0, ...(scene.wagenOrte?.[wagen.polarstern - 1] ?? polarT.ort),
-        (1 + 1.8 * stern.wert(t)) * atem.wert(t)), 1, polarT.ebene);
+        (1 + 1.8 * stern.wert(t)) * atem.wert(t)), da, polarT.ebene);
       for (const r of rauch) {
         const k = (((t + r.off * 20) % 20) + 20) % 20 / 20, size = 3 + k * 10, dx = k * 34 + Math.sin(4 * Math.PI * k - 3 * r.off) * 3;
         zeig(r.s, [size, 0, 0, size, r.ort[0] + dx, r.ort[1] - k * 85], Math.sin(Math.PI * k) ** 1.5 * 0.5, layers.findIndex((l) => l.p === r.s.p));
@@ -1006,7 +1007,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         for (const { w, s } of wuermer) {
           const [x, y, g] = scene.worms === 'idle' ? [w.hx + Math.sin(t * w.a + w.ph) * 16, w.hy + Math.cos(t * w.b + w.ph) * 9, 1]
             : scene.wurmOrt(w, t, tx, ty), blink = 0.45 + 0.55 * Math.sin(w.fl * t + w.ph) ** 2;
-          zeig(s, [g, 0, 0, g, x, y], blink);
+          zeig(s, [g, 0, 0, g, x, y], blink * da);
         }
       }
       r3.render(welt, kamera);
@@ -1111,6 +1112,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   const RUHE_NACH_HALT = 1050;
   const ZEILE_AUS_MS = 600; // so lange blendet ein Satz der Bühne aus (CSS #story .scene .line; Rückfall in say)
   const KNOEPFE_AUS_MS = 180; // so lange blenden die Knöpfe des Angebots nach der Wahl aus (knoepfeWeg)
+  const HIMMEL_AUS_MS = 150; // so lange gehen Polarstern, Wagen und Glühwürmchen vor der Blende aus (himmelWeg)
 
   scene = {
     el, skip: q('.skip'), gl,
@@ -1134,6 +1136,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     haltZeit: 0,        // Zeitgeber: der Halt bleibt unbegrenzt (haltWachen)
     knoepfeAus: null,   // die Knöpfe blenden aus (knoepfeWeg): { an, zeit }, Animation und Zeitgeber
     wagenOrte: null,    // Orte der sieben Sterne des Wagens im Himmel, Massen der Szene (wagenLegen)
+    himmelAus: Infinity, // performance.now, ab der Polarstern, Wagen und Glühwürmchen ausgehen (himmelWeg)
 
     /** Zeit der Bühne (s); setzen rückt die Spuren mit. */
     get time() { const u = this.uhr; return u.s0 + (performance.now() - u.t0) / 1000 * u.tempo; },
@@ -1392,7 +1395,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       this.beamLen = this.beamPower = this.starBoost = 0;
       armSpur.zurueck(75);
       for (const s of [kraft, laenge, stern, wagenLinien]) s.zurueck(0);
-      this.glimmtAb = Infinity;
+      this.glimmtAb = this.himmelAus = Infinity;
       this.worms = 'idle';
       this.cam = { ...((this.portrait() && shot.fromP) || shot.from || shot.cam) };
       this.folgeStart(folge);
@@ -1469,6 +1472,15 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       el.classList.remove('lit');
       await storySleep(1600);
       if (!el.classList.contains('lit')) { this.running = false; this.ruhen(); }
+    },
+    /**
+     * Was auch hinter der Bühne steht, geht vor der Blende in den Einstieg (story.enter): Polarstern, Wagen und
+     * Glühwürmchen. Sonst stünden in der Blende zwei Sterne, zwei Wagen und zwei Schwärme. Zurück: erfüllt, sobald sie aus
+     * sind; reset bringt sie wieder.
+     */
+    himmelWeg() {
+      this.himmelAus = performance.now();
+      return storySleep(HIMMEL_AUS_MS + 17);
     },
     /** Schon ausgeblendet (mit der Geschichte, story.aufdecken): anhalten und ruhen. */
     weg() {

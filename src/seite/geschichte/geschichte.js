@@ -1681,7 +1681,7 @@ const story = {
     };
     follow(0);
     this.gaze = 1;
-    if (steht) await this.dahinterZeichnen();
+    if (steht) await Promise.all([this.dahinterZeichnen(), this.scene.himmelWeg()]);
     let gezuckt = !stern;
     // aus der Bühne heraus läuft er schon unter der Überblendung und wird immer ruhiger: nie ein stehendes Bild
     const flug = e.skip ? null : this.tween(F.einstieg.dauer, (k) => {
