@@ -2094,6 +2094,11 @@ async function schritteSpielen(g, n) {
       const soll = s.rezept && await nach('rezept') ? zellen[0] : null;
       pruefe(offen === soll, `${was}: Schritt ${k + 1} Rezept an ${offen} statt ${soll}`);
       await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
+      if (s.rezept) { // mit dem Satz geht auch das Rezept
+        await sleep(100);
+        const noch = await ev(`rezept.ziel ? rezept.ziel.x + ',' + rezept.ziel.z : null`);
+        pruefe(noch === null, `${was}: Schritt ${k + 1} Rezept nach «Weiter» noch offen an ${noch}`);
+      }
     } else if (k < letzter) {
       // die Geste am ersten Element des Schritts, beim Strahl so oft, bis er trifft (höchstens eine Runde)
       for (let i = 0; i < 8; i++) {
