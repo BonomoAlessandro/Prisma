@@ -104,8 +104,10 @@ html.nach-abschluss #solved > .best:not(:empty)::before, html.nach-abschluss #so
   html.nach-abschluss #solved.auftritt.blitz circle.neu { animation: karte-stern-gross 700ms ease-in-out 280ms backwards; }
   html.nach-abschluss #solved.auftritt.blitz .hof { animation: karte-hof 1100ms ease-out 280ms backwards; }
 }
-@media (min-height: 501px) and (max-height: 800px) {
-  html.nach-abschluss #solved-wagen svg { width: auto; height: 30px; }
+/* Unter 860 px Höhe (auch das Handy mit Adressleiste) liegt die Karte schon heute über der vorderen Brettkante: Der Wagen
+   wird dort nur so gross, dass sie nicht höher wird als heute (166 px). */
+@media (min-height: 501px) and (max-height: 860px) {
+  html.nach-abschluss #solved-wagen svg { width: auto; height: 34px; }
   html.nach-abschluss #solved-wagen circle:not(.wach, .hof) { r: 2px; } /* schlafende Sterne auch hier ab 3 px */
 }
 @keyframes karte-stern-gross { from { opacity: 0.45; } 34% { opacity: 1; scale: 1.9; } }
