@@ -543,6 +543,11 @@ Textsprung beim Abschied, Kegel erlischt in einem Bild, Füllring schliesst nich
 `nein`, `ziel`, `rezept`, `kamerahinweis`, `prolog`, `rand`, `uebersicht`, `hauptknopf`, `kopf`, `abschluss`,
 `filter`. Danach Review, Vorschauseite, Wahl des Nutzers.
 
+**Entscheid des Nutzers (26.12.2026, wörtlich: «nei lass die offenen punkte mal noch weg»):** Das zusätzliche Paket
+«Kristall und Glas» (für die 8 bei den Spielsteinen) wird vorerst nicht eingeplant, und der Test mit einer fremden
+Person (für die 8 beim Spielfluss) bleibt vorerst liegen. Beides nicht von mir aus wieder aufbringen, höchstens beim
+Zuschnitt von Welle 3 einmal erwähnen.
+
 **Nicht in der Nacharbeit, für Welle 3 vorgemerkt (P10):** heisser Kern für Rot und Blau auf Sand als Vergleich,
 Weiss und Gelb auf Sand so breit wie Rot, feine Teile auf Mindestgrösse, Zenitfarbe im Spiegelglas. **Bewusst nicht:**
 die Kante der Spiegel wieder heller (der Nutzer hat am 23.12. die dunkelste Stufe gewählt). **Für P7c:** Wer «Gleich
