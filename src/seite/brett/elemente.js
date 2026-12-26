@@ -3,6 +3,8 @@
 import '../kamera.js';
 import { weltwerte } from './brett.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
+import { nacharbeit } from '../nacharbeit.js';
+import { skyTheme } from '../himmel/skybox.js';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
 import { game, SHARED_MATERIALS } from './feld.js';
@@ -1376,6 +1378,12 @@ function gefastesPrisma(pivot, R, H) {
   ])), MAT.metalDark)));
 }
 
+/**
+ * Nacharbeit «filter» (?nach=): Auf Sand, Meer und im Dorf wusch der helle Grund die Farbe aus. Dort ist das Glas ohne
+ * Weiss, dichter und leuchtet stärker; satt() folgt dem Überblenden der Welten (0 … 1), auf dunklen Brettern 0.
+ */
+const FILTER_SATT = { deckt: 0.85, leuchtet: 0.3, satt: () => Math.max(weltwerte.uWeltHell.value, skyTheme.weight.village ?? 0) };
+
 /** Farbfilter: schwebender, sechseckig geschliffener Kristall in seiner Durchlassfarbe. */
 function makeFilter(el) {
   const root = new THREE.Group();
@@ -1387,10 +1395,11 @@ function makeFilter(el) {
   // Wie beim Zielkristall: Dunkle Farben (Blau, Rot) mit weniger Weiss und Schillern, etwas deckender und mit mehr
   // Eigenleuchten – sonst wirkt ein Blaufilter blasslila.
   const bt = brightTame(col);
-  const idleGlow = THREE.MathUtils.lerp(0.3, 0.18, bt);
+  let idleGlow = THREE.MathUtils.lerp(0.3, 0.18, bt), satt = 0;
+  const glow = idleGlow, deckt = THREE.MathUtils.lerp(0.72, 0.62, bt);
   const tint = col.clone().lerp(new THREE.Color(1, 1, 1), THREE.MathUtils.lerp(0.05, 0.25, bt));
   const crystal = new THREE.Mesh(geo, makeGlassMaterial(tint, {
-    opacity: THREE.MathUtils.lerp(0.72, 0.62, bt), emissive: col.clone(), emissiveIntensity: idleGlow,
+    opacity: deckt, emissive: col.clone(), emissiveIntensity: idleGlow,
     iridescence: THREE.MathUtils.lerp(0.1, 0.3, bt),
   }));
   crystal.position.y = BEAM_Y;
@@ -1419,6 +1428,12 @@ function makeFilter(el) {
     crystal.position.y = BEAM_Y + Math.sin(t * 0.9 + u.phase) * 0.012;
     coreMat.color.copy(col).multiplyScalar(0.5 + u.glow * 4.5);
     ringMat.color.copy(col).multiplyScalar(0.5 + u.glow * 2.0);
+    if (nacharbeit('filter') && satt !== FILTER_SATT.satt()) {
+      satt = FILTER_SATT.satt();
+      crystal.material.color.lerpColors(tint, col, satt);
+      crystal.material.opacity = THREE.MathUtils.lerp(deckt, FILTER_SATT.deckt, satt);
+      idleGlow = THREE.MathUtils.lerp(glow, FILTER_SATT.leuchtet, satt);
+    }
     crystal.material.emissiveIntensity = idleGlow + u.glow * 0.8;
   };
   return root;
