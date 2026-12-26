@@ -664,7 +664,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 - **Ablauf:** Noas Geschichte «Ein Lichtsignal an die Sterne» ist das Spiel (Spec `.scratch/noa-geschichte/`,
   Tickets 04 und 05): Startbildschirm (Klick startet und schaltet den Ton frei), dann das Menü «Lichtwege zum
   Polarstern» (`createMenu`): je Grad sein Stand («Wüste · 23 / 60», «noch nicht begonnen», geschafft mit dem
-  Polarstern), «Weiter» zum zuletzt gespielten unter den begonnenen, nicht geschafften Graden, «Von vorn» mit
+  Polarstern), «Weiter» zum zuletzt gespielten unter den begonnenen, nicht geschafften Graden (der Knopf nennt das
+  Level, in das er führt), «Von vorn» mit
   Rückfrage (löscht nur den Stand dieses Grads, seine Bestwerte bleiben), ein geschaffter Grad öffnet seine Übersicht;
   hinter dem Menü schaut die Kamera in den Himmel. Je Grad ein Durchgang: Prolog
   im Dorf, dann 6 Welten (Bergwald, Meer, Wüste, Vulkan, Planeten, Sterne) zu je 10 Leveln, beim ersten Betreten einer
@@ -1371,7 +1372,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nie ändern (Schlüssel des Speicherstands). Die Übungen im Dorf schreibt kein Werkzeug; sie ändert man von Hand.
 - **Levels:** in `LEVELS` (Spiellogik, Daten in `src/daten/level.js`): zuerst das Tutorial (`tutorial: true`; seit PLAN 1a.3 «Tutorial neu» 4 Level
   mit je höchstens vier geführten Schritten `schritte` mit je einem oder zwei kurzen Sätzen im Band unten, Lichtkegel
-  und Hand am Element, strikt: nur das markierte Element reagiert; dazu ab «Brechung» ein Hinweis nebenbei `nebenbei`
+  und Hand am Element, strikt: nur das markierte Element reagiert; dazu in «Brechung» ein Hinweis nebenbei `nebenbei`
   zur Kamera; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Spiegel, rund gegen eckig,
   Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall; Mischung: Rezept am
   Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04 (Noas Geschichte) genau die 240 Level
