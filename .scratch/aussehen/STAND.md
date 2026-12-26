@@ -600,6 +600,15 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - **Aufräumliste, neu dazu:** Arbeitskopie `schau` (mit Junction), Branches `feature/aussehen-nach-a|b|c`,
   `uebergabe/vorschau-nach2/roh/`, Ordner `review-a|b|c` im Scratchpad.
 
+## Vorschauseite der Nacharbeit zu Welle 2 liegt beim Nutzer (26.12.2026, Abend; gilt vor dem Abschnitt darüber)
+
+- Alle drei Pakete sind geprüft, korrigiert und lokal gemergt: A `fceef98`, B `0e68946`, C `784357f` (Konflikte nur in `src/stil/index.css`). Nach dem letzten Merge grün: Build, `logic` 2098, `testschnittstelle` 3, `geschichte` 35, `app` 8, `texte` 22, `rezept` 8, `typecheck`. **Nicht gelaufen auf 784357f:** `geschichte-probe --handy --dorf` (ohne Schalter und mit `nach=neu`) und `app-probe` mit `nach=neu` (auf den Branches je grün; nachholen, wenn kein Android-Emulator läuft).
+- Korrekturen bei C nach der Prüfung: `hauptknopf` nennt das Level über `story.weiterZiel`/`menuStand` (auch im Dorf eine zweite Zeile, neuer Schlüssel `menue.wohin.uebung`); `filter` ist jetzt deutlich (Glas spiegelt den hellen Himmel kaum, Sättigung in der Wüste 0,26 → 0,56 bei Grün); `rand` allein rückt «Dorf überspringen» nicht mehr an die Kapsel; C1 ohne hellen Zwischenstand (Schleier sofort, nur die Schrift wartet); kleiner Wagen (34 pt) unter 860 px Höhe.
+- **Artifact «Prisma Vorschau Nacharbeit Welle 2»** angelegt (privat; Slug und Adresse im Merkzettel): 121 Vergleiche (68 Filme, 174 Bilder, 62 MB), Ansichten «Schon behoben», Einstieg, Dorf, Oberfläche, «Deine Wahl»; zwölf Fragen. Quelle `uebergabe/vorschau-nach2/`; Aufnahmen aus den Arbeitskopien `schau` (0e68946) und `schau-c` (784357f), «vorher» aus `neu2`. Geprüft mit `schau.mjs` (kein Fehler, kein leerer Vergleich); die Filme hat niemand in Bewegung angesehen, nur als Einzelbilder.
+- **Wartet auf:** die Wahl des Nutzers (eingefügter Text «Meine Wahl für die Nacharbeit zu Welle 2 von Prisma: …»). Dann wie im Abschnitt darüber unter «Danach».
+- Beobachtungen der Aufnahmeläufe (ungeprüft, für Welle 3 oder das Festschreiben): mit `ring` zeichnet die Hand den Ring hellweiss, der echte ist im Dorf grauer; im Menü steht «0 / 10» beim Bergwald knapp über dem Kreis; bei den Planeten liegt ein Planet hinter «DIE» der Kopfzeile; am Vulkan läuft ein Lavariss durch «ZIELE»; `hauptknopf` allein: «Dorf überspringen» 3–4 pt links vom Band; `abschluss`: der Schein des neuen Sterns reicht bei Meer und Wüste bis an den Titel.
+- Aufräumliste, neu dazu: Arbeitskopie `schau-c` (mit Junction), `uebergabe/vorschau-nach2/roh/` (rund 5,7 GB), Werkzeuge `nach2-*`, `nach2c-*` bleiben.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
