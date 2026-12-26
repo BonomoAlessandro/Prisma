@@ -12,6 +12,7 @@ import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
+import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
@@ -51,6 +52,8 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
+/** Himmel mit hellem Grund: Dort trägt der Schleier der Kopfzeile auch mit der Nacharbeit «kopf» nicht dichter auf. */
+const HELLE_HIMMEL = ['beach', 'desert'];
 /** Eine Raute der Kopfzeile wächst beim Treffer einmal: auf das gross-Fache und zurück, in ms zusammen. */
 const RAUTE = { gross: 1.5, ms: 420 };
 
@@ -120,6 +123,7 @@ const ui = {
     const lvl = LEVELS[index];
     this.hud.classList.toggle('tutorial', !!lvl.tutorial || lvl.dim === 3);
     this.hud.classList.toggle('geschichte', story.drives(index)); // zweistufig (CSS)
+    this.hud.classList.toggle('hell', HELLE_HIMMEL.includes(skyTheme.current));
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
