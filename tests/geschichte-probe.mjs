@@ -843,9 +843,11 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
     await taste('Enter');
   } else await tippe(`${ANGEBOT}[data-wahl="${wahl === 'Üben' ? 'ueben' : 'los'}"]`, wahl);
   await until(`document.querySelectorAll('${ANGEBOT}').length === 0`, `${was}: ${wahl} gewählt`, 5);
-  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08)
-  const fokus = await ev('document.activeElement?.id || document.activeElement?.tagName');
-  pruefe(fokus === 'story', `${was}: Fokus nach «${wahl}» auf ${fokus}`);
+  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08); aufs Spielfeld, wenn sie schon
+  // ausblendet (die Knöpfe blenden seit Ticket 13 von .scratch/aussehen/ erst aus, knoepfeWeg; dann beginnt der Einstieg)
+  const { fokus, weg } = await ev(`({ fokus: document.activeElement?.id || document.activeElement?.tagName,
+    weg: document.getElementById('story').classList.contains('hidden') })`);
+  pruefe(fokus === 'story' || (weg && fokus === 'CANVAS'), `${was}: Fokus nach «${wahl}» auf ${fokus}`);
 }
 
 /** Ein Level spielen: warten, bis es läuft, Kopfzeile prüfen, lösen, warten auf «gelöst», Weiter. */
