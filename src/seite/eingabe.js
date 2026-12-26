@@ -269,6 +269,7 @@ const halten = {
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
   an(el) {
     this.vor = null;
+    this.svg.classList.remove('zeigt');
     this.svg.classList.add('drueckt'); // die Hand der Führung lässt ihren Ring solange weg (CSS)
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
@@ -287,7 +288,7 @@ const halten = {
   /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
   zeige(el) {
     this.an(el);
-    this.svg.classList.remove('drueckt');
+    this.svg.classList.replace('drueckt', 'zeigt'); // ?nach=ring: die Hand der Führung lässt ihren Ring solange weg (CSS)
     const lauf = this.vor = this.lauf;
     for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
     lauf.effect.updateTiming({ duration: INPUT.longPressMs });
@@ -295,7 +296,7 @@ const halten = {
   },
   aus() {
     this.obj = this.vor = null;
-    this.svg.classList.remove('drueckt');
+    this.svg.classList.remove('drueckt', 'zeigt');
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;

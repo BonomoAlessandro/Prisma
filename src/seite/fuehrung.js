@@ -12,6 +12,7 @@ import {
   schrittZellen, zelleVon,
 } from '../logik.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { nacharbeit } from './nacharbeit.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 
 /**
@@ -52,6 +53,9 @@ const FUEHRUNG = {
   // Nach einem Tipp steigt sie dort ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei
+  // ?nach=nein: Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (Halbmesser radius in der Welt,
+  // so weit läuft sein roter Ring; ms, zusammen etwas länger als WEIGERN.dauer), der Kegel des richtigen pulst (puls)
+  nein: { radius: 1.15, auf: 70, dauer: 380, zu: 250 }, puls: { dauer: 620, gross: 1.22 },
   // «Weiter» nach einem Tipp aufs Brett in einer Erklärung: Der Knopf wächst um gross und leuchtet, mit
   // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
   weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
@@ -81,7 +85,8 @@ const fuehrung = {
   sichtbar: false,    // Abdunkeln, Lichtkegel oder Hand zu sehen: platziere je Bild
   kegel: [],          // Lichtkegel { el, loch, schein, x, y, r } (x, y, r in Pixeln des Canvas; platziere)
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
-  gehende: [],        // alte Lichtkegel, die gerade ausblenden (FUEHRUNG.kegelAus), sonst wie kegel
+  gehende: [],        // was gerade von selbst geht, sonst wie kegel: alte Lichtkegel (FUEHRUNG.kegelAus), das Freie um
+                      // einen Stein, der nicht dran ist (nichtDran; radius statt FUEHRUNG.kegel.radius, ohne schein)
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
@@ -239,6 +244,42 @@ const fuehrung = {
     if (el.fixed) this.nimmSchein(el);
     this.ereignis({ art: 'angetippt', el });
   },
+  /**
+   * ?nach=nein: Der Stein el, der im laufenden Schritt nicht dran ist, weigert sich gleich (weigern). Das Abdunkeln gibt
+   * ihn dafür kurz frei, die Hand zeigt sofort wieder vor, und der Lichtkegel des richtigen Steins pulst einmal. Zurück
+   * true: So ist es, er zeigt auch sein Rot. Liegt er noch im Lichtkegel des geschafften Schritts, bleibt es beim Wackeln.
+   */
+  nichtDran(el) {
+    if (!nacharbeit('nein') || !this.aktiv() || !this.sichtbar || this.darf(el) || this.kegel.some((k) => k.el === el)) return false;
+    this.gibFrei(el);
+    if (!this.wechselt) for (const k of this.kegel) this.pulse(k);
+    this.zeigeSofort();
+    return true;
+  },
+  gibFrei(el) {
+    const { radius, auf, dauer, zu } = FUEHRUNG.nein, ganz = auf + dauer + zu;
+    const alt = this.gehende.find((k) => k.radius && k.el === el), von = alt ? getComputedStyle(alt.loch.firstElementChild).opacity : 0;
+    if (alt) this.nimmKegel(alt); // noch einmal angetippt: von da, wo es ist, wieder auf
+    const loch = this.kegelTeil('fz-loch');
+    this.bild.querySelector('.fz-loecher').append(loch);
+    const k = { el, loch, schein: null, radius, x: 0, y: 0, r: 0 };
+    this.gehende.push(k);
+    loch.firstElementChild.style.animation = 'none'; // sie wächst nicht auf wie ein Lichtkegel
+    loch.firstElementChild.animate([{ opacity: von }, { opacity: 1, offset: auf / ganz }, { opacity: 1, offset: (auf + dauer) / ganz },
+      { opacity: 0 }], { duration: ganz, fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
+    this.platziere();
+  },
+  /** Der Lichtkegel k pulst einmal: Er wird kurz grösser und wärmer, mit «weniger Bewegung» und fester Zeit nur wärmer. */
+  pulse(k) {
+    const { dauer, gross } = FUEHRUNG.puls, still = wenigerBewegung() || FIXED_TIME !== null;
+    k.schein.querySelector('.fz-puls')?.remove();
+    const warm = this.kegelTeil('fz-puls').firstElementChild;
+    warm.setAttribute('class', 'fz-puls');
+    k.schein.append(warm);
+    warm.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: dauer, easing: 'ease-in-out', fill: 'both' })
+      .onfinish = () => warm.remove();
+    if (!still) for (const g of [k.loch, k.schein, warm]) (g === warm ? g : g.firstElementChild).animate([{}, { transform: `scale(${gross})`, offset: 0.35 }, {}], { duration: dauer, easing: 'ease-in-out' });
+  },
   /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder: Sein roter Rand beim Weigern ist so zu sehen. */
   nimmSchein(el) {
     const { weg, dauer, wieder } = FUEHRUNG.schein, ganz = weg + dauer + wieder;
@@ -288,9 +329,13 @@ const fuehrung = {
       if (!ab || a.effect.getComputedTiming().iterations === Infinity) a.currentTime = ab; // in der Schleife ohne neuen Anflug
     }
   },
-  /** Zeigt die Hand das lange Drücken in Schleife? Mit «weniger Bewegung» und mit der Maus steht sie nur da. */
+  /**
+   * Zeigt die Hand das lange Drücken in Schleife, mit dem Ring des langen Drückens? Mit «weniger Bewegung» und mit der
+   * Maus steht sie nur da. Mit ?nach=ring immer in dieser Form, so antwortet auf blosses Tippen nur ihr Ring (zeigeLang).
+   */
   schleift() {
-    return this.hand && schrittHandBleibt(this.aktuell(), this.vergeblich) && IS_TOUCH && !wenigerBewegung();
+    return this.hand && IS_TOUCH && !wenigerBewegung() && (schrittHandBleibt(this.aktuell(), this.vergeblich)
+      || (nacharbeit('ring') && schrittGeste(this.aktuell()) === 'zurueck'));
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
@@ -458,23 +503,23 @@ const fuehrung = {
     if (key === this.kegelZellen) return;
     this.kegelZellen = key;
     for (const k of this.kegel) if (sofort || FIXED_TIME !== null) this.nimmKegel(k); else this.blendeKegel(k);
-    const ns = this.bild.namespaceURI, loecher = this.bild.querySelector('.fz-loecher');
-    const scheine = this.bild.querySelector('.fz-scheine');
+    const loecher = this.bild.querySelector('.fz-loecher'), scheine = this.bild.querySelector('.fz-scheine');
     this.kegel = ziele.map((el) => {
-      const teil = (verlauf) => {
-        const g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
-        c.setAttribute('r', '1');
-        c.setAttribute('fill', `url(#${verlauf})`);
-        c.setAttribute('class', 'fz-kegel');
-        g.append(c);
-        return g;
-      };
-      const loch = teil('fz-loch'), schein = teil('fz-schein');
+      const loch = this.kegelTeil('fz-loch'), schein = this.kegelTeil('fz-schein');
       loecher.append(loch);
       scheine.append(schein);
       return { el, loch, schein, x: 0, y: 0, r: 0 };
     });
     sceneLoop.wake();
+  },
+  /** Ein Kreis vom Halbmesser 1 mit dem Verlauf (baueBild) in einer Gruppe, die ihn an seinen Platz stellt (platziere). */
+  kegelTeil(verlauf) {
+    const ns = this.bild.namespaceURI, g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
+    c.setAttribute('r', '1');
+    c.setAttribute('fill', `url(#${verlauf})`);
+    c.setAttribute('class', 'fz-kegel');
+    g.append(c);
+    return g;
   },
   /** Ein alter Lichtkegel geht: Er schrumpft und wird dunkel, bis zuletzt an seinem Element (platziere). */
   blendeKegel(k) {
@@ -487,7 +532,7 @@ const fuehrung = {
   },
   nimmKegel(k) {
     k.loch.remove();
-    k.schein.remove();
+    k.schein?.remove();
     this.gehende = this.gehende.filter((g) => g !== k);
   },
   /** Die Ebene #fuehrung (beim ersten Gebrauch): Abdunkeln mit Löchern für die Lichtkegel, die Hand. */
@@ -512,6 +557,9 @@ const fuehrung = {
           <stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
         <radialGradient id="fz-schein"><stop offset="0" stop-color="#ffe6b0" stop-opacity="0.12"/>
           <stop offset="${k.innen}" stop-color="#ffd98a" stop-opacity="0.07"/>
+          <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="fz-puls"><stop offset="0" stop-color="#ffe6b0" stop-opacity="0.16"/>
+          <stop offset="${k.innen}" stop-color="#ffd98a" stop-opacity="0.3"/>
           <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
         <mask id="fz-maske" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
           <rect class="fz-flaeche-maske" width="100%" height="100%" fill="#fff"/><g class="fz-loecher"></g></mask>
@@ -571,14 +619,14 @@ const fuehrung = {
       // Halbmesser im Bild: ein Punkt um radius nach rechts (in der Ebene des Bildschirms) neben der Mitte
       const v = obj.getWorldPosition(_fzMitte);
       v.y += FUEHRUNG.kegel.hoehe * obj.scale.x;
-      v.addScaledVector(rechts, FUEHRUNG.kegel.radius * Math.max(obj.scale.x, 0.01)).project(camera);
+      v.addScaledVector(rechts, (k.radius ?? FUEHRUNG.kegel.radius) * Math.max(obj.scale.x, 0.01)).project(camera);
       const r = Math.max(4, rund(Math.hypot((v.x + 1) / 2 * w - p.x, (1 - v.y) / 2 * h - p.y)));
       const x = rund(p.x), y = rund(p.y);
       if (x === k.x && y === k.y && r === k.r) continue;
       Object.assign(k, { x, y, r });
       const t = `translate(${x} ${y}) scale(${r})`;
       k.loch.setAttribute('transform', t);
-      k.schein.setAttribute('transform', t);
+      k.schein?.setAttribute('transform', t);
     }
     const obj = this.handZiel && game.objects.get(this.handZiel.id);
     if (!obj) return;

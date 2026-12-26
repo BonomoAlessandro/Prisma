@@ -431,12 +431,13 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
+  const nichtDran = fuehrung.nichtDran(el); // ?nach=nein, vor angetippt: gilt für den Schritt, in dem getippt wurde
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  }
+  } else if (nichtDran && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && u.sockelRand?.material.clone()) || null;
