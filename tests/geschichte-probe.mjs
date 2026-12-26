@@ -2050,9 +2050,12 @@ async function schritteSpielen(g, n) {
   const was = `${g}, Übung ${n + 1} geführt`;
   await until(`${D}.fuehrung.los && ${D}.fuehrung.level === LEVELS[${n}] && ${D}.flow.state === 'play'`,
     `${was}: Führung läuft`, 10);
-  // Hinweis nebenbei zur Kamera ab Schritt 2 (NEBENBEI.ab), wenn die Ansicht noch nie gedreht wurde
+  // Hinweis nebenbei zur Kamera ab Schritt 2 (NEBENBEI.ab), wenn die Ansicht noch nie gedreht wurde; mit
+  // ?nach=kamerahinweis nur in der ersten Übung, die ihn hat
+  const nach = (name) => ev(`document.documentElement.classList.contains('nach-${name}')`);
+  const ohneKamera = await nach('kamerahinweis') && await ev(`LEVELS.findIndex((l) => l.nebenbei?.includes('kamera')) !== ${n}`);
   const { schritte, nebenbei, drehbar, loesung } = await ev(`({ schritte: LEVELS[${n}].schritte.map((s) => ({ ...s,
-    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (${D}.fuehrung.kameraBenutzt ? [] : LEVELS[${n}].nebenbei ?? [])
+    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (${D}.fuehrung.kameraBenutzt || ${ohneKamera} ? [] : LEVELS[${n}].nebenbei ?? [])
     .map((k) => ({ ab: NEBENBEI[k].ab, text: t(NEBENBEI[k].text, { touch: ${view.phone} }) })), loesung: LEVELS[${n}].solution,
     drehbar: ${D}.game.board.elements.filter((e) => isRotatable(e)).map((e) => e.x + ',' + e.z) })`);
   const handArt = (s) => (s.weiter === 'erklaerung' || (s.weiter === 'strahl' && !s.trifft) ? null
@@ -2086,6 +2089,10 @@ async function schritteSpielen(g, n) {
     for (const z of drehbar.filter((d) => !markiert.includes(d))) if (await sperreProbe(z, markiert, `${was}, Schritt ${k + 1}`,
       { erklaerung: s.weiter === 'erklaerung' })) break;
     if (s.weiter === 'erklaerung') {
+      // das Rezept des Kristalls: zur Erklärung nur mit ?nach=rezept, und dort bleibt es auch nach einem Tippen offen
+      const offen = await ev(`rezept.ziel ? rezept.ziel.x + ',' + rezept.ziel.z : null`);
+      const soll = s.rezept && await nach('rezept') ? zellen[0] : null;
+      pruefe(offen === soll, `${was}: Schritt ${k + 1} Rezept an ${offen} statt ${soll}`);
       await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
     } else if (k < letzter) {
       // die Geste am ersten Element des Schritts, beim Strahl so oft, bis er trifft (höchstens eine Runde)

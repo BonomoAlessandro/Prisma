@@ -281,14 +281,16 @@ const fuehrung = {
   },
   /** Der Lichtkegel k pulst einmal: Er wird kurz grösser und wärmer, mit «weniger Bewegung» und fester Zeit nur wärmer. */
   pulse(k) {
-    const { dauer, gross } = FUEHRUNG.puls, still = wenigerBewegung() || FIXED_TIME !== null;
+    const { dauer, gross } = FUEHRUNG.puls, zeit = { duration: dauer, easing: 'ease-in-out' };
     k.schein.querySelector('.fz-puls')?.remove();
     const warm = this.kegelTeil('fz-puls').firstElementChild;
     warm.setAttribute('class', 'fz-puls');
     k.schein.append(warm);
-    warm.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { duration: dauer, easing: 'ease-in-out', fill: 'both' })
-      .onfinish = () => warm.remove();
-    if (!still) for (const g of [k.loch, k.schein, warm]) (g === warm ? g : g.firstElementChild).animate([{}, { transform: `scale(${gross})`, offset: 0.35 }, {}], { duration: dauer, easing: 'ease-in-out' });
+    warm.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { ...zeit, fill: 'both' }).onfinish = () => warm.remove();
+    if (wenigerBewegung() || FIXED_TIME !== null) return;
+    for (const c of [k.loch.firstElementChild, k.schein.firstElementChild, warm]) {
+      c.animate([{}, { transform: `scale(${gross})`, offset: 0.35 }, {}], zeit);
+    }
   },
   /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder: Sein roter Rand beim Weigern ist so zu sehen. */
   nimmSchein(el) {
