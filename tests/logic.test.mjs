@@ -1077,6 +1077,9 @@ console.log('Führung im Dorf (Schritte)');
         const ziele = [...L.schrittZiele(s), ...L.schrittZiele(l.schritte[k - 1]).filter((z) => zellen.includes(z))];
         assert.deepEqual(f.ziele.map((q) => zelle(q.el)), ziele, wo('Ziele'));
         assert.ok(f.ziele.every((q) => /^M.*Z$/.test(q.loch.firstElementChild.getAttribute('d'))), wo('Umriss der Ziele'));
+        // Die Bewegung des langen Drückens hängt an .schleife: Ohne die Klasse käme die Hand mitten im Füllen des Rings
+        const geste = L.schrittGeste(s), hand = [f.handEl.dataset.art, f.handEl.classList.contains('schleife')];
+        if (geste) assert.deepEqual(hand, geste === 'tippen' ? ['tippen', false] : ['halten', true], wo('Hand'));
         tippe(board.elements.find((el) => !f.darf(el) && (L.isRotatable(el) || el.fixed)));
         assert.equal(f.schritt, k, wo('Ein falscher Stein schaltet weiter'));
         if (s.weiter === 'erklaerung') {
