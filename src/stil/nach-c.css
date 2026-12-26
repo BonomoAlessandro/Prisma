@@ -16,3 +16,24 @@ html.nach-rand #controls { right: max(16px, env(safe-area-inset-right)); }
 @media (max-height: 500px) { /* Handy quer: das Band hält seinen Abstand zur Spalte der Knöpfe */
   html.nach-rand #band { padding-right: calc(max(16px, env(safe-area-inset-right)) + 60px); padding-left: calc(max(16px, env(safe-area-inset-left)) + 60px); }
 }
+
+/* ---------- uebersicht: ohne Überschneidungen (Lage der Namen: uebersicht.js, NEU) ---------- */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 500px) {
+  html.nach-uebersicht :is(.ueb-h-name, .ueb-h-name .ueb-h-zahl) { font-size: 10px; letter-spacing: 0.12em; }
+  html.nach-uebersicht .ueb-h-name .ueb-h-zahl { letter-spacing: 0.05em; }
+}
+/* Zahlen auf der Grundlinie ihrer Titel: die Zeilen richten sich nach der Schrift, nicht nach dem Zeichen davor */
+html.nach-uebersicht :is(.ueb-gradname, .ueb-seitenname .ueb-welt-name, .ueb-fortschritt > span) { align-self: baseline; }
+html.nach-uebersicht :is(.ueb-fortschritt, .ueb-welt-stand) .ueb-wert { align-items: baseline; }
+html.nach-uebersicht :is(.ueb-fortschritt, .ueb-welt-stand) .ueb-wert .ueb-ico { translate: 0 0.14em; }
+/* im Dorf wird nicht gezählt: keine Legende (ihr Platz bleibt, der Himmel springt beim Blättern nicht), die Übungen in einer
+   Zeile, gelöste mit Haken */
+html.nach-uebersicht .ueb .ueb-legende { transition: opacity 0.25s ease; }
+html.nach-uebersicht .ueb[data-art="dorf"] .ueb-legende { opacity: 0; }
+html.nach-uebersicht .ueb .ueb-haken { font-size: 16px; stroke-width: 1.8; color: var(--ueb-ink); }
+@media (max-width: 600px) and (orientation: portrait), (max-height: 500px) {
+  html.nach-uebersicht .ueb[data-modus="seiten"] [data-art="dorf"] .ueb-kachel {
+    grid-template: auto / 14px minmax(0, 1fr) auto; column-gap: 6px;
+  }
+  html.nach-uebersicht .ueb[data-modus="seiten"] [data-art="dorf"] .ueb-unten { grid-column: 3; gap: 4px; }
+}
