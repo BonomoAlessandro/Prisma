@@ -633,6 +633,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     if (!w.waagrecht) return;
     gewischtUm = performance.now();
     const dx = (e.clientX - w.x) / SEITE, schritt = dx < 0 ? 1 : -1; // Pixel der Oberfläche
+    if (w.pfeil && Math.abs(dx) < WISCH.min) gewischtUm = -Infinity; // ein verrutschter Tipp auf einen Pfeil: sein Klick gilt
     if (!abgebrochen && Math.abs(dx) >= WISCH.min && reihen[seite + schritt]) blaettere(seite + schritt, { von: w.gezeigt });
     else if (w.gezeigt) zurueck(w.gezeigt);
   }
@@ -650,7 +651,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   root.addEventListener('pointerdown', (e) => {
     if (modus !== 'seiten' || e.pointerType === 'mouse' || !e.isPrimary || !greift(e)) return;
     if (e.target.closest('.ueb-kacheln')) beendeFahrt();
-    wisch = { id: e.pointerId, x: e.clientX, y: e.clientY, griff: 0, waagrecht: false, gezeigt: 0 };
+    wisch = { id: e.pointerId, x: e.clientX, y: e.clientY, griff: 0, waagrecht: false, gezeigt: 0, pfeil: schritte.some((b) => b.contains(e.target)) };
   });
   root.addEventListener('pointermove', (e) => {
     const w = wisch;
