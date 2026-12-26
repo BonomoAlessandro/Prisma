@@ -555,6 +555,51 @@ in den Wald» wählt, bekommt nie eine Geste gezeigt (die Textwahl sieht keinen 
 Zuschnitt von Welle 3 klären). **Beim Nutzer:** Hörprobe am Poco, Test mit einer fremden Person (ohne ihn vergibt der
 Gutachter beim Spielfluss keine 8), Haptik.
 
+## Nacharbeit zu Welle 2 im Bau (26.12.2026, Abend; hier weitermachen, gilt vor dem Abschnitt darüber)
+
+Ticket 13 (`issues/13-nacharbeit-welle-2.md`) ist in drei Paketen gebaut, jedes unabhängig geprüft (Fable) und nach
+der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
+
+| Paket | Stand | Auf `feature/aussehen` |
+|---|---|---|
+| A «Einstieg» (A1–A3 ohne Schalter, `prolog`) | geprüft, korrigiert (9 Commits) | gemergt als `fceef98` |
+| B «Dorf» (B1–B3 ohne Schalter, `ring`, `nein`, `ziel`, `rezept`, `kamerahinweis`) | geprüft, korrigiert (11 Commits) | gemergt als `0e68946` |
+| C «Oberfläche» (C1 ohne Schalter, `rand`, `uebersicht`, `hauptknopf`, `kopf`, `abschluss`, `filter`) | geprüft («mergen»), Korrekturen laufen auf `feature/aussehen-nach-c` (Arbeitskopie `nach-c`) | noch nicht |
+
+- **Mein Fehler in 6bd2946, behoben mit `414af69`:** `nacharbeit.js` stand nicht richtig in der Ladekette (`logic` rot)
+  und der Name `aktiv` stiess mit einem Probentext zusammen (`testschnittstelle` rot).
+- **Nach dem Merge von A und B gelaufen:** Build, `logic` 2098, `testschnittstelle` 3, `geschichte` 35, `rezept` 8,
+  `texte` 22, `drehkurve` 11, `typecheck`. **Noch nicht gelaufen auf dem gemergten Stand:** `geschichte-probe --handy
+  --dorf` ohne Schalter und mit `nach=neu` (beim Umsetzer von B zuletzt nur unter Fremdlast, mit Bildlücken; einmal
+  wiederholen, wenn kein Android-Emulator läuft), `app-probe` mit `nach=neu` (erst mit C sinnvoll).
+- **Offen bei C (Korrekturauftrag aus der Prüfung):** `hauptknopf` nennt beim Wiederholen eines gelösten Levels das
+  falsche Level (`menue.js`, `naechstesLevel`); `filter` wirkt zu schwach (im Dorf fast null): ernsthafter Versuch,
+  sonst fällt der Vorschlag weg; `rand` allein rückt «Dorf überspringen» bei 360 px an die Kapsel; C1: auf Wüste und
+  Meer steht nach dem Schliessen der Übersicht 0,3 s der Himmel ohne Schleier.
+- **Was die Prüfungen sonst ergaben (für die Vorschauseite wichtig):** `prolog` bringt den frühen Hinweis «Tippen» auf
+  allen fünf Tafeln (Menü → Angebot 28,4 statt 35,0 s), auf Tafel 3 und 5 knapp 2 s vor dem Ende der Fahrt; er bleibt
+  aus, solange das Dorf lädt. `nein` hat die rote Welle (ein Gutachter wollte sie ohne Rot). `ziel` und `rezept`
+  streifen Abgewähltes (`kegel2`, `schild`): auf der Seite so benannt.
+- **Vorschauseite «Prisma Vorschau Nacharbeit Welle 2»:** Gerüst steht in `uebergabe/vorschau-nach2/` (`seite/daten.js`
+  mit den Texten und zwölf Fragen plus Ansicht «Schon behoben», `seite/aufbau.js`, `seite/baue.mjs`; Bau in `seite/`:
+  `node baue.mjs ../../vorschau-nach/index.html ../index.html`). Die Aufnahmen für «behoben» (A, B), Einstieg und Dorf
+  macht gerade ein Opus-Agent aus der Arbeitskopie `../prisma.worktrees/schau` (0e68946; «vorher» aus `neu2`,
+  6bd2946) nach `vorschau-nach2/clips|bilder` mit `inhalt-behoben-ab.json`, `inhalt-einstieg.json`,
+  `inhalt-dorf.json`. Die Aufnahmen für C (C1, sechs Vorschläge, «alle zusammen» als `paket: 'alle'`) folgen nach dem
+  Merge von C. Dann `inhalt.json` aus den Teilen zusammensetzen, Seite prüfen (`schau.mjs`), als Artifact anlegen
+  (URL nur in den Merkzettel).
+- **Danach:** Wahl des Nutzers → Gewähltes wird Standard, `?nach=`, `nacharbeit.js`, `nach-a|b|c.css` aufräumen (die
+  Prüfberichte nennen je Paket, was dabei wegfällt: bei A das fast unsichtbare Gras und die `boden`-Stufen, `.eigen`,
+  `ruhe.wartend` nur falls `prolog` fällt; bei B der Verlauf `#fz-puls`, die fünf Abfragen in `fuehrung.js`; bei C
+  `HELLE_HIMMEL`), README um den Stand ergänzen, STAND.md und CLAUDE.md nachführen.
+- **Für Welle 3 zusätzlich vorgemerkt:** Beim Warten auf den Wald stehen 1,4–2,3 s (am Handy bis 8 s) der gemalte
+  Polarstern und das Ladezeichen mit eigenem Polarstern zugleich am Himmel (schon vor der Nacharbeit so). Beim Öffnen
+  der Übersicht stehen 133 ms zwei Kopfzeilen (C1 betraf nur das Schliessen). Direkt nach dem Schliessen ist die
+  Übersicht 1,8 s lang nicht wieder zu öffnen. Tafel 4: «ein.» allein auf der dritten Zeile. `tools/leise.sh`: wartende
+  Läufe können von neu gestarteten gleichen Vorrangs überholt werden (ein Reviewer wartete 95 Minuten).
+- **Aufräumliste, neu dazu:** Arbeitskopie `schau` (mit Junction), Branches `feature/aussehen-nach-a|b|c`,
+  `uebergabe/vorschau-nach2/roh/`, Ordner `review-a|b|c` im Scratchpad.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
