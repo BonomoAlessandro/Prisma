@@ -118,10 +118,11 @@ vier Grade als Reiter, je mit seinem Stand («Wüste · 23 / 60», «noch nicht 
 Der gewählte Grad zeigt seinen Kleinen Wagen wie auf einer Sternkarte: die Namen der Welten an ihren Sternen, wache
 Sterne hell, fehlende Linien gestrichelt, der Stern der Welt, in der das Licht ist, mit Ring; ist seit dem letzten
 Zeigen ein Stern erwacht, blitzt er auf. Darunter sein Knopf: «Weiter» beim zuletzt gespielten, nicht geschafften Grad
-(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». Ein Reiter
-wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn» (mit Rückfrage) löscht den Stand des
-gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das Level darunter; die Zeit im Menü
-zählt nicht.
+(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». In seiner
+zweiten Zeile steht das Level, in das er führt («Level 3 · Brandung», im Dorf «Übung 1 · Erstes Licht»); führt er in
+keines, hat er nur eine. Ein Reiter wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn»
+(mit Rückfrage) löscht den Stand des gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das
+Level darunter; die Zeit im Menü zählt nicht.
 _Vermeiden_: Wahl (das ist die Wahl der Level, siehe unten), Levelauswahl
 
 **Durchgang**:
@@ -228,13 +229,13 @@ wächst kurz auf. Er ersetzt den gestrichelten Umriss aus 1a.1, das Abdunkeln ze
 ist. Im Code `fuehrung.kegel`, `FUEHRUNG.kegel`.
 _Vermeiden_: Umriss, Spotlight, Markierung (für den Kegel selbst)
 
-**Sperre**:
 **Ziel des Schritts**:
 Das Element (oder mehrere), wohin das Licht nach dem Satz soll: Das Abdunkeln spart seinen Umriss aus, es bleibt so hell
 wie ohne Führung, ohne Lichtkegel, und ist gesperrt wie der Rest. In den Daten `ziel` (nur fürs Bild, ohne Wirkung auf
 Sperre und Weiterschalten), im Code `fuehrung.zeigeZiele`, der Umriss in `src/umriss.js`.
 _Vermeiden_: Ziel (allein: das ist der Kristall, der leuchten soll)
 
+**Sperre**:
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
 ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln, am Handy dazu die rote Welle,
 kein Schlag, kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
@@ -331,9 +332,11 @@ _Vermeiden_: Leiste, Werkzeugleiste
 
 **Karte** (nach dem Lösen):
 Was nach dem Lösungsmoment am Platz des Bands steht, aus Glas: «Gelöst», die Drehungen und klein die Zeit, eine neue
-Bestmarke und «Weiter». Nach dem letzten Level einer Welt steht darüber ihr Satz («Der Wald leuchtet») mit dem
-Kleinen Wagen, in dem ihr Stern eben erwacht ist; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile oben anstelle der
-Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text `story.solvedText`.
+Bestmarke und «Weiter». Nach dem letzten Level einer Welt trägt sie statt «Gelöst» (das wird dort nur vorgelesen) ihren
+Satz («Der Wald leuchtet») unter dem Kleinen Wagen als Sternbild, in dem ihr Stern eben erwacht ist, und vor einer
+besseren Zahl steht ein kleiner Stern statt der Zeile der Bestmarke; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile
+oben anstelle der Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text
+`story.solvedText`.
 _Vermeiden_: Dialog, Meldung, Feld (für die ganze Karte)
 
 **Übersicht**:
@@ -341,8 +344,8 @@ Die Level eines Grads als Himmel mit seinem Kleinen Wagen: um den Stern jeder We
 (gelöst hell, das nächste ungelöste mit Ring, spätere blass), dazu «Im Dorf» als eigener Haufen, sobald es gespielt
 wurde. Ein gewählter Haufen zeigt seine Level daneben (auf dem Handy hoch darunter) als Liste, eine Welt zur Zeit:
 gelöste wieder spielbar (Wiederholen), das nächste ungelöste offen, spätere gesperrt, je gelöstes Level die
-Bestwerte. Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level darunter wie beim Menü; aus dem Menü öffnet sie
-der Knopf «Übersicht» eines geschafften Grads.
+Bestwerte (im Dorf ein Haken, dort wird nicht gezählt). Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level
+darunter wie beim Menü; aus dem Menü öffnet sie der Knopf «Übersicht» eines geschafften Grads.
 Abgrenzung: Das Menü zeigt die vier Grade mit ihrem Stand, die Übersicht die Level eines Grads.
 _Vermeiden_: Levelauswahl (abgelöst, siehe unten)
 

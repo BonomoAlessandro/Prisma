@@ -54,7 +54,7 @@
 /* Band der Führung (fuehrung.zeichneBand, Spec .scratch/tutorial-neu/ «Aussehen»): fest am unteren Rand, immer an
    derselben Stelle, über der Szene und ihrem Abdunkeln. Darin Punkte für den Fortschritt der Übung, der Satz des
    Schritts und an einer Erklärung «Weiter» rechts daneben, mittig zu seiner Höhe; Hinweise nebenbei klein darüber.
-   Es lässt die Knöpfe frei: 16 px über der Kapsel unten rechts (und «Dorf überspringen» unten links auf dem Handy
+   Es lässt die Knöpfe frei: 12 px über der Kapsel unten rechts (und «Dorf überspringen» unten links auf dem Handy
    hochkant), auf einem breiten Bildschirm daneben; auf dem Handy quer am unteren Rand, links der Knöpfe rechts in der
    Mitte. Nur «Weiter» nimmt Tippen an, der Rest geht an die Szene. Mit der Kopfzeile aus und ein (Menü, Übersicht) */
 #band {
@@ -83,9 +83,9 @@
 #band .band-zeile.wechsel { opacity: 0; transition-duration: 0.1s; }
 #band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: rgba(242, 240, 248, 0.96); }
 #band .fuehrung-weiter {
-  pointer-events: auto; flex: none; padding: 9px 16px 9px calc(16px + 0.18em);
-  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #17130a;
-  border-radius: 999px; background-color: #ffd98a; transition: background-color 0.25s ease;
+  pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em);
+  font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #17130a;
+  border-radius: 22px; background-color: #ffd98a; transition: background-color 0.25s ease;
 }
 @media (hover: hover) { #band .fuehrung-weiter:hover { background-color: #ffe6b0; } }
 #band .fuehrung-weiter[hidden] { display: none; }
@@ -104,9 +104,10 @@
 @media (max-height: 500px) { /* Handy quer: am unteren Rand, die Knöpfe stehen rechts in der Mitte */
   #band {
     bottom: max(8px, env(safe-area-inset-bottom));
-    padding: 0 calc(max(16px, env(safe-area-inset-right)) + 56px) 0 calc(max(16px, env(safe-area-inset-left)) + 56px);
+    padding: 0 calc(max(16px, env(safe-area-inset-right)) + 60px) 0 calc(max(16px, env(safe-area-inset-left)) + 60px);
     gap: 4px;
   }
+  #band .fuehrung-weiter { min-height: 0; padding: 9px 16px 9px calc(16px + 0.18em); }
   /* flach: die Punkte links in derselben Zeile wie der Satz, breiter (ein Satz meist in einer Zeile), damit das Band
      so wenig wie möglich vom Brett deckt, das hier die ganze Höhe füllt */
   #band .band-kasten { display: flex; align-items: center; gap: 12px; width: min(720px, 100%); padding: 6px 8px 6px 14px; }
@@ -222,17 +223,25 @@
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 #hud-rauten i.voll { background-color: var(--ink); border-color: var(--ink); }
+#hud-rauten i:not(.voll) { box-shadow: 0 0 0 1.25px rgba(3, 3, 8, 0.75), inset 0 0 0 1px rgba(3, 3, 8, 0.6); }
 #hud-kicker, #hud .title, #hud .goal, #hud .sub { text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); } /* lesbar über Strahlen */
 /* Schleier vom oberen Rand über die ganze Breite: lesbar vor hellen Hintergründen. Er beginnt über dem sicheren Rand und
    reicht --kopf-auslauf unter die letzte Zeile, auch unter den Hinweis eines Levels ausserhalb der Geschichte. In der
-   Geschichte ist er 164 px hoch, bis unter die Zeile der Ziele fast gehalten (dort rund 0,45); auf dem Handy quer läuft er
-   am Brett schon aus (72 px) */
+   Geschichte ist er 164 px hoch, hält bis unter die Zeile der Ziele (85 px) und läuft erst dann aus: 100% - 79px ist die
+   Unterkante der letzten Zeile, was immer dort steht. Auf Sand und Meer (.hell) ist er dort schon dünner, sonst stände
+   ein dunkles Band; auf dem Handy quer ebenso, am Brett läuft er da schon aus (72 px) */
 #hud { isolation: isolate; } /* eigener Stapel: der Schleier (z-index -1) bleibt vor der Szene */
 #hud::before {
   --kopf-auslauf: 77px;
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: 0; top: calc(-1 * var(--kopf-oben)); width: 100%; height: calc(var(--kopf-oben) + 100% + var(--kopf-auslauf));
   background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.46) 60%, rgba(3, 3, 8, 0));
+}
+@media not all and (max-height: 500px) {
+  #hud:not(.hell)::before {
+    background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.58) calc(100% - 79px), rgba(3, 3, 8, 0.49) calc(100% - 62px),
+      rgba(3, 3, 8, 0.25) calc(100% - 34px), rgba(3, 3, 8, 0.07) calc(100% - 12px), rgba(3, 3, 8, 0));
+  }
 }
 @media (max-height: 500px) { /* Handy quer: alles an die Ränder, damit nichts das Feld verdeckt */
   #hud { --kopf-oben: max(8px, env(safe-area-inset-top)); }
@@ -254,8 +263,8 @@
 /* ---------- Kleine Schaltflächen: vier runde Knöpfe (.k-rund) in einer Kapsel aus Glas (.glas) ---------- */
 #controls { /* 4 px Rand um die Knöpfe */
   position: fixed;
-  right: max(12px, calc(env(safe-area-inset-right) - 4px));
-  bottom: max(12px, calc(env(safe-area-inset-bottom) - 4px));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
   gap: 6px;
   padding: 4px;
@@ -281,8 +290,13 @@
 /* neue Bestmarke (Entscheid 24, Ticket 06): hell unter der Meldung («Neue Bestzeit · Weniger Drehungen»), die Zahl
    dazu leuchtet einmal auf. Nur, wenn es schon einen Wert gab (story.markSolved). «> .best»: nicht die Zahl .num.best
    (sonst bekäme sie Einzug und Sperrung der Meldung) */
-#solved > .best { text-transform: uppercase; color: #fff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.9), 0 0 3px rgba(3, 3, 8, 0.9); }
+#solved > .best { text-transform: uppercase; font-weight: 400; color: #dfe4ff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.9); }
 #solved > .best:empty { display: none; }
+/* ein kleiner Stern vor der Zeile; am Abschluss einer Welt steht sie nicht (nur vorgelesen), dort vor der besseren Zahl */
+#solved > .best::before, #solved[data-stufe="abschluss"] .num.best::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
 @media not all and (max-height: 500px) {
   /* Alle Höhen fest: Mit der Zeilenhöhe der Schrift stiesse der Abschluss einer Welt an die vordere Brettkante */
   #solved {
@@ -306,30 +320,37 @@
   #solved .stats .unit { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(232, 230, 240, 0.78); }
   #solved .stats .zeit { margin-left: calc(12px - 2.2px); }
   #solved .stats .zeit .num { margin-right: -0.08em; font-size: 13px; color: var(--ink-leise); }
-  #solved .stats .zeit .num.best { color: #fff; }
   #solved .stats .num.best {
-    text-shadow: 0 0 10px rgba(170, 180, 255, 0.75), 0 0 12px rgba(3, 3, 8, 0.9); animation: solved-best 1.8s ease-out;
+    color: #fff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.75), 0 0 12px rgba(3, 3, 8, 0.9); animation: solved-best 1.8s ease-out;
   }
-  #solved > .best { grid-area: best; height: 16px; margin-top: 6px; font-size: 11px; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap; }
+  #solved > .best {
+    grid-area: best; justify-self: start; height: 20px; margin-top: 5px; padding: 0 10px 0 8px; border-radius: 10px;
+    font-size: 11px; line-height: 20px; letter-spacing: 0.14em; white-space: nowrap;
+    background-color: rgba(170, 180, 255, 0.17); box-shadow: inset 0 0 0 1px rgba(170, 180, 255, 0.4);
+  }
   #btn-next { grid-area: knopf; width: 100%; margin-top: 14px; }
 
-  /* ---------- Abschluss einer Welt: Kleiner Wagen, Satz und Linie über der Zeile; ohne Bestmarke ----------
-     Mit ihr stiesse die Karte an die vordere Brettkante; vorgelesen wird sie, die bessere Zahl ist hervorgehoben */
+  /* ---------- Abschluss einer Welt: der Kleine Wagen als Sternbild, ihr Satz, die Zahlen in der Mitte ----------
+     Ohne Meldung und Bestmarke: Mit ihnen stiesse die Karte an die vordere Brettkante. Vorgelesen werden sie, die bessere
+     Zahl ist hervorgehoben */
   #solved-satz {
-    grid-area: satz; position: relative; margin-bottom: 8px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
+    grid-area: satz; margin-bottom: 4px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
     letter-spacing: 0.24em; text-align: center; white-space: nowrap;
   }
-  #solved-satz::after {
-    content: ""; position: absolute; left: 50%; top: 24px; width: 120px; height: 1px; margin-left: -60px; background: var(--glas-rand);
-  }
-  #solved-wagen { grid-area: wagen; justify-self: center; height: 24px; margin-bottom: 4px; }
+  #solved-wagen { grid-area: wagen; justify-self: center; margin-bottom: 4px; }
   #solved-wagen svg { display: block; overflow: visible; }
-  #solved-wagen circle { fill: var(--ink); opacity: 0.35; transform-box: fill-box; transform-origin: center; }
+  #solved-wagen circle { fill: var(--ink); opacity: 0.45; transform-box: fill-box; transform-origin: center; }
   #solved-wagen .wach { opacity: 1; }
-  #solved-wagen line { stroke: var(--ink); stroke-width: 1; stroke-dasharray: var(--len) 1000; }
-  #solved[data-stufe="abschluss"] > .best {
+  #solved-wagen .hof { opacity: 0.6; }
+  #solved-wagen line { stroke: var(--ink); stroke-width: 1.3; stroke-dasharray: var(--len) 1000; }
+  #solved-wagen .geist { opacity: 0.2; }
+  #solved[data-stufe="abschluss"] { grid-template-rows: auto auto 20px auto auto; }
+  #solved[data-stufe="abschluss"] .msg, #solved[data-stufe="abschluss"] > .best {
     position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0);
   }
+  #solved[data-stufe="abschluss"] .stats { grid-column: 1 / -1; justify-self: center; height: 20px; line-height: 20px; }
+  #solved[data-stufe="abschluss"] .num.best::before { width: 9px; height: 9px; margin-right: 4px; vertical-align: 0.18em; }
+  #solved[data-stufe="abschluss"] #btn-next { margin-top: 12px; }
 
   /* ---------- Dorf: ein Satz über die ganze Breite statt Meldung und Zahlen ---------- */
   #solved[data-stufe="dorf"] .msg {
@@ -342,17 +363,25 @@
   /* Takte des Abschlusses (KARTE.aufbau): Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist */
   #solved[data-stufe="abschluss"] { --karte-ab: 0.6; }
   #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 160ms; }
-  #solved.auftritt #solved-satz::after, #solved.auftritt #solved-wagen { animation: karte-da 200ms ease-out 80ms backwards; }
-  /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal */
+  #solved.auftritt #solved-wagen { animation: karte-da 200ms ease-out 80ms backwards; }
+  /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal, und sein Hof leuchtet auf */
   #solved.auftritt.blitz line.neu { animation: karte-linie 400ms ease 280ms backwards; }
-  #solved.auftritt.blitz circle.neu { animation: karte-stern 600ms ease-in-out 280ms backwards; }
+  #solved.auftritt.blitz circle.neu { animation: karte-stern 700ms ease-in-out 280ms backwards; }
+  #solved.auftritt.blitz .hof { animation: karte-hof 1100ms ease-out 280ms backwards; }
   /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
   body.is-solved :is(#controls, #btn-skip) { opacity: 0.55; }
+}
+/* Unter 860 px Höhe (auch das Handy mit Adressleiste) läge die Karte mit dem ganzen Wagen weiter über der vorderen
+   Brettkante: Er wird dort nur so gross, dass sie höchstens 166 px hoch ist */
+@media (min-height: 501px) and (max-height: 860px) {
+  #solved-wagen svg { width: auto; height: 34px; }
+  #solved-wagen circle:not(.wach, .hof) { r: 2px; } /* schlafende Sterne auch hier ab 3 px */
 }
 @keyframes karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
 @keyframes karte-da { from { opacity: 0; } }
 @keyframes karte-linie { from { stroke-dashoffset: var(--len); } }
-@keyframes karte-stern { from { opacity: 0.35; } 40% { opacity: 1; scale: 2.2; } }
+@keyframes karte-stern { from { opacity: 0.45; } 34% { opacity: 1; scale: 1.9; } }
+@keyframes karte-hof { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.9; } }
 @keyframes solved-best { from { color: #fff; text-shadow: 0 0 14px #fff, 0 0 30px rgba(170, 180, 255, 0.95); } }
 @media (prefers-reduced-motion: reduce) { #solved .stats .num.best { animation: none; } }
 

@@ -135,8 +135,8 @@
 /* Knopf (Weiter, Beginnen, Fortsetzen, Übersicht): Pille wie «Weiter» im Feld «Gelöst», heller und mit Hof */
 .menue-weiter {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-  padding: 13px 34px 12px calc(34px + 0.45em);
-  font-size: 13px; letter-spacing: 0.45em; text-transform: uppercase; text-align: center;
+  padding: 13px 34px 12px calc(34px + 0.16em);
+  font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; text-align: center;
   border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 999px;
   background-color: rgba(10, 10, 24, 0.92);
   box-shadow: 0 0 28px rgba(var(--menue-glow), 0.32), inset 0 0 14px rgba(255, 255, 255, 0.07);
@@ -146,7 +146,8 @@
   .menue-weiter:hover { border-color: #fff; box-shadow: 0 0 34px rgba(var(--menue-glow), 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1); }
 }
 .menue-weiter:focus-visible { box-shadow: 0 0 28px rgba(var(--menue-glow), 0.6), inset 0 0 14px rgba(255, 255, 255, 0.07); }
-.menue-wohin { font-size: 11px; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
+.menue-wohin { font-size: 11px; font-weight: 300; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
+.menue-wohin:empty { display: none; }
 .menue-weiter.menue-auf { animation: menue-auf 0.8s ease 0.5s both; }
 /* «Von vorn»: klein und zurückhaltend, mit dem Zeichen von «Level neu starten» */
 .menue-vonvorn {
@@ -232,6 +233,7 @@
   .menue-info-name { font-size: 16px; letter-spacing: 0.38em; padding-left: 0.38em; text-transform: uppercase; }
   .menue-fein { font-size: 12px; letter-spacing: 0.05em; color: var(--menue-dim); }
   .menue-knoepfe { position: static; flex-direction: column-reverse; align-items: stretch; gap: 8px; margin-top: 12px; }
+  .menue-weiter { height: 64px; gap: 4px; padding-block: 0; } /* so hoch wie .k-zwei, auch einzeilig: Die Karte darüber springt nicht */
   .menue-vonvorn { align-self: center; }
   .menue-sprache { top: max(10px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
   .menue-sprache .menue-ico { font-size: 13px; }
@@ -248,7 +250,6 @@
   .menue-info-name { font-size: 14px; }
   .menue-fein { font-size: 11px; }
   .menue-knoepfe { gap: 2px; margin-top: 6px; }
-  .menue-weiter { padding-top: 11px; padding-bottom: 10px; }
 }
 /* sehr schmale Handys hoch (320 px): «Sehr schwer» passt sonst nicht ins Segment */
 @media (max-width: 340px) and (orientation: portrait) {
@@ -277,7 +278,7 @@
   .menue-vonvorn { order: -1; font-size: 12px; letter-spacing: 0.12em; }
   .menue-sprache { top: 2px; right: max(10px, env(safe-area-inset-right)); font-size: 12px; letter-spacing: 0.12em; }
   .menue-datenschutz { left: max(10px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: 12px; letter-spacing: 0.12em; }
-  .menue-weiter { gap: 4px; padding: 8px 20px 7px calc(20px + 0.45em); font-size: 11px; }
+  .menue-weiter { gap: 4px; min-height: 52px; padding: 8px 20px 7px calc(20px + 0.16em); font-size: 11px; }
   .menue-wohin { font-size: 10px; }
   .menue-frage-box { padding: 20px 22px 18px; }
   .menue-frage-titel { margin-bottom: 10px; }
