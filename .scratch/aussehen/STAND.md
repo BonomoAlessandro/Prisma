@@ -609,6 +609,12 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - Beobachtungen der Aufnahmeläufe (ungeprüft, für Welle 3 oder das Festschreiben): mit `ring` zeichnet die Hand den Ring hellweiss, der echte ist im Dorf grauer; im Menü steht «0 / 10» beim Bergwald knapp über dem Kreis; bei den Planeten liegt ein Planet hinter «DIE» der Kopfzeile; am Vulkan läuft ein Lavariss durch «ZIELE»; `hauptknopf` allein: «Dorf überspringen» 3–4 pt links vom Band; `abschluss`: der Schein des neuen Sterns reicht bei Meer und Wüste bis an den Titel.
 - Aufräumliste, neu dazu: Arbeitskopie `schau-c` (mit Junction), `uebergabe/vorschau-nach2/roh/` (rund 5,7 GB), Werkzeuge `nach2-*`, `nach2c-*` bleiben.
 
+## Wahl des Nutzers für die Nacharbeit zu Welle 2 (26.12.2026, Abend; gilt vor dem Abschnitt darüber)
+
+- **Alle zwölf «Übernehmen», keine Bemerkungen** (wörtlich in `nacharbeit-welle-2-wahl.md`); kein Einwand zu den sieben behobenen Fehlern.
+- **Ticket 14** (`issues/14-nacharbeit-welle-2-fest.md`): alle zwölf werden Standard, `?nach=`, `nacharbeit.js` und `nach-a|b|c.css` fallen weg. Ein Opus-Agent baut es in `../prisma.worktrees/fest2` (Branch `feature/aussehen-nach-fest`), Beleg nach `uebergabe/welle-2/fest2/` («vorher» aus `schau-c` mit `nach=neu`).
+- **Danach:** unabhängiges Review (Fable), Merge mit `--no-ff` nach `feature/aussehen`, Build und Tests, CLAUDE.md nachführen; dann Neubenotung der sechs Noten am fertigen Stand (kurz, an den vorhandenen Aufnahmen plus Stichproben) und der Zuschnitt von Welle 3 (den Bau gibt der Nutzer frei).
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
