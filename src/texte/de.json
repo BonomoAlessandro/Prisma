@@ -109,7 +109,8 @@
       "neu": "{grad} · noch nicht begonnen",
       "geschafft": "{grad} · geschafft",
       "begonnen": "{grad} · {welt} {n} / {N}",
-      "level": "Level {n} · {titel}"
+      "level": "Level {n} · {titel}",
+      "uebung": "Übung {n} · {titel}"
     },
     "fein": {
       "geschafft": "Alle sieben Sterne sind wach",

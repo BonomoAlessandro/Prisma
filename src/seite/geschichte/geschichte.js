@@ -318,7 +318,9 @@ const story = {
    * Das Angebot nach dem Prolog (offer) steht noch bevor: nur vor dem ersten Level des Grads (ein älterer Stand ohne
    * «angebot» bekommt es nicht mitten im Wald); ohne gewählten Grad (neue Spieler) ja.
    */
-  angebotSteht() { return !this.stand || !this.seen('angebot') && !this.seen(storyChapterId(STORY_CHAPTERS[0])); },
+  angebotSteht(stand = this.stand) {
+    return !stand || !stand.gesehen.includes('angebot') && !stand.gesehen.includes(storyChapterId(STORY_CHAPTERS[0]));
+  },
   /** Das Level, mit dem es nach dem Start wohl weitergeht (Vorwärmen): im zuletzt gespielten Grad, sonst im ersten. */
   firstIndex() {
     if (this.dorfLaeuft()) return 0; // das Dorf beginnt immer bei Übung 1
@@ -432,7 +434,7 @@ const story = {
    * Stand je Grad für das Menü (createMenu): neu, begonnen (ab dem Prolog; Welt des Platzes, vor dem Bergwald das Dorf,
    * gelöste Level des Durchgangs, wache Sterne des Wagens) oder geschafft. «Weiter» (Entscheid 25) führt zum zuletzt gespielten unter den
    * begonnenen Graden: dem zuletzt gewählten, wenn er begonnen ist, sonst dem mit dem jüngsten Speichern (gespielt;
-   * ohne Zeit zählt ein Stand als ältester). «Von vorn» und «geschafft» nehmen einen Grad aus dieser Wahl.
+   * ohne Zeit zählt ein Stand als ältester). «Von vorn» und «geschafft» nehmen einen Grad aus dieser Wahl. ziel: weiterZiel.
    * hervorheben: direkt nach dem Epilog der nächstschwerere, noch nicht geschaffte Grad nach dem zuletzt gewählten
    * (Entscheid 14).
    */
@@ -446,7 +448,8 @@ const story = {
       for (let rest = s.platz; c < welten.length - 1 && rest >= welten[c].length; c++) rest -= welten[c].length;
       const welt = storyChapterId(STORY_CHAPTERS[c]);
       grade[g] = { stand: 'begonnen', welt: c === 0 && !s.gesehen.includes(welt) ? 'dorf' : welt,
-        geloest: s.geloest.filter((n) => namen.has(n)).length, wach: wagen.stand(s, welten).wach.length };
+        geloest: s.geloest.filter((n) => namen.has(n)).length, wach: wagen.stand(s, welten).wach.length,
+        ziel: this.weiterZiel(g, s) };
       gespielt[g] = Number.isFinite(s.gespielt) ? s.gespielt : 0;
     }
     const last = progress.last(), order = Object.keys(STORY_LEVELS), begonnen = Object.keys(gespielt);
@@ -457,6 +460,26 @@ const story = {
       ? order.slice(nach + 1).find((g) => grade[g]?.stand !== 'geschafft') ?? false : false;
     // zuletzt: das Ziel von «Weiter»; ohne begonnenen Grad der zuletzt gewählte (Fokus im Menü)
     return { grade, zuletzt: weiter ?? last, hervorheben: hervor };
+  },
+  /**
+   * Menü oder Übersicht halten ein Level des Grads grade an, und es steht noch auf dem Brett: Die Wahl des Grads führt
+   * dorthin zurück (choose), auch in ein Wiederholen oder eine Übung im Dorf.
+   */
+  angehalten(grade) {
+    return this.paused?.grade === grade && !!game.board && game.levelIndex === this.currentIndex();
+  },
+  /**
+   * Das Level, in das die Wahl des begonnenen Grads grade führt (choose, begin): das angehaltene, sonst nach seinem
+   * Speicherstand s die erste Übung, solange das Dorf läuft, oder das Level des Platzes. { name, n, uebung }: n seine
+   * Nummer in der Welt bzw. im Dorf (uebung). null, solange das Angebot noch bevorsteht: Dort entscheidet erst der Spieler.
+   */
+  weiterZiel(grade, s) {
+    const welten = STORY_LEVELS[grade], halt = this.angehalten(grade), dorf = storyDorfStand(s.dorf)?.ende === null;
+    if (!halt && !dorf && this.angebotSteht(s)) return null;
+    const name = halt ? LEVELS[this.currentIndex()].name : dorf ? LEVELS[0].name : welten.flat()[s.platz];
+    const uebung = LEVELS.findIndex((l) => l.name === name) < TUTORIAL_COUNT;
+    const reihe = uebung ? LEVELS.map((l) => l.name) : welten.find((w) => w.includes(name)) ?? [];
+    return { name, n: reihe.indexOf(name) + 1, uebung };
   },
   /** «Menü» im Spiel (Entscheid 17, Esc): Der Stand bleibt; der Blick hebt sich vom Brett in den Himmel. */
   toMenu() {
@@ -627,9 +650,9 @@ const story = {
     // zurück in ein Wiederholen eines geschafften Grads (Esc): Es bleibt der zuletzt gespielte, nicht geschaffte Grad
     // (Entscheid 25 und 3 zu Ticket 06)
     if (!(grade === this.grade && this.stand?.geschafft)) progress.setLast(grade);
-    const p = this.paused;
+    const p = this.paused, zurueck = this.angehalten(grade);
     this.paused = null;
-    if (p?.grade === grade && game.board && game.levelIndex === this.currentIndex()) { // auch eine Übung im Dorf
+    if (zurueck) { // auch eine Übung im Dorf
       this.save(); // gespielt: jetzt (menuStand)
       this.resume(p);
       return;

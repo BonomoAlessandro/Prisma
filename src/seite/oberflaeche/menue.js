@@ -1,8 +1,6 @@
 // Menü der Geschichte (Sternkarte mit Reitern) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { createSprachliste } from './sprachliste.js';
 import { nacharbeit } from '../nacharbeit.js';
-import { progress } from '../../spielstand.js';
-import { LEVELS, STORY_LEVELS } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
 
 /* =====================================================================
@@ -31,10 +29,11 @@ import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VO
      menu.vorwaermen(stand); // einmal unsichtbar zeichnen, solange es zu ist (Startbildschirm)
      menu.keydown(e);    // aus dem Tastatur-Handler des Spiels: true, wenn das Menü die Taste genommen hat
 
-   stand = { grade: { leicht: { stand: 'neu' | 'begonnen' | 'geschafft', welt, geloest, wach }, mittel, schwer,
+   stand = { grade: { leicht: { stand: 'neu' | 'begonnen' | 'geschafft', welt, geloest, wach, ziel }, mittel, schwer,
              'sehr schwer' }, zuletzt: 'mittel', hervorheben: false }   (das Spiel: story.menuStand)
    wach: so viele Sterne des Wagens sind in diesem Grad wach (0 … 7 mit dem Polarstern; das Spiel: wagen.stand); ohne
-   Angabe aus den gelösten Leveln.
+   Angabe aus den gelösten Leveln. ziel: das Level, in das «Weiter» bzw. «Fortsetzen» führt, { name, n, uebung }, oder
+   null (begonnene Grade; das Spiel: story.weiterZiel).
    wagen: Form und Linien des Kleinen Wagens { form, linien, polarstern } (im Spiel das Modul wagen).
    onAction({ aktion, grad }): 'weiter' | 'beginnen' | 'fortsetzen' | 'uebersicht' | 'vonvorn' (nach der Rückfrage).
    Bedienung: Ein Reiter wählt seinen Grad (Klick, Tippen, Fokus); der Knopf und Enter auf einem Reiter führen die
@@ -139,7 +138,7 @@ const createMenu = (() => {
         : clamp(Math.floor(Number.isFinite(+s.wach) ? +s.wach : geloest / JE_WELT), 0, WELTEN.length);
       const naechster = art === 'begonnen' && wach < WELTEN.length ? wach + 1 : 0; // Stern der Welt, in der das Licht ist
       const aktion = art === 'geschafft' ? (uebersicht ? 'uebersicht' : 'vonvorn') : art === 'neu' ? 'beginnen' : 'fortsetzen';
-      return { ...g, i, art, geloest, welt, dorf, wach, naechster, aktion };
+      return { ...g, i, art, geloest, welt, dorf, wach, naechster, aktion, ziel: art === 'begonnen' ? s.ziel ?? null : null };
     });
     const zuletzt = grade.find((g) => g.id === stand?.zuletzt) ?? null;
     const weiter = zuletzt?.art === 'begonnen' ? zuletzt : null;
@@ -154,14 +153,10 @@ const createMenu = (() => {
     : t('menue.aria.begonnen', { wo: g.dorf ? t('menue.imDorf') : weltName(g), n: g.geloest, N: LEVEL }));
   /**
    * Nacharbeit «hauptknopf» (?nach=): Name und Zahlen des Grads stehen schon über dem Knopf (Handy quer: in seinem
-   * Reiter). Er nennt darum das Level, mit dem es weitergeht; wo es keines gibt (neu, im Dorf, geschafft), nichts.
+   * Reiter). Er nennt darum das Level, in das er führt (ziel, auch beim Wiederholen und im Dorf); sonst nichts.
    */
-  const naechstesLevel = (g) => {
-    if (g.art !== 'begonnen' || g.dorf) return '';
-    const namen = STORY_LEVELS[g.id].flat(), { platz } = progress.load(g.id, namen.length), lvl = LEVELS.find((l) => l.name === namen[platz]);
-    return lvl ? t('menue.wohin.level', { n: platz % JE_WELT + 1, titel: levelTitel(lvl) }) : '';
-  };
-  const wohin = (g) => (nacharbeit('hauptknopf') ? naechstesLevel(g) : g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
+  const zielText = ({ ziel }) => (ziel ? t(ziel.uebung ? 'menue.wohin.uebung' : 'menue.wohin.level', { n: ziel.n, titel: levelTitel(ziel) }) : '');
+  const wohin = (g) => (nacharbeit('hauptknopf') ? zielText(g) : g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
     : g.art === 'geschafft' ? t('menue.wohin.geschafft', { grad: g.name })
       : t('menue.wohin.begonnen', { grad: g.name, welt: weltName(g), n: g.geloest, N: LEVEL }));
   /** Was als Nächstes am Himmel des Grads geschieht (Handy hoch, unter der Karte). */
