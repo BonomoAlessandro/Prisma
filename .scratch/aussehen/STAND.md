@@ -615,6 +615,14 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - **Ticket 14** (`issues/14-nacharbeit-welle-2-fest.md`): alle zwölf werden Standard, `?nach=`, `nacharbeit.js` und `nach-a|b|c.css` fallen weg. Ein Opus-Agent baut es in `../prisma.worktrees/fest2` (Branch `feature/aussehen-nach-fest`), Beleg nach `uebergabe/welle-2/fest2/` («vorher» aus `schau-c` mit `nach=neu`).
 - **Danach:** unabhängiges Review (Fable), Merge mit `--no-ff` nach `feature/aussehen`, Build und Tests, CLAUDE.md nachführen; dann Neubenotung der sechs Noten am fertigen Stand (kurz, an den vorhandenen Aufnahmen plus Stichproben) und der Zuschnitt von Welle 3 (den Bau gibt der Nutzer frei).
 
+## Pause am 26.12.2026, spät: Ticket 14 umgebaut, Beleg unvollständig (hier weitermachen)
+
+- **Stand des Umsetzers** (Branch `feature/aussehen-nach-fest`, Arbeitskopie `../prisma.worktrees/fest2`, sauber, Basis 1398881, nicht gemergt): 275d309 Prolog, 53535fc Dorf, fb9b9ef Oberfläche, b305521 Schaltermodul gelöscht, 07459b1 README, cbfde2a Fix Schleife der Hand, 373afb5 Test dazu, 69fdba0 Fix `position` am Satz des Abschlusses. Umfang 1 bis 6 laut ihm erledigt.
+- **Beleg bisher (Angaben des Umsetzers, von der Leitung nicht nachgeprüft):** Pixelvergleich 278 von 283 Ständen bytegleich; fünf Stände «Abschluss einer Welt» wichen um höchstens 2/255 ab, 69fdba0 soll das beheben, ist aber nicht nachgemessen. Zeitmessungen stimmen in ungestörten Läufen; drei Läufe hatten Bildlücken ungeklärter Ursache. Node-Tests und `typecheck` grün, nach den letzten Fixes aber nur teilweise wiederholt (nichts nach 69fdba0). Proben `app-probe`, `sprachwechsel-probe`, `geschichte-probe --handy --grad leicht` bestanden; `--handy --dorf` erst in der Wiederholung (erster Lauf zwei Lücken 127/129 ms).
+- **Fehlt:** Aufnahme `nachher-6` mit dem endgültigen Build (bei 21 von 283 abgebrochen; «vorher» ist vollständig), Zeittabellen der Runden 8 und 9, Kontaktbögen, `bericht.md`, Tests nach 69fdba0. Befehle, Ablage und Beobachtungen: `uebergabe/welle-2/fest2/pause.md`.
+- **Weiter so:** den Umsetzer (oder einen neuen Opus-Agenten mit `pause.md` als Einstieg) den Beleg fertigstellen lassen; dann Review mit Fable (besonders: cbfde2a zeigt, dass der Umbau Verhalten ändern konnte, das nur die Zeitmessung sieht; Tests nicht aufgeweicht?), Merge `--no-ff`, Build und Tests, CLAUDE.md nachführen.
+- Proben der Leitung auf 784357f vor dem Umbau: `app-probe` grün ohne Schalter und mit `nach=neu`; `geschichte-probe --handy --dorf` rot nur wegen Bildlücken (Fremdlast) und weil die Probe die zweite Zeile des Hauptknopfs nicht kannte (dem Umsetzer gemeldet).
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
