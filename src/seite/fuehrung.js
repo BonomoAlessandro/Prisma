@@ -1,7 +1,7 @@
 // Führung im Dorf: Band, Lichtkegel, Hand, Sperre (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
-import { wenigerBewegung } from './konfiguration.ts';
+import { FIXED_TIME, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
 import { canvasEl, halten } from './eingabe.js';
 import { audio } from './ton.js';
@@ -43,6 +43,7 @@ const FUEHRUNG = {
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
+  kegelAus: { dauer: 200, klein: 0.6 }, // ms: so geht ein alter Kegel, dabei schrumpft er auf klein
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
@@ -79,6 +80,7 @@ const fuehrung = {
   sichtbar: false,    // Abdunkeln, Lichtkegel oder Hand zu sehen: platziere je Bild
   kegel: [],          // Lichtkegel { el, loch, schein, x, y, r } (x, y, r in Pixeln des Canvas; platziere)
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
+  gehende: [],        // alte Lichtkegel, die gerade ausblenden (FUEHRUNG.kegelAus), sonst wie kegel
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
@@ -398,7 +400,7 @@ const fuehrung = {
     if (zeigt) {
       const am = (z) => this.board.elements.find((el) => zelleVon(el) === z);
       this.zeigeKegel((this.wechselt ? this.vorige : schrittZellen(s)).map(am).filter(Boolean));
-    } else if (aus) this.zeigeKegel([]);
+    } else if (aus) this.zeigeKegel([], true);
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
@@ -412,7 +414,7 @@ const fuehrung = {
     }
     if (aus) this.bild.style.display = 'none';
     // gelöst: Abdunkeln und Kegel blenden aus (CSS), danach ist die Ebene weg
-    else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([]); }, 700);
+    else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([], true); }, 700);
   },
   /** Die Hand kommt mit einem Anflug (CSS) und geht weich; sofort: gleich weg (Menü, neues Brett). */
   wechsleHand(hand, art, sofort) {
@@ -434,12 +436,16 @@ const fuehrung = {
       this.handWeg.onfinish = weg;
     }
   },
-  /** Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. */
-  zeigeKegel(ziele) {
+  /**
+   * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen, der alte geht weich;
+   * sofort: gleich weg (Menü, neues Brett).
+   */
+  zeigeKegel(ziele, sofort = false) {
+    if (sofort) for (const k of [...this.gehende]) this.nimmKegel(k);
     const key = ziele.map((el) => el.id).join();
     if (key === this.kegelZellen) return;
     this.kegelZellen = key;
-    for (const k of this.kegel) { k.loch.remove(); k.schein.remove(); }
+    for (const k of this.kegel) if (sofort || FIXED_TIME !== null) this.nimmKegel(k); else this.blendeKegel(k);
     const ns = this.bild.namespaceURI, loecher = this.bild.querySelector('.fz-loecher');
     const scheine = this.bild.querySelector('.fz-scheine');
     this.kegel = ziele.map((el) => {
@@ -457,6 +463,20 @@ const fuehrung = {
       return { el, loch, schein, x: 0, y: 0, r: 0 };
     });
     sceneLoop.wake();
+  },
+  /** Ein alter Lichtkegel geht: Er schrumpft und wird dunkel, bis zuletzt an seinem Element (platziere). */
+  blendeKegel(k) {
+    const { dauer, klein } = FUEHRUNG.kegelAus;
+    const weg = { opacity: 0, ...(wenigerBewegung() ? {} : { transform: `scale(${klein})` }) };
+    this.gehende.push(k);
+    for (const g of [k.loch, k.schein]) {
+      g.firstElementChild.animate([{}, weg], { duration: dauer, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
+    }
+  },
+  nimmKegel(k) {
+    k.loch.remove();
+    k.schein.remove();
+    this.gehende = this.gehende.filter((g) => g !== k);
   },
   /** Die Ebene #fuehrung (beim ersten Gebrauch): Abdunkeln mit Löchern für die Lichtkegel, die Hand. */
   baueBild() {
@@ -532,7 +552,7 @@ const fuehrung = {
     camera.updateMatrixWorld();
     const rechts = _fzRechts.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
     const rund = (x) => Math.round(x * 2) / 2;
-    for (const k of this.kegel) {
+    for (const k of [...this.kegel, ...this.gehende]) {
       const obj = game.objects.get(k.el.id);
       if (!obj) continue;
       const p = this.bildpunkt(obj, FUEHRUNG.kegel.hoehe);
