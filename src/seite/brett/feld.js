@@ -279,6 +279,7 @@ function updateTargetGoals() {
       audio.hit(u.element.color);
       haptik.treffer();
       einschlag(obj);
+      fuehrung.licht(u.element);
     }
     u.hitGoal = goal;
     const falsch = u.wrongMix && arrived;

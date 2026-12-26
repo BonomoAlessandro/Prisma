@@ -25,14 +25,15 @@ import { beiSprachwechsel, t } from '../texte/sprache.js';
  * anderen weigern sich (weigern, auch drehbare); bei einer Erklärung ist das ganze Brett gesperrt bis «Weiter». Kamera,
  * Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf überspringen» bleiben frei. Ohne Führung ist nichts gesperrt.
  * Rückmeldung: Ist ein Schritt geschafft, füllt sich sein Punkt, ein leiser Ton (audio.schritt, nur bei Ton an); nach FUEHRUNG.wechsel s blendet der nächste weich ein (Satz,
- * Lichtkegel, Hand). Die Sperre gilt in der Zeit dazwischen schon für den neuen Schritt. Fehlversuche bleiben ohne
+ * Lichtkegel, Hand). Erklärt der nächste Schritt einen Kristall, gehen Lichtkegel und Hand schon mit dem Licht dorthin
+ * (licht). Die Sperre gilt in der Zeit dazwischen schon für den neuen Schritt. Fehlversuche bleiben ohne
  * Tadel. Der letzte Schritt endet erst mit dem Lösen; gelöst wird nie von selbst. Wird die Übung früher gelöst, gilt
  * das sofort: Die restlichen Schritte entfallen, nichts bleibt stehen.
  * Jedes neue Brett (enterLevel: Neustart, Neuladen, nächster Grad, aus der Übersicht) beginnt beim ersten Schritt;
  * Menü und Übersicht (hideHud, showHud) behalten ihn. Kein Speicherstand.
  * Anschlüsse: gedreht (rotateElement), angetippt (weigern: ein Schritt «antippen» eines festen Elements wartet darauf),
- * kamera (dragCamera, zoomCamera), neustart (restartLevel), start (das Brett steht), darf und vorrang (Eingabe:
- * rotatableOnly, pickElement, weigern), platziere (je Bild, solange über dem Brett etwas zu sehen ist).
+ * kamera (dragCamera, zoomCamera), neustart (restartLevel), start (das Brett steht), licht (updateTargetGoals), darf und
+ * vorrang (Eingabe: rotatableOnly, pickElement, weigern), platziere (je Bild, solange über dem Brett etwas zu sehen ist).
  */
 const FUEHRUNG = {
   hand: { tippen: 2.6, zurueck: 3.6 }, // s: so lange zeigt die Hand die Geste zu Beginn eines Schritts vor
@@ -157,6 +158,17 @@ const fuehrung = {
       }, FUEHRUNG.wechsel * 1000);
     } else this.zeigeHand();
     this.zeichne();
+  },
+  /**
+   * Das Licht ist sichtbar am Kristall el angekommen (updateTargetGoals, vor platziere im selben Bild): Liegt der
+   * Lichtkegel des neuen Schritts dort, wandert er jetzt, nicht erst nach FUEHRUNG.wechsel. Der Satz kommt wie sonst.
+   */
+  licht(el) {
+    if (!this.wechselt || this.board !== game.board || !schrittZellen(this.aktuell()).includes(zelleVon(el))) return;
+    clearTimeout(this.wechselUhr);
+    this.wechselt = false;
+    this.zeigeHand();
+    this.zeichneBild();
   },
   /**
    * Die Hand zeigt die Geste des laufenden Schritts vor, sobald das Brett steht, der Schritt eingeblendet und zu sehen
