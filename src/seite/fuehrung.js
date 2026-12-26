@@ -50,7 +50,7 @@ const FUEHRUNG = {
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
-  // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .fz-halten). Nach einem Tipp steigt sie dort
+  // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .schleife). Nach einem Tipp steigt sie dort
   // ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei
@@ -474,6 +474,7 @@ const fuehrung = {
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
+    if (hand) this.handEl.classList.toggle('schleife', this.schleift()); // beginnt sie damit, läuft sie von vorn (CSS)
     this.wechsleHand(hand, art, aus);
     this.bild.classList.toggle('dunkel', zeigt);
     this.sichtbar = zeigt;
