@@ -514,8 +514,9 @@ const fuehrung = {
     }
   },
   /**
-   * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen, der alte geht weich;
-   * sofort: gleich weg (Menü, neues Brett).
+   * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen, der alte geht weich.
+   * sofort (mit leerem ziele: Menü, neues Brett, nach dem Lösen): Alles, was das Abdunkeln ausspart, ist gleich weg,
+   * auch was gerade noch geht (gehende) und die Ziele (?nach=ziel).
    */
   zeigeKegel(ziele, sofort = false) {
     if (sofort) {
@@ -588,13 +589,16 @@ const fuehrung = {
       return { traeger: obj, stein: gem, punkte: stuetzpunkte(rund) };
     });
   },
-  /** Ein alter Lichtkegel (oder ein Ziel) geht: Er schrumpft und wird dunkel, bis zuletzt an seinem Element (platziere). */
+  /**
+   * Ein alter Lichtkegel (oder ein Ziel) geht: Er schrumpft und wird dunkel, bis zuletzt an seinem Element (platziere),
+   * mit allem, was darauf liegt (ein Puls, pulse).
+   */
   blendeKegel(k) {
     const { dauer, klein } = FUEHRUNG.kegelAus;
     const weg = { opacity: 0, ...(k.umriss || wenigerBewegung() ? {} : { transform: `scale(${klein})` }) };
     this.gehende.push(k);
-    for (const g of [k.loch, k.schein].filter(Boolean)) {
-      g.firstElementChild.animate([{}, weg], { duration: dauer, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
+    for (const c of [k.loch, k.schein].flatMap((g) => [...g?.children ?? []])) {
+      c.animate([{}, weg], { duration: dauer, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
     }
   },
   nimmKegel(k) {
@@ -666,7 +670,7 @@ const fuehrung = {
     v.project(camera);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h };
   },
-  /** Der Umriss eines Ziels k im Bild (?nach=ziel), je Teil eine Hülle; der Stein schwebt. */
+  /** Der Umriss eines Ziels k im Bild (?nach=ziel), je Teil eine Hülle; der Stein schwebt (dass er beim Treffer kurz wächst, sieht man nicht). */
   platziereZiel(k, w, h, rund) {
     const v = _fzMitte;
     const d = k.umriss.map(({ traeger, stein, punkte }) => {
