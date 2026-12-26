@@ -121,10 +121,11 @@ test('Akzente des Einrastens: der letzte einer Folge kommt immer, höchstens ein
     for (const [t] of da) assert.ok(!klicks.some((k) => t >= k && t < k + 70), `${abstand}: mitten in der Drehung (${t})`);
   }
 });
-test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet', () => {
+test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet und 50 ms voll', () => {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
   const lang = +/longPressMs: (\d+)/.exec(eingabe)[1] / 1000;
   assert.equal(lang, 0.45);
   assert.ok(W.fuellringAb >= 0.18, `beginnt bei ${W.fuellringAb}`);
   assert.ok(W.fuellringEin > 0 && W.fuellringAb + W.fuellringEin < lang, `eingeblendet bei ${W.fuellringAb + W.fuellringEin}`);
+  assert.ok(W.fuellringZu >= 0.05 && W.fuellringAb + W.fuellringEin < lang - W.fuellringZu, `voll bei ${lang - W.fuellringZu}`);
 });

@@ -18,7 +18,8 @@ import { alsGlobal } from './testschnittstelle.ts';
  * Es geht von selbst (REZEPT.dauer), beim nächsten Tippen aufs Brett, mit der Kopfzeile (ui.hideHud: Levelwechsel,
  * Menü, Übersicht, Zwischenszene) und mit dem Lösen (updateFlow); ist das Level gelöst, kommt keines mehr. Unter der
  * Sperre der Führung nur am Element des Schritts (fuehrung.darf), dort erklärt das Band. Derselbe Kristall noch einmal:
- * Es bleibt stehen, die Zeit beginnt von vorn.
+ * Es bleibt stehen, die Zeit beginnt von vorn. Mit ?nach=rezept hält die Führung es zu ihrer Erklärung offen (halte):
+ * Dann geht es weder mit der Zeit noch mit einem Tippen, nur mit dem Satz («Weiter») und mit der Kopfzeile.
  * Es nimmt nie Tippen an (CSS). Seinen Platz wählt es beim Zeigen so, dass es möglichst wenig verdeckt (besterPlatz),
  * und behält ihn, während es der Kamera folgt (platziere je Bild, solange es zu sehen ist).
  */
@@ -38,18 +39,25 @@ const rezept = {
   feld: null,   // wo es liegen darf: unter der Kopfzeile, neben den Knöpfen
   lage: '',
   uhr: 0,       // setTimeout: Ende
+  gehalten: null, // der Kristall, an dem die Führung es offen hält (halte)
   el: null, schild: null, vorlesen: null, // #rezept, das Schild darin, #rezept-vorlesen in der Kopfzeile
 
   /** Ein Tippen aufs Brett (eingabe.js), auf el oder daneben (null). Zurück true, wenn das Rezept von el zu sehen ist. */
   getippt(el) {
     const zeigt = el?.type === 'target' && flow.state === 'play' && !flow.solved && game.board.elements[el.id] === el
       && fuehrung.darf(el);
-    if (zeigt) this.zeige(el); else this.aus();
+    if (zeigt) this.zeige(el); else if (!this.gehalten) this.aus();
     return zeigt;
+  },
+  /** Die Führung hält es am Kristall el offen (fuehrung.platziere, je Bild) oder lässt es gehen (null). */
+  halte(el) {
+    if (el === this.gehalten) return;
+    this.gehalten = el;
+    if (el) this.zeige(el); else this.aus();
   },
   zeige(el) {
     clearTimeout(this.uhr);
-    this.uhr = setTimeout(() => this.aus(), REZEPT.dauer * 1000);
+    if (!this.gehalten) this.uhr = setTimeout(() => this.aus(), REZEPT.dauer * 1000);
     if (this.ziel === el) return;
     this.teile();
     Object.assign(this, { ziel: el, board: game.board, farbe: el.color, lage: '' });

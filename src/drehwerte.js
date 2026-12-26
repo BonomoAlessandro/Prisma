@@ -13,8 +13,9 @@ const DREHWERTE = {
   // Teller (W6 bis W9)
   hebenHoehe: 0.04, hebenDauer: 0.12, senkenDauer: 0.06, abbruchDauer: 0.12,
   // Langes Drücken (W10: INPUT.longPressMs) und sein Füllring (W11, W12, W14; Strich W13 im Stil). Er beginnt erst, wenn ein
-  // üblicher Tipp vorbei ist (mit 0,12 s blitzte bei fast jedem Tipp ein Bogen auf), und blendet weich ein
-  fuellringPx: 36, fuellringAb: 0.18, fuellringEin: 0.06, fuellringAus: 0.12,
+  // üblicher Tipp vorbei ist (mit 0,12 s blitzte bei fast jedem Tipp ein Bogen auf), blendet weich ein und steht noch so
+  // lange geschlossen (zu), bevor der Stein dreht
+  fuellringPx: 36, fuellringAb: 0.18, fuellringEin: 0.06, fuellringZu: 0.05, fuellringAus: 0.12,
   // Drehung (W15 bis W18)
   einrasten: 0.07, scheitel: 0.09, ueberschwingen: 5, ruhe: 0.34,
   // Ring, der am Boden ausläuft (W19, W20): Halbmesser von, bis; W21: Blitz und Ring je Element höchstens so oft

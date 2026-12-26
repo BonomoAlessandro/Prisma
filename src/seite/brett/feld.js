@@ -279,6 +279,7 @@ function updateTargetGoals() {
       audio.hit(u.element.color);
       haptik.treffer();
       einschlag(obj);
+      fuehrung.licht(u.element);
     }
     u.hitGoal = goal;
     const falsch = u.wrongMix && arrived;
@@ -401,7 +402,8 @@ function animateRotations(dt) {
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
  * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger eine rote Welle am Boden (roteWelle), beides nur mit
- * dem Blitz und nicht unter der Führung. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
+ * dem Blitz und nicht unter der Führung; mit ?nach=nein zeigt auch dort ein Stein, der nicht dran ist, die Welle
+ * (fuehrung.nichtDran), ohne den Schlag. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
  */
 const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4 };
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
@@ -430,12 +432,13 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
+  const nichtDran = fuehrung.nichtDran(el); // ?nach=nein, vor angetippt: gilt für den Schritt, in dem getippt wurde
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  }
+  } else if (nichtDran && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && u.sockelRand?.material.clone()) || null;

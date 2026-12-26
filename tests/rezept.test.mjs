@@ -1,8 +1,10 @@
 // Platz für das Rezept eines angetippten Kristalls (src/rezeptlage.js): Das Schild bleibt ganz im Feld, steht
 // frei am liebsten über dem Kristall, weicht Elementen und Strahlen aus und verdeckt den Kristall nie, solange es einen
-// anderen Platz gibt. Läuft in Node ohne Browser: node tests/rezept.test.mjs
+// anderen Platz gibt. Dazu der Umriss eines Steins, den das Abdunkeln der Führung mit ?nach=ziel ausspart (src/umriss.js).
+// Läuft in Node ohne Browser: node tests/rezept.test.mjs
 import assert from 'node:assert/strict';
 import { besterPlatz, gedeckt, laengeIn, PLAETZE, schildAm } from '../src/rezeptlage.js';
+import { huelle, stuetzpunkte } from '../src/umriss.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -46,4 +48,24 @@ test('laengeIn: quer durch, schräg, daneben, parallel', () => {
   assert.ok(Math.abs(laengeIn(q, [-5, -5, 15, 15]) - Math.hypot(10, 10)) < 1e-9);
   assert.equal(laengeIn(q, [-5, 12, 15, 12]), 0);
   assert.equal(laengeIn(q, [4, 4, 6, 4]), 2);
+});
+test('huelle: nur die Ecken, rundum, ohne Punkte innen, auf der Kante und doppelte', () => {
+  const quadrat = huelle([[0, 0], [10, 10], [5, 5], [10, 0], [5, 0], [0, 10], [10, 10], [2, 7]]);
+  assert.deepEqual(quadrat, [[0, 0], [10, 0], [10, 10], [0, 10]]);
+  assert.deepEqual(huelle([[1, 1], [2, 2]]), [[1, 1], [2, 2]]);
+});
+test('stuetzpunkte: wenige Punkte, der Umriss einer Kugel aus jedem Blick auf 6 % gleich', () => {
+  const kugel = [];
+  for (let i = 0; i <= 24; i++) for (let j = 0; j < 48; j++) {
+    const a = i * Math.PI / 24, b = j * Math.PI / 24;
+    kugel.push([Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]);
+  }
+  const wenige = stuetzpunkte(kugel);
+  assert.ok(wenige.length <= 24 * 7, `${wenige.length} Punkte`);
+  const flaeche = (h) => Math.abs(h.reduce((s, [x, y], i) => s + x * h[(i + 1) % h.length][1] - y * h[(i + 1) % h.length][0], 0)) / 2;
+  for (const neigung of [0, 0.4, 0.9, 1.3]) { // schräg von oben wie die Kamera
+    const bild = (p) => p.map(([x, y, z]) => [x, y * Math.cos(neigung) - z * Math.sin(neigung)]);
+    const anteil = flaeche(huelle(bild(wenige))) / flaeche(huelle(bild(kugel)));
+    assert.ok(anteil > 0.94 && anteil <= 1 + 1e-9, `Blick ${neigung}: ${anteil}`);
+  }
 });

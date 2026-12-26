@@ -1,17 +1,20 @@
 // Führung im Dorf: Band, Lichtkegel, Hand, Sperre (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
-import { wenigerBewegung } from './konfiguration.ts';
+import { FIXED_TIME, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
 import { canvasEl, halten } from './eingabe.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
+import { rezept } from './rezept.js';
 import {
   LEVELS, NEBENBEI, schrittErfuellt, schrittErlaubt, schrittGeste, schrittHandBleibt, schrittRichtungErlaubt,
-  schrittZellen, zelleVon,
+  schrittZellen, schrittZiele, zelleVon,
 } from '../logik.js';
+import { huelle, stuetzpunkte } from '../umriss.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { nacharbeit } from './nacharbeit.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 
 /**
@@ -25,14 +28,15 @@ import { beiSprachwechsel, t } from '../texte/sprache.js';
  * anderen weigern sich (weigern, auch drehbare); bei einer Erklärung ist das ganze Brett gesperrt bis «Weiter». Kamera,
  * Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf überspringen» bleiben frei. Ohne Führung ist nichts gesperrt.
  * Rückmeldung: Ist ein Schritt geschafft, füllt sich sein Punkt, ein leiser Ton (audio.schritt, nur bei Ton an); nach FUEHRUNG.wechsel s blendet der nächste weich ein (Satz,
- * Lichtkegel, Hand). Die Sperre gilt in der Zeit dazwischen schon für den neuen Schritt. Fehlversuche bleiben ohne
+ * Lichtkegel, Hand). Erklärt der nächste Schritt einen Kristall, gehen Lichtkegel und Hand schon mit dem Licht dorthin
+ * (licht). Die Sperre gilt in der Zeit dazwischen schon für den neuen Schritt. Fehlversuche bleiben ohne
  * Tadel. Der letzte Schritt endet erst mit dem Lösen; gelöst wird nie von selbst. Wird die Übung früher gelöst, gilt
  * das sofort: Die restlichen Schritte entfallen, nichts bleibt stehen.
  * Jedes neue Brett (enterLevel: Neustart, Neuladen, nächster Grad, aus der Übersicht) beginnt beim ersten Schritt;
  * Menü und Übersicht (hideHud, showHud) behalten ihn. Kein Speicherstand.
  * Anschlüsse: gedreht (rotateElement), angetippt (weigern: ein Schritt «antippen» eines festen Elements wartet darauf),
- * kamera (dragCamera, zoomCamera), neustart (restartLevel), start (das Brett steht), darf und vorrang (Eingabe:
- * rotatableOnly, pickElement, weigern), platziere (je Bild, solange über dem Brett etwas zu sehen ist).
+ * kamera (dragCamera, zoomCamera), neustart (restartLevel), start (das Brett steht), licht (updateTargetGoals), darf und
+ * vorrang (Eingabe: rotatableOnly, pickElement, weigern), platziere (je Bild, solange über dem Brett etwas zu sehen ist).
  */
 const FUEHRUNG = {
   hand: { tippen: 2.6, zurueck: 3.6 }, // s: so lange zeigt die Hand die Geste zu Beginn eines Schritts vor
@@ -43,6 +47,7 @@ const FUEHRUNG = {
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
+  kegelAus: { dauer: 200, klein: 0.6 }, // ms: so geht ein alter Kegel, dabei schrumpft er auf klein
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
@@ -50,6 +55,9 @@ const FUEHRUNG = {
   // Nach einem Tipp steigt sie dort ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei
+  // ?nach=nein: Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (Halbmesser radius in der Welt,
+  // so weit läuft sein roter Ring; ms, zusammen etwas länger als WEIGERN.dauer), der Kegel des richtigen pulst (puls)
+  nein: { radius: 1.15, auf: 70, dauer: 380, zu: 250 }, puls: { dauer: 620, gross: 1.22 },
   // «Weiter» nach einem Tipp aufs Brett in einer Erklärung: Der Knopf wächst um gross und leuchtet, mit
   // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
   weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
@@ -68,6 +76,7 @@ const fuehrung = {
   satzWechselt: false, // im Band: so lange fehlt der Satz (FUEHRUNG.satz, kürzer als wechselt)
   satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
+  vorigeZiele: [],    // ebenso seine Ziele (?nach=ziel)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
   vorzeigen: false,   // die Hand hat die Geste des Schritts noch nicht vorgezeigt (unter Menü und Übersicht wartet sie)
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
@@ -79,6 +88,10 @@ const fuehrung = {
   sichtbar: false,    // Abdunkeln, Lichtkegel oder Hand zu sehen: platziere je Bild
   kegel: [],          // Lichtkegel { el, loch, schein, x, y, r } (x, y, r in Pixeln des Canvas; platziere)
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
+  gehende: [],        // was gerade von selbst geht, sonst wie kegel: alte Lichtkegel (FUEHRUNG.kegelAus), das Freie um
+                      // einen Stein, der nicht dran ist (nichtDran; radius statt FUEHRUNG.kegel.radius, ohne schein)
+  ziele: [],          // ?nach=ziel: Elemente { el, loch, umriss, d }, deren Umriss das Abdunkeln ausspart
+  rezeptFuer: null,   // ?nach=rezept: der Kristall, dessen Rezept zum Satz des Schritts offen ist
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
@@ -115,8 +128,12 @@ const fuehrung = {
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
+    this.vorigeZiele = [];
     this.vergeblich = 0;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
+    if (nacharbeit('kamerahinweis') && index !== LEVELS.findIndex((l) => l.nebenbei?.includes('kamera'))) { // nur in der ersten
+      this.nebenbei = this.nebenbei.filter((n) => n !== 'kamera');
+    }
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
     this.zeichneBand();
@@ -157,6 +174,17 @@ const fuehrung = {
     this.zeichne();
   },
   /**
+   * Das Licht ist sichtbar am Kristall el angekommen (updateTargetGoals, vor platziere im selben Bild): Liegt der
+   * Lichtkegel des neuen Schritts dort, wandert er jetzt, nicht erst nach FUEHRUNG.wechsel. Der Satz kommt wie sonst.
+   */
+  licht(el) {
+    if (!this.wechselt || this.board !== game.board || !schrittZellen(this.aktuell()).includes(zelleVon(el))) return;
+    clearTimeout(this.wechselUhr);
+    this.wechselt = false;
+    this.zeigeHand();
+    this.zeichneBild();
+  },
+  /**
    * Die Hand zeigt die Geste des laufenden Schritts vor, sobald das Brett steht, der Schritt eingeblendet und zu sehen
    * ist (stand es unter dem Menü fertig, beim Zurückkommen; Review Ticket 02 Gerüst). Danach bleibt sie
    * FUEHRUNG.handPause s weg und zeigt wieder vor, bis der Schritt wechselt (beginneSchritt hält die Uhr an).
@@ -189,6 +217,7 @@ const fuehrung = {
   /** Rückmeldung zum geschafften Schritt s: Ton; den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
   geschafft(s) {
     this.vorige = schrittZellen(s);
+    this.vorigeZiele = schrittZiele(s);
     audio.schritt();
   },
   /** Ein Element wurde gedreht (rotateElement, nach der neuen Rechnung). */
@@ -224,6 +253,44 @@ const fuehrung = {
     if (!this.aktiv()) return;
     if (el.fixed) this.nimmSchein(el);
     this.ereignis({ art: 'angetippt', el });
+  },
+  /**
+   * ?nach=nein: Der Stein el, der im laufenden Schritt nicht dran ist, weigert sich gleich (weigern). Das Abdunkeln gibt
+   * ihn dafür kurz frei, die Hand zeigt sofort wieder vor, und der Lichtkegel des richtigen Steins pulst einmal. Zurück
+   * true: So ist es, er zeigt auch sein Rot. Liegt er noch im Lichtkegel des geschafften Schritts, bleibt es beim Wackeln.
+   */
+  nichtDran(el) {
+    if (!nacharbeit('nein') || !this.aktiv() || !this.sichtbar || this.darf(el) || this.kegel.some((k) => k.el === el)) return false;
+    this.gibFrei(el);
+    if (!this.wechselt) for (const k of this.kegel) this.pulse(k);
+    this.zeigeSofort();
+    return true;
+  },
+  gibFrei(el) {
+    const { radius, auf, dauer, zu } = FUEHRUNG.nein, ganz = auf + dauer + zu;
+    const alt = this.gehende.find((k) => k.radius && k.el === el), von = alt ? getComputedStyle(alt.loch.firstElementChild).opacity : 0;
+    if (alt) this.nimmKegel(alt); // noch einmal angetippt: von da, wo es ist, wieder auf
+    const loch = this.kegelTeil('fz-loch');
+    this.bild.querySelector('.fz-loecher').append(loch);
+    const k = { el, loch, schein: null, radius, x: 0, y: 0, r: 0 };
+    this.gehende.push(k);
+    loch.firstElementChild.style.animation = 'none'; // sie wächst nicht auf wie ein Lichtkegel
+    loch.firstElementChild.animate([{ opacity: von }, { opacity: 1, offset: auf / ganz }, { opacity: 1, offset: (auf + dauer) / ganz },
+      { opacity: 0 }], { duration: ganz, fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
+    this.platziere();
+  },
+  /** Der Lichtkegel k pulst einmal: Er wird kurz grösser und wärmer, mit «weniger Bewegung» und fester Zeit nur wärmer. */
+  pulse(k) {
+    const { dauer, gross } = FUEHRUNG.puls, zeit = { duration: dauer, easing: 'ease-in-out' };
+    k.schein.querySelector('.fz-puls')?.remove();
+    const warm = this.kegelTeil('fz-puls').firstElementChild;
+    warm.setAttribute('class', 'fz-puls');
+    k.schein.append(warm);
+    warm.animate([{ opacity: 0 }, { opacity: 1, offset: 0.35 }, { opacity: 0 }], { ...zeit, fill: 'both' }).onfinish = () => warm.remove();
+    if (wenigerBewegung() || FIXED_TIME !== null) return;
+    for (const c of [k.loch.firstElementChild, k.schein.firstElementChild, warm]) {
+      c.animate([{}, { transform: `scale(${gross})`, offset: 0.35 }, {}], zeit);
+    }
   },
   /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder: Sein roter Rand beim Weigern ist so zu sehen. */
   nimmSchein(el) {
@@ -274,9 +341,13 @@ const fuehrung = {
       if (!ab || a.effect.getComputedTiming().iterations === Infinity) a.currentTime = ab; // in der Schleife ohne neuen Anflug
     }
   },
-  /** Zeigt die Hand das lange Drücken in Schleife? Mit «weniger Bewegung» und mit der Maus steht sie nur da. */
+  /**
+   * Zeigt die Hand das lange Drücken in Schleife, mit dem Ring des langen Drückens? Mit «weniger Bewegung» und mit der
+   * Maus steht sie nur da. Mit ?nach=ring immer in dieser Form, so antwortet auf blosses Tippen nur ihr Ring (zeigeLang).
+   */
   schleift() {
-    return this.hand && schrittHandBleibt(this.aktuell(), this.vergeblich) && IS_TOUCH && !wenigerBewegung();
+    return this.hand && IS_TOUCH && !wenigerBewegung() && (schrittHandBleibt(this.aktuell(), this.vergeblich)
+      || (nacharbeit('ring') && schrittGeste(this.aktuell()) === 'zurueck'));
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
@@ -395,10 +466,18 @@ const fuehrung = {
     clearTimeout(this.ausUhr);
     if (!zeigt && !this.bild) return;
     if (!this.bild) this.baueBild();
+    this.rezeptFuer = null;
     if (zeigt) {
       const am = (z) => this.board.elements.find((el) => zelleVon(el) === z);
       this.zeigeKegel((this.wechselt ? this.vorige : schrittZellen(s)).map(am).filter(Boolean));
-    } else if (aus) this.zeigeKegel([]);
+      if (nacharbeit('ziel')) {
+        // ein Ziel, auf das als Nächstes der Lichtkegel geht, bleibt dazu ausgespart: Sonst würde es dazwischen dunkler
+        this.zeigeZiele((this.wechselt ? this.vorigeZiele : [...schrittZiele(s),
+          ...this.vorigeZiele.filter((z) => schrittZellen(s).includes(z))]).map(am).filter(Boolean));
+      }
+      if (nacharbeit('rezept') && s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
+    } else if (aus) this.zeigeKegel([], true);
+    if (!this.rezeptFuer) rezept.halte(null); // offen hält es platziere
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
@@ -412,7 +491,7 @@ const fuehrung = {
     }
     if (aus) this.bild.style.display = 'none';
     // gelöst: Abdunkeln und Kegel blenden aus (CSS), danach ist die Ebene weg
-    else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([]); }, 700);
+    else if (!zeigt) this.ausUhr = setTimeout(() => { this.bild.style.display = 'none'; this.zeigeKegel([], true); }, 700);
   },
   /** Die Hand kommt mit einem Anflug (CSS) und geht weich; sofort: gleich weg (Menü, neues Brett). */
   wechsleHand(hand, art, sofort) {
@@ -430,33 +509,104 @@ const fuehrung = {
       el.style.display = '';
     } else if (sofort || el.style.display === 'none') weg();
     else if (!this.handWeg) { // sie bleibt bis zuletzt an ihrem Element
-      this.handWeg = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
+      // ?nach=ring: Drückt der Spieler gerade, ist sie schon weg (nach-b.css) und bleibt es
+      const von = nacharbeit('ring') ? getComputedStyle(el).opacity : 1;
+      this.handWeg = el.animate([{ opacity: von }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
       this.handWeg.onfinish = weg;
     }
   },
-  /** Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen. */
-  zeigeKegel(ziele) {
+  /**
+   * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen, der alte geht weich.
+   * sofort (mit leerem ziele: Menü, neues Brett, nach dem Lösen): Alles, was das Abdunkeln ausspart, ist gleich weg,
+   * auch was gerade noch geht (gehende) und die Ziele (?nach=ziel).
+   */
+  zeigeKegel(ziele, sofort = false) {
+    if (sofort) {
+      for (const k of [...this.gehende, ...this.ziele]) this.nimmKegel(k);
+      this.ziele = [];
+    }
     const key = ziele.map((el) => el.id).join();
     if (key === this.kegelZellen) return;
     this.kegelZellen = key;
-    for (const k of this.kegel) { k.loch.remove(); k.schein.remove(); }
-    const ns = this.bild.namespaceURI, loecher = this.bild.querySelector('.fz-loecher');
-    const scheine = this.bild.querySelector('.fz-scheine');
+    for (const k of this.kegel) if (sofort || FIXED_TIME !== null) this.nimmKegel(k); else this.blendeKegel(k);
+    const loecher = this.bild.querySelector('.fz-loecher'), scheine = this.bild.querySelector('.fz-scheine');
     this.kegel = ziele.map((el) => {
-      const teil = (verlauf) => {
-        const g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
-        c.setAttribute('r', '1');
-        c.setAttribute('fill', `url(#${verlauf})`);
-        c.setAttribute('class', 'fz-kegel');
-        g.append(c);
-        return g;
-      };
-      const loch = teil('fz-loch'), schein = teil('fz-schein');
+      const loch = this.kegelTeil('fz-loch'), schein = this.kegelTeil('fz-schein');
       loecher.append(loch);
       scheine.append(schein);
       return { el, loch, schein, x: 0, y: 0, r: 0 };
     });
     sceneLoop.wake();
+  },
+  /** Ein Kreis vom Halbmesser 1 mit dem Verlauf (baueBild) in einer Gruppe, die ihn an seinen Platz stellt (platziere). */
+  kegelTeil(verlauf) {
+    const ns = this.bild.namespaceURI, g = document.createElementNS(ns, 'g'), c = document.createElementNS(ns, 'circle');
+    c.setAttribute('r', '1');
+    c.setAttribute('fill', `url(#${verlauf})`);
+    c.setAttribute('class', 'fz-kegel');
+    g.append(c);
+    return g;
+  },
+  /**
+   * ?nach=ziel: Die Elemente ziele bleiben so hell wie ohne Führung. Das Abdunkeln spart genau ihren Umriss aus: kein
+   * Kegel, kein Schein, kein Rand. Zu Beginn der Übung gleich, sonst weich (CSS).
+   */
+  zeigeZiele(ziele) {
+    if (ziele.length === this.ziele.length && ziele.every((el, i) => this.ziele[i].el === el)) return;
+    const alte = this.ziele;
+    this.ziele = ziele.map((el) => alte.find((k) => k.el === el) ?? this.neuesZiel(el));
+    for (const k of alte) if (!this.ziele.includes(k)) if (FIXED_TIME !== null) this.nimmKegel(k); else this.blendeKegel(k);
+    sceneLoop.wake();
+  },
+  neuesZiel(el) {
+    const loch = document.createElementNS(this.bild.namespaceURI, 'g'), pfad = document.createElementNS(this.bild.namespaceURI, 'path');
+    pfad.setAttribute('class', 'fz-ziel');
+    if (!this.bild.classList.contains('dunkel')) pfad.style.animation = 'none';
+    loch.append(pfad);
+    this.bild.querySelector('.fz-loecher').append(loch);
+    return { el, loch, schein: null, umriss: this.umriss(game.objects.get(el.id)), d: '' };
+  },
+  /**
+   * Die äussersten Punkte des Modells obj, je Teil (Sockel, Drehteil, Stein) { traeger, punkte }, in den Koordinaten des
+   * Trägers. Der Stein eines Kristalls dreht sich dauernd: Hier ist er rund, und sein Träger ist das Modell.
+   */
+  umriss(obj) {
+    const { gem, pivot } = obj.userData, teile = new Map(), v = _fzMitte, m = new THREE.Matrix4();
+    obj.updateMatrixWorld(true);
+    obj.traverseVisible((netz) => {
+      if (!netz.isMesh || !netz.material.visible || netz.material.blending === THREE.AdditiveBlending) return;
+      let teil = netz;
+      while (teil !== obj && teil !== gem && teil !== pivot) teil = teil.parent;
+      if (!teile.has(teil)) teile.set(teil, []);
+      const ecken = netz.geometry.attributes.position, punkte = teile.get(teil);
+      m.copy(teil.matrixWorld).invert().multiply(netz.matrixWorld);
+      for (let i = 0; i < ecken.count; i++) punkte.push(v.fromBufferAttribute(ecken, i).applyMatrix4(m).toArray());
+    });
+    return [...teile].map(([teil, punkte]) => {
+      if (teil !== gem) return { traeger: teil, punkte: stuetzpunkte(punkte) };
+      const rund = [0, 1, 2, 3].flatMap((k) => { // acht Facetten: vier Stellungen dazwischen
+        const c = Math.cos(k * Math.PI / 16), s = Math.sin(k * Math.PI / 16);
+        return punkte.map(([x, y, z]) => [x * c + z * s, y, z * c - x * s]);
+      });
+      return { traeger: obj, stein: gem, punkte: stuetzpunkte(rund) };
+    });
+  },
+  /**
+   * Ein alter Lichtkegel (oder ein Ziel) geht: Er schrumpft und wird dunkel, bis zuletzt an seinem Element (platziere),
+   * mit allem, was darauf liegt (ein Puls, pulse).
+   */
+  blendeKegel(k) {
+    const { dauer, klein } = FUEHRUNG.kegelAus;
+    const weg = { opacity: 0, ...(k.umriss || wenigerBewegung() ? {} : { transform: `scale(${klein})` }) };
+    this.gehende.push(k);
+    for (const c of [k.loch, k.schein].flatMap((g) => [...g?.children ?? []])) {
+      c.animate([{}, weg], { duration: dauer, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => this.nimmKegel(k);
+    }
+  },
+  nimmKegel(k) {
+    k.loch.remove();
+    k.schein?.remove();
+    this.gehende = this.gehende.filter((g) => g !== k);
   },
   /** Die Ebene #fuehrung (beim ersten Gebrauch): Abdunkeln mit Löchern für die Lichtkegel, die Hand. */
   baueBild() {
@@ -480,6 +630,9 @@ const fuehrung = {
           <stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
         <radialGradient id="fz-schein"><stop offset="0" stop-color="#ffe6b0" stop-opacity="0.12"/>
           <stop offset="${k.innen}" stop-color="#ffd98a" stop-opacity="0.07"/>
+          <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+        <radialGradient id="fz-puls"><stop offset="0" stop-color="#ffe6b0" stop-opacity="0.16"/>
+          <stop offset="${k.innen}" stop-color="#ffd98a" stop-opacity="0.3"/>
           <stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
         <mask id="fz-maske" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
           <rect class="fz-flaeche-maske" width="100%" height="100%" fill="#fff"/><g class="fz-loecher"></g></mask>
@@ -519,6 +672,20 @@ const fuehrung = {
     v.project(camera);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h };
   },
+  /** Der Umriss eines Ziels k im Bild (?nach=ziel), je Teil eine Hülle; der Stein schwebt (dass er beim Treffer kurz wächst, sieht man nicht). */
+  platziereZiel(k, w, h, rund) {
+    const v = _fzMitte;
+    const d = k.umriss.map(({ traeger, stein, punkte }) => {
+      const im = punkte.map(([x, y, z]) => {
+        v.set(x, y + (stein?.position.y ?? 0), z).applyMatrix4(traeger.matrixWorld).project(camera);
+        return [rund((v.x + 1) / 2 * w), rund((1 - v.y) / 2 * h)];
+      });
+      return `M${huelle(im).map((p) => p.join(' ')).join('L')}Z`;
+    }).join('');
+    if (d === k.d) return;
+    k.d = d;
+    k.loch.firstElementChild.setAttribute('d', d);
+  },
   /**
    * Je Bild, solange sichtbar: Die Lichtkegel und die Hand gehen an die Bildschirmlage ihres Elements (Kamera, Zoom,
    * Herauswachsen), die Kegel in der Grösse des Elements im Bild, die Hand in ihrer eigenen. Gesetzt wird nur, was
@@ -532,21 +699,23 @@ const fuehrung = {
     camera.updateMatrixWorld();
     const rechts = _fzRechts.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
     const rund = (x) => Math.round(x * 2) / 2;
-    for (const k of this.kegel) {
+    if (this.rezeptFuer && !story.running) rezept.halte(this.rezeptFuer); // erst, wenn die Kamera steht (aus dem Menü)
+    for (const k of [...this.kegel, ...this.ziele, ...this.gehende]) {
       const obj = game.objects.get(k.el.id);
       if (!obj) continue;
+      if (k.umriss) { this.platziereZiel(k, w, h, rund); continue; }
       const p = this.bildpunkt(obj, FUEHRUNG.kegel.hoehe);
       // Halbmesser im Bild: ein Punkt um radius nach rechts (in der Ebene des Bildschirms) neben der Mitte
       const v = obj.getWorldPosition(_fzMitte);
       v.y += FUEHRUNG.kegel.hoehe * obj.scale.x;
-      v.addScaledVector(rechts, FUEHRUNG.kegel.radius * Math.max(obj.scale.x, 0.01)).project(camera);
+      v.addScaledVector(rechts, (k.radius ?? FUEHRUNG.kegel.radius) * Math.max(obj.scale.x, 0.01)).project(camera);
       const r = Math.max(4, rund(Math.hypot((v.x + 1) / 2 * w - p.x, (1 - v.y) / 2 * h - p.y)));
       const x = rund(p.x), y = rund(p.y);
       if (x === k.x && y === k.y && r === k.r) continue;
       Object.assign(k, { x, y, r });
       const t = `translate(${x} ${y}) scale(${r})`;
       k.loch.setAttribute('transform', t);
-      k.schein.setAttribute('transform', t);
+      k.schein?.setAttribute('transform', t);
     }
     const obj = this.handZiel && game.objects.get(this.handZiel.id);
     if (!obj) return;

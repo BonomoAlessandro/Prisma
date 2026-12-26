@@ -8,6 +8,7 @@ import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
+import { nacharbeit } from './nacharbeit.js';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
@@ -258,8 +259,9 @@ function geloestRing(el) {
 }
 /**
  * Füllring beim langen Drücken (Finger, Stift): Ein Ring um das Element füllt sich gegen den
- * Uhrzeigersinn; ist er voll, dreht es zurück. Eine Ebene über dem Canvas wie #fuehrung (#halten). Er geht mit dem
- * Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie weit er war.
+ * Uhrzeigersinn; ist er voll, steht er noch kurz geschlossen (fuellringZu), dann dreht es zurück. Eine Ebene über dem
+ * Canvas wie #fuehrung (#halten). Er geht mit dem Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie
+ * weit er war.
  */
 const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
@@ -269,15 +271,18 @@ const halten = {
   an(el) {
     this.vor = null;
     this.svg.classList.add('drueckt'); // die Hand der Führung lässt ihren Ring solange weg (CSS)
+    this.fuerHand('weicht');
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
     this.ein?.cancel();
     const ab = DREHWERTE.fuellringAb * 1000, ring = this.kreis.firstElementChild;
     this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
-      { delay: ab, duration: INPUT.longPressMs - ab, fill: 'both' });
+      { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
+    // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen beide erst mit dem nächsten Bild
+    this.lauf.startTime = this.ein.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
@@ -285,6 +290,7 @@ const halten = {
   zeige(el) {
     this.an(el);
     this.svg.classList.remove('drueckt');
+    this.fuerHand('zeigt');
     const lauf = this.vor = this.lauf;
     for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
     lauf.effect.updateTiming({ duration: INPUT.longPressMs });
@@ -293,10 +299,22 @@ const halten = {
   aus() {
     this.obj = this.vor = null;
     this.svg.classList.remove('drueckt');
+    this.fuerHand();
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;
     this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
+  },
+  /**
+   * ?nach=ring: eigene Klassen für die Hand der Führung (nach-b.css): weicht, solange der Finger drückt, zeigt beim
+   * Vorzeigen. Ohne ring werden sie nie gesetzt, drueckt genügte darum nicht: Wechselt eine Klasse, an der über ~ eine
+   * Regel für die Teile der Hand hängt, rechnet Chrome deren Stil neu, auch wenn die Regel nicht gilt. War die Hand
+   * gerade weg, begann damit ihr Anflug (fz-hand) neu; sonst steht sie beim Tippen sofort da.
+   */
+  fuerHand(...art) {
+    if (!nacharbeit('ring')) return;
+    this.svg.classList.remove('weicht', 'zeigt');
+    this.svg.classList.add(...art);
   },
   /** Das Vorzeigen bricht ab (Menü, Neustart, «Dorf überspringen»). Drückt gerade ein Finger, bleibt es bei seinem Ring. */
   vorbei() { if (this.vor) this.aus(); },
@@ -587,7 +605,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
-      rezept.aus();
+      rezept.getippt(null); // es geht, ausser die Führung hält es offen
       if (fuehrung.beantworte(p.el, -1)) return;
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);
