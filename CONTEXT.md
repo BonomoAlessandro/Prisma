@@ -203,14 +203,15 @@ Geschichte), Welt (für das Dorf)
 **Führung**:
 Wie eine Übung im Dorf den Spieler durch ihre Schritte leitet (Richtung «Vorzeigen», neu gestaltet mit PLAN 1a.3
 «Tutorial neu»): Der Satz des Schritts steht im Band unten, die Szene ist leicht abgedunkelt, ein Lichtkegel liegt auf
-dem Element des Schritts, und bei einer Handlung zeigt eine gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist
-strikt (siehe Sperre). Ein geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im
-Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa 0,6 s blendet der nächste weich ein. Fehlversuche bleiben
-ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt führt zur Lösung; wird die Übung früher gelöst, gilt das
-sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur im Dorf; Neustart beginnt beim ersten Schritt der
-Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und Übersicht behalten Übung und Schritt. Ohne
-Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach dem Poco-Test, 14.11.2026). Im Code
-`fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je Übung.
+dem Element des Schritts, und wohin das Licht soll, bleibt hell (siehe Ziel des Schritts). Bei einer Handlung zeigt eine
+gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist strikt (siehe Sperre). Ein
+geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa
+0,6 s blendet der nächste weich ein. Fehlversuche bleiben ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt
+führt zur Lösung; wird die Übung früher gelöst, gilt das sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur
+im Dorf; Neustart beginnt beim ersten Schritt der Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und
+Übersicht behalten Übung und Schritt. Ohne Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach
+dem Poco-Test, 14.11.2026). Im Code `fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je
+Übung.
 _Vermeiden_: Tutorial (für die Führung), Hilfe
 
 **Band**:
@@ -228,13 +229,21 @@ ist. Im Code `fuehrung.kegel`, `FUEHRUNG.kegel`.
 _Vermeiden_: Umriss, Spotlight, Markierung (für den Kegel selbst)
 
 **Sperre**:
+**Ziel des Schritts**:
+Das Element (oder mehrere), wohin das Licht nach dem Satz soll: Das Abdunkeln spart seinen Umriss aus, es bleibt so hell
+wie ohne Führung, ohne Lichtkegel, und ist gesperrt wie der Rest. In den Daten `ziel` (nur fürs Bild, ohne Wirkung auf
+Sperre und Weiterschalten), im Code `fuehrung.zeigeZiele`, der Umriss in `src/umriss.js`.
+_Vermeiden_: Ziel (allein: das ist der Kristall, der leuchten soll)
+
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
-ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln ohne Blitz, kein Zug, keine
-Drehung). Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt stattdessen die Geste, ab dem
-dritten Tipp in Schleife. Bei einer Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs
-Brett lässt den Knopf aufleuchten. Frei bleiben immer Kamera, Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf
-überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`, `fuehrung.darf` und
-`fuehrung.vorrang`.
+ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln, am Handy dazu die rote Welle,
+kein Schlag, kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
+und der Lichtkegel des richtigen pulst einmal. Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt
+stattdessen die Geste, und ab dem dritten Tipp bleibt sie stehen. Während der Spieler drückt, geht die Hand. Bei einer
+Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs Brett lässt den Knopf aufleuchten, und
+das Rezept des Kristalls, das zu seinem Satz offen steht, bleibt offen. Frei bleiben immer Kamera, Knöpfe, Menü,
+Übersicht, Ton, Neustart und «Dorf überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`,
+`fuehrung.darf` und `fuehrung.vorrang`.
 _Vermeiden_: Blockade, Lock
 
 **Schritt**:
@@ -247,9 +256,9 @@ Band. Höchstens vier je Übung; der letzte ist eine Handlung und endet erst mit
 _Vermeiden_: Stufe, Hinweis (für einen Schritt)
 
 **Hinweis nebenbei**:
-Ein leiser Zusatz über dem Band zur Kamera, ab der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf nichts,
-zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht einmal
-gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
+Ein leiser Zusatz über dem Band zur Kamera, nur in der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf
+nichts, zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht
+einmal gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
 
 **Angebot**:
 Die Frage nach dem Prolog, auf der Bühne: «Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?» mit

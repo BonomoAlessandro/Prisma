@@ -124,7 +124,16 @@
 #fuehrung.dunkel .fz-dunkel { opacity: var(--fz-dunkel); }
 #fuehrung .fz-kegel { transform-origin: 0 0; animation: fz-kegel 0.45s ease-out both; }
 @keyframes fz-kegel { from { opacity: 0; transform: scale(0.35); } }
-#fuehrung .fz-hand { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
+/* dazu fehlt der Umriss des Steins, wohin das Licht soll (fuehrung.zeigeZiele; Maske: Schwarz spart aus), der Rand ein
+   wenig weich */
+#fuehrung .fz-ziel { fill: #000; stroke: #000; stroke-width: 3; stroke-opacity: 0.5; stroke-linejoin: round; animation: fz-ziel 0.45s ease-out both; }
+@keyframes fz-ziel { from { opacity: 0; } }
+/* Während der Spieler drückt, geht die Hand: Sie läge auf dem echten Ring. Erst nach 120 ms (ein Tipp ist dann vorbei,
+   sie blinkte sonst), weg ist sie, wenn der Ring eben begonnen hat (fuellringAb). Zurück kommt sie erst, wenn klar ist,
+   dass sie nicht ohnehin geht (FUEHRUNG.handAus). Die Regel trifft die ganze Hand, nicht ihre Teile: Sonst begänne deren
+   Anflug neu, sobald die Klasse an #halten wechselt */
+#fuehrung .fz-hand { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); transition: opacity 0.16s ease 0.2s; }
+#halten.drueckt ~ #fuehrung .fz-hand { opacity: 0; transition: opacity 0.1s ease 0.12s; }
 /* sie fliegt vom Ärmel her an; am Handy hochkant 80 Prozent, um die Fingerspitze (der Ursprung der Zeichnung) */
 #fuehrung .fz-hand > g { display: none; animation: fz-hand 0.25s ease-out; }
 @media (max-width: 520px) { #fuehrung .fz-hand > g { transform: scale(0.8); } }
@@ -138,24 +147,27 @@
 #fuehrung .fz-falte { fill: none; stroke: #b8b2a6; stroke-width: 1.2; stroke-linecap: round; }
 #fuehrung .fz-tippen .fz-finger { animation: fz-tipp 1.3s ease-in-out infinite; }
 @keyframes fz-tipp { 0%, 100% { transform: translate(6px, 9px); } 40%, 55% { transform: scale(0.95); } }
-#fuehrung .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; } /* drückt, solange der Ring läuft */
-@keyframes fz-halt { 0%, 100% { transform: translate(6px, 9px); } 12%, 70% { transform: scale(0.95); } }
+/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s): Der Finger setzt auf, der Ring füllt sich in 450 ms
+   (INPUT.longPressMs) gegen den Uhrzeigersinn und so gross wie der Füllring (#halten, Halbmesser 36), der Finger hebt ab,
+   Pause */
+#fuehrung .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; }
+@keyframes fz-halt { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
 #fuehrung .fz-welle { fill: none; stroke: #fff; stroke-width: 2.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: fz-welle 1.3s ease-out infinite; }
 @keyframes fz-welle { 40% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.4); } }
-#fuehrung .fz-ring { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100; animation: fz-halten 1.8s linear infinite; }
-@keyframes fz-halten { 0%, 15% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 75%, 100% { stroke-dashoffset: 0; opacity: 0; } }
-/* nach drei vergeblichen Tipps zeigt die Hand das lange Drücken in Schleife, wie es wirklich ist (1,8 s): Der Finger
-   setzt auf, der Ring füllt sich in 450 ms (INPUT.longPressMs) gegen den Uhrzeigersinn und so gross wie der Füllring
-   (#halten, Halbmesser 36), der Finger hebt ab, Pause. Drückt der Spieler selbst, zählt nur sein Ring; ihrer kommt erst
-   danach wieder, wenn sie nicht ohnehin geht (FUEHRUNG.handAus) */
-#fuehrung .schleife .fz-halten .fz-finger { animation-name: fz-halt-schleife; }
-#fuehrung .schleife .fz-ring {
-  r: 36px; transform: scale(-1, 1) rotate(-90deg); animation-name: fz-halten-schleife; transition: visibility 0s 0.2s;
+#fuehrung .fz-ring {
+  r: 36px; transform: scale(-1, 1) rotate(-90deg); fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100;
+  animation: fz-halten 1.8s linear infinite;
 }
-@media (max-width: 520px) { #fuehrung .schleife .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
-#halten.drueckt ~ #fuehrung .schleife .fz-ring { visibility: hidden; transition: none; }
-@keyframes fz-halt-schleife { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
-@keyframes fz-halten-schleife { 0%, 34.9% { stroke-dashoffset: 100; opacity: 0; } 35% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 67%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@media (max-width: 520px) { #fuehrung .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
+@keyframes fz-halten { 0%, 34.9% { stroke-dashoffset: 100; opacity: 0; } 35% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 67%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+/* Drückt der Spieler selbst, zählt nur sein Ring; ihrer kommt erst danach wieder, wenn sie nicht ohnehin geht
+   (FUEHRUNG.handAus). Mit «weniger Bewegung» steht er still und geht mit der Hand. Füllt sich der echte nur zum Vorzeigen
+   (halten.zeige), fehlt ihrer solange */
+@media (prefers-reduced-motion: no-preference) {
+  #fuehrung .fz-ring { transition: visibility 0s 0.2s; }
+  #halten.drueckt ~ #fuehrung .fz-ring { visibility: hidden; transition: none; }
+}
+#halten.zeigt ~ #fuehrung .fz-ring { visibility: hidden; }
 #fuehrung .fz-maus { fill: rgba(245, 245, 245, 0.92); stroke: #222; stroke-width: 1.3; }
 #fuehrung .fz-taste { fill: #ffd98a; stroke: #222; stroke-width: 1.3; animation: fz-druck 1.3s ease-in-out infinite; }
 @keyframes fz-druck { 0%, 30%, 100% { fill: rgba(245, 245, 245, 0.92); } 45%, 70% { fill: #ffb347; } }

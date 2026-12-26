@@ -68,8 +68,7 @@ const UEBUNGEN = [
     //   Schritte: Zu Beginn wirft der Spiegel das Licht nach Westen in den Block (0,4), der erste Satz nennt ihn. Zwei
     //   Tippen (über «zurück zur Lampe») schicken es nach Osten ins Prisma; dort fächert es zuerst falsch auf (rot 6:
     //   Grün und Blau treffen die falschen Kristalle), ein Tippen löst. Unten (z = 5, 6) steht nichts: Dort liegt auf dem
-    //   Handy quer und bei 360 × 640 das Band. Nebenbei, bis man es einmal getan hat, die Kamera (auch in den nächsten
-    //   beiden Übungen).
+    //   Handy quer und bei 360 × 640 das Band. Nebenbei, bis man es einmal getan hat, die Kamera (nur in dieser Übung).
     name: 'Brechung', tutorial: true,
     schritte: [
       { text: 'fuehrung.schritt.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4', ziel: '4,4' },
@@ -99,7 +98,6 @@ const UEBUNGEN = [
       { text: 'fuehrung.schritt.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green', ziel: '4,0' },
       { text: 'fuehrung.schritt.farbenlehre.3', bei: '6,4', weiter: 'drehen', ziel: '4,4' },
     ],
-    nebenbei: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 2, dir: 0 },
       { type: 'filter', x: 2, z: 2, color: 'green' },
@@ -126,7 +124,6 @@ const UEBUNGEN = [
       { text: 'fuehrung.schritt.mischung.3', bei: '3,3', weiter: 'erklaerung', rezept: true },
       { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen', ziel: '6,2' },
     ],
-    nebenbei: ['kamera'],
     elements: [
       { type: 'source', x: 0, z: 1, dir: 0, color: 'red' },
       { type: 'mirror', x: 3, z: 1, rot: 3 },
