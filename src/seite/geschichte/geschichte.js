@@ -1715,7 +1715,10 @@ const story = {
     };
     follow(0);
     this.gaze = 1;
-    if (steht) await Promise.all([this.dahinterZeichnen(), this.scene.himmelWeg()]);
+    if (steht) {
+      await Promise.all([this.dahinterZeichnen(), this.scene.himmelWeg()]);
+      this.fast = 1; // bis hier stand noch die Bühne: auch ein zweites Tippen auf den Knopf des Angebots beschleunigt nicht
+    }
     let gezuckt = !stern;
     // aus der Bühne heraus läuft er schon unter der Überblendung und wird immer ruhiger: nie ein stehendes Bild
     const flug = e.skip ? null : this.tween(F.einstieg.dauer, (k) => {
