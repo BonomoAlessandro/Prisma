@@ -30,7 +30,7 @@
  *   target:   color = benötigte Farbe
  *   fixed:    Element ist nicht drehbar
  *   tutorial: Lern-Level am Anfang (die Übungen im Dorf); schritte ist ihre Führung (höchstens SCHRITTE_MAX,
- *             { text, bei, weiter, richtung?, trifft?, farbe? }, siehe SCHRITT_WEITER; text ist der Schlüssel des Satzes,
+ *             { text, bei, weiter, richtung?, trifft?, farbe?, ziel?, rezept? }, siehe SCHRITT_WEITER; text ist der Schlüssel des Satzes,
  *             fuehrung.schritt.<übung>.<n>), dazu nebenbei: Hinweise nebenbei (NEBENBEI). Einen Hinweis (hint) haben
  *             sie seit Ticket 03 der Führung nicht mehr
  *   solution: { "x,z": rot bzw. dir } für jedes drehbare Element – die einzige Lösung.
@@ -49,7 +49,7 @@ const UEBUNGEN = [
     //   ein Feld.
     name: 'Erstes Licht', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.erstesLicht.1', bei: '2,4', weiter: 'strahl', trifft: '2,1' },
+      { text: 'fuehrung.schritt.erstesLicht.1', bei: '2,4', weiter: 'strahl', trifft: '2,1', ziel: '5,4' },
       { text: 'fuehrung.schritt.erstesLicht.2', bei: '2,1', weiter: 'antippen' },
       { text: 'fuehrung.schritt.erstesLicht.3', bei: '5,1', weiter: 'drehen', richtung: -1 },
     ],
@@ -72,8 +72,8 @@ const UEBUNGEN = [
     //   beiden Übungen).
     name: 'Brechung', tutorial: true,
     schritte: [
-      { text: 'fuehrung.schritt.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4' },
-      { text: 'fuehrung.schritt.brechung.2', bei: '4,4', weiter: 'drehen' },
+      { text: 'fuehrung.schritt.brechung.1', bei: '2,4', weiter: 'strahl', trifft: '4,4', ziel: '4,4' },
+      { text: 'fuehrung.schritt.brechung.2', bei: '4,4', weiter: 'drehen', ziel: ['4,1', '6,2', '6,4'] },
     ],
     nebenbei: ['kamera'],
     elements: [
@@ -96,8 +96,8 @@ const UEBUNGEN = [
     name: 'Farbenlehre', tutorial: true,
     schritte: [
       { text: 'fuehrung.schritt.farbenlehre.1', bei: '4,4', weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green' },
-      { text: 'fuehrung.schritt.farbenlehre.3', bei: '6,4', weiter: 'drehen' },
+      { text: 'fuehrung.schritt.farbenlehre.2', bei: '4,2', weiter: 'strahl', trifft: '4,0', farbe: 'green', ziel: '4,0' },
+      { text: 'fuehrung.schritt.farbenlehre.3', bei: '6,4', weiter: 'drehen', ziel: '4,4' },
     ],
     nebenbei: ['kamera'],
     elements: [
@@ -122,9 +122,9 @@ const UEBUNGEN = [
     name: 'Mischung', tutorial: true,
     schritte: [
       { text: 'fuehrung.schritt.mischung.1', bei: '3,3', weiter: 'antippen' },
-      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow' },
-      { text: 'fuehrung.schritt.mischung.3', bei: '3,3', weiter: 'erklaerung' },
-      { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen' },
+      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow', ziel: '3,3' },
+      { text: 'fuehrung.schritt.mischung.3', bei: '3,3', weiter: 'erklaerung', rezept: true },
+      { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen', ziel: '6,2' },
     ],
     nebenbei: ['kamera'],
     elements: [

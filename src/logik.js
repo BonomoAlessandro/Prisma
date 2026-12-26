@@ -615,7 +615,7 @@ const TUTORIAL_COUNT = LEVELS.filter(l => l.tutorial).length;
 
 /*
  * Führung im Dorf (Spec .scratch/tutorial-fuehrung/, Richtung C «Vorzeigen»): Eine Übung hat statt des Hinweises
- * höchstens SCHRITTE_MAX Schritte { text, bei, weiter, richtung?, trifft?, farbe? }. text: der Schlüssel seines Satzes
+ * höchstens SCHRITTE_MAX Schritte { text, bei, weiter, richtung?, trifft?, farbe?, ziel?, rezept? }. text: der Schlüssel seines Satzes
  * in der Übersetzungsschicht (src/texte/, seit Ticket 07 von .scratch/umbau/): ein oder zwei kurze Sätze im Du, mit
  * Platzhaltern je Gerät ({Tippe}, {Drücke lang}; Bereich geraet der Sprachdatei). bei: Zelle "x,z" des Elements
  * (oder mehrere), auf dem der Lichtkegel liegt; bei einem Handlungsschritt reagieren nur sie (Sperre, seit .scratch/tutorial-neu/). weiter: was
@@ -623,7 +623,9 @@ const TUTORIAL_COUNT = LEVELS.filter(l => l.tutorial).length;
  * bzw. Rechtsklick). trifft: bei «strahl» die Zelle, die der Strahl treffen soll, wenn es nicht das Element bei ist; bei
  * ist dann das Element, das dafür zu drehen ist (Lichtkegel und Hand dort, die Geste nach richtung, die hier nichts
  * einschränkt). farbe: bei «strahl» zählt nur Licht, das dort genau diese Farbe mischt (COLORS; am Kombinator seine
- * Mischung, sonst die Treffer). Der letzte Schritt ist eine Handlung und endet erst mit dem Lösen. Die Führung selbst
+ * Mischung, sonst die Treffer). Nur fürs Bild, ohne Wirkung auf Sperre und Weiterschalten (Nacharbeit zu Welle 2, hinter
+ * ?nach=): ziel, die Zelle (oder mehrere), wohin das Licht nach dem Satz soll, das Abdunkeln spart ihr Element aus;
+ * rezept, das Rezept des Kristalls bei ist zum Satz offen. Der letzte Schritt ist eine Handlung und endet erst mit dem Lösen. Die Führung selbst
  * (Band, Lichtkegel, Hand) steht bei der Oberfläche (fuehrung).
  */
 const SCHRITTE_MAX = 4;
@@ -641,6 +643,8 @@ const SCHRITT_WEITER = ['erklaerung', 'antippen', 'drehen', 'strahl'];
 const NEBENBEI = { kamera: { text: 'fuehrung.nebenbei.kamera', ab: 1 } };
 /** Zellen eines Schritts (bei als Zelle oder Liste). */
 const schrittZellen = (s) => (s.bei === undefined ? [] : [].concat(s.bei));
+/** Zellen, wohin das Licht nach dem Satz des Schritts soll (ziel als Zelle oder Liste). */
+const schrittZiele = (s) => (s?.ziel === undefined ? [] : [].concat(s.ziel));
 const zelleVon = (el) => `${el.x},${el.z}`;
 /**
  * Geste, die die Hand vorzeigt: tippen, zurueck (langes Drücken bzw. Rechtsklick) oder null (Erklärung, Strahl auf das
@@ -757,7 +761,7 @@ export {
   unit3, DIRS3, DIR_OF_CODE, dirOf, dirIndex, UNIT_DIRS3, BACK_DIRS, BACK_DIRS3, AXIS_NAMES, AXIS_IDS, PLANE_K,
   PLANE_A, FROM_PLANE, MIRROR_EDGE, planeDir, planeIndex, inPlane, reflect3, mirrorFrontNormal3, refractInPrism3,
   createBoard3, MIRROR_FRONT, MIRROR_FRONT3, PRISM_OUT, tracePass, LEVELS, TUTORIAL_COUNT, SCHRITTE_MAX,
-  SCHRITT_WEITER, NEBENBEI, schrittZellen, zelleVon, schrittGeste, strahlTrifft, lichtBei, schrittErfuellt,
+  SCHRITT_WEITER, NEBENBEI, schrittZellen, schrittZiele, zelleVon, schrittGeste, strahlTrifft, lichtBei, schrittErfuellt,
   schrittErlaubt, schrittRichtungErlaubt, SCHRITT_GEDULD, schrittHandBleibt, LEVELS_3D, STORY_LEVELS, RUHE_NACH_MS,
   RUHE_MIN_FPS, RUHE_FPS, ruhetaktAus, ruhtJetzt, bildrate, bildrateGrund,
 };

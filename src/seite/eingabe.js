@@ -591,7 +591,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
-      rezept.aus();
+      rezept.getippt(null); // es geht, ausser die Führung hält es offen
       if (fuehrung.beantworte(p.el, -1)) return;
       if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
       rotateElement(p.el, -1, p.type);

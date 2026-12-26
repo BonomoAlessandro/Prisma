@@ -349,11 +349,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     der Wechsel ohne Neuladen (`sprachSchicht`: Übersetzer und Titel folgen der neuen Sprache, die Abonnenten hören
     davon in ihrer Reihenfolge, auch wenn einer wirft; gleiche oder unbekannte Sprache tut nichts).
   - `node tests/rezept.test.mjs` prüft den Platz für das Rezept eines angetippten Kristalls (`src/rezeptlage.js`;
-    unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus.
+    unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus. Dazu den Umriss eines Steins, den
+    das Abdunkeln der Führung mit `?nach=ziel` ausspart (`src/umriss.js`).
   - `node tests/drehkurve.test.mjs` prüft «Drehen mit Gewicht» (`src/drehkurve.js`, `src/drehwerte.js`; unter 1 s): die
     Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
-    langen Drückens (nie bei einem kurzen Tipp).
+    langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle).
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
