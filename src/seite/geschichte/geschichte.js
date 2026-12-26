@@ -1164,13 +1164,14 @@ const story = {
     }
     sc.el.classList.remove('prewarm');
     this.stillBild = false;
-    sc.skip.hidden = !skippable;
+    sc.skip.hidden = true;
     this.skipped = false;
     // soft: Die Welt dahinter versinkt langsam in der Nacht, während die Bühne einblendet (CSS #story.slow); erst
     // danach ist sie ganz verdeckt
     this.el.classList.toggle('slow', soft);
     this.open('scene');
     sc.show();
+    sc.skip.hidden = !skippable; // erst jetzt: So blendet es mit dem ersten Satz ein (CSS), nicht schon über dem Menü
     if (soft) {
       await this.wait(1.9);
       this.el.classList.remove('slow');

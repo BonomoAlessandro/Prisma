@@ -1110,6 +1110,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
   // nächsten Fahrt (glBuehne, nachfuehren); so lang wie bis Ticket 19 (Wartezeit, gestaffelte Ebenen, Tausch der Linien)
   const RUHE_NACH_HALT = 1050;
   const ZEILE_AUS_MS = 600; // so lange blendet ein Satz der Bühne aus (CSS #story .scene .line; Rückfall in say)
+  const KNOEPFE_AUS_MS = 180; // so lange blenden die Knöpfe des Angebots nach der Wahl aus (knoepfeWeg)
 
   scene = {
     el, skip: q('.skip'), gl,
@@ -1131,6 +1132,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     folgeZeit: null,    // { start, zeiten, kameras, key } der Folge
     fahrtIndex: -1,     // Einstellung der Fahrt, die läuft oder zuletzt lief
     haltZeit: 0,        // Zeitgeber: der Halt bleibt unbegrenzt (haltWachen)
+    knoepfeAus: null,   // die Knöpfe blenden aus (knoepfeWeg): { an, zeit }, Animation und Zeitgeber
     wagenOrte: null,    // Orte der sieben Sterne des Wagens im Himmel, Massen der Szene (wagenLegen)
 
     /** Zeit der Bühne (s); setzen rückt die Spuren mit. */
@@ -1648,6 +1650,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         k.textContent = text;
         quellen.set(k, quelle);
         q('.sub').classList.add('angebot');
+        void getComputedStyle(k).opacity; // leer ist die Zeile nicht da (:empty): Erst mit einem Stil davor blendet sie ein
       }
       k.classList.toggle('on', !!text);
     },
@@ -1655,6 +1658,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
      *  Bausteins, wahl: Kennung für Fokus und Proben, data-wahl); angebot: mit dem Satz ein (CSS). */
     actions(list, { angebot = false } = {}) {
       const box = q('.actions');
+      this.knoepfeFort();
       box.classList.toggle('angebot', angebot);
       for (const b of box.children) quellen.delete(b);
       box.replaceChildren();
@@ -1665,7 +1669,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         if (wahl) b.dataset.wahl = wahl;
         b.textContent = wert(label);
         quellen.set(b, label);
-        b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+        b.addEventListener('click', (e) => { e.stopPropagation(); b.classList.add('gewaehlt'); fn(); });
         box.append(b);
       }
     },
@@ -1680,12 +1684,30 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       box.classList.add('platz');
       box.replaceChildren();
     },
-    /** Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. */
+    /**
+     * Die Knöpfe weg, ihr Platz bleibt (Angebot, solange die Bühne danach noch steht): Der Satz rückt nicht. Sie blenden
+     * kurz aus, der gewählte bleibt dabei gedrückt (CSS .weg); bedienen lassen sie sich schon jetzt nicht mehr (inert).
+     */
     knoepfeWeg() {
       const box = q('.actions');
+      this.knoepfeFort();
       box.style.minHeight = `${box.offsetHeight}px`;
-      box.classList.add('platz');
-      box.replaceChildren();
+      box.classList.add('platz', 'weg');
+      box.inert = true;
+      // von der jetzigen Deckkraft aus: Gewählt wird vielleicht schon, während sie noch einblenden
+      const an = box.animate([{ opacity: getComputedStyle(box).opacity }, { opacity: 0 }],
+        { duration: KNOEPFE_AUS_MS, easing: 'ease', fill: 'forwards' });
+      // (nach der Uhr: In einem verborgenen Tab ruhen Animationen; zwei Bilder Reserve für ihren Beginn)
+      this.knoepfeAus = { an, zeit: setTimeout(() => { box.replaceChildren(); this.knoepfeFort(); }, KNOEPFE_AUS_MS + 34) };
+    },
+    /** Das Ausblenden der Knöpfe ist zu Ende oder abgebrochen (neue Knöpfe, reset). */
+    knoepfeFort() {
+      const box = q('.actions');
+      clearTimeout(this.knoepfeAus?.zeit);
+      this.knoepfeAus?.an.cancel();
+      this.knoepfeAus = null;
+      box.classList.remove('weg');
+      box.inert = false;
     },
 
     /**
