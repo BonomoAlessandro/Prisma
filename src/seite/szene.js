@@ -374,6 +374,7 @@ const DIAG = new Set((new URLSearchParams(location.search).get('diag') ?? '').sp
 const ruhe = {
   calm: false,    // Startbildschirm ruhig (introCalm)
   laden: 0,       // markiertes Laden hinter einer Überblendung (lade)
+  wartend: 0,     // so viel Arbeit wartet auf eine ruhige Stelle (?nach=prolog: story.hinweisInDerFahrt)
   jetzt(klein = false) {
     if (this.laden) return true;
     if (flow.state === 'intro') return !ui.intro.classList.contains('go') || this.calm;
@@ -390,8 +391,9 @@ const ruhe = {
   /** Promise, erfüllt an der nächsten ruhigen Stelle (alle 50 ms gefragt: kein rAF, die Szene darf ruhen) */
   warte(klein = false) {
     if (this.jetzt(klein)) return Promise.resolve();
+    this.wartend++;
     return new Promise((weiter) => {
-      const frage = () => (this.jetzt(klein) ? weiter() : setTimeout(frage, 50));
+      const frage = () => { if (this.jetzt(klein)) { this.wartend--; weiter(); } else setTimeout(frage, 50); };
       setTimeout(frage, 50);
     });
   },

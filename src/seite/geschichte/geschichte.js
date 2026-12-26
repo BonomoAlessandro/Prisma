@@ -31,6 +31,7 @@ import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { progress } from '../../spielstand.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { nacharbeit } from '../nacharbeit.js';
 
 // wie der Rückflug der Kamera; die flachere Kurve aus leistung-11 ist zurückgenommen (Ursache der Ruckler war die
 // DOM-Bühne, Nutzer: Tempo wieder wie am Anfang, Ticket 19)
@@ -54,6 +55,9 @@ const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
+// ?nach=prolog: so lange nach dem Tippen kommt der nächste Hinweis (story.hinweisInDerFahrt). Der Satz ist nach 1,1 s zu
+// lesen (er blendet ab 0,5 s in 1,2 s ein) und steht dann 2,5 s
+const HINWEIS_NACH_MS = 3600;
 
 /**
  * Das Menü der Geschichte (createMenu); den Stand liefert story.menuStand, die Aktionen nimmt story.pick. Ein
@@ -1184,6 +1188,7 @@ const story = {
     this.covered = true;
     for (const shot of shots) {
       if (this.skipped) break;
+      let gesagt = performance.now(); // seit wann ihr Satz kommt (hinweisInDerFahrt)
       if (shot.vor) { // was das Tippen auslöst, sofort (Klick der Lampe), mit dem Satz; die Fahrt folgt danach
         sc.say(() => shot.text);
         sc.hint(false);
@@ -1194,10 +1199,14 @@ const story = {
       // vor dem letzten Satz des Epilogs schon der Platz für «Zum Menü» (er rückt dann nicht mehr, Abnahme Ticket 12)
       if (actions && shot === shots.at(-1)) sc.say(() => shot.text, { umbau: () => sc.platzFuer(actions) });
       else if (!shot.vor) sc.say(() => shot.text);
+      if (!shot.vor) gesagt = performance.now();
       sc.hint(false);
       if (shot.act) sc.act(shot.act);
+      const fahrt = nacharbeit('prolog') && angebot && shot.text ? this.hinweisInDerFahrt(sc, shot, gesagt) : null;
       await sc.moveTo(shot);
+      const getippt = fahrt?.();
       if (this.skipped) break;
+      if (getippt) continue;
       // (war die Fahrt kürzer als das Ausblenden des vorigen Satzes, jetzt gleich umbauen: sonst nähme der Umbau die
       // Knöpfe danach wieder weg)
       if (actions && shot === shots.at(-1)) { sc.umbauLos?.(); sc.actions(actions); return; }
@@ -1229,6 +1238,30 @@ const story = {
     await sc.hide();
     this.covered = false;
     return ueben;
+  },
+  /**
+   * ?nach=prolog: «Tippen» schon, während die Fahrt zur Einstellung shot ausläuft, sobald ihr Satz HINWEIS_NACH_MS steht
+   * (seit gesagt), bei der Lampe erst, wenn sie glimmt. Ein Tippen zählt dann schon: Die Fahrt läuft schneller zu Ende.
+   * Nicht, solange noch Arbeit auf den Ruhepunkt wartet (ruhe.wartend) oder der Himmel des Dorfs fehlt: Der bleibt dann so
+   * lang wie sonst; auf langsamen Geräten fehlte dem Dorf sonst die Zeit zum Laden (gemessen mit vierfach gebremstem
+   * Prozessor). Zurück: eine Funktion für das Ende der Fahrt; true, wenn schon getippt ist.
+   */
+  hinweisInDerFahrt(sc, shot, gesagt) {
+    let getippt = false;
+    const glimmt = Number.isFinite(sc.glimmtAb) ? (sc.glimmtAb - sc.time) * 1000 : 0;
+    const uhr = setTimeout(() => {
+      if (this.skipped || !sc.moving || ruhe.wartend || !skyTheme.ready) return;
+      sc.hinweis(shot.hinweis);
+      sc.hint(true);
+      this.lampeWartet = !!shot.hinweis;
+      this.untilTap().then(() => {
+        getippt = true;
+        this.lampeWartet = false;
+        sc.hint(false);
+        if (sc.moving && sc.speed < 10) sc.speed = 4;
+      });
+    }, Math.max(gesagt + HINWEIS_NACH_MS - performance.now(), glimmt));
+    return () => { clearTimeout(uhr); return getippt; };
   },
   /**
    * Vorwärmen der Bühne für den Prolog: Unter dem Startbildschirm die Bühne einmal unsichtbar zeichnen (erste
