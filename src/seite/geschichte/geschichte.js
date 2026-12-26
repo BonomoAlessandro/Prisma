@@ -270,6 +270,7 @@ const story = {
   skipped: false,     // Prolog übersprungen
   stillBild: false,   // die Bühne wartet auf Tippen oder steht mit dem Angebot: eine ruhige Stelle (ruhe) ab stillAb
   ladeSperre: false,  // Ruhepunkt vor einem Flug der Glühwürmchen: dort lädt nichts Grosses hinter der Bühne (ruhe)
+  frueh: null,        // früher Hinweis in der Fahrt (?nach=prolog, hinweisInDerFahrt): { uhr, tippen }, Zeitgeber und waitTap
   stillAb: 0,         // performance.now(), ab wann (nach dem gestaffelten Vorbereiten der nächsten Fahrt)
   buehneWarm: false,  // die Bühne des Prologs ist vorgewärmt und bleibt bis zum Prolog gerastert (vorwaermen)
   ersterHimmel: true, // noch keiner seit dem Start abgewartet (skyOf): Fehlt er, ist das Laden markiert (ruhe.lade)
@@ -1157,6 +1158,7 @@ const story = {
    */
   async playScene(shots, { skippable = false, actions = null, soft = false, angebot = false } = {}) {
     const sc = this.scene ??= this.makeScene();
+    this.fruehWeg(); // reset bricht eine Fahrt ab: Ihr früher Hinweis darf nicht in dieser Folge kommen
     sc.reset(shots[0], shots);
     // eine bis hier gehaltene Bühne (vorwaermen) zeigt sich jetzt, schon gerastert, und blendet wie sonst aus 0 ein
     // (vor dem Wegnehmen von prewarm: bis open gilt sonst kein Modus, und die Ebenen fielen weg)
@@ -1249,7 +1251,8 @@ const story = {
   hinweisInDerFahrt(sc, shot, gesagt) {
     let getippt = false;
     const glimmt = Number.isFinite(sc.glimmtAb) ? (sc.glimmtAb - sc.time) * 1000 : 0;
-    const uhr = setTimeout(() => {
+    const frueh = this.frueh = { uhr: 0, tippen: null };
+    frueh.uhr = setTimeout(() => {
       if (this.skipped || !sc.moving || ruhe.wartend || !skyTheme.ready) return;
       sc.hinweis(shot.hinweis);
       sc.hint(true);
@@ -1260,8 +1263,16 @@ const story = {
         sc.hint(false);
         if (sc.moving && sc.speed < 10) sc.speed = 4;
       });
+      frueh.tippen = this.waitTap;
     }, Math.max(gesagt + HINWEIS_NACH_MS - performance.now(), glimmt));
-    return () => { clearTimeout(uhr); return getippt; };
+    return () => { this.fruehWeg(); return getippt; };
+  },
+  /** Der frühe Hinweis gilt nicht mehr (Ende oder Abbruch der Fahrt): Er kommt nicht mehr und nimmt kein Tippen mehr an. */
+  fruehWeg() {
+    if (!this.frueh) return;
+    clearTimeout(this.frueh.uhr);
+    if (this.waitTap && this.waitTap === this.frueh.tippen) this.waitTap = null;
+    this.frueh = null;
   },
   /**
    * Vorwärmen der Bühne für den Prolog: Unter dem Startbildschirm die Bühne einmal unsichtbar zeichnen (erste
