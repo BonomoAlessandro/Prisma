@@ -1,0 +1,18 @@
+/* Nacharbeit zu Welle 2 von .scratch/aussehen/ (Ticket 13), Paket C «Oberfläche»: jeder Vorschlag hinter seinem Namen in
+   ?nach=<liste> (Klasse nach-<name> auf <html>, src/seite/nacharbeit.js). Nach der Wahl wandert das Gewählte in die Blätter,
+   die es überschreibt, und diese Datei fällt weg. */
+
+/* ---------- rand: ein Rand von 16 px für alles, was am Rand steht (Karte, Band und «Mit Noa üben» haben ihn schon) ---------- */
+html.nach-rand #controls { right: max(16px, env(safe-area-inset-right)); }
+@media not all and (max-height: 500px) {
+  html.nach-rand #controls { bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 520px) {
+  html.nach-rand #btn-skip { left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  html.nach-rand .ueb[data-modus="seiten"] .ueb-fuss { right: 0; top: max(16px, env(safe-area-inset-top)); }
+}
+@media (max-height: 500px) { /* Handy quer: das Band hält seinen Abstand zur Spalte der Knöpfe */
+  html.nach-rand #band { padding-right: calc(max(16px, env(safe-area-inset-right)) + 60px); padding-left: calc(max(16px, env(safe-area-inset-left)) + 60px); }
+}
