@@ -172,10 +172,10 @@
 }
 #story .scene .skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
 /* auf der Bühne kommt es mit dem ersten Satz (.line.on) und geht kurz, am Ende des Prologs; verborgen ([hidden]) bleibt
-   es dafür da, aber ohne Bild, Finger, Tasten und Vorlesen */
-#story .scene .skip:not([hidden]) { transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 1.2s ease 0.5s; }
+   es dafür da, aber ohne Bild, Finger, Tasten und Vorlesen. Tippen lässt es sich erst, wenn es zu sehen ist (visibility) */
+#story .scene .skip:not([hidden]) { transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 1.2s ease 0.5s, visibility 0s linear 0.55s; }
 #story .scene .skip[hidden] { display: inline-flex; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s ease, visibility 0s linear 0.2s; }
-@media (prefers-reduced-motion: reduce) { #story .scene .skip:not([hidden]) { transition-duration: 0.25s, 0.25s, 0.25s, 0.2s; } }
+@media (prefers-reduced-motion: reduce) { #story .scene .skip:not([hidden]) { transition-duration: 0.25s, 0.25s, 0.25s, 0.2s, 0s; transition-delay: 0s, 0s, 0s, 0.5s, 0.5s; } }
 #story.hidden .scene * { animation-play-state: paused; }
 /* «Dorf überspringen» für das Kapitel «Im Dorf» (Ticket 07; den Prolog überspringt der Knopf der Bühne, in einem
    Einstieg genügt Tippen): oben rechts wie dort. Auf dem Handy hochkant unten links, die Kopfzeile im Dorf reicht dort
