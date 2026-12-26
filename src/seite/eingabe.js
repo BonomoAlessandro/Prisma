@@ -258,8 +258,9 @@ function geloestRing(el) {
 }
 /**
  * Füllring beim langen Drücken (Finger, Stift): Ein Ring um das Element füllt sich gegen den
- * Uhrzeigersinn; ist er voll, dreht es zurück. Eine Ebene über dem Canvas wie #fuehrung (#halten). Er geht mit dem
- * Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie weit er war.
+ * Uhrzeigersinn; ist er voll, steht er noch kurz geschlossen (fuellringZu), dann dreht es zurück. Eine Ebene über dem
+ * Canvas wie #fuehrung (#halten). Er geht mit dem Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie
+ * weit er war.
  */
 const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
@@ -275,9 +276,11 @@ const halten = {
     this.ein?.cancel();
     const ab = DREHWERTE.fuellringAb * 1000, ring = this.kreis.firstElementChild;
     this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
-      { delay: ab, duration: INPUT.longPressMs - ab, fill: 'both' });
+      { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
+    // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen beide erst mit dem nächsten Bild
+    this.lauf.startTime = this.ein.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
