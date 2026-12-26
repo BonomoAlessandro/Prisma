@@ -328,9 +328,9 @@
 
   /* ---------- Abschluss einer Welt: der Kleine Wagen als Sternbild, ihr Satz, die Zahlen in der Mitte ----------
      Ohne Meldung und Bestmarke: Mit ihnen stiesse die Karte an die vordere Brettkante. Vorgelesen werden sie, die bessere
-     Zahl ist hervorgehoben */
+     Zahl ist hervorgehoben. position am Satz: nur für die Malreihenfolge, ohne sie rastern die Sterne eine Spur anders */
   #solved-satz {
-    grid-area: satz; margin-bottom: 4px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
+    grid-area: satz; position: relative; margin-bottom: 4px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
     letter-spacing: 0.24em; text-align: center; white-space: nowrap;
   }
   #solved-wagen { grid-area: wagen; justify-self: center; margin-bottom: 4px; }
