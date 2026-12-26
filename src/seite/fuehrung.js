@@ -509,7 +509,7 @@ const fuehrung = {
       el.style.display = '';
     } else if (sofort || el.style.display === 'none') weg();
     else if (!this.handWeg) { // sie bleibt bis zuletzt an ihrem Element
-      this.handWeg = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
+      this.handWeg = el.animate([{}, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
       this.handWeg.onfinish = weg;
     }
   },

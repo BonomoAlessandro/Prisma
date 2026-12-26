@@ -7,11 +7,12 @@ html.nach-ring #fuehrung .fz-ring { r: 36px; transform: scale(-1, 1) rotate(-90d
 html.nach-ring #halten.zeigt ~ #fuehrung .fz-ring { visibility: hidden; }
 /* Während der Spieler drückt, geht die Hand: Sie läge auf dem echten Ring. Erst nach 120 ms (ein Tipp ist dann vorbei,
    sie blinkte sonst), weg ist sie, wenn der Ring eben begonnen hat (fuellringAb). Zurück kommt sie erst, wenn klar ist,
-   dass sie nicht ohnehin geht (FUEHRUNG.handAus) */
-html.nach-ring #fuehrung .fz-hand > g { transition: opacity 0.16s ease 0.2s; }
-html.nach-ring #halten.drueckt ~ #fuehrung .fz-hand > g { opacity: 0; transition: opacity 0.1s ease 0.12s; }
+   dass sie nicht ohnehin geht (FUEHRUNG.handAus). Die Klassen weicht und zeigt setzt eingabe.js nur mit ring
+   (halten.fuerHand); die Regel trifft die ganze Hand, nicht ihre Teile, sonst begänne deren Anflug neu */
+html.nach-ring #fuehrung .fz-hand { transition: opacity 0.16s ease 0.2s; }
+html.nach-ring #halten.weicht ~ #fuehrung .fz-hand { opacity: 0; transition: opacity 0.1s ease 0.12s; }
 
 /* ziel: Im Abdunkeln (Maske: schwarz spart aus) fehlt der Umriss des Steins, wohin das Licht soll, der Rand ein wenig
    weich */
-#fuehrung .fz-ziel { fill: #000; stroke: #000; stroke-width: 3; stroke-opacity: 0.5; stroke-linejoin: round; animation: fz-ziel 0.45s ease-out both; }
-@keyframes fz-ziel { from { opacity: 0; } }
+html.nach-ziel #fuehrung .fz-ziel { fill: #000; stroke: #000; stroke-width: 3; stroke-opacity: 0.5; stroke-linejoin: round; animation: nach-ziel 0.45s ease-out both; }
+@keyframes nach-ziel { from { opacity: 0; } }

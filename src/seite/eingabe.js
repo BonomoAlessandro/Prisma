@@ -8,6 +8,7 @@ import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { wenigerBewegung } from './konfiguration.ts';
+import { nacharbeit } from './nacharbeit.js';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
@@ -269,8 +270,8 @@ const halten = {
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
   an(el) {
     this.vor = null;
-    this.svg.classList.remove('zeigt');
     this.svg.classList.add('drueckt'); // die Hand der Führung lässt ihren Ring solange weg (CSS)
+    this.fuerHand('weicht');
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
@@ -288,7 +289,8 @@ const halten = {
   /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
   zeige(el) {
     this.an(el);
-    this.svg.classList.replace('drueckt', 'zeigt'); // ?nach=ring: die Hand der Führung lässt ihren Ring solange weg (CSS)
+    this.svg.classList.remove('drueckt');
+    this.fuerHand('zeigt');
     const lauf = this.vor = this.lauf;
     for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
     lauf.effect.updateTiming({ duration: INPUT.longPressMs });
@@ -296,11 +298,23 @@ const halten = {
   },
   aus() {
     this.obj = this.vor = null;
-    this.svg.classList.remove('drueckt', 'zeigt');
+    this.svg.classList.remove('drueckt');
+    this.fuerHand();
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;
     this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
+  },
+  /**
+   * ?nach=ring: eigene Klassen für die Hand der Führung (nach-b.css): weicht, solange der Finger drückt, zeigt beim
+   * Vorzeigen. Ohne ring werden sie nie gesetzt, drueckt genügte darum nicht: Wechselt eine Klasse, an der über ~ eine
+   * Regel für die Teile der Hand hängt, rechnet Chrome deren Stil neu, auch wenn die Regel nicht gilt. War die Hand
+   * gerade weg, begann damit ihr Anflug (fz-hand) neu; sonst steht sie beim Tippen sofort da.
+   */
+  fuerHand(...art) {
+    if (!nacharbeit('ring')) return;
+    this.svg.classList.remove('weicht', 'zeigt');
+    this.svg.classList.add(...art);
   },
   /** Das Vorzeigen bricht ab (Menü, Neustart, «Dorf überspringen»). Drückt gerade ein Finger, bleibt es bei seinem Ring. */
   vorbei() { if (this.vor) this.aus(); },
