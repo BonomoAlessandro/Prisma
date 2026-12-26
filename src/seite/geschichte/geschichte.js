@@ -903,7 +903,8 @@ const story = {
     // wartet der Einstieg dann nicht mehr auf ihn (Review Ticket 07)
     const wald = this.skyOf(STORY_CHAPTERS[0]);
     await this.untilTap();
-    this.el.querySelector('.caption .tap').textContent = ''; // getippt: die Aufforderung geht sofort
+    // getippt: die Aufforderung geht sofort, ihr Platz bleibt (geleert fiele ihre Zeile weg, und der Satz rückte hinab)
+    this.el.querySelector('.caption').classList.add('warte');
     await wald;
     await leistung.waehrend('einstieg', this.enter(index, STORY_CHAPTERS[0], sunk));
     this.done();
