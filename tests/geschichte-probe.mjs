@@ -1893,13 +1893,32 @@ async function sperreProbe(z, markiert, was, { erklaerung = false } = {}) {
   return true;
 }
 /**
+ * Hält fest, wie alt die Schleife des langen Drückens (Ring und Finger) ist, wenn die Hand sie zum ersten Mal zeigt:
+ * window.__schleife = { 'fz-ring': ms, 'fz-finger': ms } gegenüber dem Anflug der Hand, der mit ihrer Form beginnt. Beide
+ * beginnen in derselben Berechnung der Stile, also gleich alt, wie lange das Bild auch dauert: Darum die Uhr des Anflugs
+ * und nicht die Wanduhr. Hinge die Bewegung nicht an .schleife, liefe sie schon in der verborgenen Hand und wäre um
+ * Sekunden älter (so geschehen in Ticket 14 von .scratch/aussehen/); Standbilder und die Node-Tests sehen das nicht.
+ */
+const schleifeBeobachten = () => ev(`(() => { const hand = ${D}.fuehrung.handEl;
+  window.__schleife = null;
+  hand.addEventListener('animationstart', (e) => {
+    if (window.__schleife || e.animationName !== 'fz-hand' || !e.target.matches('.fz-halten')) return;
+    const da = hand.getAnimations({ subtree: true }).filter((a) => e.target.contains(a.effect.target));
+    const anflug = da.find((a) => a.animationName === 'fz-hand');
+    window.__schleife = Object.fromEntries(da.filter((a) => a.effect.getComputedTiming().iterations === Infinity)
+      .map((a) => [a.effect.target.getAttribute('class'), Math.round(a.currentTime - anflug.currentTime)]));
+  });
+  return true; })()`);
+const SCHLEIFE_VERSATZ = 50; // ms, drei Bilder: gemessen 0, ohne .schleife in den Regeln 2499
+/**
  * «Erstes Licht» geführt, wie ein Spieler (drei Schritte, strikt): Schritt 1 (Satz in der Befehlsform des Geräts, Kegel
  * und Hand am vorderen Spiegel, die Hand geht nach dem Vorzeigen und kommt nach der Pause wieder; der feste und der
  * hintere Spiegel weigern sich); Neustart beginnt wieder bei Schritt 1 (dazu der Hinweis nebenbei über dem Band ab
  * Schritt 2, den die Kamerageste beendet); Tippen schickt das Licht zum festen Spiegel → Punkt voll, Wechsel, kein
  * Funkeln, Schritt 2 (den festen antippen); Menü und zurück behält den Schritt; er wackelt → Schritt 3 (langes Drücken
- * bzw. Rechtsklick auf den hinteren Spiegel, der vordere ist gesperrt; Tippen dreht ihn nicht, die Führung zeigt die
- * Geste, ab dem dritten Tipp bleibt die Hand stehen): gelöst, Band und Abdunkeln gehen.
+ * bzw. Rechtsklick auf den hinteren Spiegel, der vordere ist gesperrt; am Handy beginnt die Schleife der Hand mit ihrem
+ * Anflug (schleifeBeobachten); Tippen dreht ihn nicht, die Führung zeigt die Geste, ab dem dritten Tipp bleibt die Hand
+ * stehen): gelöst, Band und Abdunkeln gehen.
  */
 async function gefuehrt(g) {
   const was = `${g}, Erstes Licht geführt`;
@@ -1998,6 +2017,7 @@ async function gefuehrt(g) {
   f = await fuehrungIn([FEST]);
   pruefe(f.schritt === 1 && f.satz === texte[1] && f.kegel.length === 1 && nahe(f.kegel[0], f.orte[FEST].mitte, 4),
     `${was}: nach dem Menü ${JSON.stringify(f)}`);
+  if (view.phone) await schleifeBeobachten();
   await tippeBei(f.orte[FEST].tippen.x, f.orte[FEST].tippen.y);
   await sleep(100);
   pruefe(await wackelt(FEST), `${was}: der feste Spiegel wackelt nicht`);
@@ -2009,6 +2029,12 @@ async function gefuehrt(g) {
   pruefe(f.satz === texte[2] && f.kegel.length === 1 && f.kegel[0].zelle === HINTEN && f.hand?.art === zurueck
     && nahe(f.hand, f.orte[HINTEN].kuppe, 3) && f.punkte.voll === 2 && f.punkte.jetzt === 2 && f.imBild
     && !f.verdeckt.length, `${was}: Schritt 3 ${JSON.stringify(f)}`);
+  if (view.phone) { // mit der Maus steht die Hand nur da
+    const alter = await ev('window.__schleife');
+    pruefe(['fz-ring', 'fz-finger'].every((k) => Math.abs(alter?.[k] ?? Infinity) <= SCHLEIFE_VERSATZ),
+      `${was}: Die Schleife der Hand beginnt nicht mit ihrem Anflug, sie ist schon ${JSON.stringify(alter)} ms alt`);
+    console.log(`  ${was}: Schleife der Hand beim ersten Bild ${JSON.stringify(alter)} ms alt`);
+  }
   await bild(`dorf-${slug(g)}-fuehrung-schritt-3`);
   await sperreProbe(VORN, [HINTEN], `${was}, Schritt 3`);
   // blosses Tippen dreht hier nicht und weigert sich nicht: Die Hand zeigt die Geste, ab dem dritten Tipp bleibt sie
