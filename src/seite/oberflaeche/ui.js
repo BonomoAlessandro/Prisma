@@ -13,7 +13,6 @@ import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
-import { nacharbeit } from '../nacharbeit.js';
 import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
 
@@ -51,14 +50,14 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * Auftritt der Glaskarte «Gelöst» in ms (Wege, Kurven und Takte der Teile: oberflaeche.css): ab wann die Drehungen zählen
  * (am Abschluss einer Welt: abschluss), wie lange; aufbau: so lange kommt am
  * Abschluss etwas dazu; blitz: ab dann hat der neue Stern geblitzt; heben: so lange hebt sie sich; weg: danach ist sie aus.
- * massstab: Pixel je Einheit der Form des Kleinen Wagens (24 hoch)
  */
-const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300, massstab: 0.375 };
+const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300 };
 /**
- * Nacharbeit «abschluss» (?nach=): der Wagen gross, 96 × 39 Punkte. In seiner Form wäre er bei 96 Breite 55 hoch, und die
- * Karte stiesse an die Brettkante; darum um neigung (Grad) gekippt. sterne: Radius schlafend, wach; hof: um den neuen.
+ * Der Kleine Wagen auf der Karte (wagenBild): 96 × 39 Punkte, massstab: Pixel je Einheit seiner Form. So, wie sie ist,
+ * wäre er bei 96 Breite 55 hoch, und die Karte stiesse an die Brettkante; darum um neigung (Grad) gekippt. sterne: Radius
+ * schlafend, wach; hof: um den neuen.
  */
-const WAGEN_GROSS = { massstab: 0.8, neigung: -8, sterne: [1.7, 2.4], hof: 13 };
+const WAGENBILD = { massstab: 0.8, neigung: -8, sterne: [1.7, 2.4], hof: 13 };
 /** Eine Raute der Kopfzeile wächst beim Treffer einmal: auf das gross-Fache und zurück, in ms zusammen. */
 const RAUTE = { gross: 1.5, ms: 420 };
 
@@ -128,7 +127,7 @@ const ui = {
     const lvl = LEVELS[index];
     this.hud.classList.toggle('tutorial', !!lvl.tutorial || lvl.dim === 3);
     this.hud.classList.toggle('geschichte', story.drives(index)); // zweistufig (CSS)
-    this.hud.classList.toggle('hell', hellerHimmel(skyTheme.current)); // dort trägt der Schleier mit ?nach=kopf nicht dichter auf (CSS)
+    this.hud.classList.toggle('hell', hellerHimmel(skyTheme.current)); // dort trägt der Schleier nicht dichter auf (CSS)
     this.overview.hidden = !story.drives(index); // die Übersicht gibt es nur in einem Level der Geschichte
     this.hudIndex = index;
     this.hudTexte(index);
@@ -276,30 +275,15 @@ const ui = {
     this.solvedSatz.textContent = abschluss ? satz : '';
     this.solvedSatz.hidden = !abschluss;
     this.solvedWagen.hidden = !stern;
-    this.solvedWagen.innerHTML = !stern ? '' : nacharbeit('abschluss') ? this.wagenGross(stern) : this.wagenBild(stern);
+    this.solvedWagen.innerHTML = stern ? this.wagenBild(stern) : '';
     this.next.textContent = weiter;
   },
-  /** Der Kleine Wagen in seiner Form: Sterne als Punkte (schlafend blass), Linien zwischen wachen; .neu: eben erwacht. */
-  wagenBild({ wach, linien, neu }) {
-    const { form } = wagen, xs = form.map((p) => p[0]), ys = form.map((p) => p[1]), m = KARTE.massstab;
-    const ort = (k) => [(form[k - 1][0] - Math.min(...xs)) * m, (form[k - 1][1] - Math.min(...ys)) * m];
-    const mass = [xs, ys].map((v) => (Math.max(...v) - Math.min(...v)) * m);
-    return `<svg viewBox="0 0 ${mass.join(' ')}" width="${mass[0]}" height="${mass[1]}">`
-      + linien.map(([a, b]) => {
-        const [ax, ay] = ort(a), [bx, by] = ort(b), klasse = a === neu || b === neu ? ' class="neu"' : '';
-        return `<line${klasse} style="--len:${(Math.hypot(bx - ax, by - ay) + 1).toFixed(1)}" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
-      }).join('')
-      + form.map((_, i) => {
-        const k = i + 1, [x, y] = ort(k), klasse = [wach.includes(k) && 'wach', k === neu && 'neu'];
-        return `<circle class="${klasse.filter(Boolean).join(' ')}" cx="${x}" cy="${y}" r="1.5"/>`;
-      }).join('') + '</svg>';
-  },
   /**
-   * Der Kleine Wagen als Sternbild: jede Linie, die noch nicht gezogene blass (wie auf der Sternkarte), die Sterne
+   * Der Kleine Wagen als Sternbild: jede Linie, die noch nicht gezogene blass (wie auf der Sternkarte), wache Sterne
    * grösser; der eben erwachte (neu) steht in einem Hof, der beim Auftritt aufleuchtet (CSS).
    */
-  wagenGross({ wach, linien, neu }) {
-    const { massstab: m, neigung, sterne, hof } = WAGEN_GROSS, a = neigung * Math.PI / 180;
+  wagenBild({ wach, linien, neu }) {
+    const { massstab: m, neigung, sterne, hof } = WAGENBILD, a = neigung * Math.PI / 180;
     const p = wagen.form.map(([x, y]) => [(x * Math.cos(a) - y * Math.sin(a)) * m, (x * Math.sin(a) + y * Math.cos(a)) * m]);
     const links = Math.min(...p.map((q) => q[0])), oben = Math.min(...p.map((q) => q[1])), f = (v) => v.toFixed(1);
     const ort = (k) => [p[k - 1][0] - links, p[k - 1][1] - oben], alle = p.map((_, i) => i + 1);
@@ -318,7 +302,7 @@ const ui = {
   },
   /**
    * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem
-   * ersten Bild, auch am Abschluss, wo Wagen, Linie und Zahlen in Takten dazukommen: Die Knöpfe wirken auch mitten im
+   * ersten Bild, auch am Abschluss, wo Wagen und Zahlen in Takten dazukommen: Die Knöpfe wirken auch mitten im
    * Aufbau, ein Tipp neben sie beendet ihn nur (tippBeendet). Der neue Stern blitzt nur beim ersten Lösen, nicht nach Neustart.
    */
   karteZeigen(auftritt) {

@@ -7,7 +7,6 @@ import { stars } from '../himmel/sterne.js';
 import { IS_TOUCH } from '../oberflaeche/dom.ts';
 import { menu, uebersicht } from './geschichte.js';
 import { alsGlobal } from '../testschnittstelle.ts';
-import { nacharbeit } from '../nacharbeit.js';
 import { t } from '../../texte/sprache.js';
 
 /* =====================================================================
@@ -456,7 +455,7 @@ const BUEHNENWAGEN = {
  */
 const STORY_PROLOG = [
   { from: { x: 820, y: 160, z: 1.08 }, fromP: { x: 760, y: 120, z: 1.08 }, cam: { x: 800, y: 470, z: 1 },
-    camP: { x: 760, y: 470, z: 1 }, move: nacharbeit('prolog') ? 4 : 6,
+    camP: { x: 760, y: 470, z: 1 }, move: 4,
     get text() { return t('geschichte.prolog.1'); } },
   { cam: { x: 560, y: 560, z: 2.2 }, move: 4.5, act: 'heben',
     get text() { return t('geschichte.prolog.2'); },

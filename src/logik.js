@@ -623,10 +623,10 @@ const TUTORIAL_COUNT = LEVELS.filter(l => l.tutorial).length;
  * bzw. Rechtsklick). trifft: bei «strahl» die Zelle, die der Strahl treffen soll, wenn es nicht das Element bei ist; bei
  * ist dann das Element, das dafür zu drehen ist (Lichtkegel und Hand dort, die Geste nach richtung, die hier nichts
  * einschränkt). farbe: bei «strahl» zählt nur Licht, das dort genau diese Farbe mischt (COLORS; am Kombinator seine
- * Mischung, sonst die Treffer). Nur fürs Bild, ohne Wirkung auf Sperre und Weiterschalten (Nacharbeit zu Welle 2, hinter
- * ?nach=): ziel, die Zelle (oder mehrere), wohin das Licht nach dem Satz soll, das Abdunkeln spart ihr Element aus;
- * rezept, das Rezept des Kristalls bei ist zum Satz offen. Der letzte Schritt ist eine Handlung und endet erst mit dem Lösen. Die Führung selbst
- * (Band, Lichtkegel, Hand) steht bei der Oberfläche (fuehrung).
+ * Mischung, sonst die Treffer). Nur fürs Bild, ohne Wirkung auf Sperre und Weiterschalten: ziel, die Zelle (oder
+ * mehrere), wohin das Licht nach dem Satz soll, das Abdunkeln spart ihr Element aus; rezept, das Rezept des Kristalls bei
+ * ist zum Satz offen. Der letzte Schritt ist eine Handlung und endet erst mit dem Lösen. Die Führung selbst (Band,
+ * Lichtkegel, Hand) steht bei der Oberfläche (fuehrung).
  */
 const SCHRITTE_MAX = 4;
 /**

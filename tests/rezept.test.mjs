@@ -1,6 +1,6 @@
 // Platz für das Rezept eines angetippten Kristalls (src/rezeptlage.js): Das Schild bleibt ganz im Feld, steht
 // frei am liebsten über dem Kristall, weicht Elementen und Strahlen aus und verdeckt den Kristall nie, solange es einen
-// anderen Platz gibt. Dazu der Umriss eines Steins, den das Abdunkeln der Führung mit ?nach=ziel ausspart (src/umriss.js).
+// anderen Platz gibt. Dazu der Umriss eines Steins, den das Abdunkeln der Führung ausspart (src/umriss.js).
 // Läuft in Node ohne Browser: node tests/rezept.test.mjs
 import assert from 'node:assert/strict';
 import { besterPlatz, gedeckt, laengeIn, PLAETZE, schildAm } from '../src/rezeptlage.js';

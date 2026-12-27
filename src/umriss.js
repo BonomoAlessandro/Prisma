@@ -1,4 +1,4 @@
-// Umriss eines Modells im Bild (fuehrung.js, ?nach=ziel): reine Rechnung, ohne Szene und Dokument (tests/rezept.test.mjs).
+// Umriss eines Modells im Bild (fuehrung.platziereZiel): reine Rechnung, ohne Szene und Dokument (tests/rezept.test.mjs).
 
 /**
  * Aus Punkten [x, y, z] die, die in einer von vielen Richtungen (um: rundum, hoch: von unten bis oben) zuäusserst

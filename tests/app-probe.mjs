@@ -101,8 +101,8 @@ try {
   await bis('!uebersicht.offen', 'Übersicht zu');
   schritt('Übersicht: Zurück schliesst sie');
 
-  // Menü aus dem Spiel: Das Ziel des Knopfs (story.weiterZiel, mit ?nach=hauptknopf seine zweite Zeile) ist das Level, in
-  // das «Weiter» führt, auch beim Wiederholen (Übersicht, gelöste Kachel) und in einer Übung nach dem Dorf
+  // Menü aus dem Spiel: Das Ziel des Knopfs (story.weiterZiel, seine zweite Zeile) ist das Level, in das
+  // «Weiter» führt, auch beim Wiederholen (Übersicht, gelöste Kachel) und in einer Übung nach dem Dorf
   await ev(`(() => { const n = STORY_LEVELS.leicht.flat();
     localStorage.setItem('prisma.noa.leicht', JSON.stringify({ platz: 12, geloest: [...LEVELS.slice(0, TUTORIAL_COUNT).map((l) => l.name), ...n.slice(0, 12)],
       gesehen: ['prolog', 'angebot', 'dorf', 'wald', 'meer'], geschafft: false, dorf: { ende: 'gespielt' } }));
@@ -112,10 +112,8 @@ try {
   const spielt = `!menu.offen && !uebersicht.offen && flow.state === 'play' && !story.running`;
   const weiter = async (was, soll) => {
     assert.deepEqual(await ev('story.menuStand().grade.leicht.ziel'), soll, `Ziel, ${was}`);
-    if (await ev(`document.documentElement.classList.contains('nach-hauptknopf')`)) {
-      assert.equal(await ev(`document.querySelector('#menue .menue-wohin').textContent`),
-        await ev(`t('menue.wohin.${soll.uebung ? 'uebung' : 'level'}', { n: ${soll.n}, titel: levelTitel({ name: ${JSON.stringify(soll.name)} }) })`), `Knopf, ${was}`);
-    }
+    assert.equal(await ev(`document.querySelector('#menue .menue-wohin').textContent`),
+      await ev(`t('menue.wohin.${soll.uebung ? 'uebung' : 'level'}', { n: ${soll.n}, titel: levelTitel({ name: ${JSON.stringify(soll.name)} }) })`), `Knopf, ${was}`);
     await ev(`document.querySelector('#menue .menue-weiter').click()`);
     await bis(spielt, `Level, ${was}`, 180);
     assert.equal(await ev('LEVELS[game.levelIndex].name'), soll.name, `auf dem Brett, ${was}`);

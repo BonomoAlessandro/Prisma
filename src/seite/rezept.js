@@ -18,7 +18,7 @@ import { alsGlobal } from './testschnittstelle.ts';
  * Es geht von selbst (REZEPT.dauer), beim nächsten Tippen aufs Brett, mit der Kopfzeile (ui.hideHud: Levelwechsel,
  * Menü, Übersicht, Zwischenszene) und mit dem Lösen (updateFlow); ist das Level gelöst, kommt keines mehr. Unter der
  * Sperre der Führung nur am Element des Schritts (fuehrung.darf), dort erklärt das Band. Derselbe Kristall noch einmal:
- * Es bleibt stehen, die Zeit beginnt von vorn. Mit ?nach=rezept hält die Führung es zu ihrer Erklärung offen (halte):
+ * Es bleibt stehen, die Zeit beginnt von vorn. Zu ihrer Erklärung hält die Führung es offen (halte):
  * Dann geht es weder mit der Zeit noch mit einem Tippen, nur mit dem Satz («Weiter») und mit der Kopfzeile.
  * Es nimmt nie Tippen an (CSS). Seinen Platz wählt es beim Zeigen so, dass es möglichst wenig verdeckt (besterPlatz),
  * und behält ihn, während es der Kamera folgt (platziere je Bild, solange es zu sehen ist).

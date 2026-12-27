@@ -6,7 +6,6 @@ import { audio } from '../ton.js';
 import { IS_TOUCH } from '../oberflaeche/dom.ts';
 import { storyEase, storyLinear, storySleep } from './geschichte.js';
 import { mulberry32 } from '../../zufall.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { beiSprachwechsel, t } from '../../texte/sprache.js';
 
 /**
@@ -211,9 +210,8 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     grass += `M${n(x - 6)} ${n(y)}L${n(x - 3)} ${n(y - r(8, 18))}L${n(x)} ${n(y)}L${n(x + 2)} ${n(y - r(10, 24))}L${n(x + 5)} ${n(y)}Z`;
   }
 
-  // Boden: davor eine dunkle Fläche mit waagrechter Kante bei y = 884. ?nach=prolog: keine Fläche, Noas Hügel wird nach
-  // unten weich so dunkel wie sie. Die Farben decken: Durchscheinendes läge doppelt, wo zwei Stufen liegen (stufen)
-  const weich = nacharbeit('prolog');
+  // Boden: Noas Hügel wird nach unten weich dunkel, ohne waagrechte Kante unter dem Vordergrund. Die Farben decken:
+  // Durchscheinendes läge doppelt, wo zwei Stufen liegen (stufen)
   const boden = [0, 0.15, 0.3, 0.5, 0.7, 0.85, 1].map((k) => { const a = k * k * (3 - 2 * k); // weicher Beginn, weiches Ende
     return `<stop offset="${k}" stop-color="rgb(${[[8, 3], [8, 3], [27, 9]].map(([von, bis]) => (von + (bis - von) * a).toFixed(1))})"/>`; }).join('');
 
@@ -244,7 +242,8 @@ function createStoryScene(host, { wagenLage = null } = {}) {
           <linearGradient id="s-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3070" stop-opacity="0"/><stop offset="0.5" stop-color="#2c3070" stop-opacity="0.5"/><stop offset="1" stop-color="#2c3070" stop-opacity="0"/></linearGradient>
           <radialGradient id="s-win"><stop offset="0" stop-color="#ffb35a" stop-opacity="0.55"/><stop offset="0.4" stop-color="#ff9c3a" stop-opacity="0.16"/><stop offset="1" stop-color="#ff9c3a" stop-opacity="0"/></radialGradient>
           <radialGradient id="s-gw"><stop offset="0" stop-color="#e4ff8a" stop-opacity="0.9"/><stop offset="0.3" stop-color="#c2ff4a" stop-opacity="0.3"/><stop offset="1" stop-color="#c2ff4a" stop-opacity="0"/></radialGradient>
-          <radialGradient id="s-smoke"><stop offset="0" stop-color="#5c6190" stop-opacity="0.55"/><stop offset="0.6" stop-color="#5c6190" stop-opacity="0.2"/><stop offset="1" stop-color="#5c6190" stop-opacity="0"/></radialGradient>${weich ? `<linearGradient id="s-boden" gradientUnits="userSpaceOnUse" x1="0" y1="780" x2="0" y2="890">${boden}</linearGradient>` : ''}
+          <radialGradient id="s-smoke"><stop offset="0" stop-color="#5c6190" stop-opacity="0.55"/><stop offset="0.6" stop-color="#5c6190" stop-opacity="0.2"/><stop offset="1" stop-color="#5c6190" stop-opacity="0"/></radialGradient>
+          <linearGradient id="s-boden" gradientUnits="userSpaceOnUse" x1="0" y1="780" x2="0" y2="890">${boden}</linearGradient>
         </defs>
         <rect x="-3000" y="-3000" width="7600" height="4400" fill="url(#s-sky)"/>
         <g transform="rotate(-16 900 150)">${milky}<g fill="#dfe3ff">${band}</g></g>
@@ -268,7 +267,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       </div>
       <div class="ebene" data-p="1">
         ${linie(BILD, rim(ground, '#2a2e62', 0.55, 3))}${BILD(`${pfade(`${firRow(1110, 2200, [22, 40], [170, 330], (x) => yAt(ground, x) + r(0, 8))}${firRow(-700, 230, [26, 48], [120, 260], (x) => yAt(ground, x) + r(0, 8))}`, 'fill="#0a0a20"')}
-        <path d="${area(ground)}" fill="${weich ? 'url(#s-boden)' : '#08081b'}"/>
+        <path d="${area(ground)}" fill="url(#s-boden)"/>
         ${pfade(`${firRow(1150, 2200, [30, 60], [120, 240], (x) => yAt(ground, x) + 12)}${firRow(-700, 160, [40, 70], [110, 210], (x) => yAt(ground, x) + 12)}`, 'fill="#050515"')}
         <g fill="#05050f">${fence}</g>
         <g fill="#03030a">
@@ -286,7 +285,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       </div>
       <div class="ebene" data-p="1.35">
         ${BILD(`<path d="${fir(-140, 905, 780)}${fir(60, 910, 520)}${fir(2060, 905, 720)}${fir(2200, 912, 460)}" fill="#020208"/>
-        ${pfade(`${grass}`, 'fill="#030309"')}${weich ? '' : '<rect x="-3000" y="884" width="7600" height="1800" fill="#030309"/>'}`)}
+        ${pfade(`${grass}`, 'fill="#030309"')}`)}
       </div>
     </div>
     <div class="sub"><div class="kicker"></div><div class="lines"><p class="line"></p><p class="line"></p></div><div class="hint"><span></span></div><div class="actions"></div></div>
@@ -1661,7 +1660,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       if (quelle) quellen.set(s, quelle);
       else if (!quellen.delete(s)) return;
       s.textContent = quelle ? quelle() : t('geschichte.weitergehen', { touch: IS_TOUCH });
-      q('.hint').classList.toggle('eigen', !!quelle); // ?nach=prolog (CSS): der Hinweis zur Lampe hell
+      q('.hint').classList.toggle('eigen', !!quelle); // heller als «Tippen zum Weitergehen» (CSS)
     },
     /** Zeile über dem Untertitel (Angebot nach dem Prolog: «Im Dorf»; Text oder Funktion); leer: blendet aus. */
     kicker(quelle) {

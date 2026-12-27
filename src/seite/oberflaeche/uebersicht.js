@@ -1,6 +1,5 @@
 // Übersicht des Grads (Sternhaufen) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './menue.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { beiSprachwechsel, sprache, t } from '../../texte/sprache.js';
 
 /* =====================================================================
@@ -39,28 +38,20 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   const HOCH = '(max-width: 600px) and (orientation: portrait)';
   /**
    * Himmel der Übersicht: echte Helligkeit (mag) der Sterne 1 … 7 für die Grösse der Punkte (wie die Sternkarte im
-   * Menü), wohin ihre Namen stehen (hoch steht der von Stern 1 darüber); dorf: Lage des Haufens «Im Dorf» in Einheiten
-   * der Form (unter der Deichsel, wo der Wagen frei lässt); rand: Platz (px) um den Wagen für Haufen und Namen;
-   * gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der Level (Einheiten der Form).
+   * Menü), wohin ihre Namen stehen (richtungKlein: am Handy, auch quer; sonst stiesse «Bergwald» an die Kacheln); dorf:
+   * Lage des Haufens «Im Dorf» in Einheiten der Form (unter der Deichsel, wo der Wagen frei lässt); rand: Platz (px) um
+   * den Wagen für Haufen und Namen; gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der
+   * Level (Einheiten der Form); luft: so viele px halten die Namen zu jedem Ring, den ihr Haufen je trägt, auch zum
+   * Wahlkreis; luftDorf: ebenso «Im Dorf» rechts neben seinem Kreis.
    */
   const HIMMEL = {
     mag: [2.1, 3.0, 4.9, 4.3, 4.2, 4.3, 2.0],
     richtung: [[1, -0.15], [0.3, 1], [-0.35, 1], [0.35, -1], [0.3, -1], [0.3, -1], [0, -1]],
-    richtungHoch: { 1: [0.25, -1] },
+    richtungKlein: { 1: [0.1, -1], 6: [0.6, -1] },
     dorf: [-50, 21],
     rand: { links: 46, rechts: 132, oben: 74, unten: 70 },
-    randKlein: { links: 22, rechts: 52, oben: 42, unten: 40 },
-    gross: 6.3, haufen: 5.4,
-  };
-  /**
-   * Nacharbeit «uebersicht» (?nach=): Die Namen halten luft (px) zu jedem Ring, den ihr Haufen je trägt, auch zum
-   * Wahlkreis; «Im Dorf» steht rechts neben seinem Kreis (dorf), «Polarstern» höchstens am Rand des Himmels. Gelöste
-   * Übungen tragen einen Haken, gewischt wird ab der Zeile mit den Pfeilen.
-   */
-  const NEU = nacharbeit('uebersicht') && {
-    luft: 6, dorf: 8,
-    rand: { links: 22, rechts: 46, oben: 48, unten: 54 },
-    richtung: { 1: [0.1, -1], 6: [0.6, -1] }, // am Handy, auch quer: sonst stiesse «Bergwald» an die Kacheln
+    randKlein: { links: 22, rechts: 46, oben: 48, unten: 54 },
+    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8,
   };
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
@@ -240,7 +231,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     let unten = '';
     if (z === 'gesperrt') unten = `<span class="ueb-schloss">${ico(Z.schloss)}</span>`;
     else if (z === 'offen' || z === 'frei') unten = `<span class="ueb-los">${esc(t(dorf ? 'uebersicht.ueben' : 'uebersicht.weiter'))}${ico(Z.rechts)}</span>`;
-    else if (NEU && dorf) unten = ico(Z.haken, 'ueb-haken');
+    else if (dorf) unten = ico(Z.haken, 'ueb-haken');
     else unten = (mitZeit ? `<span class="ueb-wert">${ico(Z.uhr)}${zeit(lvl.bestzeit)}</span>` : '<span></span>') +
       (mitDr ? `<span class="ueb-wert">${ico(Z.drehung)}${Math.round(lvl.drehungen)}</span>` : '');
     const zustand = z === 'offen' ? (dorf ? 'offenUeben' : 'offenSpielen') : z;
@@ -307,7 +298,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     const was = [W, H, root.classList.contains('ueb-geschafft'), ...reihen.map((re) => `${re.name}:${re.zustand.join()}:${re.summe}`)].join('|');
     if (was === himmelWas) return false;
     himmelWas = was;
-    const klein = W < 640 || H < 420, rand = klein ? (NEU ? NEU.rand : HIMMEL.randKlein) : HIMMEL.rand, hoch = matchMedia(seiteMedia(HOCH)).matches;
+    const klein = W < 640 || H < 420, rand = klein ? HIMMEL.randKlein : HIMMEL.rand;
     const xs = form.map((p) => p[0]), ys = form.map((p) => p[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
     const s = Math.max(0.8, Math.min((W - rand.links - rand.rechts) / bw, (H - rand.oben - rand.unten) / bh, HIMMEL.gross));
@@ -350,8 +341,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       const [x, y] = P(k);
       kreis(x, y, re, r);
       ziel(re, x, y, r);
-      const dir = (NEU ? klein && NEU.richtung[k] : hoch && HIMMEL.richtungHoch[k]) || HIMMEL.richtung[k - 1];
-      name(x, y, dir, NEU ? frei(dir, Math.max(weite(r) / 2, r + 6) + NEU.luft) : r + Math.max(9, 3 * s), re.name,
+      const dir = (klein && HIMMEL.richtungKlein[k]) || HIMMEL.richtung[k - 1];
+      name(x, y, dir, frei(dir, Math.max(weite(r) / 2, r + 6) + HIMMEL.luft), re.name,
         `${re.geloest} / ${re.level.length}`, wach(k) ? 'ueb-an' : k === naechster ? 'ueb-jetzt' : '');
     });
     if (dorf) {
@@ -359,7 +350,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       kreis(x, y, dorf, rr);
       ziel(dorf, x, y, rr);
       haufen += `<svg class="ueb-h-dorf" x="${f(x - z / 2)}" y="${f(y - z / 2)}" width="${f(z)}" height="${f(z)}" viewBox="0 0 24 24">${icons[dorf.icon] ?? ''}</svg>`;
-      name(x, y, [1, 0], NEU ? weite(rr) / 2 + NEU.dorf : rr + Math.max(9, 3 * s), dorf.name, `${dorf.geloest} / ${dorf.level.length}`, dorf.lage === 'fertig' ? 'ueb-an' : '');
+      name(x, y, [1, 0], weite(rr) / 2 + HIMMEL.luftDorf, dorf.name, `${dorf.geloest} / ${dorf.level.length}`, dorf.lage === 'fertig' ? 'ueb-an' : '');
     }
     for (const l of linien) {
       const [ax, ay] = P(l[0]), [bx, by] = P(l[1]), xy = `x1="${f(ax)}" y1="${f(ay)}" x2="${f(bx)}" y2="${f(by)}"`;
@@ -372,7 +363,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       if (k === naechster) wagenTeil += `<circle class="ueb-h-ring" cx="${f(x)}" cy="${f(y)}" r="${f(r + 6)}"/>`;
     }
     const [px, py] = P(polar);
-    name(px, py, HIMMEL.richtung[polar - 1], Math.max(12, 4 * s), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '', NEU && klein);
+    name(px, py, HIMMEL.richtung[polar - 1], Math.max(12, 4 * s), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '', klein);
     stationen.innerHTML = `<svg class="ueb-himmel" viewBox="0 0 ${f(W)} ${f(H)}" aria-hidden="true" focusable="false">`
       + `<defs><radialGradient id="${uid}-schein"><stop offset="0" stop-color="#fff" stop-opacity="0.8"/>`
       + `<stop offset="0.22" stop-color="#dfe3ff" stop-opacity="0.32"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/>`
@@ -622,8 +613,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   }
 
   /**
-   * Wischen über die Kacheln (Finger oder Stift, nicht die Maus; Kopf, Stationen und Pfeile blättern nicht), wie in
-   * der bisherigen Levelauswahl: Die Kacheln folgen dem Finger, die Nachbarwelt fährt daneben herein; beim Loslassen
+   * Wischen über die Kacheln und die Zeile mit den Pfeilen (greift; Finger oder Stift, nicht die Maus; Kopf und
+   * Stationen blättern nicht): Die Kacheln folgen dem Finger, die Nachbarwelt fährt daneben herein; beim Loslassen
    * blättert es weiter oder federt zurück. Ein zweiter Finger bricht ab; senkrechtes Ziehen übernimmt der Browser
    * (touch-action: pan-y) und meldet dann pointercancel.
    */
@@ -641,10 +632,9 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     gewischtUm = -Infinity; // neues Drücken: sein Klick gilt wieder
     if (!e.isPrimary && wisch) loslassen(e, true);
   });
-  /** Wo Wischen greift: auf den Kacheln; mit der Nacharbeit überall ab der Zeile mit den Pfeilen (quer: in ihrer Spalte) */
+  /** Wo Wischen greift: überall ab der Zeile mit den Pfeilen (quer: in ihrer Spalte) */
   const greift = (e) => {
     if (e.target.closest('.ueb-kacheln')) return true;
-    if (!NEU) return false;
     const p = pager.getBoundingClientRect();
     return e.clientY >= p.top && (matchMedia(seiteMedia(HOCH)).matches || e.clientX >= p.left);
   };

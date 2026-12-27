@@ -3,7 +3,6 @@
 import '../kamera.js';
 import { weltwerte } from './brett.js';
 import { CELL, GRID, phasenZufall, wenigerBewegung } from '../konfiguration.ts';
-import { nacharbeit } from '../nacharbeit.js';
 import { skyTheme } from '../himmel/skybox.js';
 import { camera, LAYER_NO_REFLECT, sceneLoop } from '../szene.js';
 import { createBrushedTexture, makeMirrorStreakTexture } from '../texturen.js';
@@ -1379,9 +1378,9 @@ function gefastesPrisma(pivot, R, H) {
 }
 
 /**
- * Nacharbeit «filter» (?nach=): Auf Sand, Meer und im Dorf legte sich der helle Himmel als weisse Spiegelung auf das
- * Glas und wusch die Farbe aus. Dort ist es tief gefärbt und dichter, spiegelt und schillert kaum noch und hat Kanten in
- * seiner Farbe. farbe: so viel der Durchlassfarbe, dunkle und helle Farben (brightTame); glas: Werte des Materials
+ * Das Glas eines Filters auf hellem Grund: Auf Sand, Meer und im Dorf legte sich sonst der helle Himmel als weisse
+ * Spiegelung darauf und wüsche die Farbe aus. Dort ist es tief gefärbt und dichter, spiegelt und schillert kaum noch und
+ * hat Kanten in seiner Farbe. farbe: so viel der Durchlassfarbe, dunkle und helle Farben (brightTame); glas: Werte des Materials
  * (schillern über 0, sonst übersetzt es den Shader neu); kante: Weiss und Deckkraft; strahl: Leuchten im Licht. satt()
  * folgt dem Überblenden der Welten (0 … 1), auf dunklen Brettern 0.
  */
@@ -1430,7 +1429,7 @@ function makeFilter(el) {
   root.add(crystal);
   const edges = glassEdges(geo, 0.22);
   crystal.add(edges);
-  const saettige = nacharbeit('filter') ? filterSatt(crystal.material, edges.material, tint, col, bt) : () => 0;
+  const saettige = filterSatt(crystal.material, edges.material, tint, col, bt);
 
   const coreMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.5) });
   const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), coreMat);

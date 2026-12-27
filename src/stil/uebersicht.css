@@ -78,9 +78,14 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
 }
 .ueb-trenn { color: var(--ueb-blass); }
 .ueb-stern { width: 26px; height: 26px; margin: -6px -2px; overflow: visible; }
-.ueb-legende { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 11px; letter-spacing: 0.06em; color: var(--ueb-dim); }
+.ueb-legende {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 11px; letter-spacing: 0.06em; color: var(--ueb-dim);
+  transition: opacity 0.25s ease;
+}
 .ueb-legende span { display: inline-flex; align-items: center; gap: 6px; }
 .ueb-legende .ueb-ico { font-size: 13px; }
+/* im Dorf wird nicht gezählt: keine Legende. Ihr Platz bleibt, der Himmel springt beim Blättern nicht */
+.ueb[data-art="dorf"] .ueb-legende { opacity: 0; }
 
 /* ---------- Kacheln ---------- */
 .ueb-kacheln {
@@ -117,6 +122,7 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
   min-height: 14px; font-size: 11.5px; line-height: 1; color: rgba(232, 230, 240, 0.82); font-variant-numeric: tabular-nums;
 }
 .ueb-unten .ueb-ico { font-size: 12px; }
+.ueb .ueb-haken { stroke-width: 1.8; color: var(--ueb-ink); } /* gelöste Übung im Dorf */
 @media (hover: hover) { .ueb-kachel:not(.ueb-gesperrt):hover { border-color: rgba(232, 230, 240, 0.62); background-color: rgba(30, 30, 56, 0.86); } }
 /* offen: das nächste Level, hell und mit Hof wie der Hauptknopf «Weiter» im Menü */
 .ueb-offen {
@@ -213,6 +219,10 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
 .ueb-seitenname { display: inline-flex; align-items: center; gap: 12px; font-size: 19px; }
 .ueb-seitenname .ueb-welt-name { font-size: 15px; letter-spacing: 0.4em; margin-right: -0.4em; }
 .ueb-schliessen .ueb-ico { display: none; font-size: 20px; }
+/* Zahlen auf der Grundlinie ihrer Titel: die Zeilen richten sich nach der Schrift, nicht nach dem Zeichen davor */
+:is(.ueb-gradname, .ueb-seitenname .ueb-welt-name, .ueb-fortschritt > span) { align-self: baseline; }
+:is(.ueb-fortschritt, .ueb-welt-stand) .ueb-wert { align-items: baseline; }
+:is(.ueb-fortschritt, .ueb-welt-stand) .ueb-wert .ueb-ico { translate: 0 0.14em; }
 
 /* ========== Rahmen: links der Himmel, rechts die Level der gewählten Welt (Desktop, Tablet) ========== */
 .ueb[data-modus="seiten"] .ueb-rahmen {
@@ -258,9 +268,9 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
   .ueb[data-modus="seiten"] .ueb-gradname { white-space: nowrap; }
   .ueb[data-modus="seiten"] .ueb-fortschritt { flex-wrap: wrap; justify-content: center; row-gap: 2px; white-space: nowrap; }
   .ueb[data-modus="seiten"] .ueb-legende { justify-content: center; margin-top: 8px; font-size: 10.5px; gap: 4px 14px; }
-  .ueb[data-modus="seiten"] .ueb-fuss { position: absolute; right: -6px; top: max(10px, env(safe-area-inset-top)); }
+  .ueb[data-modus="seiten"] .ueb-fuss { position: absolute; right: 0; top: max(16px, env(safe-area-inset-top)); }
   .ueb[data-modus="seiten"] .ueb-stationen { min-height: 0; }
-  .ueb-h-name, .ueb-h-name .ueb-h-zahl { font-size: 8.5px; letter-spacing: 0.14em; }
+  .ueb-h-name { font-size: 10px; letter-spacing: 0.12em; }
   .ueb-seitenname { font-size: 17px; }
   .ueb-seitenname .ueb-welt-name { font-size: 13px; }
   .ueb[data-modus="seiten"] .ueb-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -275,7 +285,6 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
   .ueb[data-modus="seiten"] .ueb-gradname { font-size: 14px; letter-spacing: 0.26em; }
   .ueb[data-modus="seiten"] .ueb-fortschritt { font-size: 12px; gap: 6px; }
   .ueb[data-modus="seiten"] .ueb-legende { margin-top: 4px; }
-  .ueb[data-modus="seiten"] .ueb-fuss { top: max(2px, env(safe-area-inset-top)); }
   .ueb[data-modus="seiten"] .ueb-kacheln { --ueb-luecke: 5px; }
   .ueb[data-modus="seiten"] .ueb-kachel { min-height: 44px; padding: 4px 8px; row-gap: 2px; }
   .ueb[data-modus="seiten"] .ueb-name { font-size: 12.5px; }
@@ -303,7 +312,7 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
   .ueb[data-modus="seiten"] .ueb-gradname { font-size: 12.5px; letter-spacing: 0.24em; }
   .ueb[data-modus="seiten"] .ueb-fortschritt { font-size: 12px; gap: 8px; }
   .ueb[data-modus="seiten"] .ueb-stationen { min-height: 0; }
-  .ueb-h-name, .ueb-h-name .ueb-h-zahl { font-size: 8.5px; letter-spacing: 0.14em; }
+  .ueb-h-name { font-size: 10px; letter-spacing: 0.12em; }
   .ueb[data-modus="seiten"] .ueb-pager { grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .ueb-seitenname { font-size: 16px; gap: 10px; }
   .ueb-seitenname .ueb-welt-name { font-size: 12.5px; letter-spacing: 0.3em; margin-right: -0.3em; }
@@ -316,6 +325,11 @@ html.ueb-geht #hud > :not(#band, #rezept-vorlesen) { animation: kopf-wartet 0.8s
   .ueb[data-modus="seiten"] .ueb-name.ueb-eng { font-size: 11px; }
   .ueb[data-modus="seiten"] .ueb-unten { grid-column: 2; justify-content: flex-start; font-size: 10.5px; gap: 10px; }
   .ueb[data-modus="seiten"] .ueb-hinweis { bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+/* Handy hoch und quer: die Übungen im Dorf in einer Zeile (sie haben keine Bestwerte) */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 500px) {
+  .ueb[data-modus="seiten"] [data-art="dorf"] .ueb-kachel { grid-template: auto / 14px minmax(0, 1fr) auto; column-gap: 6px; }
+  .ueb[data-modus="seiten"] [data-art="dorf"] .ueb-unten { grid-column: 3; gap: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

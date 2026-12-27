@@ -640,6 +640,17 @@ async function geste() {
   await sleep(300);
 }
 let reise = null; // STORY_LEVELS aus dem Spiel
+const KNOPFZIEL = "document.querySelector('#menue .menue-wohin').textContent"; // die zweite Zeile des Hauptknopfs im Menü
+/** Was dort steht, wenn er im Grad g in das Level am platz führt («Level 4 · Brandung»), und in Übung n im Dorf. */
+const zielLevel = (g, platz) => T('menue.wohin.level', { n: platz % 10 + 1, titel: TITEL(reise[g].flat()[platz]) });
+const zielUebung = (n) => T('menue.wohin.uebung', { n: n + 1, titel: TITEL(uebungen[n]) });
+/** «Weiter» führte dorthin, wo es laut seiner zweiten Zeile (wohin, vor dem Tippen gelesen) hinführt: Das Level steht auf dem Brett. */
+async function pruefeZiel(wohin, was) {
+  const brett = await ev(`(() => { const i = ${D}.game.levelIndex, titel = levelTitel(LEVELS[i]);
+    const welt = STORY_LEVELS[${D}.story.grade].find((w) => w.includes(LEVELS[i].name));
+    return welt ? t('menue.wohin.level', { n: welt.indexOf(LEVELS[i].name) + 1, titel }) : t('menue.wohin.uebung', { n: i + 1, titel }); })()`);
+  pruefe(wohin === brett, `${was}: Der Knopf nannte «${wohin}», auf dem Brett steht «${brett}»`);
+}
 /** Ein Stand wie nach dem Spielen bis platz (gelöst: alle davor; gesehen: Prolog und die Welten bis welt). */
 const standBis = (g, platz, welt) => ({ platz, geloest: reise[g].flat().slice(0, platz),
   gesehen: ['prolog', ...STATIONEN.slice(0, welt + 1)], geschafft: false });
@@ -848,7 +859,7 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
   } else await tippe(`${ANGEBOT}[data-wahl="${wahl === 'Üben' ? 'ueben' : 'los'}"]`, wahl);
   await until(`document.querySelectorAll('${ANGEBOT}').length === 0`, `${was}: ${wahl} gewählt`, 5);
   // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08); aufs Spielfeld, wenn sie schon
-  // ausblendet (die Knöpfe blenden seit Ticket 13 von .scratch/aussehen/ erst aus, knoepfeWeg; dann beginnt der Einstieg)
+  // ausblendet (die Knöpfe blenden erst aus, scene.knoepfeWeg; dann beginnt der Einstieg)
   const { fokus, weg, spur } = await ev(`({ fokus: document.activeElement?.id || document.activeElement?.tagName,
     weg: document.getElementById('story').classList.contains('hidden'), spur: [...new Set(window.__fokusWeg)] })`);
   pruefe(fokus === 'story' || (weg && fokus === 'CANVAS'), `${was}: Fokus nach «${wahl}» auf ${fokus}`);
@@ -963,8 +974,8 @@ async function durchgang(g, erster) {
   await until(`!window.__vorher && window.__prisma?.ticks > 2 && ${menueOffen}`, 'Menü nach dem Neuladen');
   const fokus = await ev('document.activeElement?.dataset.menueFokus ?? null');
   pruefe(fokus === 'weiter', `${g}: Fokus nach dem Neuladen auf ${fokus}`);
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT[g], welt: WELT_MENUE[welten], n: welten * 10, N: 60 }), `${g}: Weiter «${wohin}»`);
+  const wohin = await ev(KNOPFZIEL);
+  pruefe(wohin === zielLevel(g, welten * 10), `${g}: Weiter «${wohin}»`);
   await tippe('#menue .menue-weiter', 'Weiter');
   await sofortZu(`${g}: Weiter`);
   let einstieg = false;
@@ -974,6 +985,7 @@ async function durchgang(g, erster) {
   }
   pruefe(!einstieg, `${g}: nach dem Neuladen ein Einstieg oder Prolog`);
   pruefe(await ev(`${D}.story.step`) === welten * 10, `${g}: nach dem Neuladen am Platz ${welten * 10}`);
+  await pruefeZiel(wohin, `${g}: Weiter nach dem Neuladen`);
 }
 
 /**
@@ -1033,13 +1045,13 @@ async function finale(g) {
   const menuStand = await ev(`(() => { const q = (s) => [...document.querySelectorAll(s)].map((e) => e.dataset.grad);
     return { geschafft: q('#menue .menue-grad.menue-geschafft'), hervor: q('#menue .menue-grad.menue-hervor'),
       weiter: document.querySelector('#menue .menue-weiter').hidden ? null
-        : document.querySelector('#menue .menue-wohin').textContent,
+        : ${KNOPFZIEL},
       welten: document.querySelectorAll('#menue .menue-welt').length,
       fokus: document.activeElement?.dataset.menueFokus, kamera: ${D}.story.gaze, brett: ${D}.flow.state }; })()`);
   pruefe(JSON.stringify(menuStand.geschafft) === JSON.stringify([g]), `${g}: geschafft im Menü ${menuStand.geschafft}`);
   pruefe(JSON.stringify(menuStand.hervor) === JSON.stringify(naechster ? [naechster] : []),
     `${g}: hervorgehoben ${menuStand.hervor} statt ${naechster}`);
-  pruefe(menuStand.weiter === T('menue.wohin.begonnen', { grad: GRAD_TEXT[anderer], welt: WELT_MENUE[3], n: 33, N: 60 }) && menuStand.welten === 6,
+  pruefe(menuStand.weiter === zielLevel(anderer, 33) && menuStand.welten === 6,
     `${g}: «Weiter» nach dem Epilog ${menuStand.weiter}, ${menuStand.welten} Zeichen der Welten`);
   pruefe(menuStand.fokus === 'weiter', `${g}: Fokus nach dem Epilog auf ${menuStand.fokus}`);
   pruefe(menuStand.kamera === 1, `${g}: Kamera hinter dem Menü nicht im Himmel (${menuStand.kamera})`);
@@ -1156,8 +1168,8 @@ async function neuladenMitten(g) {
   await geste(); // die erste Geste schaltet den Ton frei (gehört zum Start, nicht zum «Weiter»)
   const fokus = await ev('document.activeElement?.dataset.menueFokus ?? null');
   pruefe(fokus === 'weiter', `${g}: Fokus nach dem Neuladen auf ${fokus}`);
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT[g], welt: WELT_MENUE[2], n: 25, N: 60 }), `${g}: Weiter nach dem Neuladen «${wohin}»`);
+  const wohin = await ev(KNOPFZIEL);
+  pruefe(wohin === zielLevel(g, 25), `${g}: Weiter nach dem Neuladen «${wohin}»`);
   await sleep(1500);
   await bild(`${slug(g)}-neuladen-menue`);
   await messe({ abKlick: true });
@@ -1170,6 +1182,7 @@ async function neuladenMitten(g) {
   }
   await ende(`${g}: Neuladen → Weiter (Wüste 26)`, { bis: 'spielt' });
   pruefe(!einstieg, `${g}: nach dem Neuladen ein Einstieg oder Prolog`);
+  await pruefeZiel(wohin, `${g}: Weiter nach dem Neuladen`);
   const s = await stand(g);
   pruefe(s?.platz === 25 && s.geloest.length === 25 && !s.geschafft, `${g}: Stand nach dem Neuladen ${JSON.stringify(s)}`);
 }
@@ -1189,7 +1202,7 @@ async function menueAblauf() {
   await bild('menue-start');
   const start = await ev(`(() => { const t = (g) => document.querySelector('#menue .menue-grad[data-grad="' + g + '"]'
     + ' .menue-stand').textContent; return { leicht: t('leicht'), mittel: t('mittel'), schwer: t('schwer'),
-    sehr: t('sehr schwer'), weiter: document.querySelector('#menue .menue-wohin').textContent,
+    sehr: t('sehr schwer'), weiter: ${KNOPFZIEL},
     fokus: document.activeElement?.dataset.menueFokus, kamera: ${D}.story.gaze,
     hud: document.getElementById('hud').classList.contains('hidden'),
     knoepfe: document.getElementById('controls').inert,
@@ -1197,7 +1210,7 @@ async function menueAblauf() {
   pruefe(start.leicht === `${WELT_MENUE[1]}·12 / 60` && start.mittel === `${WELT_MENUE[2]}·23 / 60`
     && start.schwer === `${WELT_MENUE[0]}·4 / 60` && start.sehr === T('menue.geschafft'),
   `Stand im Menü ${JSON.stringify(start)}`);
-  pruefe(start.weiter === T('menue.wohin.begonnen', { grad: GRAD_TEXT.mittel, welt: WELT_MENUE[2], n: 23, N: 60 }) && start.fokus === 'weiter',
+  pruefe(start.weiter === zielLevel('mittel', 23) && start.fokus === 'weiter',
     `Weiter im Menü ${JSON.stringify(start)}`);
   pruefe(start.kamera === 1 && start.hud && start.knoepfe, `hinter dem Menü ${JSON.stringify(start)}`);
   pruefe(start.vonvorn === 'vonvorn:leicht,vonvorn:mittel,vonvorn:schwer,vonvorn:sehr schwer',
@@ -1225,6 +1238,7 @@ async function menueAblauf() {
   await until(`window.__prisma.playing() && ${D}.story.gaze === 0`, 'Mittel 24 läuft', 30);
   ohneLeeresBrett(await ende('Menü → Spiel (Weiter, gleiche Welt)'), 'desert', 'Weiter');
   pruefe(await ev(`${D}.story.step`) === 23 && await ev(`${D}.story.grade`) === 'mittel', 'Weiter: Platz');
+  await pruefeZiel(start.weiter, 'Weiter im Menü');
   await kopfzeile('mittel', 23);
   await sleep(800);
   await bild('menue-weiter-level');
@@ -1251,8 +1265,8 @@ async function menueAblauf() {
     await taste('ArrowDown');
     const pfeil = await ev(`({ fokus: document.activeElement?.dataset.menueFokus,
       gewaehlt: document.querySelector('#menue .menue-grad.menue-an')?.dataset.grad,
-      knopf: document.querySelector('#menue .menue-wohin').textContent })`);
-    pruefe(pfeil.fokus === 'wahl:leicht' && pfeil.gewaehlt === 'leicht' && pfeil.knopf === T('menue.wohin.begonnen', { grad: GRAD_TEXT.leicht, welt: WELT_MENUE[1], n: 12, N: 60 }),
+      knopf: ${KNOPFZIEL} })`);
+    pruefe(pfeil.fokus === 'wahl:leicht' && pfeil.gewaehlt === 'leicht' && pfeil.knopf === zielLevel('leicht', 12),
       `Pfeil ab im Menü ${JSON.stringify(pfeil)}`);
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
@@ -1328,13 +1342,13 @@ async function menueAblauf() {
     mittel: !!localStorage.getItem('prisma.noa.mittel'), leicht: !!localStorage.getItem('prisma.noa.leicht'),
     karte: document.querySelector('#menue .menue-grad[data-grad="schwer"] .menue-stand').textContent,
     offen: ${menueOffen}, fokus: document.activeElement?.dataset.menueFokus,
-    knopf: document.querySelector('#menue .menue-wohin').textContent,
+    knopf: ${KNOPFZIEL},
     weiter: document.querySelector('#menue .menue-grad.menue-zuletzt')?.dataset.grad ?? null,
     welten: document.querySelectorAll('#menue .menue-welt').length })`);
-  // der Reiter Schwer bleibt gewählt; «Weiter» gehört jetzt Mittel (zuletzt gespielt unter den begonnenen)
+  // der Reiter Schwer bleibt gewählt (nicht begonnen: der Knopf nennt kein Level); «Weiter» gehört jetzt Mittel (zuletzt gespielt unter den begonnenen)
   pruefe(vonvorn.schwer === null && vonvorn.mittel && vonvorn.leicht && vonvorn.karte === T('menue.neu')
     && vonvorn.offen && vonvorn.fokus === 'wahl:schwer'
-    && vonvorn.knopf === T('menue.wohin.neu', { grad: GRAD_TEXT.schwer })
+    && vonvorn.knopf === ''
     && vonvorn.weiter === 'mittel' && vonvorn.welten === 6, `Von vorn ${JSON.stringify(vonvorn)}`);
   const neuW = await menueWagen();
   pruefe(neuW.gewaehlt === 'schwer' && neuW.wach === 0 && neuW.linien === 0 && neuW.ring === 0 && neuW.jetzt === null,
@@ -1917,7 +1931,7 @@ async function gefuehrt(g) {
   f = await fuehrungIn([VORN]);
   pruefe(f.hand?.art === 'tippen' && nahe(f.hand, f.orte[VORN].kuppe, 3), `${was}: Hand wieder ${JSON.stringify(f)}`);
   // Neustart: wieder bei Schritt 1. Zur Probe der Anschlüsse bekommt die Übung den Hinweis nebenbei zur Kamera (der
-  // echte steht ab der zweiten): Er kommt mit Schritt 2, die Kamerageste beendet ihn, beim Neustart derselben Übung
+  // echte steht in der zweiten): Er kommt mit Schritt 2, die Kamerageste beendet ihn, beim Neustart derselben Übung
   // kommt er nicht wieder
   const neben = () => ev(`(() => { const n = document.querySelector('#band .band-neben');
     return n && !n.hidden ? n.textContent : ''; })()`);
@@ -2058,12 +2072,10 @@ async function schritteSpielen(g, n) {
   const was = `${g}, Übung ${n + 1} geführt`;
   await until(`${D}.fuehrung.los && ${D}.fuehrung.level === LEVELS[${n}] && ${D}.flow.state === 'play'`,
     `${was}: Führung läuft`, 10);
-  // Hinweis nebenbei zur Kamera ab Schritt 2 (NEBENBEI.ab), wenn die Ansicht noch nie gedreht wurde; mit
-  // ?nach=kamerahinweis nur in der ersten Übung, die ihn hat
-  const nach = (name) => ev(`document.documentElement.classList.contains('nach-${name}')`);
-  const ohneKamera = await nach('kamerahinweis') && await ev(`LEVELS.findIndex((l) => l.nebenbei?.includes('kamera')) !== ${n}`);
+  // Hinweis nebenbei zur Kamera ab Schritt 2 (NEBENBEI.ab), wenn die Ansicht noch nie gedreht wurde, nur in der zweiten Übung
+  pruefe(await ev(`!!LEVELS[${n}].nebenbei`) === (n === 1), `${was}: Hinweis nebenbei in den Daten`);
   const { schritte, nebenbei, drehbar, loesung } = await ev(`({ schritte: LEVELS[${n}].schritte.map((s) => ({ ...s,
-    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (${D}.fuehrung.kameraBenutzt || ${ohneKamera} ? [] : LEVELS[${n}].nebenbei ?? [])
+    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (${D}.fuehrung.kameraBenutzt ? [] : LEVELS[${n}].nebenbei ?? [])
     .map((k) => ({ ab: NEBENBEI[k].ab, text: t(NEBENBEI[k].text, { touch: ${view.phone} }) })), loesung: LEVELS[${n}].solution,
     drehbar: ${D}.game.board.elements.filter((e) => isRotatable(e)).map((e) => e.x + ',' + e.z) })`);
   const handArt = (s) => (s.weiter === 'erklaerung' || (s.weiter === 'strahl' && !s.trifft) ? null
@@ -2097,9 +2109,9 @@ async function schritteSpielen(g, n) {
     for (const z of drehbar.filter((d) => !markiert.includes(d))) if (await sperreProbe(z, markiert, `${was}, Schritt ${k + 1}`,
       { erklaerung: s.weiter === 'erklaerung' })) break;
     if (s.weiter === 'erklaerung') {
-      // das Rezept des Kristalls: zur Erklärung nur mit ?nach=rezept, und dort bleibt es auch nach einem Tippen offen
+      // das Rezept des Kristalls: Hat die Erklärung eines, bleibt es auch nach einem Tippen offen
       const offen = await ev(`rezept.ziel ? rezept.ziel.x + ',' + rezept.ziel.z : null`);
-      const soll = s.rezept && await nach('rezept') ? zellen[0] : null;
+      const soll = s.rezept ? zellen[0] : null;
       pruefe(offen === soll, `${was}: Schritt ${k + 1} Rezept an ${offen} statt ${soll}`);
       await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
       if (s.rezept) { // mit dem Satz geht auch das Rezept
@@ -2329,9 +2341,9 @@ async function dorfAblauf() {
   await send('Page.reload');
   await until(`!window.__vorher && window.__prisma?.ticks > 2 && ${menueOffen}`, 'Menü nach dem Neuladen');
   await geste();
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
+  const wohin = await ev(KNOPFZIEL);
   const karteStand = await ev(`document.querySelector('${karte('leicht')} .menue-stand').textContent`);
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT.leicht, welt: T('welt.dorf'), n: 0, N: 60 }), `Leicht nach dem Neuladen: Weiter «${wohin}», Karte «${karteStand}»`);
+  pruefe(wohin === zielUebung(0) && karteStand === `${T('welt.dorf')}·0 / 60`, `Leicht nach dem Neuladen: Weiter «${wohin}», Karte «${karteStand}»`);
   pruefe(await ev(`${D}.skyTheme.current`) === 'village', 'Leicht: Himmel hinter dem Menü nicht der des Dorfs');
   await messe();
   await tippe('#menue .menue-weiter', 'Weiter');
@@ -2344,6 +2356,7 @@ async function dorfAblauf() {
   await ende('Leicht: Weiter → Übung 1');
   pruefe(!zwischen, 'Leicht: nach dem Neuladen Prolog, Angebot oder Einstieg');
   await uebungLaeuft(0);
+  await pruefeZiel(wohin, 'Leicht: Weiter nach dem Neuladen');
   s = await stand('leicht');
   pruefe(JSON.stringify(s.dorf) === '{"ende":null}' && s.geloest.join() === uebungen.slice(0, 2).join(),
     `Leicht nach dem Neuladen ${JSON.stringify(s)}`);

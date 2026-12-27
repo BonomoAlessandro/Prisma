@@ -6,7 +6,6 @@
 // wartet dieses Modul zuerst auf eine neue Aufgabe (await auf oberster Ebene). Die Module laufen in der Reihenfolge der
 // früheren Skripte: Jedes importiert zuerst das vorherige (auch nur dafür), src/main.ts das letzte. Beim Laden ruft ein
 // Modul nichts aus einem späteren auf.
-import './nacharbeit.js';
 import { FIXED_TIME, LOOK, QUALITY } from './konfiguration.ts';
 import { skyTheme } from './himmel/skybox.js';
 import { cameraRig } from './kamera.js';
@@ -374,7 +373,7 @@ const DIAG = new Set((new URLSearchParams(location.search).get('diag') ?? '').sp
 const ruhe = {
   calm: false,    // Startbildschirm ruhig (introCalm)
   laden: 0,       // markiertes Laden hinter einer Überblendung (lade)
-  wartend: 0,     // so viel Arbeit wartet auf eine ruhige Stelle (?nach=prolog: story.hinweisInDerFahrt)
+  wartend: 0,     // so viel Arbeit wartet auf eine ruhige Stelle (story.hinweisInDerFahrt)
   jetzt(klein = false) {
     if (this.laden) return true;
     if (flow.state === 'intro') return !ui.intro.classList.contains('go') || this.calm;

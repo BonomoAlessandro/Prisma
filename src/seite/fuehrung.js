@@ -14,7 +14,6 @@ import {
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
 import { alsGlobal } from './testschnittstelle.ts';
-import { nacharbeit } from './nacharbeit.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 
 /**
@@ -51,11 +50,11 @@ const FUEHRUNG = {
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
   wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
-  // Nach drei vergeblichen Tipps zeigt die Hand das lange Drücken in Schleife (Bewegung und Takt im CSS, .schleife).
-  // Nach einem Tipp steigt sie dort ein, kurz bevor der Finger aufsetzt (ms)
+  // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .schleife). Nach einem Tipp steigt sie dort
+  // ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
   schein: { weg: 80, dauer: 500, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei
-  // ?nach=nein: Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (Halbmesser radius in der Welt,
+  // Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (nichtDran; Halbmesser radius in der Welt,
   // so weit läuft sein roter Ring; ms, zusammen etwas länger als WEIGERN.dauer), der Kegel des richtigen pulst (puls)
   nein: { radius: 1.15, auf: 70, dauer: 380, zu: 250 }, puls: { dauer: 620, gross: 1.22 },
   // «Weiter» nach einem Tipp aufs Brett in einer Erklärung: Der Knopf wächst um gross und leuchtet, mit
@@ -76,13 +75,13 @@ const fuehrung = {
   satzWechselt: false, // im Band: so lange fehlt der Satz (FUEHRUNG.satz, kürzer als wechselt)
   satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
-  vorigeZiele: [],    // ebenso seine Ziele (?nach=ziel)
+  vorigeZiele: [],    // ebenso seine Ziele (zeigeZiele)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
   vorzeigen: false,   // die Hand hat die Geste des Schritts noch nicht vorgezeigt (unter Menü und Übersicht wartet sie)
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
   benutzt: new Set(), // benutzte Hinweise nebenbei der Übung benutztIn: kommen beim Neustart nicht wieder
   benutztIn: -1,
-  kameraBenutzt: false, // Die Ansicht wurde gedreht, der Hinweis dazu kommt in keiner Übung mehr
+  kameraBenutzt: false, // Die Ansicht wurde gedreht, der Hinweis dazu kommt nicht mehr, bis das Dorf von vorn beginnt
   neustarten: false,  // ein Neustart (restartLevel) kommt: nur dann bleiben die benutzten Hinweise nebenbei weg
   handUhr: 0, wechselUhr: 0, ausUhr: 0, // setTimeout: Ende des Vorzeigens, nächster Schritt, Ebene weg
   sichtbar: false,    // Abdunkeln, Lichtkegel oder Hand zu sehen: platziere je Bild
@@ -90,8 +89,8 @@ const fuehrung = {
   kegelZellen: '',    // ihre Zellen (ein neuer Satz Kegel wächst neu auf)
   gehende: [],        // was gerade von selbst geht, sonst wie kegel: alte Lichtkegel (FUEHRUNG.kegelAus), das Freie um
                       // einen Stein, der nicht dran ist (nichtDran; radius statt FUEHRUNG.kegel.radius, ohne schein)
-  ziele: [],          // ?nach=ziel: Elemente { el, loch, umriss, d }, deren Umriss das Abdunkeln ausspart
-  rezeptFuer: null,   // ?nach=rezept: der Kristall, dessen Rezept zum Satz des Schritts offen ist
+  ziele: [],          // Ziele des Schritts { el, loch, umriss, d }: Das Abdunkeln spart ihren Umriss aus
+  rezeptFuer: null,   // der Kristall, dessen Rezept zum Satz des Schritts offen ist
   handZiel: null,     // Element der Hand
   band: null,         // das Band unten (#band, bandTeile)
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
@@ -131,9 +130,6 @@ const fuehrung = {
     this.vorigeZiele = [];
     this.vergeblich = 0;
     this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
-    if (nacharbeit('kamerahinweis') && index !== LEVELS.findIndex((l) => l.nebenbei?.includes('kamera'))) { // nur in der ersten
-      this.nebenbei = this.nebenbei.filter((n) => n !== 'kamera');
-    }
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
     this.zeichneBand();
@@ -236,8 +232,8 @@ const fuehrung = {
   /**
    * Antwort auf blosses Tippen, wo langes Drücken gefragt ist (ohne eigenen Satz): Die Hand zeigt die Geste
    * sofort vor, der Füllring läuft einmal um das Element, und das Wort der Geste im Band leuchtet. Kein Ton, kein Tadel.
-   * Dreht hier nur langes Drücken, bleibt die Hand ab dem dritten Tipp stehen und zeigt es in Schleife, bis lang gedrückt
-   * wird oder der Schritt endet; der Ring gehört dann zu ihr.
+   * Zeigt die Hand es in Schleife (schleift), ist der Ring ihrer. Dreht hier nur langes Drücken, bleibt sie ab dem dritten
+   * Tipp stehen, bis lang gedrückt wird oder der Schritt endet.
    */
   zeigeLang(el) {
     if (this.nurLang() && !this.wechselt) this.vergeblich++;
@@ -255,12 +251,12 @@ const fuehrung = {
     this.ereignis({ art: 'angetippt', el });
   },
   /**
-   * ?nach=nein: Der Stein el, der im laufenden Schritt nicht dran ist, weigert sich gleich (weigern). Das Abdunkeln gibt
+   * Der Stein el, der im laufenden Schritt nicht dran ist, weigert sich gleich (weigern). Das Abdunkeln gibt
    * ihn dafür kurz frei, die Hand zeigt sofort wieder vor, und der Lichtkegel des richtigen Steins pulst einmal. Zurück
    * true: So ist es, er zeigt auch sein Rot. Liegt er noch im Lichtkegel des geschafften Schritts, bleibt es beim Wackeln.
    */
   nichtDran(el) {
-    if (!nacharbeit('nein') || !this.aktiv() || !this.sichtbar || this.darf(el) || this.kegel.some((k) => k.el === el)) return false;
+    if (!this.aktiv() || !this.sichtbar || this.darf(el) || this.kegel.some((k) => k.el === el)) return false;
     this.gibFrei(el);
     if (!this.wechselt) for (const k of this.kegel) this.pulse(k);
     this.zeigeSofort();
@@ -342,12 +338,11 @@ const fuehrung = {
     }
   },
   /**
-   * Zeigt die Hand das lange Drücken in Schleife, mit dem Ring des langen Drückens? Mit «weniger Bewegung» und mit der
-   * Maus steht sie nur da. Mit ?nach=ring immer in dieser Form, so antwortet auf blosses Tippen nur ihr Ring (zeigeLang).
+   * Zeigt die Hand gerade das lange Drücken in Schleife, mit dem Ring des langen Drückens? Auf blosses Tippen antwortet dann
+   * nur ihr Ring (zeigeLang). Mit «weniger Bewegung» und mit der Maus steht sie nur da.
    */
   schleift() {
-    return this.hand && IS_TOUCH && !wenigerBewegung() && (schrittHandBleibt(this.aktuell(), this.vergeblich)
-      || (nacharbeit('ring') && schrittGeste(this.aktuell()) === 'zurueck'));
+    return this.hand && IS_TOUCH && !wenigerBewegung() && schrittGeste(this.aktuell()) === 'zurueck';
   },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
@@ -470,18 +465,16 @@ const fuehrung = {
     if (zeigt) {
       const am = (z) => this.board.elements.find((el) => zelleVon(el) === z);
       this.zeigeKegel((this.wechselt ? this.vorige : schrittZellen(s)).map(am).filter(Boolean));
-      if (nacharbeit('ziel')) {
-        // ein Ziel, auf das als Nächstes der Lichtkegel geht, bleibt dazu ausgespart: Sonst würde es dazwischen dunkler
-        this.zeigeZiele((this.wechselt ? this.vorigeZiele : [...schrittZiele(s),
-          ...this.vorigeZiele.filter((z) => schrittZellen(s).includes(z))]).map(am).filter(Boolean));
-      }
-      if (nacharbeit('rezept') && s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
+      // ein Ziel, auf das als Nächstes der Lichtkegel geht, bleibt dazu ausgespart: Sonst würde es dazwischen dunkler
+      this.zeigeZiele((this.wechselt ? this.vorigeZiele : [...schrittZiele(s),
+        ...this.vorigeZiele.filter((z) => schrittZellen(s).includes(z))]).map(am).filter(Boolean));
+      if (s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
     } else if (aus) this.zeigeKegel([], true);
     if (!this.rezeptFuer) rezept.halte(null); // offen hält es platziere
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
     const hand = geste && this.hand ? this.kegel[0]?.el ?? null : null;
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
-    if (hand) this.handEl.classList.toggle('schleife', this.schleift());
+    if (hand) this.handEl.classList.toggle('schleife', this.schleift()); // beginnt sie damit, läuft sie von vorn (CSS)
     this.wechsleHand(hand, art, aus);
     this.bild.classList.toggle('dunkel', zeigt);
     this.sichtbar = zeigt;
@@ -509,8 +502,8 @@ const fuehrung = {
       el.style.display = '';
     } else if (sofort || el.style.display === 'none') weg();
     else if (!this.handWeg) { // sie bleibt bis zuletzt an ihrem Element
-      // ?nach=ring: Drückt der Spieler gerade, ist sie schon weg (nach-b.css) und bleibt es
-      const von = nacharbeit('ring') ? getComputedStyle(el).opacity : 1;
+      // drückt der Spieler gerade, ist sie schon weg (CSS, #halten.drueckt) und bleibt es
+      const von = getComputedStyle(el).opacity;
       this.handWeg = el.animate([{ opacity: von }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
       this.handWeg.onfinish = weg;
     }
@@ -518,7 +511,7 @@ const fuehrung = {
   /**
    * Lichtkegel auf die Elemente ziele: ein neuer Satz wächst auf (CSS), derselbe bleibt stehen, der alte geht weich.
    * sofort (mit leerem ziele: Menü, neues Brett, nach dem Lösen): Alles, was das Abdunkeln ausspart, ist gleich weg,
-   * auch was gerade noch geht (gehende) und die Ziele (?nach=ziel).
+   * auch was gerade noch geht (gehende) und die Ziele (zeigeZiele).
    */
   zeigeKegel(ziele, sofort = false) {
     if (sofort) {
@@ -548,7 +541,7 @@ const fuehrung = {
     return g;
   },
   /**
-   * ?nach=ziel: Die Elemente ziele bleiben so hell wie ohne Führung. Das Abdunkeln spart genau ihren Umriss aus: kein
+   * Die Elemente ziele bleiben so hell wie ohne Führung. Das Abdunkeln spart genau ihren Umriss aus: kein
    * Kegel, kein Schein, kein Rand. Zu Beginn der Übung gleich, sonst weich (CSS).
    */
   zeigeZiele(ziele) {
@@ -641,7 +634,7 @@ const fuehrung = {
       <g class="fz-scheine"></g>
       <g class="fz-hand">
       <g class="fz-tippen"><circle class="fz-welle" r="22"/><g transform="rotate(-18)">${finger}</g></g>
-      <g class="fz-halten"><circle class="fz-ring" r="28" pathLength="100" transform="rotate(-90)"/>
+      <g class="fz-halten"><circle class="fz-ring" pathLength="100"/>
         <g transform="rotate(-18)">${finger}</g></g>
       <g class="fz-rechtsklick"><circle class="fz-welle" r="22"/><g transform="translate(6 6)">
         <path class="fz-maus" d="M0 12A12 12 0 0 1 24 12V26A12 12 0 0 1 0 26Z"/>
@@ -672,7 +665,7 @@ const fuehrung = {
     v.project(camera);
     return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h };
   },
-  /** Der Umriss eines Ziels k im Bild (?nach=ziel), je Teil eine Hülle; der Stein schwebt (dass er beim Treffer kurz wächst, sieht man nicht). */
+  /** Der Umriss eines Ziels k im Bild, je Teil eine Hülle; der Stein schwebt (dass er beim Treffer kurz wächst, sieht man nicht). */
   platziereZiel(k, w, h, rund) {
     const v = _fzMitte;
     const d = k.umriss.map(({ traeger, stein, punkte }) => {

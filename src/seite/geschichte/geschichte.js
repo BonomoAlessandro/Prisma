@@ -31,7 +31,6 @@ import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { progress } from '../../spielstand.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { alsGlobal } from '../testschnittstelle.ts';
-import { nacharbeit } from '../nacharbeit.js';
 
 // wie der Rückflug der Kamera; die flachere Kurve aus leistung-11 ist zurückgenommen (Ursache der Ruckler war die
 // DOM-Bühne, Nutzer: Tempo wieder wie am Anfang, Ticket 19)
@@ -55,8 +54,8 @@ const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
-// ?nach=prolog: so lange nach dem Tippen kommt der nächste Hinweis (story.hinweisInDerFahrt). Der Satz ist nach 1,1 s zu
-// lesen (er blendet ab 0,5 s in 1,2 s ein) und steht dann 2,5 s
+// So lange nach dem Tippen kommt im Prolog der nächste Hinweis, auch in der Fahrt (story.hinweisInDerFahrt). Der Satz ist
+// nach 1,1 s zu lesen (er blendet ab 0,5 s in 1,2 s ein) und steht dann 2,5 s
 const HINWEIS_NACH_MS = 3600;
 
 /**
@@ -270,7 +269,7 @@ const story = {
   skipped: false,     // Prolog übersprungen
   stillBild: false,   // die Bühne wartet auf Tippen oder steht mit dem Angebot: eine ruhige Stelle (ruhe) ab stillAb
   ladeSperre: false,  // Ruhepunkt vor einem Flug der Glühwürmchen: dort lädt nichts Grosses hinter der Bühne (ruhe)
-  frueh: null,        // früher Hinweis in der Fahrt (?nach=prolog, hinweisInDerFahrt): { uhr, tippen }, Zeitgeber und waitTap
+  frueh: null,        // früher Hinweis in der Fahrt (hinweisInDerFahrt): { uhr, tippen }, Zeitgeber und waitTap
   stillAb: 0,         // performance.now(), ab wann (nach dem gestaffelten Vorbereiten der nächsten Fahrt)
   buehneWarm: false,  // die Bühne des Prologs ist vorgewärmt und bleibt bis zum Prolog gerastert (vorwaermen)
   ersterHimmel: true, // noch keiner seit dem Start abgewartet (skyOf): Fehlt er, ist das Laden markiert (ruhe.lade)
@@ -1227,7 +1226,7 @@ const story = {
       if (!shot.vor) gesagt = performance.now();
       sc.hint(false);
       if (shot.act) sc.act(shot.act);
-      const fahrt = nacharbeit('prolog') && angebot && shot.text ? this.hinweisInDerFahrt(sc, shot, gesagt) : null;
+      const fahrt = angebot && shot.text ? this.hinweisInDerFahrt(sc, shot, gesagt) : null;
       await sc.moveTo(shot);
       const getippt = fahrt?.();
       if (this.skipped) break;
@@ -1265,7 +1264,7 @@ const story = {
     return ueben;
   },
   /**
-   * ?nach=prolog: «Tippen» schon, während die Fahrt zur Einstellung shot ausläuft, sobald ihr Satz HINWEIS_NACH_MS steht
+   * Im Prolog «Tippen» schon, während die Fahrt zur Einstellung shot ausläuft, sobald ihr Satz HINWEIS_NACH_MS steht
    * (seit gesagt), bei der Lampe erst, wenn sie glimmt. Ein Tippen zählt dann schon: Die Fahrt läuft schneller zu Ende.
    * Nicht, solange noch Arbeit auf den Ruhepunkt wartet (ruhe.wartend) oder der Himmel des Dorfs fehlt: Der bleibt dann so
    * lang wie sonst; auf langsamen Geräten fehlte dem Dorf sonst die Zeit zum Laden (gemessen mit vierfach gebremstem

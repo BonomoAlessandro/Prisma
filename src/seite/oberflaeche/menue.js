@@ -1,6 +1,5 @@
 // Menü der Geschichte (Sternkarte mit Reitern) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { createSprachliste } from './sprachliste.js';
-import { nacharbeit } from '../nacharbeit.js';
 import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
 
 /* =====================================================================
@@ -152,13 +151,10 @@ const createMenu = (() => {
   const ariaStand = (g) => (g.art === 'geschafft' ? t('menue.aria.geschafft') : g.art === 'neu' ? t('menue.neu')
     : t('menue.aria.begonnen', { wo: g.dorf ? t('menue.imDorf') : weltName(g), n: g.geloest, N: LEVEL }));
   /**
-   * Nacharbeit «hauptknopf» (?nach=): Name und Zahlen des Grads stehen schon über dem Knopf (Handy quer: in seinem
-   * Reiter). Er nennt darum das Level, in das er führt (ziel, auch beim Wiederholen und im Dorf); sonst nichts.
+   * Zweite Zeile des Knopfs. Name und Zahlen des Grads stehen schon über ihm (Handy quer: in seinem Reiter), er nennt
+   * darum das Level, in das er führt (ziel, auch beim Wiederholen und im Dorf); sonst nichts.
    */
-  const zielText = ({ ziel }) => (ziel ? t(ziel.uebung ? 'menue.wohin.uebung' : 'menue.wohin.level', { n: ziel.n, titel: levelTitel(ziel) }) : '');
-  const wohin = (g) => (nacharbeit('hauptknopf') ? zielText(g) : g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
-    : g.art === 'geschafft' ? t('menue.wohin.geschafft', { grad: g.name })
-      : t('menue.wohin.begonnen', { grad: g.name, welt: weltName(g), n: g.geloest, N: LEVEL }));
+  const wohin = ({ ziel }) => (ziel ? t(ziel.uebung ? 'menue.wohin.uebung' : 'menue.wohin.level', { n: ziel.n, titel: levelTitel(ziel) }) : '');
   /** Was als Nächstes am Himmel des Grads geschieht (Handy hoch, unter der Karte). */
   const fein = (g) => (g.art === 'geschafft' ? t('menue.fein.geschafft') : g.art === 'neu' ? t('menue.fein.neu')
     : g.naechster ? t('menue.fein.naechster', { n: g.naechster, welt: WELTEN[g.naechster - 1].name })

@@ -118,10 +118,11 @@ vier Grade als Reiter, je mit seinem Stand («Wüste · 23 / 60», «noch nicht 
 Der gewählte Grad zeigt seinen Kleinen Wagen wie auf einer Sternkarte: die Namen der Welten an ihren Sternen, wache
 Sterne hell, fehlende Linien gestrichelt, der Stern der Welt, in der das Licht ist, mit Ring; ist seit dem letzten
 Zeigen ein Stern erwacht, blitzt er auf. Darunter sein Knopf: «Weiter» beim zuletzt gespielten, nicht geschafften Grad
-(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». Ein Reiter
-wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn» (mit Rückfrage) löscht den Stand des
-gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das Level darunter; die Zeit im Menü
-zählt nicht.
+(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». In seiner
+zweiten Zeile steht das Level, in das er führt («Level 3 · Brandung», im Dorf «Übung 1 · Erstes Licht»); führt er in
+keines, hat er nur eine. Ein Reiter wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn»
+(mit Rückfrage) löscht den Stand des gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das
+Level darunter; die Zeit im Menü zählt nicht.
 _Vermeiden_: Wahl (das ist die Wahl der Level, siehe unten), Levelauswahl
 
 **Durchgang**:
@@ -203,14 +204,15 @@ Geschichte), Welt (für das Dorf)
 **Führung**:
 Wie eine Übung im Dorf den Spieler durch ihre Schritte leitet (Richtung «Vorzeigen», neu gestaltet mit PLAN 1a.3
 «Tutorial neu»): Der Satz des Schritts steht im Band unten, die Szene ist leicht abgedunkelt, ein Lichtkegel liegt auf
-dem Element des Schritts, und bei einer Handlung zeigt eine gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist
-strikt (siehe Sperre). Ein geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im
-Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa 0,6 s blendet der nächste weich ein. Fehlversuche bleiben
-ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt führt zur Lösung; wird die Übung früher gelöst, gilt das
-sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur im Dorf; Neustart beginnt beim ersten Schritt der
-Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und Übersicht behalten Übung und Schritt. Ohne
-Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach dem Poco-Test, 14.11.2026). Im Code
-`fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je Übung.
+dem Element des Schritts, und wohin das Licht soll, bleibt hell (siehe Ziel des Schritts). Bei einer Handlung zeigt eine
+gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist strikt (siehe Sperre). Ein
+geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa
+0,6 s blendet der nächste weich ein. Fehlversuche bleiben ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt
+führt zur Lösung; wird die Übung früher gelöst, gilt das sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur
+im Dorf; Neustart beginnt beim ersten Schritt der Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und
+Übersicht behalten Übung und Schritt. Ohne Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach
+dem Poco-Test, 14.11.2026). Im Code `fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je
+Übung.
 _Vermeiden_: Tutorial (für die Führung), Hilfe
 
 **Band**:
@@ -227,14 +229,22 @@ wächst kurz auf. Er ersetzt den gestrichelten Umriss aus 1a.1, das Abdunkeln ze
 ist. Im Code `fuehrung.kegel`, `FUEHRUNG.kegel`.
 _Vermeiden_: Umriss, Spotlight, Markierung (für den Kegel selbst)
 
+**Ziel des Schritts**:
+Das Element (oder mehrere), wohin das Licht nach dem Satz soll: Das Abdunkeln spart seinen Umriss aus, es bleibt so hell
+wie ohne Führung, ohne Lichtkegel, und ist gesperrt wie der Rest. In den Daten `ziel` (nur fürs Bild, ohne Wirkung auf
+Sperre und Weiterschalten), im Code `fuehrung.zeigeZiele`, der Umriss in `src/umriss.js`.
+_Vermeiden_: Ziel (allein: das ist der Kristall, der leuchten soll)
+
 **Sperre**:
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
-ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln ohne Blitz, kein Zug, keine
-Drehung). Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt stattdessen die Geste, ab dem
-dritten Tipp in Schleife. Bei einer Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs
-Brett lässt den Knopf aufleuchten. Frei bleiben immer Kamera, Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf
-überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`, `fuehrung.darf` und
-`fuehrung.vorrang`.
+ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln, am Handy dazu die rote Welle,
+kein Schlag, kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
+und der Lichtkegel des richtigen pulst einmal. Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt
+stattdessen die Geste, und ab dem dritten Tipp bleibt sie stehen. Während der Spieler drückt, geht die Hand. Bei einer
+Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs Brett lässt den Knopf aufleuchten, und
+das Rezept des Kristalls, das zu seinem Satz offen steht, bleibt offen. Frei bleiben immer Kamera, Knöpfe, Menü,
+Übersicht, Ton, Neustart und «Dorf überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`,
+`fuehrung.darf` und `fuehrung.vorrang`.
 _Vermeiden_: Blockade, Lock
 
 **Schritt**:
@@ -247,9 +257,9 @@ Band. Höchstens vier je Übung; der letzte ist eine Handlung und endet erst mit
 _Vermeiden_: Stufe, Hinweis (für einen Schritt)
 
 **Hinweis nebenbei**:
-Ein leiser Zusatz über dem Band zur Kamera, ab der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf nichts,
-zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht einmal
-gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
+Ein leiser Zusatz über dem Band zur Kamera, nur in der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf
+nichts, zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht
+einmal gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
 
 **Angebot**:
 Die Frage nach dem Prolog, auf der Bühne: «Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?» mit
@@ -322,9 +332,11 @@ _Vermeiden_: Leiste, Werkzeugleiste
 
 **Karte** (nach dem Lösen):
 Was nach dem Lösungsmoment am Platz des Bands steht, aus Glas: «Gelöst», die Drehungen und klein die Zeit, eine neue
-Bestmarke und «Weiter». Nach dem letzten Level einer Welt steht darüber ihr Satz («Der Wald leuchtet») mit dem
-Kleinen Wagen, in dem ihr Stern eben erwacht ist; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile oben anstelle der
-Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text `story.solvedText`.
+Bestmarke und «Weiter». Nach dem letzten Level einer Welt trägt sie statt «Gelöst» (das wird dort nur vorgelesen) ihren
+Satz («Der Wald leuchtet») unter dem Kleinen Wagen als Sternbild, in dem ihr Stern eben erwacht ist, und vor einer
+besseren Zahl steht ein kleiner Stern statt der Zeile der Bestmarke; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile
+oben anstelle der Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text
+`story.solvedText`.
 _Vermeiden_: Dialog, Meldung, Feld (für die ganze Karte)
 
 **Übersicht**:
@@ -332,8 +344,8 @@ Die Level eines Grads als Himmel mit seinem Kleinen Wagen: um den Stern jeder We
 (gelöst hell, das nächste ungelöste mit Ring, spätere blass), dazu «Im Dorf» als eigener Haufen, sobald es gespielt
 wurde. Ein gewählter Haufen zeigt seine Level daneben (auf dem Handy hoch darunter) als Liste, eine Welt zur Zeit:
 gelöste wieder spielbar (Wiederholen), das nächste ungelöste offen, spätere gesperrt, je gelöstes Level die
-Bestwerte. Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level darunter wie beim Menü; aus dem Menü öffnet sie
-der Knopf «Übersicht» eines geschafften Grads.
+Bestwerte (im Dorf ein Haken, dort wird nicht gezählt). Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level
+darunter wie beim Menü; aus dem Menü öffnet sie der Knopf «Übersicht» eines geschafften Grads.
 Abgrenzung: Das Menü zeigt die vier Grade mit ihrem Stand, die Übersicht die Level eines Grads.
 _Vermeiden_: Levelauswahl (abgelöst, siehe unten)
 
