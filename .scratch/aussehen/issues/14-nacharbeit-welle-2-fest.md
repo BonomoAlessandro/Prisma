@@ -4,7 +4,7 @@
 Nacharbeit: 13-nacharbeit-welle-2.md · Vorbild für Ablauf und Beleg: 12-welle-2-wahl-fest.md (dasselbe für `?w2=`) ·
 Übergabe: ../STAND.md, die zwei Abschnitte zur Nacharbeit zu Welle 2
 
-**Status:** ready-for-agent
+**Status:** erledigt (gemergt als 323e6ee und c369ea9 am 27.12.2026; Beleg `uebergabe/welle-2/fest2/bericht.md`)
 
 **Blocked by:** nichts (13 ist gemergt: fceef98, 0e68946, 784357f)
 

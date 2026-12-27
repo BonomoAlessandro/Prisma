@@ -4,7 +4,7 @@
 `oberflaeche.md`, `elemente.md`, `licht.md`; je der Abschnitt «Was zur 8 fehlt» und «Neu aufgefallen») · Aufnahmen
 des Stands: ../uebergabe/neu2/ (`filme.md`, `auffaellig.md`) · Wahl des Nutzers: ../welle-2-wahl.md
 
-**Status:** ready-for-agent
+**Status:** erledigt (gemergt als fceef98, 0e68946, 784357f am 26.12.2026; vom Nutzer am 26.12.2026 gewählt: alle zwölf)
 
 **Blocked by:** nichts (12 ist gemergt)
 

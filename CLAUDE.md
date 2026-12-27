@@ -32,12 +32,14 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Welle 1 ist gebaut und vom Nutzer an
-zwei Vorschauseiten gewählt (23.12.2026: Steine, Licht, Drehen, Levelwechsel, Lösungsmoment und elf Punkte Nacharbeit
-für helle Bretter am Handy); noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist das Handy: vorerst
-keine Aufnahmen und Tests im Desktopformat. **Die Referenzen des Bildvergleichs sind seit der Nacharbeit veraltet und
-werden auf Wunsch des Nutzers erst nach Welle 3 neu geschrieben** (bis dahin ist der Bildvergleich kein Massstab;
-Umbauten mit einem Pixelvergleich vorher gegen nachher belegen). Wellen 2 und 3 sind offen. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
+**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Wellen 1 und 2 sind gebaut, vom Nutzer an
+Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
+zwölf Punkten Nacharbeit am 26.12.2026; es gibt keinen Schalter `?w2=` oder `?nach=` mehr). Noch nicht in `main`,
+die Abnahme am Poco steht aus. Massgeblich ist das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die
+Referenzen des Bildvergleichs sind veraltet und werden auf Wunsch des Nutzers erst nach Welle 3 neu geschrieben** (bis
+dahin ist der Bildvergleich kein Massstab; Umbauten mit einem Pixelvergleich vorher gegen nachher belegen, Abläufe mit
+Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen nicht, wann eine Animation beginnt).
+Welle 3 ist offen. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
 nächste Schritte, Aufräumliste); das Konzept ist `.scratch/aussehen/spec.md`.
 
 Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
