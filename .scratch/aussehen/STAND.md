@@ -634,6 +634,13 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - **Nächste Schritte:** (1) Neubenotung der sechs Noten am Stand c369ea9 (Fable, nur Handy; Aufnahmen aus `fest2` und der Vorschauseite, dazu Stichproben in Bewegung); (2) Zuschnitt von Welle 3 (P9a, P7c, P10, P8, P7b, P9b plus Vormerkungen); den Bau gibt der Nutzer frei. Push von `feature/aussehen` und alles zu `main` nur auf sein Ja.
 - **Aufräumliste, neu dazu:** Arbeitskopie `fest2` (mit Junction) und Branch `feature/aussehen-nach-fest`; Scratchpad-Ordner `review-fest2`; `uebergabe/welle-2/fest2/` bis auf `bericht.md`, `zeit.md` und die Kontaktbögen.
 
+## Pause am 27.12.2026, Nachmittag: Neuaufnahme für die Neubenotung angehalten (hier weitermachen)
+
+- `feature/aussehen` ist auf Ja des Nutzers bis `41d7558` gepusht (27.12.); `main` unberührt.
+- **Neuaufnahme des fertigen Stands** (Arbeitskopie `fest2`, 08814e8, ohne Schalter) nach `uebergabe/neu3/`, Aufbau wie `neu2/`: 10 von 25 Filmen fertig (`einstieg`, `einstieg-wald`, `uebung-1`, `uebung-2`, neu `falsch-1`, `falsch-4`, `rezept-4`, `abschluss-meer`, `abschluss-wueste`, `abschluss-vulkan`). **Fehlen:** `uebung-3`, `uebung-4`, `welt-1` bis `welt-6`, `bedienung`, `reise`, `weigern-sand`, `weigern-dunkel`, `bestwert`, `uebersicht`, `nach-geloest`, alle Bögen und Standbilder, `filme.md`, `auffaellig.md`, `zeiten.md`. Werkzeuge `uebergabe/werkzeug/neu3-*` sind angelegt; Befehle und erste Auffälligkeiten in `neu3/pause.md` (`neu3-filme.sh` mit den 15 fehlenden Namen aufrufen, ohne Namen nimmt es alles neu auf).
+- Vorläufige Zeiten (je eine Aufnahme, Angabe des Aufnehmers): Menü offen → Angebot 40,4 s (vorher 47,3), erste Drehung ab Filmbeginn 63,6 s (vorher 70,6).
+- **Danach:** Neubenotung mit Fable an `neu3/` (voll: Animation, Spielfluss, Steuerung, Oberfläche; Spielsteine nur wegen `filter`; Licht ist unverändert und braucht kein neues Gutachten), Gutachten nach `gutachten/nacharbeit-2/`; dann Zuschnitt von Welle 3 (spec.md ab «Welle 3», plus Vormerkungen in den Abschnitten oben), Bau erst auf Ja des Nutzers.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
