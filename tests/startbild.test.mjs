@@ -50,7 +50,7 @@ test('Das Markup steht einmal im Startbildschirm, ohne Skript und ohne Filter', 
   assert.equal(html.split('class="nacht"').length, 2);
   assert.ok(html.indexOf('id="intro"') < html.indexOf('class="nacht"'));
   assert.ok(nacht.length > 5000, 'Block zwischen <!-- Startbild … --> und <!-- /Startbild --> fehlt');
-  assert.ok(!/<script|<filter|<image|url\((?!#nacht-hof)/.test(nacht));
+  assert.ok(!/<script|<filter|<image|url\((?!#nacht-(hof|licht)\))/.test(nacht));
   assert.ok(!/filter:|animation-timeline/.test(quelle), 'Filter im Stil');
 });
 test('Ohne den Schalter ist es unsichtbar: display: none im gebauten Stil, keine Regel ohne Klasse w3-', () => {
