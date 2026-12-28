@@ -459,7 +459,10 @@ function makeInteractive(obj) {
       if (u.pulseT >= INPUT.pulseDuration) u.pulseT = -1000; // fertig
       else if (u.pulseT > 0) pulse = Math.sin(Math.PI * u.pulseT / INPUT.pulseDuration);
     }
-    const lit = Math.max(u.hover, pulse * 0.8);
+    // Startpuls auf hellem Grund (?w3=startpuls) nur am Strichring, so hell wie beim Einrasten: Der Lichtrand der Flächen machte
+    // die Teller dort milchig, und bis stufePuls sieht man den Ring auf Sand nicht aufleuchten
+    const nurRing = NACHLESE.startpuls && hellerGrund();
+    const lit = Math.max(u.hover, nurRing ? 0 : pulse * 0.8);
     const on = lit > 0;
     rimMat.uniforms.uIntensity.value = lit * 0.6;
     for (const o of overlays) o.visible = on;
@@ -467,7 +470,8 @@ function makeInteractive(obj) {
     ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
     if (gehoben) hebe(dt);
     u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
-    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe));
+    stufe += nurRing ? Math.max(0, RING_RUHE * W.stufeEinrasten - stufe) * pulse : pulse * 2.2;
     stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
     if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
