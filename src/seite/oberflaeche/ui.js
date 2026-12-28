@@ -457,7 +457,7 @@ const ui = {
     if (flow.state !== 'intro' || !this.canStart) return; // erst, wenn „Klicken zum Starten“ da ist
     if (gesture) audio.unlock(); // ohne Geste verweigert der Browser den Ton – dann beim ersten Klick
     setShown(this.intro, false);
-    if (gesture && welle3('startbild')) this.gehtVoraus('.polar, .strahl, .dorf'); // sonst stünden sie über Reitern und Karte
+    if (gesture && welle3('startbild')) this.gehtVoraus('.polar, .strahl, .strahlrest, .dorf'); // sonst stünden sie über Reitern und Karte
     if (gesture && welle3('ein-titel')) this.einTitel(); // mit ?nointro steht der Kopf gleich
     // nach dem Ausblenden ganz entfernen (die Puls-Animation liefe sonst endlos weiter)
     setTimeout(() => { this.intro.style.display = 'none'; }, 1200);

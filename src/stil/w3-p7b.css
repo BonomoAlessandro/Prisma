@@ -13,6 +13,9 @@ html.w3-startbild #intro {
   --dorf: 24%;        /* das Licht des Dorfs über dem unteren Rand, auf dem mittleren Gipfel */
   --polar-oben: 16%;
   --polar: 90px;
+  --unter: 34px;      /* vom Sternbild zum Untertitel, von dort zum Hinweis; eine Zeile ist 16px hoch */
+  --hinweis: 56px;
+  --schrift-oben: calc(var(--wort-oben) + var(--wort) * 148 / 588 + var(--unter));
   background: linear-gradient(#020212 0%, #0a0d2c 55%, #241a4a 100%);
 }
 html.w3-startbild #intro .nacht { position: absolute; inset: 0; overflow: hidden; }
@@ -32,10 +35,19 @@ html.w3-startbild #intro .dorf {
 }
 html.w3-startbild #intro .strahl {
   position: absolute; left: 50%; top: var(--polar-oben); bottom: var(--dorf); width: 2px; margin-left: -1px;
-  transform-origin: bottom; opacity: 0.12;
+  transform-origin: bottom; opacity: 0;
   background: linear-gradient(to top, #fff4d6, #fff 60%, rgba(255, 255, 255, 0.9));
   box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.5);
-  animation: nacht-steigen 1.6s cubic-bezier(0.6, 0, 0.3, 1) 0.6s backwards, nacht-verblassen 2s ease 2.4s backwards;
+  animation: nacht-steigen 1.6s cubic-bezier(0.6, 0, 0.3, 1) 0.6s backwards, nacht-verblassen 1.7s ease 2.4s backwards;
+}
+/* was vom Strahl bleibt (12 Prozent): oben bis vor das Sternbild, unten erst nach dem Hinweis, nie durch Schrift. Der volle
+   Strahl ist weg, wenn der Untertitel kommt (4,1 s). */
+html.w3-startbild #intro .strahlrest {
+  position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; opacity: 0.12;
+  background: linear-gradient(transparent var(--polar-oben), #fff var(--polar-oben), #fff calc(var(--wort-oben) - 32px),
+    transparent calc(var(--wort-oben) - 8px), transparent calc(var(--schrift-oben) + var(--hinweis) + 26px),
+    #fff4d6 calc(var(--schrift-oben) + var(--hinweis) + 50px), #fff4d6 calc(100% - var(--dorf)), transparent calc(100% - var(--dorf)));
+  animation: nacht-ein 1.7s ease 2.4s backwards;
 }
 html.w3-startbild #intro .polar {
   position: absolute; left: 50%; top: var(--polar-oben); width: var(--polar); height: var(--polar);
@@ -62,10 +74,10 @@ html.w3-startbild #intro .hof {
 }
 html.w3-startbild #intro .sub, html.w3-startbild #intro .start {
   position: absolute; left: 50%; translate: -50%; margin: 0; white-space: nowrap; opacity: 1;
-  top: calc(var(--wort-oben) + var(--wort) * 148 / 588 + 34px);
+  top: var(--schrift-oben);
 }
 html.w3-startbild #intro .sub { font-size: 11px; letter-spacing: 0.42em; padding-left: 0.42em; animation: nacht-ein 1.2s ease 4.1s backwards; }
-html.w3-startbild #intro .start { margin-top: 56px; animation: nacht-ein 1.2s ease 4.6s backwards; }
+html.w3-startbild #intro .start { margin-top: var(--hinweis); animation: nacht-ein 1.2s ease 4.6s backwards; }
 html.w3-startbild #intro .start span { animation-delay: 5.8s; }
 @keyframes nacht-funkeln { 50% { opacity: 0.15; } }
 @keyframes nacht-flackern { 50% { opacity: 0.8; } }
@@ -79,9 +91,7 @@ html.w3-startbild #intro .start span { animation-delay: 5.8s; }
 @keyframes nacht-ein { from { opacity: 0; } }
 /* Handy quer: Polarstern und Sternbild kleiner, die Schrift näher, damit alles über den Bergen steht */
 @media (orientation: landscape) and (max-height: 500px) {
-  html.w3-startbild #intro { --wort: 330px; --wort-oben: 28%; --polar: 60px; --polar-oben: 13%; }
-  html.w3-startbild #intro .sub, html.w3-startbild #intro .start { top: calc(var(--wort-oben) + var(--wort) * 148 / 588 + 14px); }
-  html.w3-startbild #intro .start { margin-top: 30px; }
+  html.w3-startbild #intro { --wort: 330px; --wort-oben: 28%; --polar: 60px; --polar-oben: 13%; --unter: 14px; --hinweis: 30px; }
 }
 /* weniger Bewegung und stehende Zeit (?t=): alles steht gleich, der Hinweis, sobald ein Tipp gilt (ui.init setzt .steht) */
 html.w3-startbild #intro.steht .nacht *, html.w3-startbild #intro.steht .sub, html.w3-startbild #intro.steht .start,
@@ -91,9 +101,10 @@ html.w3-startbild #intro.steht:not(.ready) .start { opacity: 0; }
 /* ---------- strahl-kurz (nur mit startbild): Der Strahl verglüht auf 72 Prozent des Wegs, der Polarstern steht matt ---------- */
 html.w3-strahl-kurz #intro .strahl {
   /* von den 100 − polar-oben − dorf Prozent der Höhe bleiben 72 */
-  top: calc(var(--polar-oben) + (100% - var(--polar-oben) - var(--dorf)) * 0.28); opacity: 0;
+  top: calc(var(--polar-oben) + (100% - var(--polar-oben) - var(--dorf)) * 0.28);
   background: linear-gradient(to top, #fff4d6, #fff 45%, rgba(255, 255, 255, 0)); box-shadow: none;
 }
+html.w3-strahl-kurz #intro .strahlrest { display: none; }
 html.w3-strahl-kurz #intro .polar { opacity: 0.3; animation: none; transition: opacity 0.8s ease; }
 
 /* ---------- tippantwort: Vor dem Bereitsein antwortet auch der noch unsichtbare Hinweis nicht ---------- */
