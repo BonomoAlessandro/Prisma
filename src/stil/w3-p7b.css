@@ -98,3 +98,6 @@ html.w3-strahl-kurz #intro .polar { opacity: 0.3; animation: none; transition: o
 
 /* ---------- tippantwort: Vor dem Bereitsein antwortet auch der noch unsichtbare Hinweis nicht ---------- */
 html.w3-tippantwort #intro:not(.ready) .start { pointer-events: none; }
+
+/* ---------- prologrein: Der Inhalt des Menüs geht vor der ersten Zeile des Prologs, sein Schleier wie immer ---------- */
+html.w3-prologrein .menue.menue-aus.menue-rein .menue-inhalt { opacity: 0; transition: opacity 0.3s ease; }
