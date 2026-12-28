@@ -19,6 +19,8 @@ html.w3-sicht-band #sicht-zeile {
 }
 html.w3-sicht-band #sicht-zeile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 html.w3-sicht-band :is(#hud.hidden #sicht-zeile, #band.aus #sicht-zeile) { pointer-events: none; }
+/* Tippt man im Schritt «Sicht drehen» aufs Brett, zieht eine Hand darüber (fuehrung.js, zeigeWisch) */
+html.w3-kameraschritt #fuehrung .fz-wischen { display: inline; }
 /* Ring beim Aufsetzen: die Bahn des Füllrings (eingabe.js, halten.bahn), derselbe Kreis, ganz und fein */
 html.w3-aufsetzring #halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
 /* Die Hand zeigt ihn im selben Takt (Schleife 1,8 s, aufgesetzt bei 35 %): Bahn gleich und in 60 ms, der Ring füllt sich

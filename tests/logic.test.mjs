@@ -935,7 +935,7 @@ console.log('Führung im Dorf (Schritte)');
     const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
     Object.assign(rezept, { texte: nichts, messe: nichts, platziere: nichts });
     f = werte('src/seite/fuehrung.js', 'fuehrung', { ...umwelt, rezept });
-    Object.assign(f, { zeichneBand: nichts, zeigeWeiter: nichts, bandTeile: () => ({}) });
+    Object.assign(f, { zeichneBand: nichts, zeigeWeiter: nichts, bandTeile: () => ({ satz: { getAnimations: () => [], animate: nichts } }) });
     // die Sicht von Hand um so viel drehen (dragCamera) und zurück
     const drehSicht = (rad) => { cameraRig.goalTheta = rad; f.kamera(); cameraRig.goalTheta = 0; };
     // weigern aus feld.js: rot sammelt, was dabei rot wird
@@ -962,9 +962,9 @@ console.log('Führung im Dorf (Schritte)');
   // der nächste Test
   for (const schalter of P9A_DORF) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
     const vorab = mitKamera(schalter), ohne = ohneSackgasse(null, vorab);
-    let antworten = 0;
+    let antworten = 0, gewischt = 0;
     const { f, game, drehSicht, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
-    Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
+    Object.assign(f, { zeigeWisch: () => { gewischt++; }, zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
     const nachfolger = (l, brett, k, tipps, neu) => {
       const erg = { geloest: false, lang: false };
       const handle = (tun) => { // eine Handlung im Stand (Stellungen, Schritt k, vergebliche Tipps)
@@ -988,9 +988,10 @@ console.log('Führung im Dorf (Schritte)');
       };
       for (const i of brett.elements.keys()) {
         handle((b) => { // antippen (pointerup)
-          const el = b.elements[i], ziehen = f.aktuell()?.weiter === 'kamera';
-          if (f.beantworte(el, 1)) return;
-          assert.ok(!ziehen, 'beim Schritt «Sicht drehen» antwortet das Brett nicht');
+          const el = b.elements[i], ziehen = f.aktuell()?.weiter === 'kamera', bis = gewischt;
+          const antwort = f.beantworte(el, 1);
+          assert.deepEqual([antwort || !ziehen, gewischt - bis], [true, ziehen ? 1 : 0], 'im Schritt «Sicht drehen» zeigt die Hand das Ziehen, sonst geschieht nichts');
+          if (antwort) return;
           if (L.isRotatable(el) && f.darf(el)) drehe(el, 1);
           else weigern(el);
         });
@@ -1051,6 +1052,12 @@ console.log('Führung im Dorf (Schritte)');
       setAttribute(n, wert) { this.attr[n] = String(wert); }
       getAttribute(n) { return this.attr[n] ?? null; }
       getBoundingClientRect() { return {}; }
+      cloneNode(tief) {
+        const q = new Teil();
+        Object.assign(q, { attr: { ...this.attr }, style: { ...this.style }, dataset: { ...this.dataset } });
+        if (tief) q.append(...this.kinder.map((k) => k.cloneNode(true)));
+        return q;
+      }
       getAnimations() { return []; }
       animate(bilder, zeit) { const a = {}, id = setze(() => a.onfinish?.(), zeit.duration ?? zeit); a.cancel = () => loesche(id); return a; }
     }
@@ -1067,6 +1074,9 @@ console.log('Führung im Dorf (Schritte)');
       this.bild.append(...teile);
       this.handEl = teile[2];
       this.handEl.style.display = 'none';
+      const hand = new Teil('fz-tippen');
+      hand.append(new Teil('fz-welle'), new Teil('fz-finger'));
+      this.handEl.append(hand);
     };
     const kasten = (b, h) => new THREE.Mesh(new THREE.BoxGeometry(b, h, b), new THREE.MeshBasicMaterial());
     let antworten = 0;
@@ -1120,7 +1130,17 @@ console.log('Führung im Dorf (Schritte)');
         assert.equal(f.schritt, k, wo('Ein falscher Stein schaltet weiter'));
         const dunkel = () => f.bild.classList.contains('dunkel');
         assert.equal(dunkel(), s.weiter !== 'kamera', wo('Abdunkeln'));
+        const wischt = () => f.bild.kinder.filter((q) => q.querySelector('.fz-wischen')).map((q) => [q.style.display, !!q.querySelector('.fz-finger'), !!q.querySelector('.fz-welle')]);
         if (s.weiter === 'kamera') {
+          assert.deepEqual(wischt(), [['', true, false]], wo('Nach dem Tipp zieht eine Hand übers Brett'));
+          assert.equal(f.wisch.attr.transform, 'translate(196.5 436.5)', wo('von der Mitte des Bretts aus'));
+          tippe(null);
+          assert.equal(wischt().length, 1, wo('Ein zweiter Tipp beginnt von vorn'));
+          laufe(1300);
+          assert.equal(wischt().length, 0, wo('danach ist sie weg'));
+          tippe(null);
+          drehSicht(0.1);
+          assert.deepEqual([wischt().length, f.schritt], [0, k], wo('Zieht man, geht sie'));
           drehSicht(0.36);
           assert.deepEqual([f.schritt, gerufen, dunkel()], [k + 1, 1, false], wo('Sicht gedreht'));
         } else if (s.weiter === 'erklaerung') {

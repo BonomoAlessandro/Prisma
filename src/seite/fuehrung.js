@@ -52,7 +52,8 @@ const FUEHRUNG = {
   kegelAus: { dauer: 200, klein: 0.6 }, // ms: so geht ein alter Kegel, dabei schrumpft er auf klein
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
-  wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
+  wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang), ebenso ein ganzer Satz (zeigeWisch)
+  wisch: { dauer: 1300, weit: 64 },    // ms, px: So weit links und rechts der Mitte des Bretts zieht die Hand (zeigeWisch)
   // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .schleife). Nach einem Tipp steigt sie dort
   // ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
@@ -104,6 +105,7 @@ const fuehrung = {
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
   handWeg: null,      // die Animation, mit der die Hand gerade geht
   weiterRuf: null,    // die Animation, mit der «Weiter» auf sich aufmerksam macht
+  wisch: null,        // die Hand, die das Ziehen vorzeigt (zeigeWisch)
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
@@ -255,10 +257,8 @@ const fuehrung = {
     if (this.nurLang() && !this.wechselt) this.vergeblich++;
     this.zeigeSofort();
     if (!this.schleift()) halten.zeige(el);
-    const { gold, zurueck } = FUEHRUNG.wort, wort = this.bandTeile().geste;
-    if (!wort) return;
-    for (const a of wort.getAnimations()) a.cancel();
-    wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
+    const wort = this.bandTeile().geste;
+    if (wort) this.leuchte(wort);
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements; tonAb: geschafft. */
   angetippt(el, tonAb = 0) {
@@ -323,7 +323,10 @@ const fuehrung = {
       if (!this.satzWechselt) this.zeigeWeiter();
       return true;
     }
-    if (s.weiter === 'kamera') return true; // hier geht es nur mit Ziehen
+    if (s.weiter === 'kamera') { // hier geht es nur mit Ziehen
+      if (!this.satzWechselt) this.zeigeWisch();
+      return true;
+    }
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
       this.zeigeLang(el);
       return true;
@@ -364,8 +367,36 @@ const fuehrung = {
   schleift() {
     return this.hand && IS_TOUCH && !wenigerBewegung() && schrittGeste(this.aktuell()) === 'zurueck';
   },
+  /**
+   * Antwort auf einen Tipp aufs Brett im Schritt «Sicht drehen» (ohne eigenen Satz): Die Hand zieht einmal waagrecht über
+   * das Brett (FUEHRUNG.wisch), und der Satz leuchtet; mit «weniger Bewegung» leuchtet nur er. Zieht der Spieler, geht sie.
+   */
+  zeigeWisch() {
+    this.leuchte(this.bandTeile().satz);
+    this.wisch?.remove();
+    if (wenigerBewegung()) return;
+    const hand = this.handEl.querySelector('.fz-tippen').cloneNode(true);
+    hand.querySelector('.fz-welle').remove();
+    hand.setAttribute('class', 'fz-wischen');
+    const p = _fzMitte.set(0, 0, 0).project(camera), w = canvasEl.clientWidth, h = canvasEl.clientHeight;
+    this.wisch = this.handEl.cloneNode();
+    this.wisch.style.display = '';
+    this.wisch.setAttribute('transform', `translate(${((p.x + 1) / 2 * w).toFixed(1)} ${((1 - p.y) / 2 * h).toFixed(1)})`);
+    this.wisch.append(hand);
+    this.bild.append(this.wisch);
+    const { dauer, weit } = FUEHRUNG.wisch, wisch = this.wisch;
+    hand.animate([{ opacity: 0, translate: `${-weit}px` }, { opacity: 1, translate: `${-weit}px`, offset: 0.16, easing: 'ease-in-out' },
+      { opacity: 1, translate: `${weit}px`, offset: 0.8 }, { opacity: 0, translate: `${weit}px` }], dauer).onfinish = () => wisch.remove();
+  },
+  /** Ein Stück des Satzes im Band leuchtet kurz. */
+  leuchte(wort) {
+    const { gold, zurueck } = FUEHRUNG.wort;
+    for (const a of wort.getAnimations()) a.cancel();
+    wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
+  },
   /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera, weit genug gedreht den Schritt dazu. */
   kamera() {
+    this.wisch?.remove();
     if (this.nebenbei.includes('kamera')) this.nutze('kamera');
     if (this.aktuell()?.weiter !== 'kamera' || !this.los) return;
     if (verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi }, KAMERAWERTE.schritt) && this.ereignis({ art: 'kamera' })) sicht.rufe();
