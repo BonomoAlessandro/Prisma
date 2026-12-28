@@ -30,8 +30,9 @@ function nachlesewerte(welle3) {
     funken: welle3('funken') ? 0.5 : 0,
     // Levelwechsel ohne leeres Brett (NAHT in wechselplan.js)
     naht: welle3('naht'),
-    // Startpuls auf hellem Grund nur am Strichring (makeInteractive in eingabe.js)
-    startpuls: welle3('startpuls'),
+    // Startpuls auf hellem Grund an Strichring und Lichthof des Tellers statt an den Flächen: Stärke des Lichthofs, 1 ist
+    // der unter der Maus (makeInteractive in eingabe.js)
+    startpuls: welle3('startpuls') ? 1.4 : 0,
     // Welle des Steinbretts (steinwelle in brett.js): s, so lange leuchtet eine Linie hinter der Front
     band: welle3('nachgluehen') ? 0.95 : 0.15,
     // … und s, in denen verglimmt, was bei «Weiter» noch leuchtet (0: sofort aus, bisher war dort nichts mehr zu sehen)
