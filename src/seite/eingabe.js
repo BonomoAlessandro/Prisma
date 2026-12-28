@@ -591,7 +591,11 @@ sceneLoop.weckstelle('Druck', () => {
 sceneLoop.weckstelle('Zeigt', () => game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
 sceneLoop.weckstelle('Einrasten', () => {
   if (ringe.some((r) => r.t !== null)) return 'Ring';
-  for (const { userData: u } of game.objects.values()) if (u.einrasten || u.blitze?.length || u.akzente?.wartet || u.stoss) return 'Blitz';
+  for (const { userData: u } of game.objects.values()) {
+    // u.stoss.t: Am Kristall ist u.stoss die Funktion, die ihn anstösst (elemente.js), kein laufender Stoss. Seinen meldet
+    // die Weckstelle «Stoss»
+    if (u.einrasten || u.blitze?.length || u.akzente?.wartet || u.stoss?.t !== undefined) return 'Blitz';
+  }
   return false;
 });
 

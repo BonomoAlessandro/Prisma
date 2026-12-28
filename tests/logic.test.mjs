@@ -1739,6 +1739,34 @@ console.log('Schnittstellen für Welle 1 (Ticket 01 von .scratch/aussehen/)');
     assert.equal(anstehend([stelle('A', false), stelle('B', true), stelle('C', true)]), 'B');
     assert.equal(anstehend([stelle('A', 'Puls'), stelle('B', true)]), 'A (Puls)');
   });
+  // u.stoss heisst zweierlei: am Kristall die Funktion, die ihn anstösst (elemente.js), am drehbaren Stein der laufende
+  // Grössenstoss beim Einrasten (eingabe.js). Vom 23. bis 28.12.2026 hielt so jeder Kristall, also jedes Level, 60 Bilder/s
+  test('Ruhe-Bildrate mit Kristallen: Steht alles, ruht das Level; ein laufender Stoss (Stein oder Kristall) hält es wach', () => {
+    const lies = (p) => readFileSync(new URL(`../src/seite/${p}`, import.meta.url), 'utf8');
+    const elemente = lies('brett/elemente.js'), stellen = [], game = { objects: new Map(), targets: [] };
+    const code = [lies('eingabe.js'), elemente].flatMap((s) => s.match(/^sceneLoop\.weckstelle\((?:.*\);$|[\s\S]*?^\}\);)/gm));
+    new Function('sceneLoop', 'game', 'input', 'ringe', code.join('\n'))({ weckstelle: (name, pruef) => stellen.push({ name, pruef }) },
+      game, { zeigt: null }, [{ t: null }]);
+    assert.deepEqual(stellen.map((s) => s.name).sort(), ['Druck', 'Einrasten', 'Stoss', 'Zeigt']);
+    const anfang = elemente.match(/^ *root\.userData\.stoss\w* = .*$/gm).join('\n');
+    const kristall = () => { const root = { userData: { element: {}, zeigt: 0 } }; new Function('root', 'stosse', anfang)(root, () => {}); return root; };
+    const stein = { userData: { element: {}, einrasten: null, blitze: [], akzente: { wartet: null }, druckLaeuft: () => false } };
+    const ruht = () => L.ruhtJetzt({ ruheFps: 30, spiel: true, seitAnstoss: L.RUHE_NACH_MS, bewegt: steht(stellen) });
+    const steht = new Function(`${fn('anstehendeWeckstelle')}\nreturn anstehendeWeckstelle;`)();
+    for (const l of L.LEVELS) {
+      game.targets = l.elements.filter((el) => el.type === 'target').map(kristall);
+      assert.ok(game.targets.length > 0 && game.targets.every((o) => typeof o.userData.stoss === 'function'), l.name);
+      game.objects = new Map([stein, ...game.targets].map((o, i) => [i, o]));
+      assert.ok(ruht(), `${l.name}: ${steht(stellen)}`);
+    }
+    stein.userData.stoss = { t: -0.01, staerke: 1 }; // im Bild des Einrastens beginnt er vor 0
+    assert.deepEqual([steht(stellen), ruht()], ['Einrasten (Blitz)', false]);
+    stein.userData.stoss = null;
+    game.targets[0].userData.stossT = 0;
+    assert.deepEqual([steht(stellen), ruht()], ['Stoss', false]);
+    game.targets[0].userData.stossT = -1;
+    assert.ok(ruht());
+  });
   test('Weltwerte: gemischt nach den Stücken der Bretter, auch umgelenkt, aus dem Nichts und ohne Brett', () => {
     class Color {
       constructor(r, g, b) { Object.assign(this, { r, g, b, isColor: true }); }

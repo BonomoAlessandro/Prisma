@@ -574,7 +574,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     nach einem Tippen aufs leere Brett das erste Bild im nächsten Bildschirmbild, danach jedes, nach etwa 1,5 s wieder
     Ruhe; Drehen und Lösen mit Feier (`__prismaDebug.loese`) im vollen Takt; die Auflösung sinkt dabei nicht. `aus`
     (`?ruhetakt=60`): stetig voller Takt, Grund «Spiel (Ruhe aus)». `wald` (ohne Parameter): auch mit den
-    Glühwürmchen Ruhe. Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
+    Glühwürmchen Ruhe. Beide Level müssen Kristalle haben; ruht eines nicht, nennt die Probe, was die Schleife wach
+    hält (`frameRate.bewegt`). Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
     `tests/output/energie/ruhetakt-*.json`.
   - `node tests/app.test.mjs` prüft die Android-App ohne Android (Ticket 10 des Umbaus; etwa 3 s, in `npm test`): Build
     der App (ohne Source-Maps, `sw.js`, Manifeste; `PRISMA_APP`; Zurück-Taste nur dort), Browser-Fassung ohne Capacitor,
