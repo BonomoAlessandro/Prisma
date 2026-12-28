@@ -201,6 +201,7 @@
       "einstiegKicker": "Im Dorf · Erstes Licht",
       "einstieg": "Hinter dem Haus übt Noa mit der Taschenlampe. Mit einem alten Spiegel und einem Stück buntem Glas lässt sich das Licht überallhin schicken.",
       "ende": "Jetzt hat Noa den Dreh raus. Am Waldrand warten schon die Glühwürmchen.",
+      "endeLicht": "Jetzt hat Noa den Dreh raus. Die Glühwürmchen nehmen das Licht mit.",
       "fertig": "Das Dorf leuchtet",
       "weiter": "In den Bergwald",
       "geloest": {
@@ -287,6 +288,10 @@
         "touch": "Ein Finger dreht die Ansicht, zwei Finger zoomen.",
         "maus": "Ziehen dreht die Ansicht, das Mausrad zoomt."
       }
+    },
+    "wald": {
+      "1": "Jetzt bist du dran. Bring jede Farbe zu ihrem Kristall.",
+      "2": "Weisst du nicht mehr, was ein Kristall braucht? {Tippe} ihn an."
     }
   },
   "rezept": {

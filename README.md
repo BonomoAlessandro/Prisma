@@ -76,7 +76,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus
-    `?w3=`, Paket P10; fällt weg, sobald gewählt ist).
+    `?w3=`, Paket P10; fällt weg, sobald gewählt ist), `waldhilfe.js` (Satz und Hand in den ersten Leveln des Bergwalds,
+    `?w3=waldsatz,waldhand`) und `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug, `?w3=wuermchen,uebergabe`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -385,6 +386,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/nachlesewerte.test.mjs` prüft die Werte der Nachlese an Brett und Licht (`src/nachlesewerte.js`; unter
     1 s): ohne `?w3=` genau die heutigen, je Name nur seine eigenen, von zwei Stufen gewinnt die zweite, die Namen
     decken sich mit `src/seite/welle3.js`, keine feine Linie unter 0,03.
+  - `node tests/uebergabe.test.mjs` prüft den Weg vom Dorf in den Bergwald (`story.dorfEnde` bis zum Brett, mit eigener
+    Uhr und Attrappen für die übrige Seite; rund 2 s): ohne Schalter zwei Tipps, mit `?w3=uebergabe` einer; wie lange der
+    Satz steht, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett, «weniger Bewegung»; kein Punkt des
+    Schwarms springt.
   - `node tests/startbild.test.mjs` prüft das Startbild der Welle 3 (`?w3=startbild`) am gebauten Spiel (baut in einen
     Ordner im Temp, rund 15 s): Sein festes Markup in `index.html` liegt ganz in `.nacht`, die ohne den Schalter
     verborgen ist, der übrige Startbildschirm hat die Elemente von vor der Welle 3; das Skript im Kopf

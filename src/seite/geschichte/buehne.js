@@ -959,7 +959,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         kamera.right = bw; kamera.bottom = bh; kamera.updateProjectionMatrix();
       }
       const t = scene.zeitBei(ts), c = kameraBei(), posen = layers.map(({ p }) => pose(c, p, q)), echt = ts / 1000;
-      const da = 1 - smooth01((ts - scene.himmelAus) / HIMMEL_AUS_MS); // himmelWeg
+      const noch = (seit) => 1 - smooth01((ts - seit) / HIMMEL_AUS_MS), da = noch(scene.himmelAus), daW = noch(scene.wuermerAus); // himmelWeg
       for (const g of gruppen) {
         for (const bild of g.zeigt?.teile ?? []) zeigBild(bild, posen[g.ebene]);
       }
@@ -1013,7 +1013,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
         for (const { w, s } of wuermer) {
           const [x, y, g] = scene.worms === 'idle' ? [w.hx + Math.sin(t * w.a + w.ph) * 16, w.hy + Math.cos(t * w.b + w.ph) * 9, 1]
             : scene.wurmOrt(w, t, tx, ty), blink = 0.45 + 0.55 * Math.sin(w.fl * t + w.ph) ** 2;
-          zeig(s, [g, 0, 0, g, x, y], blink * da);
+          zeig(s, [g, 0, 0, g, x, y], blink * daW);
         }
       }
       r3.render(welt, kamera);
@@ -1142,7 +1142,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     haltZeit: 0,        // Zeitgeber: der Halt bleibt unbegrenzt (haltWachen)
     knoepfeAus: null,   // die Knöpfe blenden aus (knoepfeWeg): { an, zeit }, Animation und Zeitgeber
     wagenOrte: null,    // Orte der sieben Sterne des Wagens im Himmel, Massen der Szene (wagenLegen)
-    himmelAus: Infinity, // performance.now, ab der Polarstern, Wagen und Glühwürmchen ausgehen (himmelWeg)
+    himmelAus: Infinity, wuermerAus: Infinity, // performance.now, ab der Polarstern und Wagen bzw. die Glühwürmchen ausgehen (himmelWeg)
 
     /** Zeit der Bühne (s); setzen rückt die Spuren mit. */
     get time() { const u = this.uhr; return u.s0 + (performance.now() - u.t0) / 1000 * u.tempo; },
@@ -1401,7 +1401,7 @@ function createStoryScene(host, { wagenLage = null } = {}) {
       this.beamLen = this.beamPower = this.starBoost = 0;
       armSpur.zurueck(75);
       for (const s of [kraft, laenge, stern, wagenLinien]) s.zurueck(0);
-      this.glimmtAb = this.himmelAus = Infinity;
+      this.glimmtAb = this.himmelAus = this.wuermerAus = Infinity;
       this.worms = 'idle';
       this.cam = { ...((this.portrait() && shot.fromP) || shot.from || shot.cam) };
       this.folgeStart(folge);
@@ -1482,10 +1482,13 @@ function createStoryScene(host, { wagenLage = null } = {}) {
     /**
      * Was auch hinter der Bühne steht, geht vor der Blende in den Einstieg (story.enter): Polarstern, Wagen und
      * Glühwürmchen. Sonst stünden in der Blende zwei Sterne, zwei Wagen und zwei Schwärme. Zurück: erfüllt, sobald sie aus
-     * sind; reset bringt sie wieder.
+     * sind; reset bringt sie wieder. wuermer false: Die Glühwürmchen bleiben noch (story.offer, vor dem Ladezeichen). Was
+     * schon aus ist, bleibt es.
      */
-    himmelWeg() {
-      this.himmelAus = performance.now();
+    himmelWeg(wuermer = true) {
+      const jetzt = performance.now();
+      this.himmelAus = Math.min(this.himmelAus, jetzt);
+      if (wuermer) this.wuermerAus = Math.min(this.wuermerAus, jetzt);
       return storySleep(HIMMEL_AUS_MS + 17);
     },
     /** Schon ausgeblendet (mit der Geschichte, story.aufdecken): anhalten und ruhen. */
