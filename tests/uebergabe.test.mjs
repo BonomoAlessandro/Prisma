@@ -214,8 +214,10 @@ await test('Esc: landet weich im selben Level, wann immer es kommt, ohne Tipp', 
   }
 });
 await test('gedrehtes Brett: Die Kamera fliegt heim, das Licht bleibt vor ihr, und es fällt geradeaus', async () => {
-  for (const theta of [1.2, -2.6]) {
-    const r = await abschied(['uebergabe'], { theta }), stehend = r.bilder.filter((b) => b.t > 1.9 && b.t < r.erst('Tipp'));
+  // eilig: Der Himmel ist gleich da, und ein Tipp kürzt das Lesen, bevor die Kamera daheim ist
+  for (const [theta, eilig] of [[1.2, false], [-2.6, false], [-2.6, true]]) {
+    let getippt = !eilig;
+    const r = await abschied(['uebergabe'], { theta, himmel: eilig ? 0.1 : 2.6, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }), stehend = r.bilder.filter((b) => b.t > 1.9 && b.t < r.log.findLast((x) => x.was === 'Tipp').t);
     for (const b of stehend) assert.ok(Math.abs(b.x) < 0.02 && b.y > 0.3 && b.y < 0.5, `${theta}: ${b.x.toFixed(3)}, ${b.y.toFixed(3)} nach ${b.t.toFixed(2)} s`);
     const winkel = r.story.gazeDir.x / Math.hypot(r.story.gazeDir.x, r.story.gazeDir.z);
     assert.ok(Math.abs(winkel) < 0.1, `Blick ${winkel}`);
