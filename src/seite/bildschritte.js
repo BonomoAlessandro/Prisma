@@ -35,7 +35,7 @@ scene.add(keyLight, keyLight.target);
 /**
  * So viel dunkler wird das Bild hinter der Kopfzeile (hochkant, das oberste Zehntel, darunter läuft es über ein Zehntel
  * aus) am Vulkan und bei den Planeten: Dort laufen helle Adern bzw. ein Planet durch die Schrift, ihr Schleier allein
- * reicht nicht. 0: aus, der Schritt steht dann nicht im Shader.
+ * reicht nicht. 0: aus, der Schritt (nach der Vignette, uKopf) steht dann nicht im Shader.
  */
 const KOPFGRUND = welle3('kopfgrund-stark') ? 0.55 : welle3('kopfgrund') ? 0.35 : 0;
 
@@ -99,7 +99,6 @@ const FinalShader = {
       // Vignette
       float vig = smoothstep(1.05, 0.25, length(ca));
       col *= mix(1.0 - uVignette, 1.0, vig);${KOPFGRUND ? `
-      // hinter der Kopfzeile dunkler (KOPFGRUND)
       col *= 1.0 - uKopf * smoothstep(0.80, 0.90, vUv.y);` : ''}
 
       col = acesFilmic(col);
