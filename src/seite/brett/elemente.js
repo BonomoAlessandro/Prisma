@@ -1390,7 +1390,7 @@ function gefastesPrisma(pivot, R, H) {
  */
 const FILTER_SATT = {
   farbe: [0.5, 0.25], kante: [0.2, 0.4], strahl: 0.35,
-  glas: { opacity: 0.9, envMapIntensity: 0.5, clearcoat: 0.6, specularIntensity: 0.6, iridescence: 0.001 },
+  glas: { opacity: 0.9, envMapIntensity: 0.5, clearcoat: 0.6, specularIntensity: 0.6, iridescence: 0.001, ...NACHLESE.filterglas },
   satt: () => Math.max(weltwerte.uWeltHell.value, skyTheme.weight.village ?? 0),
 };
 
@@ -1408,6 +1408,37 @@ function filterSatt(glas, kanten, tint, col, bt) {
     kanten.color.lerpColors(kante, kanteSatt, satt);
     kanten.opacity = lerp(deckt, ziel.kante[1], satt);
     return satt;
+  };
+}
+
+/**
+ * Glanzpunkt des Filters (?w3=filterglas): Von oben gesehen verfehlt der Spot die ebenen Flächen um rund 25 Grad, das Glas
+ * allein glänzt also nie. Ein weicher Lichtfleck liegt darum auf der Fläche der oberen Kuppe, die dem Spot am nächsten
+ * steht (licht: sein Azimut von der Kamera aus, er kreist mit ihr); dreht sich der Kristall, schwillt er an, verklingt und
+ * springt auf die nächste. Material wie der Lichthof des Kristalls (kein neues Programm). Die Funktion, die zurückkommt,
+ * stellt ihn je Bild nach satt (FILTER_SATT.satt), auf dunklen Brettern ist er aus.
+ */
+const GLANZPUNKT = { gross: 0.13, auf: 0.42, licht: Math.atan2(2.5, 6), stark: NACHLESE.glanzpunkt };
+function makeGlanzpunkt(crystal) {
+  const SECHSTEL = Math.PI / 3, G = GLANZPUNKT;
+  const fleck = new THREE.Mesh(geteilteGeometrie('glanzpunkt', () => {
+    const innen = 0.18 * Math.cos(SECHSTEL / 2), hoch = 0.18; // Kuppe des Kristalls: Kranz 0,18 bei y 0,16, Spitze bei 0,34
+    return new THREE.PlaneGeometry(G.gross, G.gross).translate(0, 0, 0.004).rotateX(-Math.atan2(innen, hoch))
+      .translate(0, 0.16 + hoch * G.auf, innen * (1 - G.auf));
+  }), new THREE.MeshBasicMaterial({
+    map: spotTexture, color: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
+  }));
+  fleck.renderOrder = 6;
+  fleck.raycast = () => {};
+  fleck.layers.set(LAYER_NO_REFLECT);
+  crystal.add(fleck);
+  return (satt) => {
+    fleck.visible = satt > 0;
+    if (!fleck.visible) return;
+    const licht = Math.atan2(camera.position.x, camera.position.z) + G.licht;
+    const weg = (licht - crystal.rotation.y) / SECHSTEL - 0.5, naechste = Math.round(weg);
+    fleck.rotation.y = (naechste + 0.5) * SECHSTEL;
+    fleck.material.color.setScalar(satt * G.stark * Math.cos((weg - naechste) * Math.PI)); // an der Kante 0
   };
 }
 
@@ -1434,6 +1465,7 @@ function makeFilter(el) {
   const edges = glassEdges(geo, 0.22);
   crystal.add(edges);
   const saettige = filterSatt(crystal.material, edges.material, tint, col, bt);
+  const glaenze = GLANZPUNKT.stark && !inCube() ? makeGlanzpunkt(crystal) : null;
 
   const coreMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.5) });
   const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), coreMat);
@@ -1458,6 +1490,7 @@ function makeFilter(el) {
     coreMat.color.copy(col).multiplyScalar(0.5 + u.glow * 4.5);
     ringMat.color.copy(col).multiplyScalar(0.5 + u.glow * 2.0);
     crystal.material.emissiveIntensity = idleGlow + u.glow * THREE.MathUtils.lerp(0.8, FILTER_SATT.strahl, saettige());
+    glaenze?.(saettige());
   };
   return root;
 }
