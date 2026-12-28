@@ -19,7 +19,7 @@ import { skyTheme } from './himmel/skybox.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
 import { LOESUNG, loesungsplan } from '../loesungsplan.js';
-import { abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken } from '../wechselplan.js';
+import { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, strecken, versinken } from '../wechselplan.js';
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
@@ -607,9 +607,10 @@ function changeLevel(index) {
   flow.t = 0;
   flow.solved = false;
   // in der Geschichte (sinkTo: Reise, Einstieg) versinkt das Feld in der ruhigeren Welle, ohne Zeitplan
-  flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index]) ? abbauplan(game.board.elements) : null;
-  flow.waechst = false;
   flow.ruhig = wenigerBewegung();
+  flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index])
+    ? abbauplan(game.board.elements, NACHLESE.naht && { anlauf: !flow.ruhig }) : null;
+  flow.waechst = false;
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
   cameraGoHome(); // das neue Feld erscheint wieder aus der Ausgangsansicht
@@ -656,11 +657,14 @@ function enterLevel(index, rollen = false) {
   flow.plan = null;
   loadLevel(index, (board) => { // Strahlen erst, wenn alles steht
     if (rollen && mitPlan(board)) flow.plan = aufbauplan(board.elements);
-    return flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+    flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+    if (NACHLESE.naht && flow.plan) flow.t = NAHT.vorsprung;
+    return flow.dauer - flow.t;
   });
   flow.waechst = !!flow.plan;
   flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
+  if (flow.t) wechselBild(false); // die erste Lampe steht schon in diesem Bild
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
   ui.showHud(index);
 }
