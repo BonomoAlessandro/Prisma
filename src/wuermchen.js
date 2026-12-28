@@ -26,9 +26,24 @@ export function wuermchenPlaetze(mitte) {
   });
 }
 
-/** Der Platz p zur Zeit t (s): Ort und Helligkeit { x, y, z, hell }. */
+/** Der Platz p zur Zeit t (s): Ort und Helligkeit { x, y, z, hell }, dazu sein seed. */
 export function wuermchenBild(p, t) {
   const { schwebe, periode: [kurz, lang], hell } = WUERMCHEN, a = p.seed * 40, takt = 2 * Math.PI / (kurz + p.seed * (lang - kurz));
-  return { x: p.x + Math.sin(t * 0.5 + a) * schwebe, y: p.y + Math.sin(t * 0.7 + a * 1.7) * schwebe * 0.6,
+  return { seed: p.seed, x: p.x + Math.sin(t * 0.5 + a) * schwebe, y: p.y + Math.sin(t * 0.7 + a * 1.7) * schwebe * 0.6,
     z: p.z + Math.cos(t * 0.6 + a * 0.6) * schwebe, hell: hell * (0.62 + 0.38 * Math.sin(t * takt + a * 2.3)) };
+}
+
+/**
+ * Abschied vom Dorf (?w3=uebergabe): von wo und ab wann (s) die n Punkte des Trägers losfliegen, { x, y, z, hell,
+ * groesse, ab }. Zuerst die, die auf dem Hochbeet sitzen (sitzende: wuermchenBild, mit seed), genau wo sie sind; die
+ * übrigen tauchen aus den Kräutern auf, rings um das Brett.
+ */
+export function abflug(n, mitte, sitzende = [], verzug = 0.25) {
+  const r = mulberry32(2112), groesse = (seed) => 0.55 + seed * 0.6; // wie auf dem Hochbeet gemalt
+  return Array.from({ length: n }, (_, i) => {
+    const ab = r() * verzug, laengs = (r() - 0.5) * 2 * mitte, quer = (r() < 0.5 ? -1 : 1) * (mitte + (r() - 0.5) * 0.4);
+    const y = 0.08 + r() * 0.3, [x, z] = r() < 0.5 ? [laengs, quer] : [quer, laengs], seed = r();
+    const p = sitzende[i];
+    return p ? { x: p.x, y: p.y, z: p.z, hell: p.hell, groesse: groesse(p.seed), ab } : { x, y, z, hell: 0, groesse: groesse(seed), ab };
+  });
 }

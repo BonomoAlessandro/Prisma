@@ -1,15 +1,15 @@
 // Noas Geschichte: der Ablauf (story), Menü und Übersicht, Ladezeichen, Vorwärmen (Ticket 04 von .scratch/umbau/, bis
 // dahin in index.html).
 import { createStoryScene } from './buehne.js';
-import { FIXED_TIME, LOOK, wenigerBewegung } from '../konfiguration.ts';
+import { BOARD, FIXED_TIME, LOOK, PLATE, wenigerBewegung } from '../konfiguration.ts';
 import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
-import { shockUniforms, urlSky } from '../brett/brett.js';
+import { shockUniforms, urlSky, wuermchen } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
-import { BEAM_Y, COLOR_RGB, faerbeLampe } from '../brett/elemente.js';
+import { BEAM_Y, COLOR_RGB, faerbeLampe, gridToWorld } from '../brett/elemente.js';
 import { game, prepareLevel, recomputeBeams } from '../brett/feld.js';
 import { WHITE } from '../brett/strahlen.js';
 import { setHovered } from '../eingabe.js';
@@ -22,12 +22,13 @@ import { createUebersicht } from '../oberflaeche/uebersicht.js';
 import { knopfwerk } from '../oberflaeche/knopf.js';
 import {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
-  storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UEBERGABE,
+  STORY_UP, storyChapterId, storyDorfStand, wagen,
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
 import { mulberry32 } from '../../zufall.js';
+import { abflug } from '../../wuermchen.js';
 import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { progress } from '../../spielstand.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
@@ -889,8 +890,9 @@ const story = {
     // schaut in den Himmel, die Vorschau steht schon, das Netz und das scharfe Bild blenden weich darüber ein. Solange
     // der Himmel fehlt, zeichnet sich der Kleine Wagen (ladeZeichen; unter Menü und Übersicht nicht)
     const warte = async () => {
-      // nicht, solange ein Satz auf Tippen wartet (Ende des Dorfs: Der Wald lädt schon, während man liest)
-      for (let t = 0; !skyTheme.ready && t < 8 && performance.now() < this.himmelBis; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap); await this.wait(0.1); }
+      // nicht, solange ein Satz auf Tippen wartet (Ende des Dorfs: Der Wald lädt schon, während man liest) oder das
+      // Licht über ihm steht (uebergabe)
+      for (let t = 0; !skyTheme.ready && t < 8 && performance.now() < this.himmelBis; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap && !this.entering?.traegt); await this.wait(0.1); }
       ladeZeichen.warte(false);
     };
     await (skyTheme.ready || !this.ersterHimmel ? warte() : ruhe.lade(warte()));
@@ -975,6 +977,11 @@ const story = {
     this.inDorf = false;
     this.replay = false;
     this.save();
+    if (welle3('uebergabe') || welle3('uebergabe-ruhig')) {
+      await leistung.waehrend('einstieg', this.uebergabe());
+      this.done();
+      return;
+    }
     if (this.gaze === 0) this.aimGaze(STORY_UP);
     const hoch = this.gazeTo(1, 1.8);
     await this.wait(0.6);
@@ -999,6 +1006,71 @@ const story = {
     const cap = this.el.querySelector('.caption'), tap = cap.querySelector('.tap'), { opacity } = getComputedStyle(tap);
     cap.classList.add('warte');
     tap.animate([{ opacity, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 150);
+  },
+  /**
+   * Vom Dorf in den Bergwald mit einem einzigen Tipp (?w3=uebergabe; STORY_UEBERGABE), statt Satz mit Tippen und Einstieg
+   * mit Tippen: Die Glühwürmchen heben von den Kräutern am Rand des Bretts ab und sammeln sich über den Kristallen (ist
+   * die Übung nicht gelöst, übersprungen, über der Mitte); dort entsteht der Lichtpunkt und steigt mit dem Blick in den
+   * Himmel, bis er über dem Satz steht: im Bild gerade, sein Abstand geht dabei von dem des Bretts zu dem des Einstiegs
+   * (im Kehrwert gleichmässig, wie in fall), im Bild ist er immer so gross wie dort. Danach versinkt das Brett, und der
+   * Himmel des Bergwalds kommt. Der Satz bleibt, bis man ihn gelesen hat (ein Tipp kürzt das ab) und der Himmel da ist;
+   * dann wechselt er in den Untertitel der Ankunft (enter mit wie.licht), wo das Licht auf den Tipp wartet.
+   * Mit «weniger Bewegung» fliegt nichts: Licht und Träger blenden an ihrem Platz mit dem Satz ein.
+   */
+  async uebergabe() {
+    const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
+    const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
+    const inhalt = () => ({ kicker: STORY_DORF.title, text: t('geschichte.dorf.endeLicht'), path: 0 });
+    // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
+    const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
+    this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
+    ziel.copy(this.gazeDir).multiplyScalar(dist);
+    this.blickAuf(ziel.clone().add(cam), hoch, this.gazeDir);
+    const kristalle = flow.solved ? game.board.elements.filter((el) => el.type === 'target') : [], von = new THREE.Vector3(0, U.ueber, 0);
+    for (const { x, z } of kristalle) von.addScaledVector(gridToWorld(x, z, 0, new THREE.Vector3()), 1 / kristalle.length);
+    camera.updateMatrixWorld();
+    const s1 = new THREE.Vector3(0, hoch, 0), s0 = still ? s1 : von.clone().project(camera), r0 = still ? dist : von.distanceTo(cam);
+    const stelle = (k) => {
+      blick.copy(cameraRig.target).sub(cam).normalize().lerp(this.gazeDir, this.gaze).normalize(); // wie updateCamera
+      this.kameraNach(blick);
+      const r = 1 / (1 / r0 + (1 / dist - 1 / r0) * k);
+      fl.position.lerpVectors(s0, s1, k).setZ(0.5).unproject(camera).sub(cam).normalize().multiplyScalar(r).add(cam);
+      fl.scale.setScalar(5 * r / dist);
+      carrier.orb.copy(fl.position);
+      carrier.massstab = r / dist;
+    };
+    const sitzende = wuermchen?.da ? wuermchen.jetzt() : [];
+    carrier.start('glow', von, still ? null : abflug(STORY_CARRIERS.glow.count, (BOARD + PLATE) / 4, sitzende, U.verzug));
+    wuermchen?.sitzen(false);
+    stelle(0);
+    fl.material.opacity = 0;
+    fl.visible = true;
+    carrier.strength = still ? 0 : 1;
+    this.tween(still ? 0.8 : U.licht[1], (k) => { fl.material.opacity = k; if (still) carrier.strength = k; }, storyLinear, still ? U.satz : U.licht[0]);
+    const steigt = this.gazeTo(1, U.steigen, stelle);
+    await this.wait(U.satz);
+    const steht = this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt))
+      .then(() => performance.now()); // ab dann steht er ganz da
+    await steigt;
+    this.haltAuf = ziel.clone(); // ab jetzt von der Kamera aus fest (update)
+    // War das Brett gedreht, fliegt die Kamera heim, sobald es versinkt (cameraGoHome): Licht und Blick drehen sich mit,
+    // sonst läge das neue Brett nachher nicht geradeaus darunter
+    const sunk = this.sinkTo(index), theta = cameraRig.userTheta, geradeaus = this.gazeDir.clone();
+    const heim = (async () => {
+      while (!e.skip && (cameraRig.homing || Math.abs(cameraRig.goalTheta - cameraRig.userTheta) > 1e-3)) {
+        await this.tween(0.05, () => {
+          this.haltAuf?.copy(ziel).applyAxisAngle(Y_AXIS, cameraRig.userTheta - theta);
+          this.gazeDir.copy(geradeaus).applyAxisAngle(Y_AXIS, cameraRig.userTheta - theta);
+        }, storyLinear, 0, e);
+      }
+    })();
+    const wald = this.skyOf(ch);
+    const bis = await steht + (welle3('uebergabe-ruhig') ? U.ruhig : U.lesen) * 1000;
+    this.fast = 1; // Tippen beim Aufsteigen macht nur dieses schneller; ab jetzt heisst es: gelesen
+    while (!e.skip && this.fast === 1 && performance.now() < bis) await this.wait(0.05);
+    this.fast = 1;
+    await Promise.all([wald, heim]);
+    await this.enter(index, ch, sunk, { licht: e, hoch });
   },
   /** Ende einer Welt (1–5): Die Strahlen steigen zu ihrem Stern, er erwacht, dann die Reise in die nächste. */
   async chapterEnd(next) {
@@ -1755,7 +1827,8 @@ const story = {
    * Himmel der Welt davor); schaut sie schon in den Himmel, schwenkt sie weich zum Licht. sunk: ein altes Feld ist
    * versunken (begin).
    * wie: was der Welt ch sonst entnommen wird (Einstieg ins Dorf: STORY_DORF.einstieg, ohne Träger): kicker, text, path
-   * (Station), traeger (STORY_CARRIERS oder null), moment (gesehen, sobald das Level wächst).
+   * (Station), traeger (STORY_CARRIERS oder null), moment (gesehen, sobald das Level wächst). licht, hoch (uebergabe):
+   * Das Licht steht samt Träger schon hoch über der Mitte des Bilds (sein Zustand licht); nur der Satz wechselt noch.
    * Esc (Entscheid 10) bis dahin: weich landen (land), ohne Schnitt. Einen Knopf dafür gibt es nicht (Nutzer,
    * 19.11.2026): Tippen genügt, das Licht hält ohnehin nur, bis der Spieler tippt.
    */
@@ -1767,7 +1840,8 @@ const story = {
     // der Untertitel, Texte in der Sprache des Augenblicks (fillCaption; ein Wechsel schreibt ihn neu)
     const inhalt = () => ({ kicker: wie.kicker ?? t('geschichte.kapitelKicker', { n: c + 1, titel: ch.title }),
       text: wie.text ?? ch.travel, path, tap: t('geschichte.tippen'), warte: true });
-    const e = this.entering = { skip: false };
+    const e = this.entering = wie.licht ?? { skip: false };
+    e.traegt = false;
     this.himmelStand(); // nach «Mit Noa üben» das Dorf, nach dem Dorf der Bergwald
     this.fast = 1; // ein Tippen davor (Prolog, Bühne) beschleunigt den Einstieg nicht; Tippen während seiner schon
     const steht = this.buehneSteht; // die Bühne deckt noch (playScene): dahinter fertig laden, dann überblenden
@@ -1775,6 +1849,14 @@ const story = {
     await this.skyOf(ch); // übersprungen: trotzdem bis der Himmel da ist (kein leeres Brett unter einem fremden Himmel)
     this.stillBild = false;
     if (e.skip && !steht) { await this.land(index, moment, sunk); return; }
+    if (wie.licht) {
+      const neu = this.lichtFuer(inhalt());
+      this.zucke(c + 1);
+      this.tween(STORY_UEBERGABE.blick, (k) => this.look(fl.position, wie.hoch + (neu - wie.hoch) * k), storyEase, 0, e);
+      await this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt));
+      await this.haltUndFall(index, moment, sunk, e);
+      return;
+    }
     const up = ch.up ?? STORY_UP, dist = 60, from = this.gaze > 0.5 && !steht ? this.gazeDir.clone() : null;
     this.gazeRun++; // ein weicher Blickwechsel (gazeTo) endet hier
     this.aimGaze(up);
@@ -1828,12 +1910,14 @@ const story = {
     if (!e.skip) this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt));
     vorab = null;
     await flug;
+    await this.haltUndFall(index, moment, sunk, e);
+  },
+  /** Ende des Einstiegs (enter): Das Licht hält über dem Untertitel, bis der Spieler tippt (Abnahme Ticket 11), und fällt. */
+  async haltUndFall(index, moment, sunk, e) {
+    if (!e.skip) await this.anhalten(e);
+    if (!e.skip) await sunk;
     if (e.skip) { await this.land(index, moment, sunk); return; }
-    await this.anhalten(e); // über dem Untertitel, bis der Spieler tippt (Abnahme Ticket 11)
-    if (e.skip) { await this.land(index, moment, sunk); return; }
-    await sunk;
-    if (e.skip) { await this.land(index, moment, sunk); return; }
-    await this.fall(index, fl.position.clone(), moment, e);
+    await this.fall(index, this.flare.position.clone(), moment, e);
   },
   /** Die Welt hinter der stehenden Bühne einmal zeichnen, bevor sie ausblendet (aufdecken). */
   async dahinterZeichnen() {
@@ -1954,6 +2038,7 @@ const story = {
     this.skipRuhe = Infinity;
     this.fast = 1;
     this.landing = true; // Tippen beschleunigt die Landung nicht (sie ist schon die Abkürzung)
+    this.haltAuf = null; // aus uebergabe
     this.close();
     const fl = this.flare, carrier = this.carrier, o = fl.material.opacity, s = carrier.strength;
     this.tween(0.4, (k) => { fl.material.opacity = o * (1 - k); carrier.strength = s * (1 - k); }, storyLinear)
@@ -2362,7 +2447,8 @@ const story = {
   /**
    * Träger des Lichts zwischen zwei Welten (STORY_CARRIERS): Punkte, die dem Lichtpunkt (orb) folgen. Jeder Punkt hängt
    * um seine Verzögerung zurück und liegt dort, wo der Lichtpunkt damals war (Verlauf history): So entsteht beim Flug
-   * von selbst eine Spur. strength blendet alles ein und aus.
+   * von selbst eine Spur. strength blendet alles ein und aus. massstab: so viel kleiner ist der Schwarm, wo der Lichtpunkt
+   * näher ist als im Himmel (uebergabe). start mit von (abflug): Seine Punkte kommen von dort geflogen.
    */
   makeCarrier(count) {
     const geo = new THREE.BufferGeometry();
@@ -2401,12 +2487,14 @@ const story = {
     const rand = mulberry32(31);
     const seeds = Array.from({ length: count }, () => ({ d: rand(), r: rand(), sp: rand(), s: rand(), ph: rand() * Math.PI * 2,
       fl: 2 + rand() * 4, dir: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize() }));
-    const history = []; // [Zeit, x, y, z] der letzten 3 s
+    const history = []; // [Zeit, x, y, z, massstab] der letzten 3 s
     const A = geo.attributes;
     return {
-      kind: null, t: 0, strength: 0, orb: new THREE.Vector3(),
-      start(kind, at) {
+      kind: null, t: 0, strength: 0, orb: new THREE.Vector3(), massstab: 1, von: null,
+      start(kind, at, von = null) {
         this.kind = STORY_CARRIERS[kind] ?? null;
+        this.von = von;
+        this.massstab = 1;
         this.t = 0;
         this.strength = 0;
         this.orb.copy(at);
@@ -2418,14 +2506,14 @@ const story = {
         const K = this.kind;
         if (!K) return;
         this.t += dt;
-        history.push([this.t, this.orb.x, this.orb.y, this.orb.z]);
+        history.push([this.t, this.orb.x, this.orb.y, this.orb.z, this.massstab]);
         while (history.length > 2 && history[1][0] < this.t - 3) history.shift();
         const t = this.t, back = (time) => { let i = history.length - 1; while (i > 0 && history[i][0] > time) i--; return history[i]; };
         seeds.forEach((sd, i) => {
           if (i >= K.count) { A.aAlpha.array[i] = 0; return; }
-          const [, hx, hy, hz] = back(t - K.delay * sd.d), r = K.radius[0] + (K.radius[1] - K.radius[0]) * sd.r;
+          const [, hx, hy, hz, m] = back(t - K.delay * sd.d), r = (K.radius[0] + (K.radius[1] - K.radius[0]) * sd.r) * m;
           const ang = sd.ph + t * (K.spin ? K.spin[0] + (K.spin[1] - K.spin[0]) * sd.sp : 0);
-          let x = hx, y = hy, z = hz, alpha;
+          let x = hx, y = hy, z = hz, alpha, size = (K.size[0] + (K.size[1] - K.size[0]) * sd.s) * m;
           if (K.motion === 'swarm' || K.motion === 'helix') {
             const rr = K.motion === 'helix' ? r * (0.35 + sd.d) : r;
             x += Math.cos(ang) * rr;
@@ -2439,11 +2527,19 @@ const story = {
             z += sd.dir.z * spread;
             alpha = K.motion === 'comet' ? (1 - sd.d) ** 1.5 : (1 - sd.d) * (0.6 + 0.4 * Math.sin(t * sd.fl * 2 + sd.ph));
           }
+          const p = this.von?.[i], da = p ? THREE.MathUtils.smoothstep(t, p.ab, p.ab + STORY_UEBERGABE.flug) : 1;
+          if (da < 1) { // noch auf dem Weg vom Brettrand
+            x = p.x + (x - p.x) * da;
+            y = p.y + (y - p.y) * da;
+            z = p.z + (z - p.z) * da;
+            alpha = p.hell + (alpha - p.hell) * Math.min(1, 3 * da);
+            size = p.groesse + (size - p.groesse) * da;
+          }
           A.position.array.set([x, y, z], i * 3);
           const hot = 1.3 + sd.s * 1.3;
           A.aColor.array.set([K.color[0] * hot, K.color[1] * hot, K.color[2] * hot], i * 3);
           A.aAlpha.array[i] = Math.max(0, alpha) * this.strength;
-          A.aSize.array[i] = K.size[0] + (K.size[1] - K.size[0]) * sd.s;
+          A.aSize.array[i] = size;
         });
         for (const a of Object.values(A)) a.needsUpdate = true;
         mat.uniforms.uPixelRatio.value = renderer.getPixelRatio();

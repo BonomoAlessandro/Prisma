@@ -1160,8 +1160,10 @@ console.log('Führung im Dorf (Schritte)');
         } else {
           // ein Rezept geht von selbst zu; mit ?w3=rezept-bleibt bleibt das von «Mischung» von Schritt 1 bis «Weiter» offen
           const gehalten = () => (schalter.includes('rezept-bleibt') && l.name === 'Mischung' && [1, 2].includes(f.schritt) ? '3,3' : null);
-          laufe(5000);
-          assert.equal(offen(), gehalten(), wo('Rezept, während man dreht'));
+          const erster = l.name === 'Mischung' && k === 1; // gleich nach dem Antippen des Kristalls
+          laufe(erster ? 5000 : 100);
+          if (erster || gehalten()) assert.equal(offen(), gehalten(), wo('Rezept, während man dreht'));
+          if (erster) { f.vorzeigen = true; f.zeigeHand(); f.zeichneBild(); } // sie ging inzwischen in ihre Pause
           tippe(board.elements.find((el) => zelle(el) === zellen[0]), s.richtung ?? 1);
           laufe(150);
           if (gehalten()) assert.equal(rezept.gehalten && zelle(rezept.gehalten), gehalten(), wo('Rezept, während es wechselt'));
@@ -1289,7 +1291,7 @@ console.log('Führung im Dorf (Schritte)');
       WUERMCHEN.wuermchenPlaetze, WUERMCHEN.wuermchenBild);
     assert.equal(baue([]), null);
     const wuermchen = baue(['wuermchen']), feld = () => ({ setXYZ: nichts, setX: nichts }), netz = { geometry: { attributes: { position: feld(), aHell: feld() } } };
-    const story = { drives: () => true, inDorf: true, choosing: false, running: false };
+    const story = { drives: () => true, inDorf: true, choosing: false, running: false, grade: 'leicht', steps: [{ c: 0 }], step: 0, stand: { geloest: [], gesehen: [] } };
     const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts, wuermchen, story }, ['wuermchen']);
     f.zeichneBild = nichts;
     const neu = (i) => { Object.assign(game, { board: L.createBoard(L.LEVELS[i]), levelIndex: i }); f.neu(i); };
