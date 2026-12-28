@@ -439,7 +439,10 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   const ohneRot = welle3('jetztnicht') && !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
   const nichtDran = fuehrung.nichtDran(el);
   const voll = welle3('nein-voll') && fuehrung.fuehrt(game.levelIndex), lektion = voll && blitz && !!el.fixed;
-  fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
+  // ?w3=nein-schlag: Auch die Lektion klingt nach «Nein», der Ton des geschafften Schritts wartet, bis es ausgewackelt hat
+  const schlag = lektion && fuehrung.darf(el) && welle3('nein-schlag');
+  if (schlag) audio.weigern();
+  fuehrung.angetippt(el, schlag ? WEIGERN.dauer : 0); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
     haptik.weigerung();

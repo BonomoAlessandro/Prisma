@@ -207,16 +207,17 @@ const fuehrung = {
     const s = this.aktuell();
     if (!s || this.board !== game.board || !schrittErfuellt(s, e)) return false;
     if (this.schritt >= this.level.schritte.length - 1) return false;
-    this.geschafft(s);
+    this.geschafft(s, e.tonAb);
     this.schritt++;
     this.beginneSchritt(true);
     return true;
   },
-  /** Rückmeldung zum geschafften Schritt s: Ton; den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
-  geschafft(s) {
+  /** Rückmeldung zum geschafften Schritt s: Ton (nach tonAb s); den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
+  geschafft(s, tonAb = 0) {
     this.vorige = schrittZellen(s);
     this.vorigeZiele = schrittZiele(s);
-    audio.schritt();
+    if (tonAb) setTimeout(() => audio.schritt(), tonAb * 1000);
+    else audio.schritt();
   },
   /** Ein Element wurde gedreht (rotateElement, nach der neuen Rechnung). */
   gedreht(el, delta) {
@@ -246,11 +247,11 @@ const fuehrung = {
     for (const a of wort.getAnimations()) a.cancel();
     wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
   },
-  /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements. */
-  angetippt(el) {
+  /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements; tonAb: geschafft. */
+  angetippt(el, tonAb = 0) {
     if (!this.aktiv()) return;
     if (el.fixed) this.nimmSchein(el);
-    this.ereignis({ art: 'angetippt', el });
+    this.ereignis({ art: 'angetippt', el, tonAb });
   },
   /**
    * Der Stein el, der im laufenden Schritt nicht dran ist, weigert sich gleich (weigern). Das Abdunkeln gibt
