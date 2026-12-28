@@ -121,6 +121,26 @@ test('Akzente des Einrastens: der letzte einer Folge kommt immer, höchstens ein
     for (const [t] of da) assert.ok(!klicks.some((k) => t >= k && t < k + 70), `${abstand}: mitten in der Drehung (${t})`);
   }
 });
+test('«Nein» als Doppelschlag (?w3=nein-doppelt): im Takt des Wackelns, der erste kürzer und kleiner, zusammen 0,51 s', () => {
+  const feld = readFileSync(new URL('../src/seite/brett/feld.js', import.meta.url), 'utf8');
+  const [, dauer, schwingungen] = /WEIGERN = \{ dauer: ([\d.]+), winkel: [\d.]+, schwingungen: (\d+)/.exec(feld).map(Number);
+  for (const [a, b] of [W.ringeNein, W.ringeNeinHell]) {
+    assert.deepEqual([a.ab, a.von, a.bis, b.von, b.bis], [0, 0.5, 0.85, 0.5, 1.1]);
+    nah(a.dauer, dauer / schwingungen, 'der erste läuft eine Schwingung lang');
+    nah(b.ab, a.dauer, 'der zweite beginnt, wenn der erste aus ist');
+    nah(b.ab + b.dauer, 0.51, 'Ende');
+  }
+  for (const f of W.ringeNeinHell) assert.deepEqual([f.voll, f.deckt], [0.08, W.ringWeigernHell.deckt]);
+});
+test('Aufsetzring (?w3=aufsetzring): Die Hand zeigt ihn im Takt des echten (w3-p9a.css, Schleife 1,8 s ab 35 %)', () => {
+  const stil = readFileSync(new URL('../src/stil/w3-p9a.css', import.meta.url), 'utf8');
+  const bei = (s) => `${+(35 + s / 1.8 * 100).toFixed(1)}%`;
+  const [ab, da, voll, dreht, weg] = [W.fuellringAb, W.fuellringAb + W.fuellringEin, 0.45 - W.fuellringZu, 0.45, 0.45 + W.fuellringAus].map(bei);
+  const bilder = (name) => new RegExp(`@keyframes ${name} \\{([^@]*?\\})\\s*\\}`).exec(stil)[1].replace(/\s+/g, ' ').trim();
+  assert.equal(bilder('w3-fuellen'), `0%, ${ab} { stroke-dashoffset: 100; opacity: 0; } ${da} { opacity: 1; } ${voll} { stroke-dashoffset: 0; } `
+    + `${dreht} { stroke-dashoffset: 0; opacity: 1; } ${weg}, 100% { stroke-dashoffset: 0; opacity: 0; }`);
+  assert.equal(bilder('w3-bahn'), `0%, 35% { opacity: 0; } ${bei(W.fuellringEin)}, ${dreht} { opacity: 0.4; } ${weg}, 100% { opacity: 0; }`);
+});
 test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet und 50 ms voll', () => {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
   const lang = +/longPressMs: (\d+)/.exec(eingabe)[1] / 1000;

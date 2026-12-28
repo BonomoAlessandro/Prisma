@@ -23,6 +23,10 @@ const DREHWERTE = {
   // Ringe der Weigerung auf hellem Grund und des Tippens am gelösten Brett; mit deckt liegen sie als Farbe auf dem Grund
   // (Deckkraft, mal 0,55 der Textur; voll: s in ganzer Stärke)
   ringWeigernHell: { von: 0.7, bis: 1.1, dauer: 0.55, voll: 0.15, deckt: 1.6 },
+  // «Nein» als Doppelschlag (?w3=nein-doppelt) im Takt des Wackelns (WEIGERN: zwei Schwingungen in 0,42 s); ab: s Verzug
+  ringeNein: [{ von: 0.5, bis: 0.85, dauer: 0.21, ab: 0 }, { von: 0.5, bis: 1.1, dauer: 0.3, ab: 0.21 }],
+  ringeNeinHell: [{ von: 0.5, bis: 0.85, dauer: 0.21, ab: 0, voll: 0.08, deckt: 1.6 },
+    { von: 0.5, bis: 1.1, dauer: 0.3, ab: 0.21, voll: 0.08, deckt: 1.6 }],
   ringGeloest: { von: 0.6, bis: 0.95, dauer: 0.5 },
   ringGeloestHell: { von: 0.6, bis: 0.95, dauer: 0.5, voll: 0.15, deckt: 1.1 },
   // Grössenstoss beim Einrasten: Faktor, so lange ganz, so lange zurück

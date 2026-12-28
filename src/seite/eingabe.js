@@ -194,7 +194,7 @@ function mergeGeometries(parts) {
  * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
  */
 const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
-const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei
+const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei, negativ: wartet
 function neuerRing() {
   const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
     map: hoverRingTexture, transparent: true, blending: THREE.AdditiveBlending,
@@ -215,7 +215,9 @@ for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn
 
 function zeichneRing(r) {
   const { von, bis, dauer } = r.form, k = Math.min(1, r.t / dauer), rest = 1 - k;
-  r.mesh.visible = k < 1;
+  const wartet = r.t < -1e-6;
+  r.mesh.visible = k < 1 && !wartet;
+  if (wartet) return;
   if (k >= 1) { r.t = null; return; }
   r.mesh.scale.setScalar((von + (bis - von) * (1 - rest * rest * rest)) / LICHTKREIS.radius);
   if (r.form.deckt) {
@@ -242,13 +244,15 @@ function starteRing(obj, form, farbe, hell, t = 0) {
 }
 /**
  * Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s.
- * Auf hellem Grund liegt sie als dunkles Rot auf dem Sand (WEIGERN_HELL), sonst ginge sie dort unter.
+ * Auf hellem Grund liegt sie als dunkles Rot auf dem Sand (WEIGERN_HELL), sonst ginge sie dort unter. Mit
+ * ?w3=nein-doppelt sind es zwei kurze Ringe nacheinander: So ist «Nein» auch ohne die Farbe nicht das «Ja» (ein Ring).
  */
 function roteWelle(obj, farbe) {
   if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
-  if (hellerGrund()) { starteRing(obj, DREHWERTE.ringWeigernHell, WEIGERN_HELL, 1); return; }
-  const hell = LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r;
-  starteRing(obj, DREHWERTE.ringFinger, farbe, hell);
+  const W = DREHWERTE, hell = hellerGrund(), doppelt = welle3('nein-doppelt');
+  for (const form of hell ? doppelt ? W.ringeNeinHell : [W.ringWeigernHell] : doppelt ? W.ringeNein : [W.ringFinger]) {
+    starteRing(obj, form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -(form.ab ?? 0));
+  }
 }
 const WEIGERN_HELL = new THREE.Color(0.42, 0.004, 0.004);
 /** Antwort auf ein Tippen am gelösten Brett: ein heller Ring um das Element, ohne Zug, Rot und Wackeln. */
