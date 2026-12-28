@@ -639,7 +639,7 @@ function flacherSpiegel(pivot, drehbar) {
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-rahmen', () => mergeGeometries([
     ...[[b, p, 0, mitte - h / 2 + p / 2], [b, p, 0, mitte + h / 2 - p / 2], [p, h, -b / 2 + p / 2, mitte], [p, h, b / 2 - p / 2, mitte]]
       .map(([w, hoch, x, y]) => new THREE.BoxGeometry(w, hoch, 2 * halb).translate(x, y, 0)),
-    ...[-0.22, 0.22].map((x) => new THREE.CylinderGeometry(0.012, 0.016, bottom - 0.06, 12).translate(x, 0.06 + (bottom - 0.06) / 2, 0)),
+    ...[-0.22, 0.22].map((x) => new THREE.CylinderGeometry(...NACHLESE.fuss, bottom - 0.06, 12).translate(x, 0.06 + (bottom - 0.06) / 2, 0)),
   ])), MAT.frameBlack)));
   const glass = shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-glas', () => new THREE.BoxGeometry(W - P * 1.4, H - P * 1.4, 0.012)), MAT.mirror));
   glass.position.y = mitte;
@@ -1489,7 +1489,7 @@ function makeCombiner(el) {
   pivot.add(gimbal);
   // kein Schattenwurf: die Ringe drehen sich, die Shadow-Map wird nur bei Änderungen erneuert
   gimbal.add(new THREE.Mesh(geteilteGeometrie('kardan', () => mergeGeometries([Math.PI / 2, 0]
-    .map((rx) => new THREE.TorusGeometry(0.26, 0.01, 8, 64).rotateX(rx)))), MAT.metalBright));
+    .map((rx) => new THREE.TorusGeometry(0.26, NACHLESE.kardan, 8, 64).rotateX(rx)))), MAT.metalBright));
 
   // Austrittsdüse (lokal +x) mit Linse in der Mischfarbe. Hell und mit schwach leuchtender Linse, damit die
   // Richtung auch ohne Licht und auf dem Handy erkennbar ist; die Linse ist eine flache Scheibe statt einer
@@ -1497,7 +1497,8 @@ function makeCombiner(el) {
   // Im Würfel ohne Fuss, und die Düse wird zur Linse hin weiter statt enger.
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie(wuerfel ? 'duese-wuerfel' : 'duese', () => {
     const duese = new THREE.CylinderGeometry(0.07, 0.085, 0.14, 24).rotateZ(wuerfel ? Math.PI / 2 : -Math.PI / 2).translate(0.31, BEAM_Y, 0);
-    const fuss = () => new THREE.CylinderGeometry(0.03, 0.04, BEAM_Y - 0.33, 12).translate(0, 0.06 + (BEAM_Y - 0.33) / 2, 0);
+    const h = BEAM_Y - 0.33 - (NACHLESE.kardan - 0.01); // bis unter den Kardanring
+    const fuss = () => new THREE.CylinderGeometry(0.03, 0.04, h, 12).translate(0, 0.06 + h / 2, 0);
     return wuerfel ? duese : mergeGeometries([fuss(), duese]);
   }), MAT.metalBright)));
   const lensMat = new THREE.MeshBasicMaterial({ color: COMBINER_LENS_IDLE.clone() });
@@ -1536,9 +1537,10 @@ function makeCombiner(el) {
 function makePfeil(pivot, fixed) {
   const m = PRISM_MARKS, mat = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide });
   const mesh = new THREE.Mesh(prismMarkGeometries().arrow, mat);
-  mesh.position.set(fixed ? m.arrowAtFixed : m.arrowAt, fixed ? FIXED_BASE_TOP + 0.012 : m.plateY, 0);
+  const p = NACHLESE.pfeil ?? { gross: 1, bei: m.arrowAt, grossFest: m.arrowScaleFixed, beiFest: m.arrowAtFixed };
+  mesh.position.set(fixed ? p.beiFest : p.bei, fixed ? FIXED_BASE_TOP + 0.012 : m.plateY, 0);
   mesh.rotation.y = -Math.PI / 2; // Spitze −z → +x
-  if (fixed) mesh.scale.setScalar(m.arrowScaleFixed);
+  mesh.scale.setScalar(fixed ? p.grossFest : p.gross);
   mesh.raycast = () => {};
   mesh.layers.set(LAYER_NO_REFLECT);
   pivot.add(mesh);
