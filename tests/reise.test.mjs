@@ -155,7 +155,7 @@ await test('landung: ein Lichtkreis, während das Licht ankommt, auf hellem Grun
     assert.equal(ringe.length, 1);
     assert.ok(weg(t) >= 0.85 && t < 1, `bei ${t}`);
     assert.deepEqual([ort.position.x, ort.position.z, form.von, form.bis, form.dauer, !!form.deckt], [0, 0, 0.6, 2.4, 0.3, !!hell]);
-    assert.ok(farbe.b > farbe.r && farbe.r > 0.7, 'kühles Weiss');
+    assert.ok(farbe.b > farbe.r && (hell ? farbe.r > 1 : farbe.b < 0.7), 'auf hellem Grund überstrahltes Weiss, sonst ein bläuliches Licht');
   }
 });
 await test('landung: Das Level wächst aus der Mitte, ist nicht später spielbar, und seine Strahlen beginnen nach dem Aufglühen', async () => {
