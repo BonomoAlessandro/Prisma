@@ -95,3 +95,6 @@ html.w3-strahl-kurz #intro .strahl {
   background: linear-gradient(to top, #fff4d6, #fff 45%, rgba(255, 255, 255, 0)); box-shadow: none;
 }
 html.w3-strahl-kurz #intro .polar { opacity: 0.3; animation: none; transition: opacity 0.8s ease; }
+
+/* ---------- tippantwort: Vor dem Bereitsein antwortet auch der noch unsichtbare Hinweis nicht ---------- */
+html.w3-tippantwort #intro:not(.ready) .start { pointer-events: none; }

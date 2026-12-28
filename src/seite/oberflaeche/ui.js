@@ -89,6 +89,7 @@ const ui = {
     this.overview.addEventListener('click', () => story.toOverview());
     this.next.addEventListener('click', () => this.advance());
     this.intro.addEventListener('click', () => this.start());
+    if (welle3('tippantwort')) this.intro.addEventListener('pointerdown', (e) => this.tippAntwort(e), { passive: true });
     this.intro.querySelector('.start span').textContent = t('start.tippen', { touch: IS_TOUCH });
     this.updateSound();
     beiSprachwechsel(() => this.sprachwechsel());
@@ -419,6 +420,20 @@ const ui = {
     } else [this.solvedMsg.textContent, this.next.textContent] = [t('geloest.level'), t('geloest.weiter')];
   },
 
+  /**
+   * Antwort auf das Aufsetzen des Fingers am Start (tippantwort), noch im selben Bild: Der Hinweis springt auf volle
+   * Helligkeit (steht er noch nicht, bleibt er weg), der Polarstern des Startbilds blitzt, am Finger erscheint der Ring.
+   * Gestartet wird beim Loslassen (click): Der Ton braucht die ganze Geste. Bevor ein Tipp gilt, antwortet nichts.
+   */
+  tippAntwort(e) {
+    if (flow.state !== 'intro' || !this.canStart || !e.isPrimary) return;
+    const hinweis = this.intro.querySelector('.start'), hell = { opacity: 1, color: '#fff', textShadow: '0 0 14px rgba(255, 255, 255, 0.8)' };
+    if (+getComputedStyle(hinweis).opacity) {
+      for (const el of [hinweis, hinweis.firstElementChild]) el.animate([hell, { ...hell, offset: 0.6 }], 900); // danach pulsiert er weiter
+    }
+    this.intro.querySelector('.polar').animate([{ opacity: 1, scale: 1.5, offset: 0 }], 120);
+    if (e.pointerType !== 'mouse' && !knopfwerk.ziel(e.target)) knopfwerk.ring(e.clientX, e.clientY); // auf dem Hinweis macht ihn das Knopfwerk
+  },
   /** Startbildschirm verlassen: Ton freischalten, dann das Menü (story.start); die Knöpfe kommen mit dem Level. */
   start(gesture = true) {
     if (flow.state !== 'intro' || !this.canStart) return; // erst, wenn „Klicken zum Starten“ da ist
