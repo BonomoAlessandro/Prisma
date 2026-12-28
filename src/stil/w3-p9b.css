@@ -15,6 +15,9 @@ html.w3-schleier-dicht #story.mitte[data-mode="caption"]:not(.hidden) { backgrou
 html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"].hidden { transition: opacity 0.6s ease, background-color 0s 0.6s; }
 html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"].hidden .caption { opacity: 0; transition-duration: 0.4s; }
 html:is(.w3-schleier, .w3-schleier-dicht).w3-reisetext #story.mitte[data-mode="caption"].hidden .caption { transition-duration: 0.6s; }
+/* Ohne Oval stand «Tippen» am Taghimmel der Wüste noch schwächer da als vorher, es hatte als einzige Zeile keinen Schatten:
+   jetzt hell wie der Satz und mit dessen Schatten (dichter, die Striche sind feiner) */
+html:is(.w3-schleier, .w3-schleier-dicht) #story .caption.mitte .tap { color: var(--ink); text-shadow: 0 0 14px rgba(2, 2, 8, 0.95), 0 0 8px rgba(2, 2, 8, 0.95), 0 0 3px rgba(2, 2, 8, 0.9); }
 html:is(.w3-schleier, .w3-schleier-dicht) #story .caption.mitte::before { background: linear-gradient(to top, rgba(3, 3, 8, 0.6), rgba(3, 3, 8, 0) 34%); }
 
 /* kicker: grösser, enger gesperrt und heller; der der Bühne (.scene .kicker, 12 px) bleibt */

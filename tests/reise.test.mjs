@@ -207,6 +207,8 @@ await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunf
   assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s === `html.w3-reisetext #story.mitte${zu}`), 'gleich schwer wie reisetext, also danach');
   assert.ok(schwerer(story[0], 'html.im-fall #story.hidden'));
   assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.4'], [true, '0.6']]);
+  const tippen = von(/\.caption\.mitte \.tap$/);
+  assert.ok(tippen.length === 1 && /color: var\(--ink\); text-shadow: /.test(tippen[0][1]), '«Tippen» braucht ohne das Oval einen Schatten');
   const oval = von(/\.caption\.mitte::before$/);
   assert.ok(oval.length === 1 && !/radial/.test(oval[0][1]) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval[0][1]));
 });
