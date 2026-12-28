@@ -57,7 +57,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Prolog, Grade, Welten …) holen Getter erst beim Lesen. Szene, Himmel und Brett bleiben, wie sie sind.
     Werkzeuge lesen und schreiben die Dateien über `tools/texte.mjs` (feste Form);
   - `seite/` die Teile des Spiels, in der Reihenfolge, in der sie laden: `konfiguration.ts` (Fassung, Gerät,
-    Schalter der Adresse, Qualität, Masse), `szene.js` (Renderer, Szene, Hauptschleife `sceneLoop`, Ruhe,
+    Schalter der Adresse, Qualität, Masse), `welle3.js` (Schalter `?w3=<liste>` der Welle 3 des Aussehens: je Name eine Klasse `w3-<name>` auf `<html>`, abgefragt mit `welle3(name)`; fällt weg, sobald gewählt ist), `szene.js` (Renderer, Szene, Hauptschleife `sceneLoop`, Ruhe,
     Übersetzen der Programme), `texturen.js`, `himmel/` (`sterne.js` Umgebung und Sternenhimmel, `sonnensystem.js`,
     `skybox.js` Skyboxen aus Blender und `skyTheme`), `brett/brett.js` (Bretter je Himmel, Spiegelung),
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
