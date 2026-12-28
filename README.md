@@ -380,7 +380,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Lichtstosses, Töne mindestens 80 ms auseinander, höchstens 90 Funken, dazu «weniger Bewegung».
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
-    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
+    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau, bei der Landung des Lichts
+    (`?w3=landung`) von der Mitte nach aussen.
   - `node tests/nachlesewerte.test.mjs` prüft die Werte der Nachlese an Brett und Licht (`src/nachlesewerte.js`; unter
     1 s): ohne `?w3=` genau die heutigen, je Name nur seine eigenen, von zwei Stufen gewinnt die zweite, die Namen
     decken sich mit `src/seite/welle3.js`, keine feine Linie unter 0,03.
@@ -393,7 +394,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
   - `node tests/reise.test.mjs` prüft Reise und Schrift der Welle 3 (`?w3=p9b`; unter 1 s) an den Methoden aus dem
     Quelltext der Geschichte und an `src/stil/w3-p9b.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
-    beendet, ohne die Schalter läuft alles wie bisher, jede Regel hängt an ihrer Klasse.
+    beendet, das Licht fällt auf derselben Bahn, bleibt mit `landung` bis zum Brett und lässt das Level aus der Mitte
+    wachsen, ohne dass es später spielbar ist, ohne die Schalter läuft alles wie bisher, jede Regel hängt an ihrer Klasse.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen

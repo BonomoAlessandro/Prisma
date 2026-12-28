@@ -6,13 +6,13 @@ import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
-import { shockUniforms, urlSky } from '../brett/brett.js';
+import { shockUniforms, urlSky, weltwerte } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
 import { BEAM_Y, COLOR_RGB, faerbeLampe } from '../brett/elemente.js';
 import { game, prepareLevel, recomputeBeams } from '../brett/feld.js';
 import { WHITE } from '../brett/strahlen.js';
-import { setHovered } from '../eingabe.js';
+import { setHovered, starteRing } from '../eingabe.js';
 import { audio } from '../ton.js';
 import { CELEBRATE, celebration, changeLevel, enterLevel, flow, restartLevel } from '../levelfluss.js';
 import { $, IS_TOUCH } from '../oberflaeche/dom.ts';
@@ -52,6 +52,16 @@ const storyRampe = (a, b = 0) => (k) => {
 /** Fall des Lichts aufs Brett im Bild (story.fall; Abnahme Ticket 11, 12): kurzer Anlauf (STORY_FLUG.anlauf), dann
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
+/**
+ * Schlusspunkt des Falls (?w3=landung): Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
+ * läuft um seinen Aufprall ein Lichtkreis übers Brett (Form wie die Ringe der Eingabe, auf hellem Grund als deckende
+ * Farbe), und das Level wächst aus der Mitte des Bretts: ab waechst, so steht es nicht später als sonst.
+ */
+const LANDUNG = {
+  licht: [0.85, 1], glut: 0.93, waechst: 0.67,
+  ring: { von: 0.6, bis: 2.4, dauer: 0.3 }, ringHell: { von: 0.6, bis: 2.4, dauer: 0.3, deckt: 0.9 },
+  farbe: new THREE.Color(0.86, 0.92, 1), hell: 0.9, hellAufHell: 1.6,
+};
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
@@ -1853,6 +1863,7 @@ const story = {
    * der Kamera durch seinen Punkt im Bild, im Abstand, der von dem am Halt zu dem des Bretts geht (im Kehrwert
    * gleichmässig, wie die Tiefe im Bild). Bis Ticket 11 fiel es in der Welt gleichmässig und die Kamera folgte ihm:
    * Im Bild beschleunigte es, bremste und beschleunigte wieder (gemessen in der Probe, pruefeFallImBild).
+   * Mit ?w3=landung hat er einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
    */
   async fall(index, from, moment = storyChapterId(this.chapter()), e = null) {
     const fl = this.flare, carrier = this.carrier, to = new THREE.Vector3(0, BEAM_Y, 0), size = fl.scale.x;
@@ -1868,7 +1879,9 @@ const story = {
     const s0 = from.clone().project(camera), r0 = from.distanceTo(cam), s1 = new THREE.Vector3();
     const brett = new THREE.Vector3(), dreh = new THREE.Quaternion(), q = new THREE.Quaternion(), keine = q.clone();
     // der Untertitel der Reise oder des Einstiegs geht schon jetzt, die Kopfzeile kommt erst, wenn das Brett steht (imFall)
-    let entered = false;
+    let entered = false, gelandet = false;
+    const [vonK, bisK] = welle3('landung') ? LANDUNG.licht : [0.72, 0.95];
+    const mitte = welle3('landung') && FIXED_TIME === null && !wenigerBewegung();
     this.imFall(true);
     this.close();
     await this.tween(F.dauer, (t) => {
@@ -1884,17 +1897,18 @@ const story = {
       const r = 1 / (1 / r0 + (1 / to.distanceTo(cam) - 1 / r0) * k);
       fl.position.lerpVectors(s0, s1, k).setZ(0.5).unproject(camera).sub(cam).normalize().multiplyScalar(r).add(cam);
       fl.scale.setScalar(size + (2 - size) * k);
-      fl.material.opacity = 1 - THREE.MathUtils.smoothstep(k, 0.72, 0.95);
+      fl.material.opacity = 1 - THREE.MathUtils.smoothstep(k, vonK, bisK);
       carrier.orb.copy(fl.position);
       carrier.strength = Math.min(carrier.strength, 1 - THREE.MathUtils.smoothstep(k, 0.55, 0.95));
       if (t >= 1) this.gaze = 0; // genau aufs Brett (der Blick ist dort angekommen)
-      if (!entered && k > 0.6) {
+      if (mitte && !gelandet && k >= LANDUNG.glut) { gelandet = true; this.aufgluehen(); }
+      if (!entered && k > (mitte ? LANDUNG.waechst : 0.6)) {
         entered = true;
         if (e && this.entering === e) { // ab hier nicht mehr zu überspringen
           this.entering = null;
           this.skipRuhe = performance.now() + STORY_SKIP_RUHE;
         }
-        enterLevel(index);
+        enterLevel(index, false, mitte);
         setShown(ui.controls, true); // nach dem Menü wieder da
         this.see(moment); // hier beginnt das erste Level dieser Welt: ihr Einstieg ist gesehen
       }
@@ -1903,6 +1917,11 @@ const story = {
     this.imFall(false);
     fl.visible = false;
     carrier.stop();
+  },
+  /** Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): ein kühler Lichtkreis läuft aus seiner Mitte aus. */
+  aufgluehen() {
+    const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
+    starteRing({ position: new THREE.Vector3() }, hell ? L.ringHell : L.ring, L.farbe, hell ? L.hellAufHell : L.hell);
   },
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind

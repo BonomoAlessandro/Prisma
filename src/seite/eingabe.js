@@ -809,5 +809,5 @@ alsGlobal({
 
 export {
   animateEingabe, canvasEl, halten, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
-  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES, sicht,
+  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES, sicht, starteRing,
 };

@@ -4,12 +4,21 @@
 // node tests/reise.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { easeOutBack, vonDerMitte } from '../src/wechselplan.js';
 
+const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
 const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const geschichte = lies('src/seite/geschichte/geschichte.js'), stil = lies('src/stil/w3-p9b.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const geschichte = lies('src/seite/geschichte/geschichte.js'), levelfluss = lies('src/seite/levelfluss.js'), stil = lies('src/stil/w3-p9b.css').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Eine Methode von story (samt async) als Text, bis zu ihrer schliessenden Klammer auf derselben Einrückung */
 const methode = (name) => geschichte.match(new RegExp(`^  (?:async )?${name}\\([^\\n]*\\) \\{\\n[\\s\\S]*?^  \\},`, 'm'))?.[0]
   ?? assert.fail(`${name} nicht gefunden`);
+/** Eine Deklaration auf oberster Ebene (const … oder function …) als Text: ihre Zeile oder bis zur schliessenden Klammer */
+const oben = (text, anfang) => {
+  const ab = text.slice(text.indexOf(`\n${anfang}`) + 1), [zeile] = ab.split('\n');
+  assert.ok(zeile.startsWith(anfang), `${anfang} nicht gefunden`);
+  return !zeile.endsWith('{') ? zeile : ab.match(/^[\s\S]*?^\};?$/m)[0];
+};
 const mitNamen = (namen, code) => new Function(...Object.keys(namen), code)(...Object.values(namen));
 
 let passed = 0;
@@ -56,7 +65,54 @@ function halt(namen) {
   return { story, cap, lauf, tippe };
 }
 
-console.log('Reise und Schrift (geschichte.js, w3-p9b.css)');
+/**
+ * story.fall mit diesen Schaltern in Schritten von 1/280 (10 ms) durchrechnen, Kamera und Vektoren echt. Zurück: je
+ * Schritt Ort, Grösse und Deckkraft des Lichts, dazu Beginn des Aufbaus und des Lichtkreises (Anteil der Zeit) und des
+ * Lichtkreises Form.
+ */
+async function falle(namen, { ruhig = false, fest = null, hell = 0 } = {}) {
+  const camera = new THREE.PerspectiveCamera(44, 393 / 873, 0.1, 200);
+  camera.position.set(0, 14, 9);
+  const lauf = { bild: [], aufbau: null, ringe: [], t: 0 };
+  const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig, welle3: (n) => namen.includes(n),
+    STORY_FLUG: { anlauf: 0.1, fall: { dauer: 2.8, kamera: [0.15, 0.35] } }, storyLinear: (k) => k, STORY_SKIP_RUHE: 2000,
+    cameraRig: { target: new THREE.Vector3(0, 0.3, 0) }, _gazeLook: new THREE.Vector3(), storyChapterId: () => 'welt', ui: {},
+    setShown() {}, weltwerte: { uWeltHell: { value: hell } }, audio: { stern: (...a) => lauf.ringe.push(['ton', ...a]) },
+    enterLevel: (...wie) => { lauf.aufbau = { t: lauf.t, wie }; }, starteRing: (...ring) => lauf.ringe.push([lauf.t, ...ring]) },
+  `${oben(geschichte, 'const storyRampe =')}\n${oben(geschichte, 'const storyFall =')}\n${oben(geschichte, 'const LANDUNG = {')}
+    return { ${methode('fall')} ${geschichte.includes('  aufgluehen() {') ? methode('aufgluehen') : ''} };`);
+  const licht = { position: new THREE.Vector3(3, 20, -30), scale: new THREE.Vector3(6, 6, 6), material: { opacity: 1 }, visible: true };
+  Object.assign(story, { flare: licht, carrier: { orb: new THREE.Vector3(), strength: 1, stop() {} }, gaze: 1, gazeRun: 0,
+    gazeDir: new THREE.Vector3(0.1, 0.5, -1).normalize(), chapter: () => ({}), steps: [{ c: 1 }], step: 0, inDorf: false,
+    kameraNach: (r) => { camera.lookAt(camera.position.clone().add(r)); camera.updateMatrixWorld(); },
+    imFall() {}, close() {}, see() {}, land() { assert.fail('gelandet ohne Level'); },
+    async tween(dauer, je) {
+      for (let i = 0; i <= 280; i++) {
+        lauf.t = i / 280;
+        je(lauf.t);
+        lauf.bild.push([...licht.position.toArray(), licht.scale.x, licht.material.opacity]);
+      }
+    } });
+  await story.fall(7, licht.position.clone());
+  return lauf;
+}
+/** updateFlow (ohne Zeitplan) über ein Brett: Zeit, zu der jedes Element zu wachsen bzw. zu versinken beginnt, und Startpuls */
+function welle(state, mitte) {
+  const elemente = [[0, 0], [3, 3], [6, 0], [6, 6]].map(([x, z]) => ({ x, z })), beginn = new Map(), puls = new Map();
+  const objects = new Map(elemente.map((element, id) => [id, { userData: { element, appearFrom: 1, startPulse: (v) => puls.set(id, v) },
+    scale: { y: 1, setScalar(s) { if (!beginn.has(id) && Math.abs(s - (state === 'in' ? 1e-3 : 1)) > 1e-6) beginn.set(id, flow.t); } } }]));
+  const flow = { state, t: 0, plan: null, mitte, waechst: false, dauer: 1.2, zeiten: { spielbar: null } };
+  const lauf = mitNamen({ flow, game: { objects, board: { size: 7 } }, FLOW: { wave: 0.035, outDuration: 0.45, inDuration: 0.6 }, vonDerMitte,
+    easeOutBack, easeInCubic: (k) => k ** 3, auslaufen: () => 1, markShadowsDirty() {}, performance, story: { holdEnter: true, sunk() { flow.state = 'story'; } },
+    warmupShaders() {}, fuehrung: { start() {} } }, `${oben(levelfluss, 'const waveDelay =')}\n${oben(levelfluss, 'const aufbauVerzug =')}
+    ${oben(levelfluss, 'function updateFlow(dt)')}\nreturn updateFlow;`);
+  while (flow.state === state) lauf(0.001);
+  const runde = (werte, n) => elemente.map((_, id) => Math.round((werte.get(id) ?? NaN) * n)); // auf 10 ms bzw. 1 ms
+  return { beginn: runde(beginn, 100), puls: runde(puls, 1000) };
+}
+const smoothstep = THREE.MathUtils.smoothstep, weg = (t) => (t < 0.1 ? t * t / 0.2 : t - 0.05) / 0.95;
+
+console.log('Reise und Schrift (geschichte.js, levelfluss.js, w3-p9b.css)');
 await test('Jede Regel hängt an html.w3-<name>, ohne :has() und ohne Geschwister', () => {
   assert.ok(regeln.length >= 1);
   for (const [s] of regeln) {
@@ -81,6 +137,48 @@ await test('Ohne reisetext wie bisher: nur die Aufforderung geht, der Untertitel
   await tippe(700);
   await ende;
   assert.deepEqual([lauf.zu, cap.querySelector('.tap').textContent], [0, '']);
+});
+await test('Fall ohne Schalter wie bisher: Licht weg bei 0,95, Aufbau ab 0,6 als Diagonale, kein Lichtkreis', async () => {
+  const { bild, aufbau, ringe } = await falle(['reisetext', 'schleier']);
+  for (const [i, b] of bild.entries()) assert.ok(Math.abs(b[4] - (1 - smoothstep(weg(i / 280), 0.72, 0.95))) < 1e-9, `Deckkraft bei ${i / 280}`);
+  assert.ok(weg(aufbau.t) > 0.6 && weg(aufbau.t - 1 / 280) <= 0.6);
+  assert.deepEqual([aufbau.wie, ringe], [[7, false, false], []]);
+});
+await test('landung: dieselbe Bahn und Grösse, das Licht bleibt bis zum Brett', async () => {
+  const alt = await falle([]), neu = await falle(['landung']);
+  assert.deepEqual(neu.bild.map((b) => b.slice(0, 4)), alt.bild.map((b) => b.slice(0, 4)));
+  for (const [i, b] of neu.bild.entries()) assert.ok(Math.abs(b[4] - (1 - smoothstep(weg(i / 280), 0.85, 1))) < 1e-9, `Deckkraft bei ${i / 280}`);
+});
+await test('landung: ein Lichtkreis, während das Licht ankommt, auf hellem Grund deckend', async () => {
+  for (const hell of [0, 1]) {
+    const { ringe } = await falle(['landung'], { hell }), [[t, ort, form, farbe]] = ringe;
+    assert.equal(ringe.length, 1);
+    assert.ok(weg(t) >= 0.85 && t < 1, `bei ${t}`);
+    assert.deepEqual([ort.position.x, ort.position.z, form.von, form.bis, form.dauer, !!form.deckt], [0, 0, 0.6, 2.4, 0.3, !!hell]);
+    assert.ok(farbe.b > farbe.r && farbe.r > 0.7, 'kühles Weiss');
+  }
+});
+await test('landung: Das Level wächst aus der Mitte, ist nicht später spielbar, und seine Strahlen beginnen nach dem Aufglühen', async () => {
+  const alt = await falle([]), neu = await falle(['landung']);
+  assert.deepEqual(neu.aufbau.wie, [7, false, true]);
+  const spielbar = neu.aufbau.t * 2.8 + 0.6 + vonDerMitte({ x: 0, z: 0 }), vorher = alt.aufbau.t * 2.8 + 0.6 + 12 * 0.035;
+  assert.ok(spielbar <= vorher, `${spielbar.toFixed(3)} s statt ${vorher.toFixed(3)} s`);
+  assert.ok(spielbar > neu.ringe[0][0] * 2.8);
+});
+await test('landung mit «weniger Bewegung» und mit ?t=: kein Lichtkreis, Aufbau wie bisher', async () => {
+  for (const wie of [{ ruhig: true }, { fest: 12 }]) {
+    const { aufbau, ringe } = await falle(['landung'], wie);
+    assert.deepEqual([aufbau.wie, ringe, weg(aufbau.t - 1 / 280) <= 0.6], [[7, false, false], [], true]);
+  }
+});
+await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Startpuls), jeder andere und der Abbau als Diagonale', () => {
+  assert.deepEqual(welle('in', false), { beginn: [0, 21, 21, 42], puls: [0, 315, 315, 630] });
+  assert.deepEqual(welle('in', true), { beginn: [21, 0, 21, 21], puls: [318, 0, 318, 318] });
+  assert.ok(welle('out', false).beginn[3] > 40);
+  assert.deepEqual(welle('out', true).beginn, welle('out', false).beginn, 'Abbau nach einer Landung');
+  assert.match(levelfluss, /^function enterLevel\(index, rollen = false, mitte = false\)/m);
+  const aufrufe = [...(geschichte + levelfluss).matchAll(/(?<!function )\benterLevel\(([^;]*)\);/g)].map((m) => m[1]);
+  assert.deepEqual(aufrufe.filter((a) => /mitte|true/.test(a)), ['index, false, mitte']);
 });
 await test('reisetext: 400 ms, auch wenn das Licht gleich fällt (im-fall kürzt sonst auf 0,3 s)', () => {
   const [selektor, angaben] = regeln.find(([s]) => s.startsWith('html.w3-reisetext #story'));

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createBoard, isRotatable, LEVELS } from '../src/logik.js';
 import {
-  abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, ROLLEN, SCHEITEL, strecken, versinken, versunkenAb, WECHSEL,
+  abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, ROLLEN, SCHEITEL, strecken, versinken, versunkenAb, vonDerMitte, WECHSEL,
 } from '../src/wechselplan.js';
 
 let passed = 0;
@@ -72,6 +72,15 @@ test('Ohne naht: Pläne wie immer; versunkenAb ist die Umkehrung von versinken',
   }
   assert.equal(abbauplan([], { anlauf: true }).dauer, 0);
   for (const anlauf of [true, false]) for (const rest of [0.05, 0.1, 0.5]) nahe(versinken(versunkenAb(rest, anlauf), anlauf), rest, `Rest ${rest}`);
+});
+test('Landung (?w3=landung): von der Mitte nach aussen, alle Ecken zugleich nach 0,212 s, früher als die Diagonale (0,42 s)', () => {
+  assert.equal(vonDerMitte({ x: 3, z: 3 }), 0);
+  const ecken = [[0, 0], [6, 0], [0, 6], [6, 6]].map(([x, z]) => vonDerMitte({ x, z }));
+  assert.deepEqual(new Set(ecken).size, 1);
+  nahe(ecken[0], Math.hypot(3, 3) * 0.05, 'Ecke');
+  for (let x = 0; x < 7; x++) for (let z = 0; z < 7; z++) assert.ok(vonDerMitte({ x, z }) <= ecken[0], `${x},${z}`);
+  assert.ok(ecken[0] < 12 * 0.035 / 1.9);
+  assert.equal(vonDerMitte({ x: 2, z: 2 }, 5), 0, 'auch auf einem kleineren Brett aus dessen Mitte');
 });
 test('Leeres Brett: nichts zu warten', () => {
   assert.deepEqual([abbauplan([]).dauer, aufbauplan([]).spielbar, aufbauplan([]).erstes], [0, 0, 0]);

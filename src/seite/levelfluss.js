@@ -19,7 +19,7 @@ import { skyTheme } from './himmel/skybox.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
 import { LOESUNG, loesungsplan } from '../loesungsplan.js';
-import { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, strecken, versinken } from '../wechselplan.js';
+import { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, strecken, versinken, vonDerMitte } from '../wechselplan.js';
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
@@ -584,6 +584,7 @@ const flow = {
   ruhig: false,   // «weniger Bewegung» beim Beginn des Übergangs: ohne Anlauf, Strecken und Fall
   dauer: 0,       // des laufenden Übergangs (s)
   waechst: false, // ein Aufbau mit Zeitplan läuft
+  mitte: false,   // der Aufbau (ohne Zeitplan) kommt aus der Mitte des Bretts: Das Licht landet (story.fall, ?w3=landung)
   reste: new Map(), // Objekt → { hoch, fall }: Strecken und Fall, mitten in denen der Abbau begann (auslaufen)
   zeiten: { weiter: null, spielbar: null, steht: null }, // Messpunkte des letzten Wechsels (performance.now)
   /**
@@ -599,6 +600,8 @@ const flow = {
   strahlVerzug() { return this.state === 'in' ? Math.max(0, this.dauer - this.t) : 0; },
 };
 const waveDelay = (el) => (el.x + el.z + (el.y || 0)) * FLOW.wave; // Würfel: die Welle steigt auch nach oben
+/** Verzug im Aufbau ohne Zeitplan und im Startpuls danach: die Welle, bei der Landung des Lichts aus der Mitte. */
+const aufbauVerzug = (el) => (flow.mitte ? vonDerMitte(el, game.board.size) : waveDelay(el));
 /** Dauer der Welle über ein Feld (Level oder Board; Würfel: drei Achsen, in der Höhe so viele Ebenen wie height). */
 const waveLength = (b = game.board) => (2 * ((b.size || 7) - 1)
   + (b.dim === 3 ? (b.height || b.size || 7) - 1 : 0)) * FLOW.wave;
@@ -657,17 +660,22 @@ function restartLevel() {
   changeLevel(flow.state === 'out' ? flow.next : game.levelIndex);
 }
 
-/** Neues Level aufbauen und als Welle herauswachsen lassen; rollen: mit Zeitplan (nach einem Abbau mit Zeitplan). */
-function enterLevel(index, rollen = false) {
+/**
+ * Neues Level aufbauen und als Welle herauswachsen lassen; rollen: mit Zeitplan (nach einem Abbau mit Zeitplan),
+ * mitte: aus der Mitte des Bretts (flow.mitte).
+ */
+function enterLevel(index, rollen = false, mitte = false) {
   sceneLoop.wake();
   flow.state = 'in';
   flow.t = 0;
   flow.solved = false;
   flow.record = null;
   flow.plan = null;
+  flow.mitte = mitte;
   loadLevel(index, (board) => { // Strahlen erst, wenn alles steht
     if (rollen && mitPlan(board)) flow.plan = aufbauplan(board.elements);
-    flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+    flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + (mitte ? vonDerMitte({ x: 0, z: 0 }, board.size)
+      : waveLength(LEVELS[index]));
     if (NACHLESE.naht && flow.plan) flow.t = NAHT.vorsprung;
     return flow.dauer - flow.t;
   });
@@ -766,7 +774,7 @@ function updateFlow(dt) {
   else {
     const dur = out ? FLOW.outDuration : FLOW.inDuration;
     for (const obj of game.objects.values()) {
-      const k = Math.min(1, Math.max(0, (flow.t - waveDelay(obj.userData.element)) / dur));
+      const k = Math.min(1, Math.max(0, (flow.t - (out ? waveDelay : aufbauVerzug)(obj.userData.element)) / dur));
       const s = out ? obj.userData.appearFrom * (1 - easeInCubic(k)) : easeOutBack(k);
       obj.scale.setScalar(Math.max(s, 1e-3)); // nie ganz 0: sonst entartete Normalenmatrix
       if (out) obj.scale.y *= auslaufen(obj, 1 - easeInCubic(k));
@@ -784,7 +792,7 @@ function updateFlow(dt) {
       warmupShaders();
       fuehrung.start();
       // drehbare Elemente leuchten einmal kurz auf – als Welle wie beim Herauswachsen
-      for (const obj of game.objects.values()) obj.userData.startPulse?.(waveDelay(obj.userData.element) * 1.5);
+      for (const obj of game.objects.values()) obj.userData.startPulse?.(aufbauVerzug(obj.userData.element) * 1.5);
     }
   }
 }
