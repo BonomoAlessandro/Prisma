@@ -57,7 +57,6 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
   const WISCH = { min: 50, schwelle: 10, steigung: 0.6, gummi: 0.3, ms: 280, easing: 'cubic-bezier(0.25, 0.8, 0.3, 1)' };
-  const KOPF_WARTET = 850; // ms: so lange steht beim Schliessen ueb-geht (geht; kopf-wartet in uebersicht.css dauert 0,8 s)
   /** wie GRAD_ANZEIGE im Spiel (der Name erst beim Lesen, in der aktuellen Sprache) */
   const GRADE = {
     'leicht': { get name() { return t('grad.leicht'); }, punkte: 1 },
@@ -182,7 +181,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   let himmelWas = '';   // was der Himmel zeigt: dasselbe nicht neu zeichnen
   let datenWas = '';    // mit welchen Daten Kopf und Kacheln gezeichnet sind (zeichne)
   let himmelPlan = 0;   // Himmel im nächsten Bild (himmelBald)
-  let wisch = null, gewischtUm = -Infinity, gezeigtUm = -Infinity, fahrt = null, hinweisUhr = 0, gehtUhr = 0;
+  let wisch = null, gewischtUm = -Infinity, gezeigtUm = -Infinity, fahrt = null, hinweisUhr = 0;
 
   /**
    * Reihen der Übersicht: «Im Dorf» (falls gespielt), dann die Welten. Zustand je Level: gelöst (spielbar), offen (das
@@ -690,7 +689,6 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
    */
   function show(d, wahl = {}) {
     gezeigtUm = performance.now();
-    geht(false);
     daten = d;
     reihen = baueReihen(d);
     zeichne();
@@ -713,20 +711,9 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     // die Welt erst nach dem Öffnen ansagen, wenn geblättert wird (sonst doppelt mit dem Fokus)
     requestAnimationFrame(() => { if (offen) seitentitel.setAttribute('aria-live', 'polite'); });
   }
-  /**
-   * Beim Schliessen trägt <html> kurz die Klasse ueb-geht: Die Zeilen der Kopfzeile des Levels warten, bis die Übersicht
-   * ausgeblendet ist (.ueb-zu), sonst ständen zwei Köpfe übereinander. KOPF_WARTET ist die Dauer von kopf-wartet in
-   * uebersicht.css und etwas Luft (kürzer, und die Zeilen sprängen auf ihre Deckkraft).
-   */
-  function geht(an) {
-    clearTimeout(gehtUhr);
-    document.documentElement.classList.toggle('ueb-geht', an);
-    if (an) gehtUhr = setTimeout(() => geht(false), KOPF_WARTET);
-  }
   function hide() {
     if (!offen) return;
     offen = false;
-    geht(true);
     beendeFahrt();
     wisch = null;
     removeEventListener('keydown', taste, true);

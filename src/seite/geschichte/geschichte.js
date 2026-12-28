@@ -668,9 +668,12 @@ const story = {
   },
   /**
    * Zurück ins Level, das beim Öffnen von Menü oder Übersicht lief: Der Blick senkt sich aufs Brett, es geht weiter
-   * wie vorher; die Zeit dort zählt nicht für die Bestzeit.
+   * wie vorher; die Zeit dort zählt nicht für die Bestzeit. Kopfzeile, Band, Bild der Führung und Knöpfe kommen erst mit
+   * dem Brett, ab der halben Fahrt (imFall), nicht vor leerem Himmel; nur der Schleier der Kopfzeile kommt gleich, er
+   * löst den dunklen Grund der Übersicht ab (sonst blitzte dazwischen der helle Himmel auf).
    */
   async resume(p) {
+    const dauer = 1.8;
     this.running = true;
     this.buehneFrei();
     // beide Zeitpunkte verschieben: Kam der Lösungsmoment der letzten Drehung vor dem Menü erst danach, zählte sonst
@@ -678,8 +681,17 @@ const story = {
     const st = game.stats, pause = performance.now() - p.at;
     if (st.startedAt !== null) { st.startedAt += pause; st.lastTurnAt += pause; }
     setShown(ui.controls, true);
+    this.imFall(true, false, 'rueckfahrt');
+    this.skipRuhe = Math.max(this.skipRuhe, performance.now() + dauer / 2 * 1000); // auch «Dorf überspringen»
     ui.showHud(game.levelIndex);
-    await this.gazeTo(0, 1.8);
+    fuehrung.verbergen(); // die Hand zeigt erst vor, wenn man sie sieht, von vorn
+    let da = false;
+    await this.gazeTo(0, dauer, (k) => {
+      if (da || k < 0.5) return;
+      da = true;
+      this.imFall(false, false, 'rueckfahrt');
+      fuehrung.zeigen();
+    });
     // gelöst: die Meldung wieder (kam der Lösungsmoment erst unter dem Menü, jetzt; sonst kommt sie noch von selbst)
     if (flow.solved && flow.state === 'play' && (!celebration.active || celebration.panelShown)) {
       ui.showSolved(game.levelIndex, flow.solveStats);
@@ -1859,18 +1871,19 @@ const story = {
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
    * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
-   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land).
+   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land). Ebenso auf der Rückfahrt
+   * aus Menü und Übersicht (klasse 'rueckfahrt', resume); dort bleibt der Schleier der Kopfzeile, wie er ist.
    */
-  imFall(an, sofort = false) {
+  imFall(an, sofort = false, klasse = 'im-fall') {
     const html = document.documentElement;
-    if (an === html.classList.contains('im-fall')) return;
-    html.classList.toggle('im-fall', an);
+    if (an === html.classList.contains(klasse)) return;
+    html.classList.toggle(klasse, an);
     if (an || sofort || FIXED_TIME !== null) return;
     const weg = wenigerBewegung() ? {} : { translate: '0 -10px' };
     for (const el of document.querySelectorAll('#hud > :not(#band, #rezept-vorlesen)')) {
       el.animate([{ opacity: 0, ...weg }, {}], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
-    ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
+    if (klasse === 'im-fall') ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
     ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
