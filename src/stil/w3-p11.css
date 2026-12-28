@@ -23,5 +23,12 @@ html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-
     animation: karte-schlaf calc(900ms - var(--d)) linear var(--d) backwards, karte-stern 700ms ease-in-out 900ms;
   }
   html.w3-abschluss-takt #solved.auftritt.blitz #solved-wagen .hof { animation: karte-hof 1100ms ease-out 900ms backwards; }
+
+  /* ---------- abschluss-luft: der Hof des neuen Sterns frei vom Satz, die Karte gleich hoch ----------
+     Auch am Scheitel des Aufleuchtens: 1,9-fach reichte er 8 bis 9 px in die Buchstaben, 1,5-fach noch 4 bis 5 */
+  html.w3-abschluss-luft #solved-wagen { margin-bottom: 8px; }
+  html.w3-abschluss-luft #solved[data-stufe="abschluss"] #btn-next { margin-top: 8px; }
+  html.w3-abschluss-luft #solved.auftritt.blitz #solved-wagen .hof { animation-name: karte-hof-klein; }
 }
+@keyframes karte-hof-klein { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.2; } }
 @keyframes karte-schlaf { from { opacity: 0; } 30%, to { opacity: 0.45; } }
