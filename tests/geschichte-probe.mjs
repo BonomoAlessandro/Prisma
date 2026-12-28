@@ -34,8 +34,8 @@
 // Bilder der wichtigen Momente nach tests/output/geschichte/<bildschirm>-<name>.png. Sie scheitert bei einem falschen
 // Wert oder einer Meldung in der Konsole ([error], Ausnahme, Shader).
 // Aufruf: GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/geschichte-probe.mjs [--handy | --quer]
-//           [--grad leicht,mittel] [--welten 2] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf]
-//           [--dorf-raender] [--ganz] [--wagen] [--fall] [--grenzen] [--groesse 360x640] [--dpr 2.75]
+//           [--grad leicht,mittel] [--welten 2] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt]
+//           [--dorf] [--dorf-raender] [--ganz] [--wagen] [--fall] [--grenzen] [--groesse 360x640] [--dpr 2.75]
 //           [--messwerte <datei.json>] [--vorher <datei.json>]
 //   --handy: 390 × 844, --quer: 844 × 390 (Pixeldichte 2, Touch) statt 1440 × 900; --groesse: ein anderes Handy (mit
 //   --handy, Bilder unter handy-<b>x<h>-…); --dpr: eine andere Pixeldichte für --handy oder --quer (2,75 wie das Poco:
@@ -43,7 +43,8 @@
 //   Grade des Durchgangs
 //   («sehr schwer» als sehr-schwer); --welten: so viele Welten je Durchgang (Vorgabe 2, mit der Reise in die nächste);
 //   --finale: dazu das Finale in diesem Grad; --menue: dazu der Ablauf im Menü; --start: nur das gehaltene Enter;
-//   --uebersicht: dazu Übersicht und Wiederholen; --dorf: dazu «Im Dorf»; --dorf-raender: Randfälle des Dorfs (Review
+//   --uebersicht: dazu Übersicht und Wiederholen; --rueckfahrt: daraus nur die Rückfahrt ins Level (rueckfahrtAblauf,
+//   ohne Bildzeiten, darum als leichter Lauf, gut 1 min); --dorf: dazu «Im Dorf»; --dorf-raender: Randfälle des Dorfs (Review
 //   Ticket 07, etwa 5 min); --ganz: statt der ersten Welten der ganze Durchgang je Grad in einer Sitzung, vom Menü bis
 //   zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder Zwischenszene (Abnahme
 //   Ticket 08, siehe ganzerDurchgang; ohne --grad nur Leicht). Ohne --grad, --finale, --menue, --start, --uebersicht,
@@ -126,6 +127,7 @@ const grad = (x) => x.replace('-', ' ');
 const finaleGrad = wert('--finale') && grad(wert('--finale'));
 const menue = args.includes('--menue');
 const uebersichtProbe = args.includes('--uebersicht');
+const rueckfahrtProbe = args.includes('--rueckfahrt') || uebersichtProbe; // allein ein leichter Lauf
 const dorfProbe = args.includes('--dorf');
 const dorfRaenderProbe = args.includes('--dorf-raender');
 const ganz = args.includes('--ganz');
@@ -137,7 +139,7 @@ const grenzenProbe = args.includes('--grenzen');
 const schrittBilder = args.includes('--schrittbilder');
 const startTaste = args.includes('--start') || menue; // gehaltenes Enter am Startbildschirm (nur Desktop)
 const grade = wert('--grad') ? wert('--grad').split(',').map(grad)
-  : ganz ? ['leicht'] : finaleGrad || startTaste || uebersichtProbe || dorfProbe || dorfRaenderProbe || wagenProbe
+  : ganz ? ['leicht'] : finaleGrad || startTaste || rueckfahrtProbe || dorfProbe || dorfRaenderProbe || wagenProbe
     || fallProbe || grenzenProbe ? []
     : GRADE;
 const welten = +(wert('--welten') ?? 2);
@@ -151,7 +153,7 @@ if ([...grade, finaleGrad].some(g => g && !GRADE.includes(g)) || !(welten >= 1 &
   || dpr !== null && !(dpr >= 1 && dpr <= 4 && (args.includes('--handy') || args.includes('--quer')))
   || args.includes('--messwerte') && !messwerte || args.includes('--vorher') && !vorherDatei) {
   console.error('Aufruf: node tests/geschichte-probe.mjs [--handy [--groesse 360x640] | --quer] [--grad leicht,…] '
-    + '[--welten 1–5 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf] [--dorf-raender] '
+    + '[--welten 1–5 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt] [--dorf] [--dorf-raender] '
     + '[--wagen] [--fall] [--dpr n] [--messwerte <datei.json>] [--vorher <datei.json>] '
     + `[${'--sprache'} de oder en]`); // so liest testschnittstelle.test.mjs es nicht als Code der Seite
   process.exit(1);
@@ -1424,6 +1426,121 @@ async function wische(dx) {
 function ohneZwischenszene(log, was) {
   const z = log.find((e) => e.story || e.traeger);
   pruefe(!z, `${was}: Zwischenszene beim Wiederholen (${JSON.stringify(z)})`);
+}
+
+/**
+ * Rückfahrt aus Menü und Übersicht ins Level (Welle 3, Ticket 21; story.resume): Kopfzeile und Knöpfe kommen erst mit dem
+ * Brett (Klasse rueckfahrt auf <html>), und wer dazwischen wieder öffnet, bricht sie ab. Geprüft: 0,3 s nach dem
+ * Schliessen wieder geöffnet (gespielt sind nur die 0,3 s) und im selben Augenblick (der Blick bleibt oben); von dort in
+ * ein Level einer anderen Welt, aus dem Menü in einen anderen Grad; «Menü» auf der zweiten Hälfte der Fahrt; schnell
+ * hintereinander auf und zu; im Dorf «Dorf überspringen» auf der Fahrt, dann «Menü» (öffnet nicht). Danach sind Kopfzeile und Knöpfe jedes Mal wieder da und antippbar (wiederDa), sonst wäre das
+ * Spiel eine Sackgasse. Ohne Bildzeiten, darum auch als leichter Lauf (--rueckfahrt allein).
+ */
+async function rueckfahrtAblauf() {
+  console.log(`${view.name}: Rückfahrt aus Menü und Übersicht`);
+  await laden({ 'prisma.noa.zuletzt': 'mittel', 'prisma.noa.mittel': standBis('mittel', 13, 1), 'prisma.noa.leicht': standBis('leicht', 4, 0) });
+  const oben = (was) => until(`${D}.story.gaze === 1 && !${D}.story.tweens.length`, `${was}: Blick oben`, 15).then(() => sleep(300));
+  const oeffne = () => ev(`${D}.story.toOverview(); true`);
+  const unten = (platz) => `!${D}.story.choosing && !${D}.story.running && window.__prisma.playing() && ${D}.story.gaze === 0 && ${D}.story.step === ${platz}`;
+  const gespielt = `(${D}.story.paused ? ${D}.story.paused.at - ${D}.game.stats.startedAt : null)`;
+  const rueck = `(() => { const trifft = (id) => { const el = document.getElementById(id), r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+    const sicht = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(2); };
+    return { klasse: document.documentElement.classList.contains('rueckfahrt'), running: ${D}.story.running, blick: ${D}.story.gaze,
+      kopf: sicht(document.querySelector('#hud .title')), knoepfe: sicht(document.getElementById('controls')),
+      trifft: ['btn-restart', 'btn-overview', 'btn-menu'].every(trifft) }; })()`;
+  /** Im Level am platz angekommen: Kopfzeile und Knöpfe stehen und sind antippbar */
+  const wiederDa = async (platz, was, sek = 40) => {
+    await until(unten(platz), `${was}: im Level`, sek);
+    await until(`(() => { const r = ${rueck}; return !r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9; })()`, `${was}: Kopfzeile und Knöpfe`, 3)
+      .catch(() => {});
+    const r = await ev(rueck);
+    pruefe(!r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9, `${was}: Kopfzeile und Knöpfe fehlen oder sind nicht antippbar ${JSON.stringify(r)}`);
+  };
+  await tippe('#menue .menue-weiter', 'Weiter');
+  await wiederDa(13, 'aus dem Menü nach dem Start');
+
+  // Schliessen und 0,3 s später wieder öffnen: Der Blick hebt sich von dort, wo er ist
+  await ev(`${D}.rotateElement(${D}.game.board.elements.find(isRotatable), 1); true`);
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht');
+  const vorZeit = await ev(gespielt);
+  await sleep(1000);
+  await uebersichtZu();
+  await until(`${D}.story.running`, 'Rückfahrt', 5);
+  await sleep(300);
+  const unterwegs = await ev(rueck);
+  await oeffne();
+  const wieder = await ev(`({ offen: ${uebOffen}, running: ${D}.story.running, zeit: ${gespielt} })`);
+  pruefe(unterwegs.klasse && unterwegs.running && unterwegs.blick > 0.3 && unterwegs.kopf < 0.05 && unterwegs.knoepfe < 0.05,
+    `Rückfahrt nach 0,3 s: Kopfzeile und Knöpfe vor leerem Himmel ${JSON.stringify(unterwegs)}`);
+  pruefe(wieder.offen && !wieder.running && wieder.zeit - vorZeit > 200 && wieder.zeit - vorZeit < 1000,
+    `gleich wieder geöffnet ${JSON.stringify({ vorZeit, wieder })}`);
+  await oben('nach der abgebrochenen Rückfahrt');
+  await sleep(1000);
+  await uebersichtZu();
+  await wiederDa(13, 'nach der abgebrochenen Rückfahrt');
+  const zeit = await ev(`performance.now() - ${D}.game.stats.startedAt`);
+  pruefe(zeit - wieder.zeit < 6000, `nach der abgebrochenen Rückfahrt: ${Math.round(zeit - wieder.zeit)} ms gespielt`);
+
+  // im selben Augenblick wieder geöffnet, vor dem ersten Bild der Rückfahrt: Der Blick bleibt oben. Von hier ein
+  // gelöstes Level einer anderen Welt
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht vor der anderen Welt');
+  await ev(`${D}.story.closeOverview(); ${D}.story.toOverview(); true`);
+  await sleep(2200);
+  const steht = await ev(`({ offen: ${uebOffen}, blick: ${D}.story.gaze, running: ${D}.story.running })`);
+  pruefe(steht.offen && steht.blick === 1 && !steht.running, `im selben Augenblick wieder geöffnet ${JSON.stringify(steht)}`);
+  await tippeKachel(0, 3, 'Bergwald 4');
+  await wiederDa(3, 'abgebrochene Rückfahrt, dann ein Level einer anderen Welt');
+
+  // aus dem Menü zurück, 0,3 s später wieder «Menü» (Esc, Zurück-Taste), dann ein anderer Grad
+  await tippe('#btn-menu', 'Menü');
+  await oben('Menü');
+  await sleep(600);
+  await ev(`${D}.story.back(); true`);
+  await sleep(300);
+  await ev(`${D}.story.toMenu(); true`);
+  pruefe(await ev(`${menueOffen} && ${D}.story.choosing`), 'Menü gleich nach dem Schliessen öffnet nicht');
+  await oben('Menü nach der abgebrochenen Rückfahrt');
+  await sleep(600);
+  await waehle('leicht', 'anderer Grad nach der abgebrochenen Rückfahrt');
+  await wiederDa(4, 'abgebrochene Rückfahrt, dann ein anderer Grad');
+
+  // «Menü» auf der zweiten Hälfte der Rückfahrt: Der Knopf steht schon, also wirkt er
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht vor «Menü»');
+  await uebersichtZu();
+  await until(`(${rueck}).trifft`, 'Knöpfe auf der Rückfahrt', 5);
+  await ev("document.getElementById('btn-menu').click(); true");
+  pruefe(await ev(`${menueOffen} && ${D}.story.choosing`), '«Menü» steht auf der Rückfahrt schon, wirkt aber nicht');
+  await oben('Menü auf der Rückfahrt');
+  await sleep(600);
+  await tippe('#menue .menue-weiter', 'Weiter');
+  await wiederDa(4, 'nach «Menü» auf der Rückfahrt');
+
+  // fünfmal auf und zu, je 60 ms
+  await ev(`(async () => { for (let i = 0; i < 10; i++) { if (i % 2) ${D}.story.closeOverview(); else ${D}.story.toOverview();
+    await new Promise((r) => setTimeout(r, 60)); } return true; })()`);
+  await wiederDa(4, 'fünfmal schnell auf und zu', 10);
+
+  // im Dorf auf der Rückfahrt «Dorf überspringen»: Es wartet auf ihr Ende (endeWartet), Menü und Übersicht öffnen dann
+  // nicht mehr (sonst bräche sie ab, und das Ende des Dorfs käme erst nach dem Menü). Danach geht es in den Bergwald
+  await laden({ 'prisma.noa.zuletzt': 'leicht', 'prisma.noa.leicht': { platz: 0, geloest: [], gesehen: ['prolog', 'angebot', 'dorf'],
+    geschafft: false, dorf: { ende: null } } });
+  await tippe('#menue .menue-weiter', 'Weiter im Dorf');
+  await until(`${D}.story.inDorf && window.__prisma.playing() && !${D}.story.running && ${D}.story.skipShown`, 'Übung 1', 60);
+  await tippe('#btn-overview', 'Übersicht im Dorf');
+  await oben('Übersicht im Dorf');
+  await uebersichtZu();
+  await until(`${D}.story.rueckfahrt && ${D}.story.skipShown`, '«Dorf überspringen» auf der Rückfahrt', 5);
+  const wartet = await ev(`(() => { const s = ${D}.story; document.querySelector('${SKIP}').click(); const wartet = s.endeWartet;
+    s.toMenu(); const menue = ${menueOffen}; s.toOverview(); return { wartet, menue, uebersicht: ${uebOffen}, running: s.running }; })()`);
+  pruefe(wartet.wartet && !wartet.menue && !wartet.uebersicht && wartet.running,
+    `«Dorf überspringen» auf der Rückfahrt, dann «Menü» ${JSON.stringify(wartet)}`);
+  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Ende des Dorfs nach der Rückfahrt', 20);
+  await tippe('#story .caption .text', 'Untertitel');
+  await wiederDa(0, 'Bergwald nach «Dorf überspringen» auf der Rückfahrt', 90);
 }
 
 /**
@@ -3576,6 +3693,7 @@ try {
   if (startTaste && !view.phone) await gehaltenesEnter();
   if (menue) await menueAblauf();
   if (uebersichtProbe) await uebersichtAblauf();
+  if (rueckfahrtProbe) await rueckfahrtAblauf();
   if (dorfProbe) await dorfAblauf();
   if (dorfRaenderProbe) await dorfRaender();
   if (wagenProbe) await wagenAblauf();

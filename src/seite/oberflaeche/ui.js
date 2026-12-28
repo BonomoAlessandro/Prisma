@@ -16,6 +16,8 @@ import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { welle3 } from '../welle3.js';
 import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
+import { ABSCHLUSS, wagenTakte } from '../../oberflaechenplan.js';
+import { welle3 } from '../welle3.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
 function formatDuration(seconds) {
@@ -67,6 +69,8 @@ const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
  * Abschluss etwas dazu; blitz: ab dann hat der neue Stern geblitzt; heben: so lange hebt sie sich; weg: danach ist sie aus.
  */
 const KARTE = { zahlen: 120, abschluss: 200, zaehlen: 300, aufbau: 500, blitz: 520, heben: 450, weg: 300 };
+const TAKT = welle3('abschluss-takt'); // Abschluss einer Welt gestaffelt (ABSCHLUSS, Verzögerungen in w3-p11.css)
+if (TAKT) Object.assign(KARTE, { abschluss: ABSCHLUSS.zahlen, aufbau: ABSCHLUSS.aufbau, blitz: ABSCHLUSS.blitz + ABSCHLUSS.scheitel });
 /**
  * Der Kleine Wagen auf der Karte (wagenBild): 96 × 39 Punkte, massstab: Pixel je Einheit seiner Form. So, wie sie ist,
  * wäre er bei 96 Breite 55 hoch, und die Karte stiesse an die Brettkante; darum um neigung (Grad) gekippt. sterne: Radius
@@ -302,7 +306,8 @@ const ui = {
   },
   /**
    * Der Kleine Wagen als Sternbild: jede Linie, die noch nicht gezogene blass (wie auf der Sternkarte), wache Sterne
-   * grösser; der eben erwachte (neu) steht in einem Hof, der beim Auftritt aufleuchtet (CSS).
+   * grösser; der eben erwachte (neu) steht in einem Hof, der beim Auftritt aufleuchtet (CSS). Gestaffelt (TAKT) trägt
+   * jeder Stern seinen Verzug (--d), eine Linie den ihres späteren Sterns.
    */
   wagenBild({ wach, linien, neu }) {
     const { massstab: m, neigung, sterne, hof } = WAGENBILD, a = neigung * Math.PI / 180;
@@ -310,17 +315,18 @@ const ui = {
     const links = Math.min(...p.map((q) => q[0])), oben = Math.min(...p.map((q) => q[1])), f = (v) => v.toFixed(1);
     const ort = (k) => [p[k - 1][0] - links, p[k - 1][1] - oben], alle = p.map((_, i) => i + 1);
     const breit = Math.max(...alle.map((k) => ort(k)[0])), hoch = Math.max(...alle.map((k) => ort(k)[1]));
+    const takte = TAKT ? wagenTakte(p.length, wach) : null, ab = (...k) => (takte ? `--d:${Math.max(...k.map((i) => takte[i - 1]))}ms` : '');
     const linie = (x, klasse) => {
       const [ax, ay] = ort(x[0]), [bx, by] = ort(x[1]);
-      return `<line${klasse ? ` class="${klasse}"` : ''} style="--len:${f(Math.hypot(bx - ax, by - ay) + 1)}" x1="${f(ax)}" y1="${f(ay)}" x2="${f(bx)}" y2="${f(by)}"/>`;
+      return `<line${klasse ? ` class="${klasse}"` : ''} style="--len:${f(Math.hypot(bx - ax, by - ay) + 1)}${takte ? `;${ab(...x)}` : ''}" x1="${f(ax)}" y1="${f(ay)}" x2="${f(bx)}" y2="${f(by)}"/>`;
     };
     const kreis = (k, r, klasse, stil = '') => `<circle class="${klasse}" cx="${f(ort(k)[0])}" cy="${f(ort(k)[1])}" r="${r}"${stil}/>`;
     return `<svg viewBox="0 0 ${f(breit)} ${f(hoch)}" width="${f(breit)}" height="${f(hoch)}">`
       + '<defs><radialGradient id="karte-hof"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.3" stop-color="#cdd4ff" stop-opacity="0.45"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/></radialGradient></defs>'
       + wagen.linien.map((x) => linie(x, 'geist')).join('')
       + linien.map((x) => linie(x, x.includes(neu) ? 'neu' : '')).join('')
-      + (neu ? kreis(neu, hof, 'hof', ' style="fill:url(#karte-hof)"') : '')
-      + alle.map((k) => kreis(k, sterne[+wach.includes(k)], [wach.includes(k) && 'wach', k === neu && 'neu'].filter(Boolean).join(' '))).join('') + '</svg>';
+      + (neu ? kreis(neu, hof, 'hof', ` style="fill:url(#karte-hof)${takte ? `;${ab(neu)}` : ''}"`) : '')
+      + alle.map((k) => kreis(k, sterne[+wach.includes(k)], [wach.includes(k) && 'wach', k === neu && 'neu'].filter(Boolean).join(' '), takte ? ` style="${ab(k)}"` : '')).join('') + '</svg>';
   },
   /**
    * Die Karte steht: mit auftritt hebt sie sich, und die Drehungen zählen hoch; «Weiter» steht und wirkt ab dem

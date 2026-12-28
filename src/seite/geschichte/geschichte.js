@@ -249,6 +249,7 @@ const story = {
   gazeRun: 0,         // zählt die weichen Blickwechsel (gazeTo): ein neuer löst den laufenden ab
   holdEnter: false,   // updateFlow: nach dem Versinken auf die Geschichte warten (sunk)
   running: false,     // eine Zwischenszene läuft
+  rueckfahrt: null,   // der Blick senkt sich gerade aus Menü oder Übersicht zurück aufs Brett (resume, je Fahrt ein Objekt)
   fast: 1,            // Tippen in einer Zwischenszene: schneller
   tweens: [],
   waitTap: null,
@@ -422,9 +423,16 @@ const story = {
    * Menü oder Übersicht öffnet: Kopfzeile, Knöpfe und «Gelöst» gehen weg, der Blick hebt sich vom Brett in den Himmel
    * (sofort: unter dem Startbildschirm). Bis zur Wahl oder zum Schliessen ist choosing gesetzt: Dann erscheinen
    * Kopfzeile und «Gelöst» nicht (ui), Tippen wirkt nicht (tap), steht der Blick im Himmel, reichen 10 Bilder/s (frameRate).
+   * Eine Rückfahrt ins Level (resume) bricht ab: Der Blick hebt sich von dort, wo er ist. Ihre Klasse auf <html> bleibt
+   * solange (sonst blitzte die Kopfzeile im Ausblenden auf); choose und playFromOverview nehmen sie weg.
    */
   lift(sofort = false) {
     this.choosing = true;
+    if (this.rueckfahrt) {
+      this.rueckfahrt = null;
+      this.running = false;
+      this.gazeRun++; // vor ihrem ersten Bild ist der Blick noch ganz oben: Unten löste sie dann kein neuer ab
+    }
     this.fast = 1;
     setHovered(null);
     ui.hideHud();
@@ -486,20 +494,30 @@ const story = {
     const reihe = uebung ? LEVELS.map((l) => l.name) : welten.find((w) => w.includes(name)) ?? [];
     return { name, n: reihe.indexOf(name) + 1, uebung };
   },
+  /**
+   * Dürfen Menü und Übersicht im Spiel jetzt öffnen? Nicht in einer Zwischenszene, wohl aber gleich nach dem Schliessen,
+   * auf der Rückfahrt ins Level (resume; lift bricht sie ab), ausser «Dorf überspringen» wartet schon auf ihr Ende.
+   */
+  darfHoch() {
+    return !this.choosing && !this.holdEnter && ['play', 'in', 'out'].includes(flow.state)
+      && (!this.running || !!this.rueckfahrt && !this.endeWartet);
+  },
   /** «Menü» im Spiel (Entscheid 17, Esc): Der Stand bleibt; der Blick hebt sich vom Brett in den Himmel. */
   toMenu() {
-    if (this.choosing || this.running || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
+    if (!this.darfHoch()) return;
     // zurück ins selbe Level (choose): Es steht noch auf dem Brett; at: die Zeit im Menü zählt nicht
     this.paused = this.outside || this.grade === null ? null : { grade: this.grade, at: performance.now() };
     this.openMenu();
+    if (FIXED_TIME !== null) return;
+    // sein Kopf kommt erst, wenn die Kopfzeile des Levels weg ist (wie bei der Übersicht, ueb-kopf-wartet); alles andere gleich
+    document.querySelector('#menue .menue-kopf').animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, {}], 400);
   },
   /**
    * «Übersicht» im Spiel (Knopf, Taste L) wie «Menü»: Das Level bleibt stehen (paused), der Blick hebt sich in den
    * Himmel, darüber die Übersicht des laufenden Grads mit dem laufenden Level. Nur in einem Level der Geschichte.
    */
   toOverview() {
-    if (this.choosing || this.running || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
-    if (this.outside || this.grade === null) return;
+    if (!this.darfHoch() || this.outside || this.grade === null) return;
     this.paused = { grade: this.grade, at: performance.now() };
     this.lift();
     this.openOverview(this.grade, 'spiel');
@@ -550,6 +568,7 @@ const story = {
     this.overview = null;
     this.choosing = false;
     this.paused = null;
+    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (lift)
     if (welt === 'dorf') { this.playDorf(i, wiederholen, p); return; }
     if (!wiederholen && p?.grade === o.grade && !this.inDorf && i === this.step && game.board
       && game.levelIndex === this.steps[i].index) {
@@ -652,6 +671,7 @@ const story = {
     if (!this.choosing) return;
     this.choosing = false;
     menu.hide();
+    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (lift)
     // zurück in ein Wiederholen eines geschafften Grads (Esc): Es bleibt der zuletzt gespielte, nicht geschaffte Grad
     // (Entscheid 25 und 3 zu Ticket 06)
     if (!(grade === this.grade && this.stand?.geschafft)) progress.setLast(grade);
@@ -669,9 +689,14 @@ const story = {
   },
   /**
    * Zurück ins Level, das beim Öffnen von Menü oder Übersicht lief: Der Blick senkt sich aufs Brett, es geht weiter
-   * wie vorher; die Zeit dort zählt nicht für die Bestzeit.
+   * wie vorher; die Zeit dort zählt nicht für die Bestzeit. Kopfzeile, Band, Bild der Führung und Knöpfe kommen erst mit
+   * dem Brett, sobald der Blick halb unten ist (imFall; nach 0,9 s), nicht vor leerem Himmel und nicht über dem Menü, das
+   * noch ausblendet; nur der Schleier der Kopfzeile kommt gleich, er löst den dunklen Grund der Übersicht ab (sonst
+   * blitzte dazwischen der helle Himmel auf). War der Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die
+   * Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
    */
   async resume(p) {
+    const dauer = 1.8, weg = storyEase(0.4 / dauer), fahrt = this.rueckfahrt = {};
     this.running = true;
     this.buehneFrei();
     // beide Zeitpunkte verschieben: Kam der Lösungsmoment der letzten Drehung vor dem Menü erst danach, zählte sonst
@@ -679,8 +704,20 @@ const story = {
     const st = game.stats, pause = performance.now() - p.at;
     if (st.startedAt !== null) { st.startedAt += pause; st.lastTurnAt += pause; }
     setShown(ui.controls, true);
+    this.imFall(true, false, 'rueckfahrt');
+    this.skipRuhe = Math.max(this.skipRuhe, performance.now() + dauer / 2 * 1000); // auch «Dorf überspringen»
     ui.showHud(game.levelIndex);
-    await this.gazeTo(0, 1.8);
+    fuehrung.verbergen(); // die Hand zeigt erst vor, wenn man sie sieht, von vorn
+    let da = false;
+    await this.gazeTo(0, dauer, (k) => {
+      if (da || k < weg || this.gaze > 0.5) return;
+      da = true;
+      this.imFall(false, false, 'rueckfahrt');
+      fuehrung.zeigen();
+    });
+    if (this.rueckfahrt !== fahrt) return; // abgebrochen (lift)
+    this.rueckfahrt = null;
+    this.imFall(false, true, 'rueckfahrt'); // löste ein anderer Blick die Fahrt vor der Hälfte ab
     // gelöst: die Meldung wieder (kam der Lösungsmoment erst unter dem Menü, jetzt; sonst kommt sie noch von selbst)
     if (flow.solved && flow.state === 'play' && (!celebration.active || celebration.panelShown)) {
       ui.showSolved(game.levelIndex, flow.solveStats);
@@ -1870,18 +1907,19 @@ const story = {
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
    * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
-   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land).
+   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land). Ebenso auf der Rückfahrt
+   * aus Menü und Übersicht (klasse 'rueckfahrt', resume); dort bleibt der Schleier der Kopfzeile, wie er ist.
    */
-  imFall(an, sofort = false) {
+  imFall(an, sofort = false, klasse = 'im-fall') {
     const html = document.documentElement;
-    if (an === html.classList.contains('im-fall')) return;
-    html.classList.toggle('im-fall', an);
+    if (an === html.classList.contains(klasse)) return;
+    html.classList.toggle(klasse, an);
     if (an || sofort || FIXED_TIME !== null) return;
     const weg = wenigerBewegung() ? {} : { translate: '0 -10px' };
     for (const el of document.querySelectorAll('#hud > :not(#band, #rezept-vorlesen)')) {
       el.animate([{ opacity: 0, ...weg }, {}], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
-    ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
+    if (klasse === 'im-fall') ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
     ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });

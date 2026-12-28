@@ -72,10 +72,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
-    (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
-    `wechselplan.js` (Levelwechsel). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
-    Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus `?w3=`, Paket P10;
-    fällt weg, sobald gewählt ist).
+    (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
+    Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
+    Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
+    den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus
+    `?w3=`, Paket P10; fällt weg, sobald gewählt ist).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -211,8 +212,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
-    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
     Reviewer: Nach einer Änderung laufen nur die Prüfungen, die sie betrifft, als leichte Läufe. Das sind die
@@ -387,6 +388,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Ordner im Temp, rund 15 s): Sein festes Markup in `index.html` liegt ganz in `.nacht`, die ohne den Schalter
     verborgen ist, der übrige Startbildschirm hat die Elemente von vor der Welle 3; das Skript im Kopf
     setzt `w3-startbild` genau dann, wenn `src/seite/welle3.js` es tut, höchstens 14 Elemente laufen endlos.
+  - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
+    1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
+    einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -499,7 +503,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `geschichte.mjs spiel` ändert danach nichts und bringt an Kopien der Texte ein Level der Wahl aus dem Vorrat zurück
     und ein anderes hin (ohne Titel), byte-gleich.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/geschichte-probe.mjs [--handy | --quer]
-    [--grad leicht,mittel,…] [--welten 2 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf] [--dorf-raender]
+    [--grad leicht,mittel,…] [--welten 2 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt]
+    [--dorf] [--dorf-raender]
     [--groesse 360x640] [--sprache en]` spielt Noas
     Geschichte in Headless-Chrome über das Menü (Tickets 04 bis 07; etwa 3 min je Grad; der Zeitrahmen läuft erst, wenn `leise.sh`
     die Sperre hat): je Grad ein Durchgang durch die ersten Welten (Karte im Menü, Prolog, Einstieg, je 10 Level,
@@ -513,7 +518,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Drehungen», «Weiter» über eine Weltgrenze, wo nur der Himmel blendet, zurück in den normalen Ablauf beim ersten
     ungelösten Level, aus dem Menü die Übersicht eines geschafften Grads bis zum letzten Level und «Zur Übersicht»,
     «Von vorn» lässt die Bestwerte stehen; auf dem Handy Wischen, Stationen und Pfeile; auf dem Desktop dazu die Reise
-    nach dem Wiederholen); `--dorf` das Kapitel «Im Dorf» (Ticket 07, seit PLAN 1a.3 mit den 4 Übungen, etwa 6 min:
+    nach dem Wiederholen; darin die Rückfahrt ins Level, `--rueckfahrt` allein gut 1 min: Menü und Übersicht gleich
+    wieder geöffnet, von dort in ein anderes Level oder einen anderen Grad, danach sind Kopfzeile und Knöpfe jedes Mal
+    wieder da und antippbar); `--dorf` das Kapitel «Im Dorf» (Ticket 07, seit PLAN 1a.3 mit den 4 Übungen, etwa 6 min:
     Angebot nach dem Prolog mit Fokus auf «Mit Noa üben», Einstieg ins Dorf, Übungen mit Kopfzeile und Führung (jeder
     Schritt jeder Übung wie ein Spieler: Satz und Punkte im Band, «Weiter», Lichtkegel und Abdunkeln, Hand, Sperre der
     übrigen Elemente, Text ganz im Bild, das Band verdeckt weder Knöpfe noch Elemente; in «Erstes Licht» Neustart,

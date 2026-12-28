@@ -188,11 +188,12 @@
   position: fixed; z-index: 8; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
   text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); /* auf dem Brett lesbar */
 }
-/* Beim Fall aufs Brett steht keine Schrift darüber (story.fall, imFall) */
+/* Beim Fall aufs Brett steht keine Schrift darüber (story.fall, imFall), ebenso, bis der Blick aus Menü oder Übersicht
+   zurück beim Brett ist (.rueckfahrt, story.resume) */
 html.im-fall #story.hidden { transition-duration: 0.3s; }
-html.im-fall :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung, #controls) { opacity: 0 !important; pointer-events: none; }
+html:is(.im-fall, .rueckfahrt) :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung, #controls) { opacity: 0 !important; pointer-events: none; }
 html.im-fall #hud::before { opacity: 0; } /* der Schleier hinter den Zeilen */
-html.im-fall :is(#band, #controls) * { pointer-events: none; }
+html:is(.im-fall, .rueckfahrt) :is(#band, #controls) * { pointer-events: none; }
 /* Ladezeichen (ladeZeichen): Die sieben Sterne des Kleinen Wagens leuchten nacheinander auf, solange die Geschichte
    auf einen Himmel wartet. Über der Bühne (im Dokument danach), unter Menü und Übersicht. Nur Deckkraft und
    Transform: Das rechnet der Compositor, so läuft der Wagen auch, während das Laden den Hauptthread anhält. Lage,

@@ -1,6 +1,7 @@
 // Menü der Geschichte (Sternkarte mit Reitern) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { createSprachliste } from './sprachliste.js';
 import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
+import { etikettAbstand, ringRadius } from '../../oberflaechenplan.js';
 import { welle3 } from '../welle3.js';
 
 /* =====================================================================
@@ -400,8 +401,8 @@ const createMenu = (() => {
       const da = ([a, b]) => wach(a) && wach(b);
       const warVorher = (k) => (k === polar ? ab > WELTEN.length : k <= ab);
 
-      const kern = clamp(0.45 * s, 1.4, 2.7), ring = Math.max(7, 2.2 * s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
-      const abstand = clamp(2 * s + 8, 11, 20);
+      const kern = clamp(0.45 * s, 1.4, 2.7), ring = ringRadius(s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
+      const abstand = etikettAbstand(s, welle3('menuekarte'));
       // Netz der Sternkarte: Kreise um den Pol, Stundenlinien, in der Karte
       const [px, py] = P(polar), weit = Math.hypot(W, H) + Math.hypot(px, py);
       let netz = '';
