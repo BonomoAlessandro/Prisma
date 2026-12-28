@@ -10,3 +10,18 @@ html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-
   html.w3-menuekarte :is(.menue-etikett, .ueb-h-name) { font-size: 11px; letter-spacing: 0.12em; }
   html.w3-menuekarte :is(.menue-etikett .menue-klein, .ueb-h-name .ueb-h-zahl) { font-size: 11px; letter-spacing: 0.05em; }
 }
+
+@media not all and (max-height: 500px) {
+  /* ---------- abschluss-takt: Zahlen, Wagen, neuer Stern nacheinander ----------
+     Die Zeiten sind ABSCHLUSS in src/oberflaechenplan.js (der Test vergleicht sie), --d je Stern und Linie setzt wagenBild.
+     Der neue Stern kommt wie ein schlafender und erwacht erst mit dem Blitz */
+  html.w3-abschluss-takt #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 120ms; }
+  html.w3-abschluss-takt #solved.auftritt #solved-wagen { animation: none; }
+  html.w3-abschluss-takt #solved.auftritt #solved-wagen :is(circle, line) { animation: karte-da 120ms ease-out var(--d) backwards; }
+  html.w3-abschluss-takt #solved.auftritt.blitz #solved-wagen line.neu { animation: karte-linie 400ms ease 900ms backwards; }
+  html.w3-abschluss-takt #solved.auftritt.blitz #solved-wagen circle.neu {
+    animation: karte-schlaf calc(900ms - var(--d)) linear var(--d) backwards, karte-stern 700ms ease-in-out 900ms;
+  }
+  html.w3-abschluss-takt #solved.auftritt.blitz #solved-wagen .hof { animation: karte-hof 1100ms ease-out 900ms backwards; }
+}
+@keyframes karte-schlaf { from { opacity: 0; } 30%, to { opacity: 0.45; } }
