@@ -59,7 +59,7 @@ const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
  */
 const LANDUNG = {
   licht: [0.85, 1], glut: 0.93, waechst: 0.67,
-  ring: { von: 0.6, bis: 2.4, dauer: 0.3 }, ringHell: { von: 0.6, bis: 2.4, dauer: 0.3, deckt: 0.9 },
+  ring: { von: 0.6, bis: 2.4, dauer: 0.3 }, deckt: 0.9,
   farbe: new THREE.Color(0.34, 0.44, 0.55), farbeHell: new THREE.Color(1.376, 1.472, 1.6), // auf dunklem Grund bläulich, weiss wirkte der Ring grau
 };
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
@@ -1924,7 +1924,7 @@ const story = {
    */
   aufgluehen() {
     const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
-    starteRing({ position: new THREE.Vector3() }, hell ? L.ringHell : L.ring, hell ? L.farbeHell : L.farbe, 1);
+    starteRing({ position: new THREE.Vector3() }, hell ? { ...L.ring, deckt: L.deckt } : L.ring, hell ? L.farbeHell : L.farbe, 1);
     if (welle3('landeton') && !this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
   },
   /**
