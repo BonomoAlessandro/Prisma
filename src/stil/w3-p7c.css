@@ -11,6 +11,9 @@ html.w3-bandzeile #band.mit-weiter .band-satz { text-wrap: balance; }
 }
 
 /* waldsatz: das Band im Bergwald (fuehrung.zeichneWaldsatz), ohne Punkte; oben: unter der Kopfzeile, wo es unten die
-   Platte deckte */
+   Platte deckte und oben Platz ist. Quer nur so breit wie der Satz: In Level 2 stehen vorn rechts Steine */
 html.w3-waldsatz #band.wald .band-punkte { display: none; }
 html.w3-waldsatz #band.oben { bottom: auto; top: var(--band-oben); }
+@media (max-height: 500px) {
+  html.w3-waldsatz #band.wald .band-kasten { width: fit-content; max-width: 100%; margin-right: auto; padding-right: 14px; }
+}

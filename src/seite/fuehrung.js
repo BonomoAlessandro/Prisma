@@ -16,7 +16,7 @@ import {
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
 import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
-import { satzNach, waldhand, waldsatz } from '../waldhilfe.js';
+import { satzLage, satzNach, waldhand, waldsatz } from '../waldhilfe.js';
 import { welle3 } from './welle3.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
@@ -578,10 +578,13 @@ const fuehrung = {
     el.classList.remove('oben', 'mit-weiter');
     el.classList.add('wald');
     camera.updateMatrixWorld();
-    const ecken = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => (1
-      - _fzMitte.set(x * PLATE / 2, -PLATE_THICK, z * PLATE / 2).project(camera).y) / 2 * h);
-    if (b.zeile.parentElement.getBoundingClientRect().top / SEITE - Math.max(...ecken) < FUEHRUNG.wald.abstand) {
-      el.style.setProperty('--band-oben', `${$('hud').getBoundingClientRect().bottom / SEITE + FUEHRUNG.wald.abstand}px`);
+    // hinten samt der Höhe eines Steins (1), vorn samt der Dicke der Platte
+    const ecken = (y) => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => (1
+      - _fzMitte.set(x * PLATE / 2, y, z * PLATE / 2).project(camera).y) / 2 * h);
+    const K = b.zeile.parentElement.getBoundingClientRect(), { abstand } = FUEHRUNG.wald, kopf = $('hud').getBoundingClientRect().bottom / SEITE;
+    if (satzLage({ kasten: { oben: K.top / SEITE, hoehe: K.height / SEITE }, kopf, abstand,
+      platte: { oben: Math.min(...ecken(1)), unten: Math.max(...ecken(-PLATE_THICK)) } }) === 'oben') {
+      el.style.setProperty('--band-oben', `${kopf + abstand}px`);
       el.classList.add('oben');
     }
     el.classList.remove('aus');

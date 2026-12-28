@@ -1379,6 +1379,13 @@ console.log('Führung im Dorf (Schritte)');
     assert.equal(nach(['waldsatz'], { platz: 1, geloest: ['Wasserfarbe'] }), 'fuehrung.wald.2');
     assert.equal(nach([]), null);
   });
+  test('waldsatz: unten; deckte er die Platte, oben, aber nie über den hinteren Steinen (quer bleibt er unten)', () => {
+    const lage = (kasten, oben, unten, kopf = 60) => WALD.satzLage({ kasten: { oben: kasten, hoehe: 44 }, platte: { oben, unten }, kopf, abstand: 8 });
+    assert.equal(lage(500, 200, 480), 'unten', '20 px unter der Platte');
+    assert.deepEqual([lage(488, 200, 480), lage(487, 200, 480)], ['unten', 'oben'], 'unter 8 px Abstand');
+    assert.deepEqual([lage(338, 120, 398), lage(338, 119, 398)], ['oben', 'unten'], 'oben mit 8 px Luft zu beiden Seiten');
+    assert.equal(lage(338, 62, 398, 48), 'unten', 'quer');
+  });
   test('waldsatz: 0,6 s nachdem das Brett steht, ohne Sperre; weg mit der ersten Drehung, der zweite auch mit dem ersten Kristall', () => {
     for (const platz of [0, 1]) {
       const w = imWald(['waldsatz'], { platz }), dreh = w.board.elements.find((e) => L.isRotatable(e)), kristall = w.board.elements.find((e) => e.type === 'target');

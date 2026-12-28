@@ -19,6 +19,14 @@ export const waldsatz = ({ grad, c, platz, replay, geloest }) => (
   grad === WALDSATZ.grad && c === WALDSATZ.c && !replay && !geloest ? WALDSATZ.saetze[platz] ?? null : null);
 
 /**
+ * Wo der Kasten dieses Satzes steht (y in Pixeln der Oberfläche): unten; deckte er dort die Platte, oben unter der
+ * Kopfzeile, aber nur, wenn dort über den hinteren Steinen Platz ist. Quer füllt das Brett die ganze Höhe: Oben deckte er
+ * Kristalle, unten liegt er vor allem auf dem vorderen Rand (dort nur so breit wie der Satz, w3-p7c.css).
+ */
+export const satzLage = ({ kasten, platte, kopf, abstand }) => (
+  kasten.oben - platte.unten < abstand && kopf + kasten.hoehe + 2 * abstand <= platte.oben ? 'oben' : 'unten');
+
+/**
  * Zeigt die Hand im ersten Level des Bergwalds Tippen und langes Drücken vor (?w3=waldhand)? Einmal je Durchgang (Moment
  * waldhand in gesehen), und nur, wer das Dorf nicht zu Ende gespielt hat. stand: der Speicherstand des Grads.
  */
