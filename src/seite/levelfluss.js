@@ -19,10 +19,14 @@ import { skyTheme } from './himmel/skybox.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { mulberry32 } from '../zufall.js';
 import { LOESUNG, loesungsplan } from '../loesungsplan.js';
-import { abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken } from '../wechselplan.js';
+import { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, strecken, versinken } from '../wechselplan.js';
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle3 } from './welle3.js';
+import { nachlesewerte } from '../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    LÖSUNGSMOMENT — er beginnt, sobald der letzte Strahl ankommt (T): Strahlen und
@@ -223,9 +227,9 @@ function createSparkRain(count) {
     },
     /**
      * Funken der Farbe farbe aus dem Punkt ort: in alle Richtungen oder um richtung (Einheitsvektor) herum, nach verzug s,
-     * keiner lebt länger als hoechstens s. Nimmt nur freie Funken; sind weniger frei, sprühen weniger.
+     * keiner lebt länger als hoechstens s. Nimmt nur freie Funken; sind weniger frei, sprühen weniger. gross: Grösse mal …
      */
-    spruehe(ort, richtung, farbe, anzahl, verzug = 0, hoechstens = Infinity) {
+    spruehe(ort, richtung, farbe, anzahl, verzug = 0, hoechstens = Infinity, gross = 1) {
       const p = geo.attributes.position.array, cl = geo.attributes.aColor.array, c = COLOR_RGB[farbe];
       const zwischen = ([von, bis]) => von + rand() * (bis - von);
       let n = 0;
@@ -240,7 +244,7 @@ function createSparkRain(count) {
         s.max = Math.min(zwischen(FUNKEN.leben), hoechstens);
         s.life = -verzug;
         p[i * 3] = ort.x; p[i * 3 + 1] = ort.y; p[i * 3 + 2] = ort.z;
-        size[i] = sizeGrund[i] * FUNKEN.groesse;
+        size[i] = sizeGrund[i] * FUNKEN.groesse * gross;
         const hot = 1.0 + rand() * 1.2;
         cl[i * 3] = c.r * hot; cl[i * 3 + 1] = c.g * hot; cl[i * 3 + 2] = c.b * hot;
         n++;
@@ -342,6 +346,7 @@ const celebration = {
   chordDone: false,
   panelShown: false,
   colors: [],
+  glutRest: 0,        // s, bis das Licht des Steinbretts nach dem Abbruch verglommen ist (steinwelle.verglimmen)
   rain: createSparkRain(CELEBRATE.particles),
   shell: createShockShell(),
   raumkreis: createRaumkreis(),
@@ -363,7 +368,7 @@ const celebration = {
     }
     this.colors = this.steps.map(s => s.obj.userData.element.color);
     this.zeiten = { t0: performance.now(), stoss: null, akkord: null, tafel: null };
-    this.t = 0;
+    this.t = this.glutRest = 0;
     this.active = true;
     sceneLoop.wake();
     this.chordDone = this.panelShown = false;
@@ -383,7 +388,10 @@ const celebration = {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
     this.rain.stop();
+    const glut = steinwelle.uniforms.uSteinGlut;
+    if (this.active && glut.value) this.glutRest = steinwelle.verglimmen;
     this.ende();
+    if (this.glutRest) glut.value = 1;
   },
   /** Alles zurück in Ruhe: Lichtwelle aus, Bloom wie sonst. */
   ende() {
@@ -405,7 +413,8 @@ const celebration = {
   vorspiel() {
     const L = LOESUNG, ein = THREE.MathUtils.smoothstep(this.t, 0, L.einatmen);
     if (this.zeiten.stoss === null) {
-      beamView.atem(1 - (1 - L.strahlen) * ein);
+      const strahlen = NACHLESE.atem && weltwerte.uWeltHell.value > 0.5 ? NACHLESE.atem : L.strahlen;
+      beamView.atem(1 - (1 - strahlen) * ein);
       if (this.t >= L.einatmen) {
         this.zeiten.stoss = performance.now();
         if (this.plan.tempo) beamView.puls(0, this.plan.tempo); // endet von selbst und stellt dabei den Atem auf 1
@@ -426,6 +435,10 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
+    if (this.glutRest) {
+      this.glutRest = Math.max(0, this.glutRest - dt);
+      steinwelle.uniforms.uSteinGlut.value = (this.glutRest / steinwelle.verglimmen) ** 2;
+    }
     if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
@@ -484,7 +497,8 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats, { auftritt: true });
       }
-      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
+      // Licht des Steinbretts am Rand; in den anderen Welten leuchtet dort nichts, da bleibt es bei 1 s
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + (weltwerte.uWeltAll.value > 0 ? steinwelle.nach : 1) : 0;
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
@@ -500,7 +514,7 @@ const celebration = {
  */
 function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
   if (game.result?.solved || cubeView.size || fuehrung.fuehrt(game.levelIndex) || wenigerBewegung()) return;
-  celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug);
+  celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug, Infinity, 1 + NACHLESE.funken * weltwerte.uWeltHell.value);
 }
 
 /** T des Lösungsmoments: Der letzte Strahl hat den letzten Kristall erreicht. */
@@ -603,9 +617,10 @@ function changeLevel(index) {
   flow.t = 0;
   flow.solved = false;
   // in der Geschichte (sinkTo: Reise, Einstieg) versinkt das Feld in der ruhigeren Welle, ohne Zeitplan
-  flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index]) ? abbauplan(game.board.elements) : null;
-  flow.waechst = false;
   flow.ruhig = wenigerBewegung();
+  flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index])
+    ? abbauplan(game.board.elements, NACHLESE.naht && { anlauf: !flow.ruhig }) : null;
+  flow.waechst = false;
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
   cameraGoHome(); // das neue Feld erscheint wieder aus der Ausgangsansicht
@@ -652,11 +667,14 @@ function enterLevel(index, rollen = false) {
   flow.plan = null;
   loadLevel(index, (board) => { // Strahlen erst, wenn alles steht
     if (rollen && mitPlan(board)) flow.plan = aufbauplan(board.elements);
-    return flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+    flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + waveLength(LEVELS[index]);
+    if (NACHLESE.naht && flow.plan) flow.t = NAHT.vorsprung;
+    return flow.dauer - flow.t;
   });
   flow.waechst = !!flow.plan;
   flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
+  if (flow.t) wechselBild(false); // die erste Lampe steht schon in diesem Bild
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
   ui.showHud(index);
 }

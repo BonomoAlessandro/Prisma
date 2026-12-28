@@ -8,6 +8,10 @@ import { boardTextures, createStoneTextures } from '../texturen.js';
 import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { welle3 } from '../welle3.js';
+import { nachlesewerte } from '../../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    BRETT mit planarer Spiegelung (Spec .scratch/brett-je-himmel/)
@@ -77,9 +81,14 @@ const shockUniforms = {
  * Welle des Steinbretts im All: Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie, dahinter blitzen Sterne
  * in den Adern, und über den Sternen läuft ein Lichtkreis im Raum weiter (createRaumkreis, levelfluss.js). uSteinGlut:
  * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
- * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (die Sterne).
+ * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (Linien, Sterne
+ * und Sternenstaub: 1 s, mit ?w3=steinstoff 1,4 s), so lange bleibt die Feier im All aktiv. verglimmen: s, so lange
+ * klingt ab, was beim Abbruch noch leuchtet (0: sofort aus).
  */
-const steinwelle = { band: 0.15, nach: 1, uniforms: { uSteinGlut: { value: 0 } } };
+const steinwelle = {
+  band: NACHLESE.band, nach: Math.max(NACHLESE.band, 0.2 + NACHLESE.sterne.dauer, NACHLESE.staub ?? 0), verglimmen: NACHLESE.verglimmen,
+  uniforms: { uSteinGlut: { value: 0 } },
+};
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
  * Uhr der Lichtwelle (uShockT), je Bild nach Feier und Geschichte (animate): Solange der Ring läuft, ist sie genau seine
@@ -326,6 +335,11 @@ const STEIN_GLUT_DECL = `
     return (s - 13.0 - 44.0 * (ro - 0.175)) / 20.3;
   }
 `;
+/** ?w3=steinstoff: Hinter der Front leuchten die Adern selbst auf, körnig wie Sternenstaub, und klingen in staub s ab. */
+const STEIN_STAUB_GLSL = NACHLESE.staub ? `
+        float gKorn = steinHash(floor(gp / 0.028) + 17.0).x;
+        float gStaub = smoothstep(0.2, 0.75, steinAder(vUv)) * smoothstep(-0.04, 0.02, gt) * pow(1.0 - clamp(gt / ${NACHLESE.staub.toFixed(2)}, 0.0, 1.0), 1.5);
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * gStaub * (0.07 + 0.38 * gKorn * gKorn * gKorn);` : '';
 const STEIN_GLUT_GLSL = `
       if (uSteinGlut * uWeltAll > 0.0) {
         vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
@@ -344,10 +358,10 @@ const STEIN_GLUT_GLSL = `
         vec2 sz = gp / 0.15, sid = floor(sz);
         vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);
         vec2 sm = (sid + 0.18 + 0.64 * sh.xy) * 0.15, sd2 = abs(gp - sm) / (0.7 + 0.6 * sg.y);
-        float st = (uShockT - length(sm) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / 0.8;
+        float st = (uShockT - length(sm) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / ${NACHLESE.sterne.dauer.toFixed(1)};
         float sAn = st > 0.0 && st < 1.0 ? sin(3.14159 * sqrt(st)) : 0.0;
         float sForm = exp(-dot(sd2, sd2) / 0.0004) + 0.5 * exp(-sd2.x / 0.02 - sd2.y / 0.004) + 0.5 * exp(-sd2.x / 0.004 - sd2.y / 0.02);
-        gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(0.6, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(${NACHLESE.sterne.leer.toFixed(1)}, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));${STEIN_STAUB_GLSL}
         gl_FragColor.rgb += gLicht * uSteinGlut * uWeltAll;
       }`;
 

@@ -16,6 +16,10 @@ import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle3 } from './welle3.js';
+import { nachlesewerte } from '../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    INTERAKTION — Klick/Tap dreht +45°, Rechtsklick/langes Drücken −45°,
@@ -455,15 +459,19 @@ function makeInteractive(obj) {
       if (u.pulseT >= INPUT.pulseDuration) u.pulseT = -1000; // fertig
       else if (u.pulseT > 0) pulse = Math.sin(Math.PI * u.pulseT / INPUT.pulseDuration);
     }
-    const lit = Math.max(u.hover, pulse * 0.8);
+    // Startpuls auf hellem Grund (?w3=startpuls): Der Lichtrand der Flächen machte Teller und Glas dort milchig. Dafür leuchtet
+    // der Lichthof um den Teller auf wie unter der Maus, dazu der Strichring so hell wie beim Einrasten
+    const nurRing = NACHLESE.startpuls && hellerGrund(), hof = Math.max(u.hover, nurRing ? pulse * NACHLESE.startpuls : 0);
+    const lit = Math.max(u.hover, nurRing ? 0 : pulse * 0.8);
     const on = lit > 0;
     rimMat.uniforms.uIntensity.value = lit * 0.6;
     for (const o of overlays) o.visible = on;
-    ring.visible = u.hover > 0;
-    ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
+    ring.visible = hof > 0;
+    ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(hof * 1.3);
     if (gehoben) hebe(dt);
     u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
-    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe));
+    stufe += nurRing ? Math.max(0, RING_RUHE * W.stufeEinrasten - stufe) * pulse : pulse * 2.2;
     stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
     const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
     if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);

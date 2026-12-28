@@ -3,13 +3,18 @@ import { boardGroup } from './feld.js';
 import { BOARD, CELL, IS_MOBILE, PLATE, PLATE_RIM } from '../konfiguration.ts';
 import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from '../szene.js';
 import { beamPointToWorld, COLOR_RGB, CUBE_FLOOR, normalToWorld } from './elemente.js';
-import { weltwerte } from './brett.js';
+import { hellerHimmel, weltwerte } from './brett.js';
+import { skyTheme } from '../himmel/skybox.js';
 import {
   abbrechen, ABFLUSS, abfliessen, ankunftAt, endeAt, fadeAt, FRONT, frontAt, revealedAt, stossDauer, stossLaenge, vorbeiAt,
   vorbeiZeit,
 } from '../../strahlzeit.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { welle3 } from '../welle3.js';
+import { nachlesewerte } from '../../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    STRAHLEN — Kern + Glow als Billboard-Kapseln (ein Draw-Call für alle),
@@ -61,8 +66,8 @@ const BEAM = {
   // Rot und Blau auf hellem Grund satter: tint, lum und floor statt tint, tintLum und floorTint, dazu Kern und
   // Leuchten als Faktor (additives Licht kippt über dem Sand ins Orange und ins helle Violett, die Tönung trägt die Farbe)
   satt: {
-    1: { tint: 0.95, lum: 0.24, floor: 0.4, kern: 0.35, hof: 0.6 },
-    4: { tint: 0.95, lum: 0.2, floor: 0.4, kern: 0.4, hof: 0.6 },
+    1: { tint: 0.95, lum: 0.24, floor: 0.4, kern: NACHLESE.kern[1], hof: 0.6 },
+    4: { tint: 0.95, lum: 0.2, floor: 0.4, kern: NACHLESE.kern[4], hof: 0.6 },
   },
   quadWidth: 0.34,     // halbe Breite der Billboard-Fläche (Halo und Saum laufen an ihrem Rand auf null aus)
   floorWidth: 0.75,
@@ -103,7 +108,8 @@ const BEAM_EVEN = {
  * Der Shader mischt nach uWeltHell, dunkle Bretter behalten den Satz oben.
  */
 const BEAM_EVEN_HELL = {
-  1: [1.2, 1.18, 1.12], 2: [1, 1, 1], 3: [1, 1, 1], 4: [1.15, 1.3, 1.25], 5: [1.05, 1.03, 1], 6: [1.05, 1.03, 1], 7: [1, 1, 1],
+  1: [1.2, 1.18, 1.12], 2: [1, 1, 1], 3: [NACHLESE.breite[3], 1, 1], 4: [1.15, 1.3, 1.25], 5: [1.05, 1.03, 1], 6: [1.05, 1.03, 1],
+  7: [NACHLESE.breite[7], 1, 1],
 };
 
 /**
@@ -486,6 +492,18 @@ const floorGlowMaterial = new THREE.ShaderMaterial(Object.assign(beamMaterialPar
 /** Mischmodus des Bodenscheins nach der Helligkeit des Bretts (je Bild; nur Zustand der Grafik, kein neues Programm) */
 function bodenscheinFolgen() {
   floorGlowMaterial.blending = weltwerte.uWeltHell.value > 0.5 ? THREE.CustomBlending : THREE.AdditiveBlending;
+}
+
+/**
+ * Weiss in der Wüste schmaler als am Meer (?w3=weissbreit): Die Breite steht in der Geometrie der Strahlen
+ * (BEAM_EVEN_HELL), der Shader bleibt gleich. true, wenn sie mit dem Himmel gewechselt hat, dann neu bauen. Über einem
+ * dunklen Himmel bleibt sie stehen, dort zählt sie nicht.
+ */
+function weissFolgen() {
+  const id = skyTheme.current, breite = id === 'desert' ? NACHLESE.breite.sand : NACHLESE.breite[7];
+  if (!hellerHimmel(id) || BEAM_EVEN_HELL[7][0] === breite) return false;
+  BEAM_EVEN_HELL[7][0] = breite;
+  return true;
 }
 
 /** Baut die Kapsel-Geometrie für eine Liste von Abschnitts-Datensätzen. */
@@ -1046,6 +1064,7 @@ const beamView = {
     floorGlowMaterial.uniforms.uTime.value = t;
     beamShadeMaterial.uniforms.uTime.value = t;
     bodenscheinFolgen();
+    if (weissFolgen() && this.beams) this._rebuild();
     this._tickStoss(dt);
 
     // Vollständig ausgeblendete Abschnitte/Blitze aufräumen

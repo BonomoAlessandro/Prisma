@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { createBoard, isRotatable, LEVELS } from '../src/logik.js';
 import {
-  abbauplan, aufbauplan, easeOutBack, fallhoehe, ROLLEN, SCHEITEL, strecken, versinken, WECHSEL,
+  abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, ROLLEN, SCHEITEL, strecken, versinken, versunkenAb, WECHSEL,
 } from '../src/wechselplan.js';
 
 let passed = 0;
@@ -51,6 +51,27 @@ test('Rollen: Lampen und Blocker, Spiegel, Prismen, Filter, Kombinatoren, Krista
   nahe(aufbauplan([kristall, lampe]).verzug.get(kristall), WECHSEL.gruppe, 'zweite von zwei');
   const [vorn, hinten] = [el('mirror', 1, 1), el('mirror', 2, 3)];
   nahe(aufbauplan([vorn, hinten]).verzug.get(hinten), 3 * WECHSEL.diagonale, 'Diagonale in der Rolle');
+});
+test('Naht: vom letzten Bild des Abbaus zum ersten des Aufbaus ist nie alles unter 10 Prozent, bei keinem Bildtakt', () => {
+  const groesste = (p, t, kurve) => Math.max(...[...p.verzug.values()].map((v) => kurve(Math.min(1, Math.max(0, (t - v) / p.je)))));
+  for (const anlauf of [true, false]) for (const [name, elemente] of BRETTER) {
+    const alt = abbauplan(elemente, { anlauf }), neu = aufbauplan(elemente);
+    // Jedes Bild vor alt.dauer zeigt das alte Brett; das erste ab alt.dauer zeigt schon das neue mit Vorsprung (enterLevel)
+    for (let t = 0; t < alt.dauer; t += 0.001) assert.ok(groesste(alt, t, (k) => versinken(k, anlauf)) >= NAHT.klein - 1e-9, `${name}, Abbau ${t}`);
+    assert.ok(groesste(alt, alt.dauer + 1e-6, (k) => versinken(k, anlauf)) < NAHT.klein + 1e-3, `${name}: Der Abbau endet zu früh`);
+    for (let t = NAHT.vorsprung; t < neu.dauer; t += 0.001) assert.ok(groesste(neu, t, easeOutBack) >= NAHT.klein, `${name}, Aufbau ${t}`);
+    assert.ok(groesste(neu, NAHT.vorsprung, easeOutBack) >= 0.25, `${name}: erstes Bild ${groesste(neu, NAHT.vorsprung, easeOutBack)}`);
+    // «Weiter» bis spielbar: höchstens 0,04 s anders (im ruhigen Ablauf 0,05)
+    const frueher = abbauplan(elemente).dauer - alt.dauer + NAHT.vorsprung;
+    assert.ok(frueher > 0 && frueher <= (anlauf ? 0.0405 : 0.05), `${name}: ${frueher} s früher`);
+  }
+});
+test('Ohne naht: Pläne wie immer; versunkenAb ist die Umkehrung von versinken', () => {
+  for (const [name, elemente] of BRETTER.slice(0, 40)) {
+    assert.equal(abbauplan(elemente, false).dauer, Math.max(...abbauplan(elemente).steht.values()), name);
+  }
+  assert.equal(abbauplan([], { anlauf: true }).dauer, 0);
+  for (const anlauf of [true, false]) for (const rest of [0.05, 0.1, 0.5]) nahe(versinken(versunkenAb(rest, anlauf), anlauf), rest, `Rest ${rest}`);
 });
 test('Leeres Brett: nichts zu warten', () => {
   assert.deepEqual([abbauplan([]).dauer, aufbauplan([]).spielbar, aufbauplan([]).erstes], [0, 0, 0]);
