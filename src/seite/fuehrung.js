@@ -489,6 +489,7 @@ const fuehrung = {
       const s = this.aktuell();
       b.satzSchluessel = s.text;
       b.knopf.hidden = s.weiter !== 'erklaerung';
+      if (welle3('bandzeile') || welle3('weiter-unten')) b.el.classList.toggle('mit-weiter', !b.knopf.hidden); // CSS
       b.schritt = this.schritt;
     } else if (b.knopf.contains(document.activeElement)) b.knopf.blur();
     // ab: erst, wenn so viele Schritte der Übung geschafft sind, zusammen mit dem Satz des nächsten
