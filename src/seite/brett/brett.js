@@ -1,12 +1,13 @@
 // Brett mit planarer Spiegelung, die Bretter je Himmel (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { boardCoreUniforms, skyTheme } from '../himmel/skybox.js';
-import { BOARD, CELL, GRID, PLATE, PLATE_THICK, QUALITY, SPIEGEL_ALLE } from '../konfiguration.ts';
+import { BOARD, CELL, FIXED_TIME, GRID, PLATE, PLATE_THICK, QUALITY, SPIEGEL_ALLE } from '../konfiguration.ts';
 import {
   arbeit, compileParallel, NEXT_FRAME, renderer, ruhe, RUHIG, scene, sceneLoop, sceneReady, sliced,
 } from '../szene.js';
 import { boardTextures, createStoneTextures } from '../texturen.js';
 import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
+import { wuermchenBild, wuermchenPlaetze } from '../../wuermchen.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 import { welle3 } from '../welle3.js';
 import { nachlesewerte } from '../../nachlesewerte.js';
@@ -1313,9 +1314,11 @@ function raisedBedBoard(v) {
   flies.frustumCulled = false;
   flies.renderOrder = 6;
   flies.visible = false;
+  const sitzende = wuermchen?.punkte(flies.material);
 
   const group = new THREE.Group();
   group.add(floorTop, box, caps, pegMesh, stalkMesh, blobMesh, flowerMesh, sproutMesh, flies);
+  if (sitzende) group.add(sitzende);
 
   // Überblenden: boardBlend (für alle Arten gleich); die Glühwürmchen blenden mit dem Anteil (uBed.x)
   const all = [floorMaterial, sideMat, capMat, plantMat, sproutMat];
@@ -1336,14 +1339,78 @@ function raisedBedBoard(v) {
       uBed.value.set(k, s.y > 0 && s.x < 0.5 ? Math.min(1, s.y * 3) : 1, renderer.getPixelRatio(), 0);
       sproutMesh.visible = t < BED.sproutsEnd;
       flies.visible = t < BED.fliesEnd;
+      if (sitzende) wuermchen.bild(sitzende);
     },
     dispose() {
       group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const m of [...all, flies.material]) m.dispose();
+      sitzende?.material.dispose();
       for (const t of textures) t.dispose();
     },
   };
 }
+/**
+ * ?w3=wuermchen: Zwölf Glühwürmchen bleiben nach der Lichtwelle der ersten gelösten Übung auf dem Hochbeet sitzen
+ * (Plätze, Schweben und Glimmen: src/wuermchen.js), immer gleich viele. Ob sie da sind, sagt die Führung (sitzen); fürs
+ * Hochbeet ein eigenes Netz aus zwölf Punkten. Sie laufen in der Ruhe-Bildrate mit: keine Weckstelle.
+ */
+const wuermchen = welle3('wuermchen') ? {
+  da: false,        // sie sitzen dort (oder kommen gerade)
+  wartet: false,    // auf die Lichtwelle: erst hinter ihr
+  staerke: 0,       // 0 … 1, blendet sie ein
+  zuletzt: 0,
+  abgedunkelt: 0,   // Deckkraft des Abdunkelns der Führung (hinter), unter: wie viel davon schon liegt
+  unter: 0,
+  plaetze: wuermchenPlaetze((BED.herbs[0] + BED.herbs[1]) / 2),
+  /** welle: Sie kommen mit der Lichtwelle, die gleich läuft, sonst gleich. */
+  sitzen(da, welle = false) {
+    if (da === this.da) return;
+    Object.assign(this, { da, wartet: da && welle, staerke: da && !welle ? 1 : 0 });
+  },
+  /**
+   * Die Führung dunkelt die Szene ab (deckkraft; 0: nicht mehr), in 0,5 s (oberflaeche.css, .fz-dunkel). Es liegt über
+   * der ganzen Szene und nähme ihnen die Hälfte; so viel heller leuchten sie darunter, im Bild bleiben sie gleich hell.
+   */
+  hinter(deckkraft) { this.abgedunkelt = deckkraft; },
+  /** Wo sie jetzt sind und wie hell. */
+  jetzt() { const t = FIXED_TIME ?? performance.now() / 1000; return this.plaetze.map((p) => wuermchenBild(p, t)); },
+  /** Das Netz: gemalt wie die der Lichtwelle (material), mit eigenem Ort und eigener Helligkeit je Bild. */
+  punkte(material) {
+    const geo = new THREE.BufferGeometry(), n = this.plaetze.length, mat = material.clone();
+    mat.uniforms.uBed = material.uniforms.uBed;
+    mat.vertexShader = `attribute float aSeed, aHell;
+      uniform vec4 uBed;
+      varying float vA;
+      void main() {
+        vA = aHell * uBed.x;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = vA > 0.01 ? uBed.z * 260.0 * (0.55 + aSeed * 0.6) / -mv.z : 0.0;
+      }`;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('aHell', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(this.plaetze.map((p) => p.seed), 1));
+    const netz = new THREE.Points(geo, mat);
+    netz.frustumCulled = false;
+    netz.renderOrder = 6;
+    netz.visible = false;
+    return netz;
+  },
+  /** Je Bild (raisedBed, setFade). */
+  bild(netz) {
+    const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - this.zuletzt) / 1000), welle = shockUniforms.uShockT.value;
+    this.zuletzt = jetzt;
+    if (this.wartet && welle > 1.4 && welle < SHOCK_REST_S) this.wartet = false; // die der Welle verlöschen schon
+    if (this.da && !this.wartet) this.staerke = FIXED_TIME !== null ? 1 : Math.min(1, this.staerke + dt / 1.2);
+    const s = FIXED_TIME !== null ? 1 : dt / 0.5 * 0.52;
+    this.unter += Math.max(-s, Math.min(s, this.abgedunkelt - this.unter));
+    netz.visible = this.staerke > 0;
+    if (!netz.visible) return;
+    const { position, aHell } = netz.geometry.attributes;
+    this.jetzt().forEach((p, i) => { position.setXYZ(i, p.x, p.y, p.z); aHell.setX(i, p.hell * this.staerke / (1 - this.unter)); });
+    position.needsUpdate = aHell.needsUpdate = true;
+  },
+} : null;
 
 /* ---------- Moospolster (Art moss): das Brett des Bergwalds (Ticket 07) ---------- */
 
@@ -2477,5 +2544,5 @@ alsGlobal({
 
 export {
   boardReflection, boardTheme, hellerHimmel, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
-  weltwerte,
+  weltwerte, wuermchen,
 };

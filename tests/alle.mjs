@@ -23,6 +23,7 @@ const ALLE = {
   strahlzeit: 'strahlzeit.test.mjs',
   vorrat: 'vorrat.test.mjs',
   geschichte: 'geschichte.test.mjs',
+  uebergabe: 'uebergabe.test.mjs',
   levelliste: 'levelliste.test.mjs',
   wuerfelliste: 'wuerfelliste.test.mjs',
   'ki-tester': 'ki-tester.test.mjs',

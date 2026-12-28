@@ -399,6 +399,16 @@ const STORY_FLUG = {
   schweben: 1.2,
 };
 /**
+ * Vom Dorf in den Bergwald mit einem Tipp (story.uebergabe, ?w3=uebergabe): Der Blick hebt sich in steigen (s), der Satz
+ * kommt nach satz (s) und steht ganz da mindestens lesen (s; mit ?w3=uebergabe-ruhig ruhig). Der Lichtpunkt entsteht
+ * ueber dem Brett (Einheiten) und blendet ab licht[0] in licht[1] s ein; jeder Punkt des Trägers fliegt flug (s) vom
+ * Brettrand zu ihm, verzug (s) verteilt den Abflug. blick (s): So lange gleitet er zur Höhe über dem Untertitel des
+ * Walds.
+ */
+const STORY_UEBERGABE = {
+  steigen: 1.8, satz: 0.6, lesen: 2.6, ruhig: 3.4, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
+};
+/**
  * Finale (Spec .scratch/kleiner-wagen/, Ablauf 6; Ticket 06): Die Strahlen steigen zum sechsten Stern, er erwacht
  * (ascend, erwache), und sie laufen in auslaufen (s) in ihn aus (story.auslaufen, Abnahme Ticket 12). Die Kamera
  * kommt dabei schon dort an, wo der ganze Wagen über dem Untertitel steht (story.wagenBlick; rand: so viel freier
@@ -485,6 +495,6 @@ alsGlobal({
 
 export {
   BUEHNENWAGEN, himmelsWagen, HIMMELSWAGEN, STORY_CARRIERS, STORY_CHAPTERS, STORY_DORF, STORY_EPILOG, STORY_FINALE,
-  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UP,
-  storyChapterId, storyDorfStand, wagen,
+  STORY_FLUG, STORY_ICONS, STORY_LEISTE, STORY_PROLOG, STORY_PULS, STORY_SKIP_RUHE, STORY_STATIONS, STORY_UEBERGABE,
+  STORY_UP, storyChapterId, storyDorfStand, wagen,
 };
