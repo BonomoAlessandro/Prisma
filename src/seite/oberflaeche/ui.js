@@ -16,7 +16,6 @@ import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { welle3 } from '../welle3.js';
 import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
-import { welle3 } from '../welle3.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
 function formatDuration(seconds) {

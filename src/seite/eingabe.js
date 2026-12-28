@@ -20,7 +20,6 @@ import { KAMERAWERTE, untenZwischen, verdreht } from '../kamerawerte.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringBisKante, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
-import { welle3 } from './welle3.js';
 import { nachlesewerte } from '../nachlesewerte.js';
 
 const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
