@@ -37,9 +37,9 @@ const HOCH = { [SATZ.neu]: 0.44, [SATZ.wald]: 0.38 };
 
 /**
  * Das Ende des Dorfs von «In den Bergwald» bzw. «Dorf überspringen» an. himmel: s, bis der Himmel des Bergwalds da ist;
- * theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
+ * sinkt: s, bis das alte Brett versunken ist; theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
  */
-async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false } = {}) {
+async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5 } = {}) {
   let jetzt = 0, nummer = 0, bereitAb = 0, versunken = Infinity;
   const uhren = new Map(), log = [], bilder = [], zeit = () => jetzt / 1000, melde = (was, mehr = {}) => log.push({ t: zeit(), was, ...mehr });
   const board = L.createBoard(L.LEVELS[L.TUTORIAL_COUNT - 1]), camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 200);
@@ -61,9 +61,9 @@ async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6,
     setShown: (e, an) => e?.classList?.toggle('hidden', !an), ladeZeichen: { warte: (an) => { if (an && !(log.at(-1)?.was === 'Ladezeichen')) melde('Ladezeichen'); } },
     STORY_CHAPTERS: [{ station: 1, sky: 'forest', title: 'Bergwald', travel: SATZ.wald, carrier: 'glow' }], storyChapterId: () => 'wald',
     STORY_DORF: { station: 0, title: 'Im Dorf', sky: 'village', get ende() { return SATZ.alt; } },
-    changeLevel(i) { // das Brett versinkt in 0,5 s, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
+    changeLevel(i) { // das Brett versinkt, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
       melde('versinkt');
-      versunken = jetzt + 500;
+      versunken = jetzt + sinkt * 1000;
       if (cameraRig.goalTheta) cameraRig.homing = { theta: cameraRig.goalTheta, t: 0, duration: 0.8 + 0.25 * Math.abs(cameraRig.goalTheta) };
     },
     enterLevel(i) { melde('Brett', { index: i }); flow.state = 'in'; flow.solved = false; },
@@ -221,6 +221,16 @@ await test('gedrehtes Brett: Die Kamera fliegt heim, das Licht bleibt vor ihr, u
     for (const b of stehend) assert.ok(Math.abs(b.x) < 0.02 && b.y > 0.3 && b.y < 0.5, `${theta}: ${b.x.toFixed(3)}, ${b.y.toFixed(3)} nach ${b.t.toFixed(2)} s`);
     const winkel = r.story.gazeDir.x / Math.hypot(r.story.gazeDir.x, r.story.gazeDir.z);
     assert.ok(Math.abs(winkel) < 0.1, `Blick ${winkel}`);
+    ankunft(r);
+  }
+});
+await test('Das Licht fällt erst, wenn das alte Brett versunken ist, auch wenn längst getippt ist, mit und ohne uebergabe', async () => {
+  for (const schalter of [[], ['uebergabe']]) {
+    const sinkt = 16, r = await abschied(schalter, { sinkt }), frei = r.erst('versinkt') + sinkt, getippt = r.log.findLast((x) => x.was === 'Tipp').t;
+    assert.ok(getippt < frei - 3, `${schalter}: der letzte Tipp kommt vorher (${getippt}, versunken nach ${frei} s)`);
+    const oben = r.bilder.filter((b) => b.t > getippt && b.t < frei - 0.02);
+    assert.ok(oben.length > 100 && oben.every((b) => b.gaze === 1), `${schalter}: der Blick senkt sich vor dem Versinken`);
+    assert.ok(r.erst('Brett') > frei, `${schalter}: das neue Brett wächst nach ${r.erst('Brett')} s, das alte versinkt bis ${frei} s`);
     ankunft(r);
   }
 });
