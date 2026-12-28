@@ -641,6 +641,14 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - Vorläufige Zeiten (je eine Aufnahme, Angabe des Aufnehmers): Menü offen → Angebot 40,4 s (vorher 47,3), erste Drehung ab Filmbeginn 63,6 s (vorher 70,6).
 - **Danach:** Neubenotung mit Fable an `neu3/` (voll: Animation, Spielfluss, Steuerung, Oberfläche; Spielsteine nur wegen `filter`; Licht ist unverändert und braucht kein neues Gutachten), Gutachten nach `gutachten/nacharbeit-2/`; dann Zuschnitt von Welle 3 (spec.md ab «Welle 3», plus Vormerkungen in den Abschnitten oben), Bau erst auf Ja des Nutzers.
 
+## Neubenotung nach der Nacharbeit zu Welle 2 und Zuschnitt von Welle 3 (28.12.2026; hier weitermachen)
+
+- **Aufnahmen des fertigen Stands** (`fest2`, 08814e8): `uebergabe/neu3/` (25 Filme, 128 Bögen, 176 Standbilder, `filme.md`, `zeiten.md`, `auffaellig.md`; Werkzeuge `werkzeug/neu3-*`). Erste Drehung ab Filmbeginn 63,6 statt 70,6 s; schneller ist nur der Prolog.
+- **Gutachten** (Fable, fünf Gutachter, nur am Material, kein Gerät, kein Ton): `gutachten/nacharbeit-2/`. **Noten: Spielsteine 7, Licht 8, Animation 7,5, Spielfluss 7, Steuerung 7,5, Oberfläche 7,5** (alle wie am 26.12., aber fester; verschlechtert nichts). Pixelvergleich `neu2` gegen `neu3` an Steinen und Licht: keine Abweichung ausserhalb des Beabsichtigten.
+- **Zuschnitt von Welle 3** steht in `spec.md`, Abschnitt «Welle 3: Zuschnitt nach der Neubenotung vom 28.12.2026»: sieben Pakete (P9a, P7c mit Nachlese Dorf, P10, P7b, P9b, neu P11 Nachlese Oberfläche, P8), Schalter `?w3=<liste>`, Vorschauseite, Wahl, Festschreiben wie bei Welle 2. Erwartet danach: Licht, Animation, Steuerung, Oberfläche 8; Spielsteine und Spielfluss 7,5 (die 8 hängt an den zurückgestellten Punkten «Kristall und Glas» und Test mit einer fremden Person; dem Nutzer am 28.12. einmal genannt).
+- **Wartet auf:** das Ja des Nutzers zum Bau von Welle 3. Dann Tickets 15 ff. unter `issues/` schreiben (je Paket Wertetabelle, Schalternamen, Tests, Beleg), Schaltermodul `?w3=` anlegen, Umsetzer (Opus) in eigenen Arbeitskopien, Reviews (Fable).
+- Lokal vor dem Server: alles nach `41d7558` (nur Doku). Push nur auf Ja.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;

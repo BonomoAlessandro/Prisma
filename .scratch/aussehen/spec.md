@@ -534,6 +534,57 @@ P6c und P9b, die Variablen entstehen dort, wo eine Datei ohnehin angefasst wird.
   sichtbaren Schlusspunkt hat.
 - **Hebt:** Animation, Oberfläche, Licht (Vignette). **Abhängig von:** nichts.
 
+### Welle 3: Zuschnitt nach der Neubenotung vom 28.12.2026
+
+Gilt vor den Paketbeschreibungen oben, wo beide sich widersprechen; was hier nicht steht, gilt wie oben. Grundlage: die
+Gutachten unter `gutachten/nacharbeit-2/` am Stand 08814e8 (Aufnahmen `uebergabe/neu3/`).
+
+| Blickwinkel | 26.12. | 28.12. | Was die Note hält | Nach Welle 3 erwartet |
+|---|---|---|---|---|
+| Spielsteine | 7 | 7 (oberer Rand) | lesbar, nicht begehrenswert; der Filter ist auf hellem Grund jetzt ein deckender Stein in fast der Farbe des Kristalls | 7,5; die 8 braucht das zurückgestellte Paket «Kristall und Glas» |
+| Licht und Strahlen | 8 | 8 (knapp) | Rot und Blau auf Sand ohne heissen Kern, Weiss dort schmal | 8, gesichert |
+| Animation | 7,5 | 7,5 (oberer Rand) | Start ins Menü mit zwei Schriftzügen, Reste im Brett auf Sand, Weg aus dem Dorf, Landung der Reise | 8 im Bild; der Ton bleibt ungehört |
+| Spielfluss | 7 | 7 (obere Kante) | 15,5 s und zwei Tipps aus dem Dorf, Bergwald ohne ein Wort, nichts für alle, die das Dorf nicht spielen | 7,5; die 8 braucht den zurückgestellten Test mit einer fremden Person |
+| Steuerung | 7,5 | 7,5 (sicher) | Kamera ohne Weg zurück, keine Antwort beim Aufsetzen neben der Kuppe | 8, knapp; sicher erst mit Hörprobe |
+| Oberfläche | 7,5 | 7,5 (oberer Rand) | Start ohne Marke, Oval der Reise, Sternkarte des Menüs, Kopfzeile am Vulkan | 8 |
+
+Verschlechtert hat die Nacharbeit nichts. Neu aufgerissen sind drei kleine Dinge, die unten eingeplant sind: Der
+echte Füllring ist im Dorf grau (er liegt unter der Abdunklung), das Rot von «steht fest» steht im Dorf jetzt auch für
+«jetzt nicht», und der Filter ist auf Sand vom Kristall gleicher Farbe schwer zu trennen.
+
+**Sieben Pakete.** Gegenüber oben sind die Funde der Neubenotung in die Pakete eingearbeitet, und die Funde zur
+Oberfläche, die in kein Paket passten, bilden das neue P11. Jede sichtbare Änderung liegt wieder hinter einem Namen in
+der Adresse (`?w3=<liste>`), alt bleibt Standard, der Nutzer wählt an einer Vorschauseite. Eindeutige Fehler ohne
+Schalter.
+
+| Folge | Paket | Neu dazu (aus den Gutachten vom 28.12.) | Hebt |
+|---|---|---|---|
+| 1 | **P9a Kamera und Finger** | echter Füllring im Dorf über der Abdunklung und mit demselben Anfang wie der vorgezeigte; Ring beim Aufsetzen und Füllring als ein Zeichen; «jetzt nicht» im Dorf ohne Rot gegen «steht fest» mit Rot und Welle (Frage an der Vorschau), volles «Nein» auch in Übung 1, Schritt 2; rote Welle endet am Brettrand; Lage von «Sicht zurück» neben «Dorf überspringen» bei 360 pt Breite; «Weiter» auf der Karte ruft so deutlich wie im Band | Steuerung, Spielfluss |
+| 2 | **P7c Vom Dorf in den Bergwald, mit Nachlese im Dorf** | die gewählten Sätze `fuehrung.wald.1` und `.2` und der neue Satz am Dorfende (Textwahl vom 23.12.); für alle, die das Dorf nicht spielen, als Vorschlag ohne Satz: Die Hand zeigt im ersten Level einmal Tippen und langes Drücken (der Nutzer hat «kein Satz zur Geste» gewählt, die Gutachten sehen hier die grösste Lücke: an der Vorschau entscheiden); Anflug der tippenden Hand (springt heute in einem Bild ins Bild); kein Wort allein auf der dritten Zeile des Bands neben «Weiter»; Rezept in Übung 4 von Schritt 1 bis «Weiter» durchgehend; Satzwechsel erst nach dem Wackeln; Einstiegssatz und Abschied im Dorf lesbar vor hellen Bergen; «TIPPEN» beim Abschied blendet aus | Spielfluss, Animation |
+| 3 | **P10 Nachlese Brett und Licht** | heisser Kern für Rot und Blau auf Sand; Weiss und Gelb auf Sand so breit wie die Farben; Filter auf hellem Grund mit etwas Durchsicht und Glanzpunkt, Filterring als Band (trennt ihn vom Kristall); roter Rand des festen Spiegels im Kegel kräftiger; Welle der Planeten und Sterne aus eigenem Stoff als Variante neben dem längeren Nachglühen | Spielsteine, Licht, Animation |
+| 4 | **P7b Start und Marke** | Antwort auf den Tipp im selben Bild; kein Text über Text vom Menü in den Prolog | Oberfläche, Animation, Spielfluss |
+| 5 | **P9b Reise und Schrift** | wie oben; der dunkle Fleck hinter dem Satz gilt auch für den Einstiegssatz im Dorf (dieselbe Regel, mit P7c abstimmen) | Oberfläche, Animation, Licht |
+| 6 | **P11 Nachlese Oberfläche** (neu) | Sternkarte des Menüs wie die der Übersicht (Ring frei von der Zahl, Schrift 10 px); Kopfzeile am Vulkan (Ader durch «ZIELE») und bei den Planeten (Planet hinter dem Titel) über einen Eingriff am Hintergrund; Abschluss einer Welt gestaffelt (Zahlen, Wagen, Stern nacheinander), Hof des Sterns frei vom Satz, Pille «Neue Bestzeit» ohne Rahmen und mit eigenem Auftritt, bei 360 × 640 keine verdeckte Brettreihe; Sprachliste deckend und am Rand von 16 pt, «Datenschutz» leiser; abgeblendete Kapsel unter der Karte; zwei Kopfzeilen beim Öffnen der Übersicht (0,1 s) und leerer Himmel beim Schliessen (0,3 s); Grundlinie «POLARSTERN»/«STERNE» | Oberfläche, Animation |
+| 7 | **P8 Töne** | wie oben; zählt nur mit Hörprobe des Nutzers am Poco (über die Bereitstellung auf dem Handy und den Schalter) | Animation, Steuerung |
+
+**Parallel baubar** (Dateibesitz): P9a (Eingabe, Kamera, `feld.js`), P10 (`elemente.js`, `strahlen.js`, Brett), P7b
+(Start, Menükopf) und P11 (Stile der Oberfläche, Menü, Übersicht, Abschluss) nebeneinander; P7c (Führung, Band,
+Geschichte) und P9b (Reise, Schleier) danach bzw. versetzt, weil sie dieselbe Regel für Text vor hellem Himmel
+anfassen und P7c die Hand aus P9a braucht; P8 zuletzt.
+
+**Entscheide.** 10 ist an der Textseite gefallen (zwei Sätze im Bergwald, kein Satz zur Geste). 11 (Startbild gegen
+Prolog) und 12 (Nachlese) brauchen keine Antwort vorab: Beides wird gebaut und an der Vorschau gewählt. 5 (Kamera als
+eigener Schritt im Dorf) wird mit «Sicht zurück» als Variante gezeigt.
+
+**Was Welle 3 nicht erreicht** (einmal genannt, nicht eingeplant): Die Spielsteine bleiben ohne das Paket «Kristall
+und Glas» bei höchstens 7,5, der Spielfluss ohne Test mit einer fremden Person ebenso. Beides hat der Nutzer am
+26.12. zurückgestellt. Steuerung und Animation hängen für eine sichere 8 an der Hörprobe am Gerät; die Haptik bleibt
+ungeprüft.
+
+**Lücken der Neubenotung:** kein echtes Gerät, kein Ton; nicht gefilmt sind «Überspringen» im Prolog, «Dorf
+überspringen», das Wischen der Übersicht von freier Fläche, Abschluss von Planeten und Sternen, Finale und Epilog in
+Bewegung, Filter in Blau, Cyan, Magenta und Gelb auf Sand.
+
 ## Was offen bleibt, wenn alle drei Wellen gebaut sind
 
 Erwartung als Schätzung. Nach der Nacharbeit ist nicht neu benotet; die Werte in Klammern sind angenommen.
