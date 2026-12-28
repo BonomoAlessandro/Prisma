@@ -16,7 +16,7 @@ const TOENE = ['nein-schlag', 'landeton', 'klang-wald', 'klang-meer', 'klang-wue
   'klang-sterne', 'klang-dorf', 'ticks', 'ticks-trocken', 'abbautoene', 'abbautoene-tief'];
 const NUR_GENANNT = ['sicht-band', 'raste-weit', 'kameraschritt', 'uebergabe-ruhig', 'waldhand', 'weiter-unten',
   'rezept-bleibt', 'filterglas-klar', 'knauf', 'faecher-stark', 'kern-heiss', 'steinstoff', 'atem', 'strahl-kurz',
-  'schleier-dicht', 'vignette-leicht', 'kopfgrund', 'kopfgrund-stark'];
+  'einladung-frueh', 'schleier-dicht', 'vignette-leicht', 'kopfgrund', 'kopfgrund-stark'];
 
 export const WELLE3 = [...P9A, ...P7C, ...P10, ...P7B, ...P9B, ...P11, ...TOENE, ...NUR_GENANNT];
 const KURZ = { p9a: P9A, p7c: P7C, p10: P10, p7b: P7B, p9b: P9B, p11: P11, toene: TOENE,

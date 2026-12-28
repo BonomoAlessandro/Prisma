@@ -86,7 +86,7 @@ test('Ohne den Schalter ist es unsichtbar: display: none im gebauten Stil, keine
   const ohneNamen = quelle.replace(/@keyframes [\w-]+ \{(?:[^{}]*\{[^}]*\})*[^{}]*\}/g, '').replace(/@media [^{]+\{/g, '');
   const selektoren = [...ohneNamen.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(',')).map((s) => s.trim()).filter(Boolean);
   assert.ok(selektoren.length > 20);
-  assert.deepEqual(selektoren.filter((s) => !/^html\.w3-[a-z-]+ /.test(s)), ['html:not(.w3-startbild) #intro .nacht']);
+  assert.deepEqual(selektoren.filter((s) => !/^html(\.w3-[a-z-]+)+ /.test(s)), ['html:not(.w3-startbild) #intro .nacht']);
 });
 test('Keine Animation des Startbilds heisst wie eine andere im Stil', () => {
   const namen = [...quelle.matchAll(/@keyframes ([\w-]+)/g)].map((m) => m[1]);
@@ -100,6 +100,12 @@ test('Nach der Enthüllung laufen höchstens 14 Elemente weiter (Sterne, Dorf, P
   assert.ok(nacht.split('class="funkelt"').length - 1 + 3 <= 14, `${nacht.split('class="funkelt"').length - 1} Sterne funkeln`);
 });
 
+test('einladung-frueh wirkt nur zusammen mit startbild', () => {
+  const regeln = [...quelle.matchAll(/([^{}]*w3-einladung-frueh[^{}]*)\{/g)].map((m) => m[1].trim());
+  assert.ok(regeln.length >= 7);
+  for (const s of regeln) assert.match(s, /^html\.w3-startbild\.w3-einladung-frueh #intro\S* [^,]+$/);
+});
+
 console.log('Schalter im Kopf (gebautes index.html gegen src/seite/welle3.js)');
 test('Genau ein Skript im Kopf setzt die Klasse', () => assert.equal(kopf.length, 1));
 test('Ja für neu, p7b und startbild, auch in einer Liste', () => {
@@ -108,7 +114,7 @@ test('Ja für neu, p7b und startbild, auch in einer Liste', () => {
   }
 });
 test('Nein ohne w3, leer, für andere Namen und dasselbe Wort in einem anderen Parameter', () => {
-  for (const s of ['', '?', '?w3', '?w3=', '?w3=,', '?w3=startbildx', '?w3=xstartbild', '?w3=start', '?w3=strahl-kurz', '?w3=tippantwort,ein-titel', '?w2=neu',
+  for (const s of ['', '?', '?w3', '?w3=', '?w3=,', '?w3=startbildx', '?w3=xstartbild', '?w3=start', '?w3=strahl-kurz', '?w3=einladung-frueh', '?w3=tippantwort,ein-titel', '?w2=neu',
     '?nach=startbild', '?t=p7b', '?startbild', '?xw3=neu', '?w3=NEU', '?w3=neu%20', '?w3=p7b;neu', '#w3=neu']) assert.deepEqual(imKopf(s), [], s);
 });
 test('Für jeden Namen und Kurznamen dasselbe wie welle3.js', () => {

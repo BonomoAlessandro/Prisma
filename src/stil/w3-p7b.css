@@ -107,6 +107,19 @@ html.w3-strahl-kurz #intro .strahl {
 html.w3-strahl-kurz #intro .strahlrest { display: none; }
 html.w3-strahl-kurz #intro .polar { opacity: 0.3; animation: none; transition: opacity 0.8s ease; }
 
+/* ---------- einladung-frueh (nur mit startbild): Der Hinweis kommt, sobald ein Tipp gilt ----------
+   Der volle Strahl macht ihm vorher Platz (.bald, 2,3 s nach .go), das Sternbild zeichnet sich darüber weiter. Strahl und
+   Hinweis hängen an den Klassen und nicht an den Zeiten der Animationen: Beginnen die unter Last später als die Uhr, nach
+   der ein Tipp gilt, kämen beide zu spät. */
+html.w3-startbild.w3-einladung-frueh #intro:not(.steht) .strahl { animation-name: nacht-steigen, none; transition: opacity 0.45s ease; }
+html.w3-startbild.w3-einladung-frueh #intro:not(.steht) .strahlrest { animation: none; transition: opacity 0.45s ease; }
+html.w3-startbild.w3-einladung-frueh #intro:not(.bald):not(.steht) .strahl { opacity: 1; }
+html.w3-startbild.w3-einladung-frueh #intro:not(.bald):not(.steht) .strahlrest { opacity: 0; }
+html.w3-startbild.w3-einladung-frueh #intro:not(.ready) .start { opacity: 0; animation: none; }
+html.w3-startbild.w3-einladung-frueh #intro:not(.ready) .start span { animation: none; }
+html.w3-startbild.w3-einladung-frueh #intro.ready:not(.steht) .start { animation: nacht-ein 0.9s ease; }
+html.w3-startbild.w3-einladung-frueh #intro.ready:not(.steht) .start span { animation-delay: 0.9s; }
+
 /* ---------- tippantwort: Vor dem Bereitsein antwortet auch der noch unsichtbare Hinweis nicht ---------- */
 html.w3-tippantwort #intro:not(.ready) .start { pointer-events: none; }
 
