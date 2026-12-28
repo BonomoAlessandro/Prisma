@@ -206,7 +206,7 @@ await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunf
   assert.match(story[1], /transition: opacity 0\.6s ease, background-color 0s 0\.6s/);
   assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s === `html.w3-reisetext #story.mitte${zu}`), 'gleich schwer wie reisetext, also danach');
   assert.ok(schwerer(story[0], 'html.im-fall #story.hidden'));
-  assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.3'], [true, '0.4']]);
+  assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.4'], [true, '0.6']]);
   const oval = von(/\.caption\.mitte::before$/);
   assert.ok(oval.length === 1 && !/radial/.test(oval[0][1]) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval[0][1]));
 });
