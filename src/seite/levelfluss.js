@@ -413,7 +413,8 @@ const celebration = {
   vorspiel() {
     const L = LOESUNG, ein = THREE.MathUtils.smoothstep(this.t, 0, L.einatmen);
     if (this.zeiten.stoss === null) {
-      beamView.atem(1 - (1 - L.strahlen) * ein);
+      const strahlen = NACHLESE.atem && weltwerte.uWeltHell.value > 0.5 ? NACHLESE.atem : L.strahlen;
+      beamView.atem(1 - (1 - strahlen) * ein);
       if (this.t >= L.einatmen) {
         this.zeiten.stoss = performance.now();
         if (this.plan.tempo) beamView.puls(0, this.plan.tempo); // endet von selbst und stellt dabei den Atem auf 1
