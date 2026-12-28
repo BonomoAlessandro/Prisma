@@ -54,7 +54,8 @@ const FUEHRUNG = {
   // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .schleife). Nach einem Tipp steigt sie dort
   // ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
-  schein: { weg: 80, dauer: 500, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei
+  // ms: Der Kegel gibt den roten Rand des festen Spiegels frei (dauerVoll: die ganze rote Welle über, ?w3=nein-voll)
+  schein: { weg: 80, dauer: 500, dauerVoll: 600, wieder: 200 },
   // Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (nichtDran; Halbmesser radius in der Welt,
   // so weit läuft sein roter Ring; ms, zusammen etwas länger als WEIGERN.dauer), der Kegel des richtigen pulst (puls)
   nein: { radius: 1.15, auf: 70, dauer: 380, zu: 250 }, puls: { dauer: 620, gross: 1.22 },
@@ -291,7 +292,7 @@ const fuehrung = {
   },
   /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder: Sein roter Rand beim Weigern ist so zu sehen. */
   nimmSchein(el) {
-    const { weg, dauer, wieder } = FUEHRUNG.schein, ganz = weg + dauer + wieder;
+    const { weg, wieder } = FUEHRUNG.schein, dauer = FUEHRUNG.schein[welle3('nein-voll') ? 'dauerVoll' : 'dauer'], ganz = weg + dauer + wieder;
     this.kegel.find((k) => k.el === el)?.schein.animate([{ opacity: 1 }, { opacity: 0, offset: weg / ganz },
       { opacity: 0, offset: (weg + dauer) / ganz }, { opacity: 1 }], ganz);
   },

@@ -404,9 +404,10 @@ function animateRotations(dt) {
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
  * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger eine rote Welle am Boden (roteWelle), beides nur mit
  * dem Blitz und nicht unter der Führung; dort zeigt nur ein Stein, der nicht dran ist, die Welle (fuehrung.nichtDran),
- * ohne den Schlag. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
+ * ohne den Schlag. Mit ?w3=nein-voll zeigt sie dort jeder feste Stein, auch der in der Lektion, und sein Rand blitzt nur
+ * auf das Doppelte (blitzDorf): Im hellen Lichtkegel wurde er sonst blassrosa. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
  */
-const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4 };
+const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4, blitzDorf: 1 }; // blitzDorf: nur ?w3=nein-voll
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
 
 /** Rüstet ein festes Element mit Sockel mit einem Trefferzylinder aus (ohne Sockel: nichts, es reagiert nicht). */
@@ -437,17 +438,19 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   // vor angetippt: gilt für den Schritt, in dem getippt wurde
   const ohneRot = welle3('jetztnicht') && !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
   const nichtDran = fuehrung.nichtDran(el);
+  const voll = welle3('nein-voll') && fuehrung.fuehrt(game.levelIndex), lektion = voll && blitz && !!el.fixed;
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  } else if (nichtDran && !ohneRot && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
+  } else if ((lektion || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && !ohneRot && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
-  u.weigern = { t: 0, mat, rotY: obj.rotation.y, winkel: wenigerBewegung() ? 0 : WEIGERN.winkel };
+  u.weigern = { t: 0, mat, rotY: obj.rotation.y, winkel: wenigerBewegung() ? 0 : WEIGERN.winkel,
+    blitz: voll ? WEIGERN.blitzDorf : WEIGERN.blitz };
   weigernde.add(obj);
   sceneLoop.wake();
 }
@@ -459,7 +462,7 @@ function animateWeigern(dt) {
     w.t = Math.min(1, w.t + dt / WEIGERN.dauer);
     obj.rotation.y = w.rotY + w.winkel * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
     // Blitz: schnell hell (Höhepunkt bei einem Viertel), langsam zurück
-    w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + WEIGERN.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
+    w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + w.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
     markShadowsDirty();
     if (w.t >= 1 || !obj.parent) { // fertig oder das Level ist gewechselt
       obj.rotation.y = w.rotY;
