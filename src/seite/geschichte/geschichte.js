@@ -2024,6 +2024,7 @@ const story = {
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
     }
+    fuehrung.anflugMitEbene(); // das Brett stand ein Bild früher (start): Die Hand ist schon da
   },
   /**
    * Einstieg übersprungen (Entscheid 10; Vorbild der Prolog: kein Schnitt, nur eine kürzere, weiche Fahrt): Der

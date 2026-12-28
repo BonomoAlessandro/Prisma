@@ -513,8 +513,8 @@ const fuehrung = {
     this.anflugMitEbene();
   },
   /**
-   * Aus Menü und Übersicht zurück blendet die ganze Ebene erst nach einem Verzug ein (story.imFall): Anflug und Schleife
-   * der Hand beginnen mit ihr. Sonst wäre der Anflug vorbei, bevor man die Hand sieht, und sie stiege mitten in der
+   * Nach dem Fall ins Level und aus Menü und Übersicht zurück blendet die ganze Ebene erst nach einem Verzug ein
+   * (story.imFall): Anflug und Schleife der Hand beginnen mit ihr. Sonst wäre der Anflug vorbei, bevor man die Hand sieht, und sie stiege mitten in der
    * Schleife ein.
    */
   anflugMitEbene() {
@@ -657,11 +657,14 @@ const fuehrung = {
     const weg = () => {
       this.handWeg?.cancel();
       this.handWeg = this.handZiel = null;
-      el.style.display = 'none';
+      // erst ihre Form (CSS: display je Form), dann das Ganze: Unter einer verborgenen Hand rechnet Chrome den Stil der
+      // Teile nicht neu, ihre Bewegung liefe weiter, und die nächste Hand derselben Form stünde mittendrin, ohne Anflug
       el.dataset.art = '';
+      if (el.style.display !== 'none') void el.getBoundingClientRect();
+      el.style.display = 'none';
     };
     if (hand) {
-      if (this.handWeg) { weg(); void el.getBoundingClientRect(); } // sie ging gerade: von vorn
+      if (this.handWeg) weg(); // sie ging gerade: von vorn
       this.handZiel = hand;
       if (el.dataset.art !== art) el.dataset.art = art;
       el.style.display = '';

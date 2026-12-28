@@ -1226,6 +1226,29 @@ console.log('Führung im Dorf (Schritte)');
     for (const schalter of [[], ['nein-voll'], ['nein-schlag']]) assert.deepEqual(toene(schalter), [['Schritt', 0]], `${schalter}`);
     assert.deepEqual(toene(['nein-voll', 'nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
   });
+  // Welle 3, Ticket 17 (F1, F4): Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
+  test('Hand: wer geht, verliert zuerst seine Form, der Stil wird gerechnet, dann erst ist er verborgen; ihr Anflug wartet auf die Ebene', () => {
+    const { f } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }), log = [], stil = { display: '' }, daten = { art: 'tippen' };
+    f.handEl = { getBoundingClientRect: () => log.push('Stil'),
+      style: { get display() { return stil.display; }, set display(v) { stil.display = v; log.push(`display ${v}`); } },
+      dataset: { get art() { return daten.art; }, set art(v) { daten.art = v; log.push(`Form ${v}`); } } };
+    f.wechsleHand(null, '', true);
+    assert.deepEqual(log.splice(0), ['Form ', 'Stil', 'display none'], 'sonst liefe die alte Bewegung unter der verborgenen Hand weiter');
+    f.wechsleHand(null, '', true);
+    assert.ok(!log.splice(0).includes('Stil'), 'schon weg: nichts zu rechnen');
+    f.wechsleHand({}, 'tippen', false);
+    assert.deepEqual(log.splice(0), ['Form tippen', 'display ']);
+    const anflug = (hand, verzug) => {
+      const zeiten = [{ currentTime: 40 }, { currentTime: 40 }];
+      f.handEl.getAnimations = () => zeiten;
+      Object.assign(f, { hand, bild: { getAnimations: () => (verzug === null ? [] : [{ effect: { getTiming: () => ({ delay: verzug }) } }]) } });
+      f.anflugMitEbene();
+      return zeiten.map((a) => a.currentTime);
+    };
+    assert.deepEqual([anflug(true, 200), anflug(true, null), anflug(false, 200)], [[-200, -200], [40, 40], [40, 40]]);
+    const imFall = code('src/seite/geschichte/geschichte.js').match(/^  imFall\([\s\S]*?^  \},/m)[0];
+    assert.match(imFall, /delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
+  });
   // Welle 3, Ticket 17, nachwackeln: Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
   test('Satz im Band: mit ?w3=nachwackeln erst nach dem Wackeln (480 ms), nur in «Erstes Licht», Schritt 2; sonst nach 120 ms', () => {
     const sek = +code('src/seite/brett/feld.js').match(/^const WEIGERN = \{ dauer: ([\d.]+),/m)[1];

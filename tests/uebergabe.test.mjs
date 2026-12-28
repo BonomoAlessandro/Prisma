@@ -1,5 +1,5 @@
 // Vom Dorf in den Bergwald (story.dorfEnde, uebergabe, enter, fall, land; Welle 3, Ticket 17): der Ablauf der Geschichte
-// (src/seite/geschichte/geschichte.js) mit einer eigenen Uhr, 60 Bilder je Sekunde, und Attrappen für die übrige Seite;
+// (src/seite/geschichte/geschichte.js) mit einer eigenen Uhr, rund 60 Bilder je Sekunde, und Attrappen für die übrige Seite;
 // three rechnet echt. Ein Spieler tippt 0,4 s nach jeder Aufforderung. Läuft in Node ohne Browser:
 // node tests/uebergabe.test.mjs
 import assert from 'node:assert/strict';
@@ -96,12 +96,13 @@ async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6,
   if (geloest) story.advanceDorf(); else story.skip();
   const spiel = { story, flow, stand, tippe, zeit, log };
   for (let n = 0; !fertig && n < 60 * 40; n++) {
-    jetzt += 1000 / 60;
+    const dt = (1 + 0.12 * Math.sin(n * 2.3)) / 60; // Bilder sind nie genau gleich lang
+    jetzt += dt * 1000;
     kamera();
     for (const [id, u] of [...uhren]) if (u.wann <= jetzt) { uhren.delete(id); u.tun(); }
     if (jetzt >= versunken) { versunken = Infinity; story.sunk(); }
     await gleich();
-    story.update(1 / 60);
+    story.update(dt);
     await gleich();
     const im = flare.position.clone().project(camera), sichtbar = !el.classList.contains('hidden') && !cap.classList.contains('swap');
     const P = punkte[0].geometry.attributes, K = story.carrier.kind;
@@ -182,9 +183,9 @@ await test('das Licht entsteht über den Kristallen, steigt im Bild gerade auf u
     // Sprung: So weit liegt ein Punkt neben der Fortsetzung seiner Bewegung (Welt, auf den Abstand des Bretts umgerechnet)
     let sprung = 0;
     for (let n = 2; n < r.bilder.length && r.bilder[n].t < 4; n++) {
-      const [p, q, s] = [r.bilder[n - 2], r.bilder[n - 1], r.bilder[n]];
+      const [p, q, s] = [r.bilder[n - 2], r.bilder[n - 1], r.bilder[n]], f = (s.t - q.t) / (q.t - p.t);
       if (!p.punkte) continue;
-      s.punkte.forEach((x, i) => { sprung = Math.max(sprung, Math.hypot(...[0, 1, 2].map((k) => x[k] - 2 * q.punkte[i][k] + p.punkte[i][k])) * 26 / s.r); });
+      s.punkte.forEach((x, i) => { sprung = Math.max(sprung, Math.hypot(...[0, 1, 2].map((k) => x[k] - q.punkte[i][k] - (q.punkte[i][k] - p.punkte[i][k]) * f)) * 26 / s.r); });
     }
     assert.ok(sprung < 0.3, `ein Punkt springt um ${sprung.toFixed(2)}`);
     console.log(`    grösster Sprung ${sprung.toFixed(3)}`);
@@ -253,4 +254,24 @@ await test('Nach der letzten gelösten Übung gibt es nichts mehr zu überspring
     } });
     assert.equal(gesehen, darf, `Übung ${uebung + 1}, gelöst ${solved}`);
   }
+});
+// Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
+await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
+  const warte = async (fehlt, ueben = false) => {
+    let jetzt = 0;
+    const log = [], sc = { laeuft: false, hint: nichts, kicker: nichts, leere: nichts, knoepfeWeg: nichts, ruheNachHalt: 0, el: { querySelector: () => null },
+      say: async (text, o) => o?.umbau(null), actions: ([[, ja], [, nein]]) => (ueben ? ja : nein)(), himmelWeg: (w) => log.push(['weg', jetzt, w]) };
+    const umwelt = { THREE, $: () => null, himmelsWagen: {}, STORY_DORF: { sky: 'village', warte: 8000, angebot: {} }, STORY_CHAPTERS: [{ sky: 'forest' }], sceneLoop: { wake: nichts }, setTimeout: (tun, ms = 0) => { jetzt += ms; tun(); },
+      performance: { now: () => jetzt }, skyTheme: { get ready() { return jetzt >= fehlt; } }, ladeZeichen: { warte: (an, buehne) => log.push([an ? 'Ladezeichen' : 'fertig', jetzt, buehne]) } };
+    const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));
+    Object.assign(story, { see: nichts, setSky: nichts, keepFocus: nichts, stand: {} });
+    assert.equal(await story.offer(sc), ueben);
+    return log;
+  };
+  const lang = await warte(3000), weg = lang.filter(([was]) => was === 'weg'), an = lang.find(([was]) => was === 'Ladezeichen')[1];
+  assert.equal(weg.length, 1);
+  assert.ok(weg[0][1] - an >= 200 && weg[0][1] - an + 150 <= 400, `${weg[0][1] - an} ms nach dem Beginn; das Zeichen blendet nach 400 ms ein`);
+  assert.equal(weg[0][2], false, 'die Glühwürmchen bleiben');
+  assert.equal((await warte(3000, true)).filter(([was]) => was === 'weg').length, 1, 'auch vor dem Dorf');
+  for (const fehlt of [0, 150]) assert.equal((await warte(fehlt)).filter(([was]) => was === 'weg').length, 0, `der Himmel kommt nach ${fehlt} ms: nichts geht aus`);
 });
