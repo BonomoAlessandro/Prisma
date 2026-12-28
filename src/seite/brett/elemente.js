@@ -1254,7 +1254,7 @@ function makePrismMarks(fixed) {
  * jeder Grundfarbe an ihrem Winkel, die Farbe je Ecke wird nur neu gerechnet, wenn sich die Mischung ändert. Bleibt
  * unter der Bloom-Schwelle; ruhe: ohne Licht, der ganze Regenbogen kaum sichtbar.
  */
-const FAECHER = { teile: 12, licht: 0.9, ruhe: 0.08 };
+const FAECHER = { teile: 12, ...NACHLESE.faecher };
 function makeFaecher(R) {
   const n = FAECHER.teile, flaeche = R * 0.5 - 0.004, pos = [], uv = [], idx = [];
   for (let i = 0; i <= n; i++) { // je Strahl des Fächers eine Ecke in der Mitte (weich, v = 0) und eine an der Fläche
