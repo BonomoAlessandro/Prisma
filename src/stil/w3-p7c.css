@@ -9,3 +9,8 @@ html.w3-bandzeile #band.mit-weiter .band-satz { text-wrap: balance; }
   html.w3-weiter-unten #band.mit-weiter .band-zeile { flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; }
   html.w3-weiter-unten #band.mit-weiter .band-satz { flex-basis: 100%; text-wrap: wrap; }
 }
+
+/* waldsatz: das Band im Bergwald (fuehrung.zeichneWaldsatz), ohne Punkte; oben: unter der Kopfzeile, wo es unten die
+   Platte deckte */
+html.w3-waldsatz #band.wald .band-punkte { display: none; }
+html.w3-waldsatz #band.oben { bottom: auto; top: var(--band-oben); }

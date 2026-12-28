@@ -1,7 +1,7 @@
 // Führung im Dorf: Band, Lichtkegel, Hand, Sperre (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
-import { FIXED_TIME, wenigerBewegung } from './konfiguration.ts';
+import { FIXED_TIME, PLATE, PLATE_THICK, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
 import { canvasEl, halten, sicht } from './eingabe.js';
 import { cameraRig } from './kamera.js';
@@ -15,7 +15,7 @@ import {
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
 import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
-import { satzNach } from '../waldhilfe.js';
+import { satzNach, waldsatz } from '../waldhilfe.js';
 import { welle3 } from './welle3.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
@@ -48,6 +48,8 @@ const FUEHRUNG = {
   wechsel: 0.6,                        // s nach einem geschafften Schritt, bis der nächste weich einblendet
   satz: 120,                           // ms: So bald steht der nächste Satz im Band, vor den Lichtkegeln
   wackeln: 480,                        // ms: ebenso nach dem Antippen eines festen Steins (?w3=nachwackeln), WEIGERN.dauer + 60
+  // Im Bergwald (waldhilfe): ms, nachdem das Brett steht, bis der Satz kommt; px, die er mindestens von der Platte weg ist
+  wald: { satz: 600, abstand: 8 },
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
@@ -109,6 +111,7 @@ const fuehrung = {
   handWeg: null,      // die Animation, mit der die Hand gerade geht
   weiterRuf: null,    // die Animation, mit der «Weiter» auf sich aufmerksam macht
   wisch: null,        // die Hand, die das Ziehen vorzeigt (zeigeWisch)
+  wald: null,         // Hilfe im Bergwald { satz, steht: Er ist im Band zu sehen } (waldhilfe); null: keine oder vorbei
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
@@ -138,6 +141,7 @@ const fuehrung = {
     this.level = gefuehrt ? lvl : null;
     this.schritte = gefuehrt ? this.mitVorab(lvl) : [];
     this.board = game.board;
+    this.wald = gefuehrt ? null : this.waldhilfe(index);
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.satzHaelt = this.hand = this.vorzeigen = false;
     this.vorige = [];
@@ -155,9 +159,34 @@ const fuehrung = {
   },
   /** Das Brett steht (updateFlow): Abdunkeln, Lichtkegel, die Hand zeigt den laufenden Schritt vor. */
   start() {
+    this.waldStart();
     if (!this.aktiv() || this.board !== game.board || this.los) return;
     this.los = true;
     this.beginneSchritt();
+  },
+  /**
+   * Nach dem Dorf, in den ersten Leveln des Bergwalds, hilft die Führung noch einmal, ohne Schritte (aktiv bleibt false):
+   * nichts ist gesperrt oder abgedunkelt. ?w3=waldsatz: ein Satz im Band. Er geht mit der ersten Drehung (waldEnde).
+   */
+  waldhilfe(index) {
+    if (!story.drives(index) || story.inDorf) return null;
+    const { grade, steps, step, stand, replay } = story, { c } = steps[step];
+    const lage = { grad: grade, c, platz: step - steps.findIndex((s) => s.c === c), replay, geloest: stand.geloest.includes(LEVELS[index].name) };
+    const satz = welle3('waldsatz') ? waldsatz(lage) : null;
+    return satz ? { satz, steht: false } : null;
+  },
+  /** Das Brett steht, oder es ist nach Menü und Übersicht wieder zu sehen (zeigen). */
+  waldStart() {
+    if (!this.wald || flow.state !== 'play' || story.choosing || this.board !== game.board) return;
+    clearTimeout(this.satzUhr);
+    if (!this.wald.steht) this.satzUhr = setTimeout(() => { this.wald.steht = true; this.zeichneBand(); }, FUEHRUNG.wald.satz);
+  },
+  /** Der Spieler spielt: keine Hilfe mehr auf diesem Brett. */
+  waldEnde() {
+    if (!this.wald) return;
+    this.wald = null;
+    clearTimeout(this.satzUhr);
+    this.zeichneBand();
   },
   /**
    * Schritt beginnen (auch nach dem Weiterschalten, weich: nach FUEHRUNG.wechsel). Trifft der Strahl schon: gleich
@@ -243,6 +272,7 @@ const fuehrung = {
   },
   /** Ein Element wurde gedreht (rotateElement, nach der neuen Rechnung). */
   gedreht(el, delta) {
+    this.waldEnde();
     if (!this.aktiv() || this.board !== game.board) return;
     if (game.result.solved) { this.beenden(); return; } // früher gelöst: gilt sofort
     if (!this.ereignis({ art: 'gedreht', el, delta })) this.ereignis({ art: 'strahl', board: this.board, result: game.result });
@@ -269,6 +299,7 @@ const fuehrung = {
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements; tonAb: geschafft. */
   angetippt(el, tonAb = 0) {
+    if (this.wald?.satz.kristall && el.type === 'target') this.waldEnde();
     if (!this.aktiv()) return;
     if (el.fixed) this.nimmSchein(el);
     this.ereignis({ art: 'angetippt', el, tonAb });
@@ -441,6 +472,7 @@ const fuehrung = {
   },
   /** Kopfzeile wieder da (showHud): weiter im selben Schritt. */
   zeigen() {
+    this.waldStart();
     this.zeichneBand();
     this.zeigeHand();
     this.zeichneBild();
@@ -473,6 +505,7 @@ const fuehrung = {
    * (CSS .wechsel). Ohne laufende Führung (gelöst, anderes Brett) blendet es aus und behält dabei seinen Inhalt.
    */
   zeichneBand() {
+    if (this.wald?.steht) { this.zeichneWaldsatz(this.wald.satz); return; }
     const b = this.bandTeile(), schritte = this.schritte;
     const an = this.aktiv() && this.board === game.board;
     b.el.classList.toggle('aus', !an);
@@ -484,6 +517,7 @@ const fuehrung = {
       p.classList.toggle('jetzt', an && !this.satzWechselt && i === this.schritt);
     });
     if (!an) return;
+    if (welle3('waldsatz')) b.el.classList.remove('wald', 'oben');
     b.zeile.classList.toggle('wechsel', this.satzWechselt && !this.satzHaelt);
     if (!this.satzWechselt) {
       const s = this.aktuell();
@@ -495,6 +529,28 @@ const fuehrung = {
     // ab: erst, wenn so viele Schritte der Übung geschafft sind, zusammen mit dem Satz des nächsten
     b.nebenSchluessel = this.nebenbei.map((n) => NEBENBEI[n]).filter((h) => !(h.ab > b.schritt)).map((h) => h.text);
     this.bandTexte();
+  },
+  /**
+   * Der Satz im Bergwald: derselbe Kasten, nur mit dem Satz (Klasse wald). Unten steht er wie in den Übungen; deckte er
+   * dort die Platte zu (die Level nutzen auch ihre untersten Reihen), oben unter der Kopfzeile (oben).
+   */
+  zeichneWaldsatz(satz) {
+    const b = this.bandTeile(), { el } = b, h = canvasEl.clientHeight;
+    b.zeile.classList.remove('wechsel');
+    b.knopf.hidden = true;
+    b.satzSchluessel = satz.text;
+    b.nebenSchluessel = [];
+    this.bandTexte();
+    el.classList.remove('oben', 'mit-weiter');
+    el.classList.add('wald');
+    camera.updateMatrixWorld();
+    const ecken = [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([x, z]) => (1
+      - _fzMitte.set(x * PLATE / 2, -PLATE_THICK, z * PLATE / 2).project(camera).y) / 2 * h);
+    if (b.zeile.parentElement.getBoundingClientRect().top / SEITE - Math.max(...ecken) < FUEHRUNG.wald.abstand) {
+      el.style.setProperty('--band-oben', `${$('hud').getBoundingClientRect().bottom / SEITE + FUEHRUNG.wald.abstand}px`);
+      el.classList.add('oben');
+    }
+    el.classList.remove('aus');
   },
   /**
    * Satz und Hinweise nebenbei im Band in der aktuellen Sprache (zeichneBand; ein Wechsel der Sprache schreibt sie neu,

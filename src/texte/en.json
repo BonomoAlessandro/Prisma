@@ -287,6 +287,10 @@
         "touch": "One finger turns the view, two fingers zoom.",
         "maus": "Drag to turn the view, scroll to zoom."
       }
+    },
+    "wald": {
+      "1": "Your turn now. Bring each color to its crystal.",
+      "2": "Forgot what a crystal needs? {Tippe} it."
     }
   },
   "rezept": {

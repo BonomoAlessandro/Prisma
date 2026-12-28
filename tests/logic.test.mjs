@@ -1252,6 +1252,69 @@ console.log('Führung im Dorf (Schritte)');
     assert.deepEqual(zeiten(['nachwackeln']), [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
     assert.deepEqual(zeiten(['nachwackeln', 'nein-voll']), zeiten(['nachwackeln']));
   });
+  // Welle 3, Ticket 17: Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
+  // selbst fehlt (wald.steht: der Satz ist zu sehen), die Uhren laufen mit laufe
+  const imWald = (schalter, { grad = 'leicht', platz = 0, geloest = [], gesehen = ['prolog', 'angebot', 'wald'], dorf, replay = false } = {}) => {
+    let jetzt = 0;
+    const uhren = [], byName = new Map(L.LEVELS.map((l, i) => [l.name, i])), gesagt = [];
+    const steps = L.STORY_LEVELS[grad].flatMap((namen, c) => namen.map((n) => ({ c, index: byName.get(n) })));
+    const story = { drives: (i) => steps[platz].index === i, inDorf: false, choosing: false, running: false, grade: grad, steps, step: platz, replay,
+      stand: { geloest, gesehen: [...gesehen], dorf }, see(m) { this.stand.gesehen.push(m); } };
+    const flow = { state: 'in', solved: false };
+    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, story, flow, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
+      setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) }, schalter);
+    Object.assign(f, { zeichneBild: nichts, nimmSchein: nichts, zeichneBand() { gesagt.push(this.wald?.steht ? this.wald.satz.text : null); } });
+    const index = steps[platz].index, board = L.createBoard(L.LEVELS[index]);
+    Object.assign(game, { board, result: L.traceBeams(board), levelIndex: index });
+    f.neu(index);
+    const laufe = (ms) => { for (const ende = jetzt + ms; jetzt < ende;) { jetzt += 10; uhren.forEach((u, i) => { if (u?.wann <= jetzt) { uhren[i] = null; u.tun(); } }); } };
+    return { f, story, flow, board, laufe, satz: () => (f.wald?.steht ? f.wald.satz.text : null), gesagt, steht: () => { flow.state = 'play'; f.start(); } };
+  };
+  test('waldsatz: je ein Satz in den ersten zwei Leveln von «Leicht», im Durchgang und nur bis zum Lösen; ohne Schalter keiner', () => {
+    const namen = L.STORY_LEVELS.leicht.flat(), nach = (schalter, o) => { const w = imWald(schalter, o); w.steht(); w.laufe(1000); return w.satz(); };
+    assert.deepEqual([0, 1, 2, 10].map((platz) => nach(['waldsatz'], { platz })), ['fuehrung.wald.1', 'fuehrung.wald.2', null, null]);
+    assert.deepEqual(namen.slice(0, 2), ['Wasserfarbe', 'Lichtblick']);
+    for (const o of [{ replay: true }, { geloest: ['Wasserfarbe'] }, { grad: 'mittel' }, { grad: 'schwer' }]) assert.equal(nach(['waldsatz'], o), null, JSON.stringify(o));
+    assert.equal(nach(['waldsatz'], { platz: 1, geloest: ['Wasserfarbe'] }), 'fuehrung.wald.2');
+    assert.equal(nach([]), null);
+  });
+  test('waldsatz: 0,6 s nachdem das Brett steht, ohne Sperre; weg mit der ersten Drehung, der zweite auch mit dem ersten Kristall', () => {
+    for (const platz of [0, 1]) {
+      const w = imWald(['waldsatz'], { platz }), dreh = w.board.elements.find((e) => L.isRotatable(e)), kristall = w.board.elements.find((e) => e.type === 'target');
+      w.laufe(2000);
+      assert.equal(w.satz(), null, 'das Brett wächst noch');
+      w.steht();
+      w.laufe(590);
+      assert.equal(w.satz(), null);
+      w.laufe(10);
+      assert.equal(w.satz(), `fuehrung.wald.${platz + 1}`);
+      assert.ok(!w.f.aktiv() && !w.f.hand && w.board.elements.every((e) => w.f.darf(e)) && !w.f.beantworte(kristall, 1), 'nichts ist gesperrt');
+      w.f.angetippt(w.board.elements.find((e) => e.type === 'source'));
+      assert.ok(w.satz(), 'eine Lampe antippen: er bleibt');
+      w.f.angetippt(kristall);
+      assert.equal(w.satz(), platz ? null : 'fuehrung.wald.1', 'ein Kristall');
+      w.f.gedreht(dreh, 1);
+      assert.deepEqual([w.satz(), w.gesagt.at(-1)], [null, null], 'gedreht');
+      w.f.zeigen();
+      w.laufe(3000);
+      assert.equal(w.satz(), null, 'er kommt auf diesem Brett nicht wieder');
+    }
+    // schon im Aufbau gedreht: kein Satz mehr; unter dem Menü wartet er
+    const w = imWald(['waldsatz']);
+    w.f.gedreht(w.board.elements.find((e) => L.isRotatable(e)), 1);
+    w.steht();
+    w.laufe(2000);
+    assert.equal(w.satz(), null);
+    const m = imWald(['waldsatz']);
+    m.story.choosing = true;
+    m.steht();
+    m.laufe(2000);
+    assert.equal(m.satz(), null, 'unter dem Menü');
+    m.story.choosing = false;
+    m.f.zeigen();
+    m.laufe(600);
+    assert.equal(m.satz(), 'fuehrung.wald.1');
+  });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const l of gefuehrt) {
       const n = l.nebenbei ?? [];

@@ -287,6 +287,10 @@
         "touch": "Ein Finger dreht die Ansicht, zwei Finger zoomen.",
         "maus": "Ziehen dreht die Ansicht, das Mausrad zoomt."
       }
+    },
+    "wald": {
+      "1": "Jetzt bist du dran. Bring jede Farbe zu ihrem Kristall.",
+      "2": "Weisst du nicht mehr, was ein Kristall braucht? {Tippe} ihn an."
     }
   },
   "rezept": {
