@@ -51,6 +51,8 @@ const INTRO_REVEAL_MS = 4200;
 const BEREIT_MS = 2900, BEREIT_STARTBILD_MS = 2600;
 /** einladung-frueh: Etwas vorher macht der volle Strahl dem Hinweis Platz (ms ab .go) */
 const BALD_MS = 2300;
+/** Dann ist die Enthüllung des Startbilds ganz vorbei (ms ab .go, der Hinweis ist da): Das Sternbild gibt seine Ebenen ab */
+const RUHT_MS = 5800;
 /** Beim Start gehen einzelne Teile vor dem Grund (gehtVoraus): der Polarstern samt Strahl (startbild), die Schrift (ein-titel) */
 const VORAUS_MS = 250;
 /** Vom Start zum Menü ohne zwei Schriftzüge (ein-titel), in ms: Der Kopf des Menüs kommt nach kopf (dann ist der
@@ -115,7 +117,11 @@ const ui = {
       this.intro.classList.add('go');
       // reduzierte Bewegung: die Animationen sind gleich fertig (CSS), also nicht warten
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (welle3('startbild')) this.intro.classList.toggle('steht', still || FIXED_TIME !== null); // alles gleich im Endzustand (CSS)
+      if (welle3('startbild')) {
+        const steht = still || FIXED_TIME !== null; // alles gleich im Endzustand (CSS)
+        this.intro.classList.toggle('steht', steht);
+        setTimeout(() => this.intro.classList.add('ruht'), steht ? 0 : RUHT_MS);
+      }
       if (welle3('einladung-frueh')) setTimeout(() => this.intro.classList.add('bald'), BALD_MS);
       setTimeout(markIntroCalm, still ? 0 : INTRO_REVEAL_MS);
       introCalm.then(() => { sceneLoop.calm = ruhe.calm = true; sceneLoop.wake(); }); // was liegen blieb, jetzt
