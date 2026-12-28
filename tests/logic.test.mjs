@@ -1241,11 +1241,18 @@ console.log('Führung im Dorf (Schritte)');
     const anflug = (hand, verzug) => {
       const zeiten = [{ currentTime: 40 }, { currentTime: 40 }];
       f.handEl.getAnimations = () => zeiten;
-      Object.assign(f, { hand, bild: { getAnimations: () => (verzug === null ? [] : [{ effect: { getTiming: () => ({ delay: verzug }) } }]) } });
+      Object.assign(f, { hand, bild: { getAnimations: () => (verzug === null ? [] : [{ id: 'ebene', currentTime: 0, effect: { getTiming: () => ({ delay: verzug }) } }]) } });
       f.anflugMitEbene();
       return zeiten.map((a) => a.currentTime);
     };
     assert.deepEqual([anflug(true, 200), anflug(true, null), anflug(false, 200)], [[-200, -200], [40, 40], [40, 40]]);
+    // Menü oder Übersicht zu, die Kopfzeile ist wieder da (zeigen): erst kommt die Hand, dann wartet ihr Anflug auf die Ebene
+    const kommt = [{ currentTime: 40 }];
+    f.handEl.getAnimations = () => [];
+    Object.assign(f, { hand: false, bild: { getAnimations: () => [{ id: 'ebene', currentTime: 0, effect: { getTiming: () => ({ delay: 200 }) } }] },
+      zeigeHand() { this.hand = true; }, zeichneBild() { if (this.hand) this.handEl.getAnimations = () => kommt; } });
+    f.zeigen();
+    assert.equal(kommt[0].currentTime, -200, 'zeigen: der Anflug beginnt mit der Ebene');
     const imFall = code('src/seite/geschichte/geschichte.js').match(/^  imFall\([\s\S]*?^  \},/m)[0];
     assert.match(imFall, /delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
   });
