@@ -42,7 +42,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
    * Lage des Haufens «Im Dorf» in Einheiten der Form (unter der Deichsel, wo der Wagen frei lässt); rand: Platz (px) um
    * den Wagen für Haufen und Namen; gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der
    * Level (Einheiten der Form); luft: so viele px halten die Namen zu jedem Ring, den ihr Haufen je trägt, auch zum
-   * Wahlkreis; luftDorf: ebenso «Im Dorf» rechts neben seinem Kreis.
+   * Wahlkreis; luftDorf: ebenso «Im Dorf» rechts neben seinem Kreis; zeile: Stehen «Polarstern» und der Name des
+   * Sterns davor weniger px auseinander, kommen beide auf eine Grundlinie; schrift, schriftHandy: ihre Schrift (CSS).
    */
   const HIMMEL = {
     mag: [2.1, 3.0, 4.9, 4.3, 4.2, 4.3, 2.0],
@@ -51,7 +52,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     dorf: [-50, 21],
     rand: { links: 46, rechts: 132, oben: 74, unten: 70 },
     randKlein: { links: 22, rechts: 46, oben: 48, unten: 54 },
-    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8,
+    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8, zeile: 4, schrift: 11, schriftHandy: 10,
   };
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
@@ -335,14 +336,27 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     };
     /** So weit auf dir hinaus, dass die nächste Kante des Namens ab px vom Stern weg ist (über und unter ihm 1,5 px mehr: die Zahl reicht tiefer, das Ü höher) */
     const frei = ([dx, dy], ab) => Math.hypot(dx, dy) / Math.max(Math.abs(dx), Math.abs(dy)) * (ab + (Math.abs(dy) >= Math.abs(dx) ? 1.5 : 0));
+    /** Name am Stern k: [Richtung, Abstand] */
+    const wohin = (k) => {
+      const dir = (klein && HIMMEL.richtungKlein[k]) || HIMMEL.richtung[k - 1];
+      return [dir, k === polar ? Math.max(12, 4 * s) : frei(dir, Math.max(weite(r) / 2, r + 6) + HIMMEL.luft)];
+    };
+    // «Polarstern» und der Name des Sterns davor stehen beide über ihrem Stern, dieser mit der Zahl darunter (name:
+    // 1,15 em höher). Fast auf einer Höhe sähe verrutscht aus: Der tiefere rückt auf die Grundlinie des höheren
+    const schrift = matchMedia(seiteMedia(`${HOCH}, (max-height: 500px)`)).matches ? HIMMEL.schriftHandy : HIMMEL.schrift;
+    const grund = (k) => {
+      const [[dx, dy], ab] = wohin(k);
+      return P(k)[1] + dy / Math.hypot(dx, dy) * ab - (k === polar ? 0 : 1.15 * schrift);
+    };
+    const tiefer = grund(polar) - grund(polar - 1);
+    const hebe = (k) => (Math.abs(tiefer) < HIMMEL.zeile ? Math.max(0, k === polar ? tiefer : k === polar - 1 ? -tiefer : 0) : 0);
     welten.forEach((re, i) => {
       const k = i + 1;
       if (k >= polar) return;
       const [x, y] = P(k);
       kreis(x, y, re, r);
       ziel(re, x, y, r);
-      const dir = (klein && HIMMEL.richtungKlein[k]) || HIMMEL.richtung[k - 1];
-      name(x, y, dir, frei(dir, Math.max(weite(r) / 2, r + 6) + HIMMEL.luft), re.name,
+      name(x, y - hebe(k), ...wohin(k), re.name,
         `${re.geloest} / ${re.level.length}`, wach(k) ? 'ueb-an' : k === naechster ? 'ueb-jetzt' : '');
     });
     if (dorf) {
@@ -363,7 +377,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       if (k === naechster) wagenTeil += `<circle class="ueb-h-ring" cx="${f(x)}" cy="${f(y)}" r="${f(r + 6)}"/>`;
     }
     const [px, py] = P(polar);
-    name(px, py, HIMMEL.richtung[polar - 1], Math.max(12, 4 * s), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '', klein);
+    name(px, py - hebe(polar), ...wohin(polar), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '', klein);
     stationen.innerHTML = `<svg class="ueb-himmel" viewBox="0 0 ${f(W)} ${f(H)}" aria-hidden="true" focusable="false">`
       + `<defs><radialGradient id="${uid}-schein"><stop offset="0" stop-color="#fff" stop-opacity="0.8"/>`
       + `<stop offset="0.22" stop-color="#dfe3ff" stop-opacity="0.32"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/>`
