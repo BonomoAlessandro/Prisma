@@ -20,12 +20,12 @@ const anders = (w) => { const heute = mit(); return Object.keys(heute).filter((k
 
 // die heutigen Werte (feature/aussehen 31bdcc1), die ohne ?w3= gelten müssen
 const HEUTE = {
-  kardan: 0.01, fuss: [0.012, 0.016], pfeil: null, filterband: null, filterglas: {}, glanzpunkt: null, zenit: 0.2, knauf: null,
+  kardan: 0.01, fuss: [0.012, 0.016], pfeil: null, filterband: null, filterglas: {}, zenit: 0.2, knauf: null,
   faecher: { licht: 0.9, ruhe: 0.08 }, kern: { 1: 0.35, 4: 0.4 }, breite: { 3: 1, 7: 1 }, funken: 0, naht: false,
   startpuls: false, band: 0.15, verglimmen: 0, staub: null, sterne: { dauer: 0.8, leer: 0.6 }, atem: null,
 };
 const WIRKT = {
-  fein: ['fuss', 'kardan', 'pfeil'], filterband: ['filterband'], filterglas: ['filterglas', 'glanzpunkt'], 'filterglas-klar': ['filterglas', 'glanzpunkt'],
+  fein: ['fuss', 'kardan', 'pfeil'], filterband: ['filterband'], filterglas: ['filterglas'], 'filterglas-klar': ['filterglas'],
   zenit: ['zenit'], knauf: ['knauf'], faecher: ['faecher'], 'faecher-stark': ['faecher'], kern: ['kern'], 'kern-heiss': ['kern'],
   weissbreit: ['breite'], funken: ['funken'], naht: ['naht'], startpuls: ['startpuls'], nachgluehen: ['band', 'verglimmen'],
   steinstoff: ['staub', 'sterne', 'verglimmen'], atem: ['atem'],

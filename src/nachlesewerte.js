@@ -12,11 +12,9 @@ function nachlesewerte(welle3) {
     pfeil: welle3('fein') ? { gross: 1.5, bei: 0.2175, grossFest: 1.1, beiFest: 0.2435 } : null,
     // Bodenring des Filters: Breite des flachen Bands statt des feinen Rings
     filterband: welle3('filterband') ? 0.03 : null,
-    // Glas des Filters auf hellem Grund (FILTER_SATT.glas): Durchsicht und Glanzpunkt, die Spiegelung bleibt zurückgenommen
+    // Glas des Filters auf hellem Grund (FILTER_SATT.glas): Durchsicht und Klarlack, die Spiegelung bleibt zurückgenommen
     filterglas: welle3('filterglas-klar') ? { opacity: 0.66, clearcoat: 1, specularIntensity: 1 }
       : welle3('filterglas') ? { opacity: 0.78, clearcoat: 1, specularIntensity: 1 } : {},
-    // … und Stärke des Glanzpunkts (makeGlanzpunkt)
-    glanzpunkt: welle3('filterglas-klar') || welle3('filterglas') ? 0.75 : null,
     // Anteil der Zenitfarbe der Welt im Spiegelglas (SPIEGELGLAS)
     zenit: welle3('zenit') ? 0.3 : 0.2,
     // Halbmesser des Knaufs an beiden Enden der Kopfschiene
