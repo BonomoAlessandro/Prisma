@@ -1,7 +1,12 @@
 // Kamera von Hand (src/kamerawerte.js, Welle 3): Raste um die Vierteldrehungen, Schwung nach dem Loslassen, ab wann es
-// eine Sicht zurück gibt. Läuft in Node ohne Browser: node tests/kamerawerte.test.mjs
+// eine Sicht zurück gibt; dazu Finger, Kamera und «Sicht zurück» des Spiels (Stücke aus eingabe.js und kamera.js) mit
+// Attrappen für die übrige Seite. Läuft in Node ohne Browser: node tests/kamerawerte.test.mjs
 import assert from 'node:assert/strict';
-import { KAMERAWERTE as W, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht } from '../src/kamerawerte.js';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import * as KW from '../src/kamerawerte.js';
+
+const { KAMERAWERTE: W, rasteZiel, schwungAb, schwungBild, tempoAus, untenZwischen, verdreht } = KW;
 
 let passed = 0;
 function test(name, fn) {
@@ -86,4 +91,138 @@ test('Schwung mit Raste: Landete er näher als 12 Grad an einer Vierteldrehung, 
   nah(bis(77.9, W.raste), 77.9 * GRAD, 'zu weit weg', 0.004);
   assert.equal(bis(75.1, W.rasteWeit), Math.PI / 2);
   nah(bis(78.1, 0), 78.1 * GRAD, 'ohne Raste', 0.004);
+});
+test('Unterer Rand im Bild: die Hülle der Ecken, nur zwischen den Spalten', () => {
+  const raute = [{ x: 0, y: 50 }, { x: 50, y: 0 }, { x: 100, y: 50 }, { x: 50, y: 100 }];
+  assert.equal(untenZwischen(raute, 40, 60), 100);
+  nah(untenZwischen(raute, 0, 25), 75);
+  nah(untenZwischen(raute, 80, 200), 70);
+  assert.equal(untenZwischen(raute, 101, 200), -Infinity);
+  assert.equal(untenZwischen([{ x: 5, y: 1 }, { x: 5, y: 9 }], 0, 10), 9, 'eine senkrechte Kante');
+});
+
+const lies = (p) => readFileSync(new URL(`../src/seite/${p}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+/** Von der Zeile, die mit ab beginnt, bis vor die nächste, die mit bis beginnt. */
+function stueck(text, ab, bis) {
+  const a = text.indexOf(`\n${ab}`), b = text.indexOf(`\n${bis}`, a + 1);
+  assert.ok(a >= 0 && b > a, `${ab} … ${bis} nicht gefunden`);
+  return text.slice(a, b);
+}
+const KAMERA = lies('kamera.js'), EINGABE = lies('eingabe.js');
+const CODE = [stueck(KAMERA, 'const cameraRig = {', '/**'), stueck(KAMERA, 'function fitCameraDistance', '/**'), stueck(KAMERA, 'function cameraGoHome', 'const _gazeLook'),
+  stueck(EINGABE, 'const KASTEN', '/** Antworten der Eingabe'), stueck(EINGABE, 'function dragCamera', '// Mausrad;')].join('\n');
+const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
+const nichts = () => {};
+/**
+ * Das Spiel auf einem Handy (schirm: breite, hoehe, bandOben) mit den Schaltern aus ?w3=, im Dorf oder in einem Level. Der
+ * Finger trifft immer den drehbaren Stein. laufe(s) lässt die Schleife laufen, ziehe(grad) dreht die Sicht, langsam oder
+ * (schnell) so, dass sie ausläuft; log sammelt, was geschieht.
+ */
+function spiel(schalter, { dorf = false, breite = 393, hoehe = 873, bandOben = 718 } = {}) {
+  const hoerer = {}, log = [], uhren = [], teile = {};
+  class Teil {
+    constructor(id) {
+      const k = new Set();
+      Object.assign(this, { id, classList: { contains: (n) => k.has(n), toggle: (n, an = !k.has(n)) => (an ? k.add(n) : k.delete(n)) } });
+    }
+    addEventListener(art, tun) { this[art] = tun; }
+    setAttribute() {}
+    append(q) { this.lastElementChild = q; }
+    prepend(q) { teile[q.id] = q; }
+    getBoundingClientRect() { // die Zeile: 130 × 44, 6 über dem Band
+      return this.id === 'sicht-zeile' ? { left: breite / 2 - 65, right: breite / 2 + 65, top: bandOben - 50, bottom: bandOben - 6 } : { left: 0, right: 0, top: 0, bottom: 0 };
+    }
+  }
+  const camera = new THREE.PerspectiveCamera(44, breite / hoehe, 0.1, 100);
+  const canvas = { clientWidth: breite, clientHeight: hoehe, addEventListener: (art, tun) => { hoerer[art] = tun; }, setPointerCapture: nichts };
+  const stein = { type: 'mirror' }, story = { inDorf: dorf, gaze: 0 };
+  let zeit = 0;
+  const umwelt = { ...KW, THREE, camera, story, PLATE: 9.8, CELL: 1.2, SEITE: 1, CUBE: {}, input: { pointer: null, pinch: null },
+    welle3: (name) => schalter.includes(name), wenigerBewegung: () => false, drag: { active: false }, _stopDir: new THREE.Vector3(),
+    skyTheme: { entries: [], weight: {} }, orbitKeyLight: nichts, updateSky: nichts, sceneLoop: { weckstelle: nichts, wake: nichts },
+    INPUT: { touchSlop: 26, dragThresholdTouch: 10, longPressMs: 450 }, renderer: { domElement: canvas }, window: { innerWidth: breite, addEventListener: nichts },
+    document: { addEventListener: nichts, createElement: () => new Teil(), getElementById: (id) => teile[id] ??= new Teil(id) },
+    MutationObserver: class { observe() {} }, beiSprachwechsel: nichts, t: (x) => x,
+    pickElement: () => stein, rotatableOnly: (el) => el, eingabeFrei: () => true, rotateElement: () => log.push('dreht'), weigern: () => log.push('weigert'),
+    fuehrung: { kamera: nichts, nurLang: () => false, darf: () => true, beantworte: () => { log.push('Tipp'); return false; }, rufe: (el) => log.push(`ruft ${el.id}`) },
+    FUEHRUNG: {}, rezept: { getippt: nichts }, halten: { an: () => log.push('Füllring'), platziere: nichts }, haptik: { geraet: true },
+    ui: { weiterLeuchte: nichts }, flow: {}, game: {}, geloestRing: nichts, setHovered: nichts, setZeigt: nichts, schwebe: nichts,
+    adaptiveResolution: { hold: nichts }, navigator: {}, setTimeout: (tun) => uhren.push(tun), clearTimeout: nichts };
+  const s = new Function(...Object.keys(umwelt), `${CODE}\nreturn { cameraRig, sicht, cameraGoHome, fitCameraDistance, updateCamera, laeuft: () => schwung !== null };`)(...Object.values(umwelt));
+  s.fitCameraDistance();
+  const bild = () => { zeit += 1 / 60; s.updateCamera(0, 1 / 60); camera.updateMatrixWorld(); };
+  const laufe = (sek) => { for (let i = 0; i < Math.round(sek * 60); i++) bild(); };
+  const finger = (art, x) => hoerer[art]({ pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: 0, timeStamp: zeit * 1000 });
+  /** Finger auf, in 12 Schritten um grad weiter, wieder ab (los); er steht vor dem Loslassen still, ausser schnell. */
+  const ziehe = (grad, { schnell = false, los = true, jeBild = nichts } = {}) => {
+    const weg = -grad * Math.PI / 180 / (2.4 / Math.max(breite, 600)), ab = Math.sign(weg) * 11; // die ersten 10 px zählen als Tipp
+    finger('pointerdown', 0);
+    if (Math.abs(weg) < 10) throw new Error('zu kurz');
+    for (let i = 1; i <= 12; i++) { bild(); finger('pointermove', i === 1 && Math.abs(weg / 12) < 11 ? ab : Math.abs(weg * i / 12) > 11 ? weg * i / 12 : ab); jeBild(); }
+    if (!schnell) laufe(0.5);
+    if (los) finger('pointerup', weg);
+  };
+  const grad = () => s.cameraRig.userTheta * 180 / Math.PI, da = () => ['btn-sicht', 'sicht-zeile'].filter((id) => teile[id]?.classList.contains('an'));
+  if (teile['btn-sicht']) for (const id of ['btn-sicht', 'sicht-zeile']) if (teile[id]) teile[id].id = id;
+  laufe(1);
+  return { ...s, log, uhren, teile, story, finger, ziehe, laufe, grad, da, band: () => umwelt.document.getElementById('band') };
+}
+
+test('«Sicht zurück» als Knopf: ab 8 Grad schon beim Ziehen, im Level und im Dorf', () => {
+  for (const dorf of [false, true]) {
+    const s = spiel(['sicht'], { dorf });
+    let ab = null;
+    s.ziehe(20, { los: false, jeBild: () => { if (s.da().length) ab ??= s.cameraRig.goalTheta * 180 / Math.PI; } });
+    assert.ok(Math.abs(ab) > 8 && Math.abs(ab) < 12, `ab ${ab} Grad`);
+    assert.deepEqual([s.da(), s.teile['btn-sicht'].inert], [['btn-sicht'], false]);
+  }
+});
+test('sicht-band: Die Zeile kommt nur, wo sie unter das Brett passt, sonst der Knopf; beim Weiterdrehen geht sie, bevor das Brett darunterkommt', () => {
+  const zeigt = (grad, dazu) => { const s = spiel(['sicht', 'sicht-band'], { dorf: true, ...dazu }); s.ziehe(grad); s.laufe(1); return s.da().join(); };
+  for (const grad of [10, 85, -88]) assert.equal(zeigt(grad), 'sicht-zeile', `${grad} Grad`);
+  for (const grad of [30, 45, 60, -40]) assert.equal(zeigt(grad), 'btn-sicht', `${grad} Grad: die Ecke des Bretts reicht zu tief`);
+  for (const grad of [10, 45, 60, 85]) assert.equal(zeigt(grad, { breite: 360, hoehe: 640, bandOben: 485 }), 'btn-sicht', `360 × 640, ${grad} Grad`);
+  assert.equal(zeigt(10, { dorf: false }), 'btn-sicht', 'ausserhalb des Dorfs gibt es kein Band');
+  const s = spiel(['sicht', 'sicht-band'], { dorf: true }), folge = [];
+  s.ziehe(10, { los: false });
+  assert.deepEqual(s.da(), [], 'sie wartet, bis die Sicht steht');
+  s.finger('pointerup', 0);
+  s.laufe(0.1);
+  assert.deepEqual([s.da(), s.teile['sicht-zeile'].inert, s.teile['btn-sicht'].inert], [['sicht-zeile'], false, true]);
+  s.ziehe(40, { los: false, jeBild: () => folge.push(s.da().join()) });
+  assert.deepEqual(folge.filter((q, i) => q !== folge[i - 1]), ['sicht-zeile', ''], 'während des Ziehens');
+  s.finger('pointerup', 0);
+  s.laufe(0.1);
+  assert.deepEqual(s.da(), ['btn-sicht']);
+});
+test('sicht-band: Nach einem schnellen Wisch wartet die Wahl, bis das Bild steht: gleich das Richtige, ohne Wechsel', () => {
+  for (const schalter of [['sicht', 'sicht-band'], ['sicht', 'sicht-band', 'schwung']]) {
+    const s = spiel(schalter, { dorf: true }), folge = [];
+    s.ziehe(schalter.includes('schwung') ? 45 : 85, { schnell: true });
+    for (let i = 0; i < 90; i++) { s.laufe(1 / 60); folge.push(s.da().join()); }
+    assert.deepEqual(folge.filter((q, i) => q !== folge[i - 1]), ['', 'sicht-zeile'], `${schalter}, am Ende ${s.grad()} Grad`);
+  }
+});
+test('Nach dem Schritt «Sicht drehen» ruft «Sicht zurück» erst, wenn man es sieht: der Knopf beim Loslassen, die Zeile, sobald sie da ist', () => {
+  for (const [schalter, erwartet] of [[['sicht'], 'ruft btn-sicht'], [['sicht', 'sicht-band'], 'ruft btn-sicht'], [['sicht', 'sicht-band'], 'ruft sicht-zeile']]) {
+    const s = spiel(schalter, { dorf: true });
+    s.ziehe(erwartet.endsWith('zeile') ? 85 : 30, { los: false });
+    s.sicht.rufe(); // fuehrung.kamera, beim Ziehen
+    s.laufe(0.5);
+    assert.deepEqual(s.log.filter((l) => l.startsWith('ruft')), [], 'der Finger zieht noch');
+    s.finger('pointerup', 0);
+    s.laufe(1);
+    assert.deepEqual(s.log.filter((l) => l.startsWith('ruft')), [erwartet]);
+  }
+  const s = spiel(['sicht'], { dorf: true });
+  s.ziehe(30, { los: false });
+  s.sicht.rufe();
+  s.cameraRig.goalTheta = 0; // wieder zurückgezogen
+  s.sicht.pruefe();
+  s.finger('pointerup', 0);
+  s.ziehe(30);
+  assert.deepEqual(s.log.filter((l) => l.startsWith('ruft')), [], 'verfallen');
+});
+test('Der Kasten des Bretts im Dorf ist so tief, wie sicht-band annimmt', () => {
+  assert.equal(Number(EINGABE.match(/^const KASTEN = ([\d.]+);/m)[1]), Number(lies('brett/brett.js').match(/^  depth: ([\d.]+),/m)[1]));
 });

@@ -16,7 +16,7 @@ import { welle3 } from './welle3.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
-import { verdreht } from '../kamerawerte.js';
+import { KAMERAWERTE, untenZwischen, verdreht } from '../kamerawerte.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringBisKante, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
@@ -346,15 +346,18 @@ const halten = {
 halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
+const KASTEN = 0.6; // so tief reicht das Beet im Dorf unter die Fläche (BED.depth in brett.js)
 /**
  * «Sicht zurück» (Welle 3, ?w3=sicht): ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist
  * (kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug,
  * nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange. Mit ?w3=sicht-band steht er dort
- * stattdessen als Zeile über dem Band, am Platz des Hinweises zur Kamera (der ist mit dem ersten Ziehen weg).
+ * stattdessen als Zeile über dem Band, am Platz des Hinweises zur Kamera (der ist mit dem ersten Ziehen weg), wo sie dort
+ * nicht auf dem Brett liegt (waehle).
  */
 const sicht = {
   knopf: null, zeile: null, // zeile: nur mit sicht-band
-  an: false,
+  an: false, // die Kamera ist verdreht
+  da: null,  // was davon gerade zu sehen ist: knopf oder zeile
   ruftNoch: false, // rufe
   baue() {
     const bild = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>';
@@ -386,25 +389,43 @@ const sicht = {
   },
   /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
   pruefe() {
-    const an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-    if (!this.knopf || an === this.an) return;
-    this.an = an;
-    const imBand = !!this.zeile && story.inDorf;
-    for (const [el, da] of [[this.knopf, an && !imBand], [this.zeile, an && imBand]]) {
-      el?.classList.toggle('an', da);
-      if (el) el.inert = !da;
+    if (!this.knopf) return;
+    this.an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+    if (!this.an) this.ruftNoch = false;
+    if (!this.an || !this.zeile) this.zeige(this.an ? this.knopf : null);
+  },
+  /**
+   * Knopf oder Zeile (je Bild, nur mit sicht-band)? Die Zeile gibt es im Dorf, wo sie unter dem Brett Platz hat. Gewählt wird, wenn die Kamera steht; dreht man weiter und käme das Brett darunter, geht sie gleich.
+   */
+  waehle(steht) {
+    if (!this.zeile || !this.an) return;
+    if (!story.inDorf) { this.zeige(this.knopf); return; }
+    const z = this.zeile.getBoundingClientRect(), w = canvasEl.clientWidth, h = canvasEl.clientHeight, a = PLATE / 2;
+    const ecken = [-a, a].flatMap((x) => [-a, a].flatMap((q) => [0, -KASTEN].map((y) => {
+      const p = new THREE.Vector3(x, y, q).project(camera);
+      return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h };
+    })));
+    const frei = z.top / SEITE - untenZwischen(ecken, z.left / SEITE, z.right / SEITE);
+    if (steht) this.zeige(frei >= (this.da === this.zeile ? KAMERAWERTE.zeileNah : KAMERAWERTE.zeileFrei) ? this.zeile : this.knopf);
+    else if (this.da === this.zeile && frei < KAMERAWERTE.zeileNah) this.zeige(null);
+  },
+  zeige(da) {
+    if (da === this.da) return;
+    this.da = da;
+    for (const el of [this.knopf, this.zeile]) {
+      el?.classList.toggle('an', el === da);
+      if (el) el.inert = el !== da;
     }
     this.ordne();
+    if (da && this.ruftNoch) this.rufe();
   },
   /**
    * Er macht auf sich aufmerksam wie «Weiter» (nach dem Schritt «Sicht drehen», ?w3=kameraschritt). Solange der Finger noch
-   * zieht, sähe man es kaum: Dann ruft er beim Loslassen (endPointer).
+   * zieht, sähe man es kaum: Dann ruft er beim Loslassen (endPointer), die Zeile, sobald sie da ist (zeige).
    */
   rufe() {
-    this.ruftNoch = drag.active;
-    if (drag.active) return;
-    const da = [this.zeile, this.knopf].find((el) => el?.classList.contains('an'));
-    if (da) fuehrung.rufe(da, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
+    this.ruftNoch = drag.active || !this.da;
+    if (!this.ruftNoch) fuehrung.rufe(this.da, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
   },
   /** «Dorf überspringen» weicht, solange der Knopf darauf läge. */
   ordne() {

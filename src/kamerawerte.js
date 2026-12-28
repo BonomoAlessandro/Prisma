@@ -9,6 +9,9 @@ const KAMERAWERTE = {
   schwungMax: 6,         // rad/s
   schwungZeit: 0.18,     // s: Zeitkonstante, mit der er ausläuft
   schwungEnde: 0.02,     // rad/s: darunter steht er
+  // px, sicht-band: So viel Platz muss unter dem Brett sein, damit die Zeile kommt, und so viel, damit sie bleibt. Dazwischen
+  // liegt, was das Schweben der Kamera den Rand des Bretts bewegt
+  zeileFrei: 28, zeileNah: 4,
   schritt: 0.35,         // so weit verdreht (20 Grad) ist der Schritt «Sicht drehen» geschafft
 };
 const W = KAMERAWERTE, VIERTEL = Math.PI / 2;
@@ -59,4 +62,15 @@ function schwungBild(s, lage, dt, { up, down }) {
   return { lage: { theta: s.ziel ?? lage.theta + s.theta * weg, phi }, s: null };
 }
 
-export { KAMERAWERTE, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };
+/** Wie weit im Bild hinunterreicht, was die ecken [{ x, y }] umspannen, zwischen den Spalten links und rechts (nichts dort: −∞). */
+function untenZwischen(ecken, links, rechts) {
+  let unten = -Infinity;
+  for (const a of ecken) for (const b of ecken) { // die Hülle besteht aus solchen Strecken, die übrigen liegen in ihr
+    if (a.x > b.x || b.x < links || a.x > rechts) continue;
+    const y = (x) => (b.x > a.x ? a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) : a.y);
+    unten = Math.max(unten, y(Math.max(a.x, links)), y(Math.min(b.x, rechts)));
+  }
+  return unten;
+}
+
+export { KAMERAWERTE, rasteZiel, schwungAb, schwungBild, tempoAus, untenZwischen, verdreht };

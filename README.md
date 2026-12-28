@@ -366,7 +366,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle).
   - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
     zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
-    und den Fang der Raste um die Vierteldrehungen.
+    und den Fang der Raste um die Vierteldrehungen. Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: wann der
+    Knopf und wann die Zeile (`?w3=sicht,sicht-band`) steht.
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
