@@ -220,6 +220,15 @@ test('Neues Brett: Auch ein Schwung, der gerade über die Ausgangsansicht läuft
   s.laufe(2);
   nah(s.cameraRig.goalTheta, 0.0004);
 });
+test('Anderes Format: Klemmt es die Neigung, prüft «Sicht zurück» neu', () => {
+  const s = spiel(['sicht']);
+  s.cameraRig.goalPhi = 3; // weiter, als irgendein Format zulässt
+  s.fitCameraDistance();
+  assert.deepEqual(s.da(), ['btn-sicht']);
+  s.cameraRig.goalPhi = 0;
+  s.fitCameraDistance();
+  assert.deepEqual(s.da(), []);
+});
 test('«Sicht zurück» als Knopf: ab 8 Grad schon beim Ziehen, im Level und im Dorf', () => {
   for (const dorf of [false, true]) {
     const s = spiel(['sicht'], { dorf });

@@ -100,6 +100,7 @@ function fitCameraDistance() {
   cameraRig.goalPhi = clampPhi(cameraRig.goalPhi);
   cameraRig.userPhi = clampPhi(cameraRig.userPhi);
   if (cameraRig.homing) cameraRig.homing.phi = clampPhi(cameraRig.homing.phi);
+  sicht.pruefe();
   updateSky(wide);
 }
 
