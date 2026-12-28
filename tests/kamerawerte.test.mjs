@@ -203,6 +203,19 @@ test('sicht-band: Nach einem schnellen Wisch wartet die Wahl, bis das Bild steht
     assert.deepEqual(folge.filter((q, i) => q !== folge[i - 1]), ['', 'sicht-zeile'], `${schalter}, am Ende ${s.grad()} Grad`);
   }
 });
+test('sicht-band: Geht das Band (gelöst), kommt an seiner Stelle der Knopf, auch ohne dass sich die Sicht bewegt', () => {
+  const s = spiel(['sicht', 'sicht-band'], { dorf: true });
+  s.ziehe(10);
+  s.laufe(1);
+  assert.deepEqual(s.da(), ['sicht-zeile']);
+  s.band().classList.toggle('aus', true);
+  s.laufe(0.05);
+  assert.deepEqual([s.da(), s.teile['sicht-zeile'].inert], [['btn-sicht'], true]);
+  s.teile['btn-sicht'].click();
+  assert.deepEqual(s.da(), []);
+  s.laufe(2);
+  nah(s.grad(), 0, 'zurück', 0.01);
+});
 test('Nach dem Schritt «Sicht drehen» ruft «Sicht zurück» erst, wenn man es sieht: der Knopf beim Loslassen, die Zeile, sobald sie da ist', () => {
   for (const [schalter, erwartet] of [[['sicht'], 'ruft btn-sicht'], [['sicht', 'sicht-band'], 'ruft btn-sicht'], [['sicht', 'sicht-band'], 'ruft sicht-zeile']]) {
     const s = spiel(schalter, { dorf: true });

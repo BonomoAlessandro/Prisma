@@ -395,11 +395,12 @@ const sicht = {
     if (!this.an || !this.zeile) this.zeige(this.an ? this.knopf : null);
   },
   /**
-   * Knopf oder Zeile (je Bild, nur mit sicht-band)? Die Zeile gibt es im Dorf, wo sie unter dem Brett Platz hat. Gewählt wird, wenn die Kamera steht; dreht man weiter und käme das Brett darunter, geht sie gleich.
+   * Knopf oder Zeile (je Bild, nur mit sicht-band)? Die Zeile gibt es im Dorf, solange das Band da ist und sie unter dem
+   * Brett Platz hat. Gewählt wird, wenn die Kamera steht; dreht man weiter und käme das Brett darunter, geht sie gleich.
    */
   waehle(steht) {
     if (!this.zeile || !this.an) return;
-    if (!story.inDorf) { this.zeige(this.knopf); return; }
+    if (!story.inDorf || document.getElementById('band').classList.contains('aus')) { this.zeige(this.knopf); return; }
     const z = this.zeile.getBoundingClientRect(), w = canvasEl.clientWidth, h = canvasEl.clientHeight, a = PLATE / 2;
     const ecken = [-a, a].flatMap((x) => [-a, a].flatMap((q) => [0, -KASTEN].map((y) => {
       const p = new THREE.Vector3(x, y, q).project(camera);
