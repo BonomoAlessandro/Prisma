@@ -978,11 +978,19 @@ const story = {
     // wartet der Einstieg dann nicht mehr auf ihn (Review Ticket 07)
     const wald = this.skyOf(STORY_CHAPTERS[0]);
     await this.untilTap();
-    // getippt: die Aufforderung geht sofort, ihr Platz bleibt (geleert fiele ihre Zeile weg, und der Satz rückte hinab)
-    this.el.querySelector('.caption').classList.add('warte');
+    this.tippWeg();
     await wald;
     await leistung.waehrend('einstieg', this.enter(index, STORY_CHAPTERS[0], sunk));
     this.done();
+  },
+  /**
+   * Ende des Dorfs, getippt: Die Aufforderung blendet in 150 ms aus, von der Helligkeit aus, die sie im Puls gerade hat;
+   * ihr Platz bleibt (warte; geleert fiele ihre Zeile weg, und der Satz rückte hinab).
+   */
+  tippWeg() {
+    const cap = this.el.querySelector('.caption'), tap = cap.querySelector('.tap'), { opacity } = getComputedStyle(tap);
+    cap.classList.add('warte');
+    tap.animate([{ opacity, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 150);
   },
   /** Ende einer Welt (1–5): Die Strahlen steigen zu ihrem Stern, er erwacht, dann die Reise in die nächste. */
   async chapterEnd(next) {
