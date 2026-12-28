@@ -116,7 +116,7 @@ console.log('Reise und Schrift (geschichte.js, levelfluss.js, w3-p9b.css)');
 await test('Jede Regel hängt an html.w3-<name>, ohne :has() und ohne Geschwister', () => {
   assert.ok(regeln.length >= 1);
   for (const [s] of regeln) {
-    for (const teil of s.split(/,(?![^(]*\))/)) assert.match(teil.trim(), /^html(?:\.w3-[a-z-]+|:is\(\.w3-[a-z-]+(?:, \.w3-[a-z-]+)*\))+ /);
+    for (const teil of s.split(/,(?![^(]*\))/)) assert.match(teil.trim(), /^html(?:\.w3-[a-z0-9-]+|:is\(\.w3-[a-z0-9-]+(?:, \.w3-[a-z0-9-]+)*\))+ /);
     assert.ok(!/:has\(|[+~]/.test(s), s);
   }
 });
@@ -195,6 +195,20 @@ await test('reisetext: 400 ms, auch wenn das Licht gleich fällt (im-fall kürzt
   assert.match(angaben, /transition-duration: 0\.4s/);
   assert.ok(schwerer(selektor, 'html.im-fall #story.hidden'), selektor);
   assert.match(selektor, /\.mitte\[data-mode="caption"\]\.hidden$/, 'nur der Untertitel der Ankunft, nicht die Bühne');
+});
+await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunft, geht in 0,6 s, der Untertitel vorher', () => {
+  const zu = '[data-mode="caption"].hidden', von = (re) => regeln.filter(([s]) => re.test(s));
+  const gruende = regeln.filter(([, a]) => a.includes('background-color: rgba'));
+  assert.deepEqual(gruende.map(([s, a]) => [s.includes('.w3-schleier,'), a.match(/background-color: ([^;]+);/)[1]]), [[true, 'rgba(3, 3, 8, 0.22)'], [false, 'rgba(3, 3, 8, 0.32)']]);
+  // die Bühne ([data-mode="scene"], deckend) und die Untertitel des Finales (ohne .mitte) bekommen ihn nie, ein geschlossener auch nicht
+  for (const [s] of gruende) assert.match(s, /#story\.mitte\[data-mode="caption"\]:not\(\.hidden\)$/);
+  const story = von(/schleier\) #story\S*\.hidden$|schleier-dicht\) #story\S*\.hidden$/).at(-1), cap = von(/\.hidden \.caption$/);
+  assert.match(story[1], /transition: opacity 0\.6s ease, background-color 0s 0\.6s/);
+  assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s === `html.w3-reisetext #story.mitte${zu}`), 'gleich schwer wie reisetext, also danach');
+  assert.ok(schwerer(story[0], 'html.im-fall #story.hidden'));
+  assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.3'], [true, '0.4']]);
+  const oval = von(/\.caption\.mitte::before$/);
+  assert.ok(oval.length === 1 && !/radial/.test(oval[0][1]) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval[0][1]));
 });
 await test('#story trägt .mitte genau so lange wie sein Untertitel; die Kopie zum Messen ändert daran nichts', () => {
   const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);
