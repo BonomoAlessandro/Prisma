@@ -4,7 +4,7 @@ import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop 
 import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
-import { fuehrung } from './fuehrung.js';
+import { FUEHRUNG, fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
 import { PLATE, wenigerBewegung } from './konfiguration.ts';
@@ -17,7 +17,7 @@ import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
 import { verdreht } from '../kamerawerte.js';
-import { t } from '../texte/sprache.js';
+import { beiSprachwechsel, t } from '../texte/sprache.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringBisKante, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -360,23 +360,28 @@ const sicht = {
     const neu = (id, klasse) => {
       const b = document.createElement('button');
       Object.assign(b, { id, type: 'button', className: klasse, innerHTML: bild, inert: true });
-      b.title = t(b.dataset.tTitle = 'steuerung.sicht.titel'); // nach einem Wechsel der Sprache setzt es sprache.js
       b.addEventListener('click', () => { cameraGoHome(); this.pruefe(); });
       return b;
     };
     this.knopf = neu('btn-sicht', 'k-rund glas');
-    this.knopf.setAttribute('aria-label', t(this.knopf.dataset.tAriaLabel = 'steuerung.sicht.name'));
     document.getElementById('controls').prepend(this.knopf); // ui gibt es beim Laden noch nicht
     if (welle3('sicht-band')) {
       this.zeile = neu('sicht-zeile', '');
-      const wort = document.createElement('span');
-      wort.textContent = t(wort.dataset.t = 'steuerung.sicht.name');
-      this.zeile.append(wort);
+      this.zeile.append(document.createElement('span'));
       document.getElementById('band').prepend(this.zeile);
     }
+    this.beschrifte();
+    beiSprachwechsel(() => this.beschrifte());
     // «Dorf überspringen» kommt und geht von selbst (story.update), im Hoch- und Querformat steht es woanders
     new MutationObserver(() => this.ordne()).observe(document.getElementById('btn-skip'), { attributeFilter: ['class', 'inert'] });
     window.addEventListener('resize', () => this.ordne());
+  },
+  beschrifte() {
+    this.knopf.title = t('steuerung.sicht.titel');
+    this.knopf.setAttribute('aria-label', t('steuerung.sicht.name'));
+    if (!this.zeile) return;
+    this.zeile.title = this.knopf.title;
+    this.zeile.lastElementChild.textContent = t('steuerung.sicht.name');
   },
   /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
   pruefe() {
@@ -389,6 +394,11 @@ const sicht = {
       if (el) el.inert = !da;
     }
     this.ordne();
+  },
+  /** Er macht auf sich aufmerksam wie «Weiter» (nach dem Schritt «Sicht drehen», ?w3=kameraschritt). */
+  rufe() {
+    const da = [this.zeile, this.knopf].find((el) => el?.classList.contains('an'));
+    if (da) fuehrung.rufe(da, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
   },
   /** «Dorf überspringen» weicht, solange der Knopf darauf läge. */
   ordne() {
@@ -589,8 +599,8 @@ function dragCamera(dx, dy) {
   wickleTheta();
   const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
   cameraRig.goalPhi = THREE.MathUtils.clamp(cameraRig.goalPhi - dy * s, -up, down);
-  fuehrung.kamera();
   sicht.pruefe();
+  fuehrung.kamera();
   return { theta: -dx * s, phi: cameraRig.goalPhi - phi };
 }
 

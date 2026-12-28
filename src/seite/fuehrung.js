@@ -3,7 +3,8 @@ import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
 import { FIXED_TIME, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
-import { canvasEl, halten } from './eingabe.js';
+import { canvasEl, halten, sicht } from './eingabe.js';
+import { cameraRig } from './kamera.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
@@ -13,6 +14,7 @@ import {
   schrittZellen, schrittZiele, zelleVon,
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
+import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
 import { welle3 } from './welle3.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
@@ -72,7 +74,8 @@ const kleineHand = () => matchMedia(seiteMedia('(max-width: 520px)')).matches;
 const fuehrung = {
   level: null,        // die geführte Übung (LEVELS[i]) oder null: keine Führung
   board: null,        // ihr Brett; ein neues (enterLevel) beginnt beim ersten Schritt
-  schritt: 0,         // Platz in level.schritte; der letzte bleibt bis zum Lösen
+  schritte: [],       // ihre Schritte (mitVorab)
+  schritt: 0,         // Platz in schritte; der letzte bleibt bis zum Lösen
   los: false,         // das Brett steht (flow play): Lichtkegel und Hand dürfen erscheinen
   fertig: false,      // gelöst: nichts mehr bis zum nächsten Brett
   wechselt: false,    // ein Schritt ist geschafft, der nächste blendet nach FUEHRUNG.wechsel ein
@@ -80,6 +83,7 @@ const fuehrung = {
   satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
   vorigeZiele: [],    // ebenso seine Ziele (zeigeZiele)
+  vorigeArt: null,    // und was ihn weitergeschaltet hat (weiter)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
   vorzeigen: false,   // die Hand hat die Geste des Schritts noch nicht vorgezeigt (unter Menü und Übersicht wartet sie)
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
@@ -106,7 +110,7 @@ const fuehrung = {
   fuehrt(index) { return !!this.level && this.level === LEVELS[index] && this.board === game.board; },
   aktiv() { return !!this.level && !this.fertig; },
   /** Der laufende Schritt (null: keiner mehr oder keine Führung). */
-  aktuell() { return this.aktiv() ? this.level.schritte[this.schritt] ?? null : null; },
+  aktuell() { return this.aktiv() ? this.schritte[this.schritt] ?? null : null; },
   /** Sperre: Darf el reagieren (drehen, als festes angetippt werden)? Ohne laufende Führung immer. */
   darf(el) { return !this.aktiv() || this.board !== game.board || schrittErlaubt(this.aktuell(), el); },
   /** Für die Auswahl beim Antippen (pickTapped): die Elemente des Schritts gewinnen; ohne Führung null. */
@@ -127,16 +131,22 @@ const fuehrung = {
     if (this.kameraBenutzt) this.benutzt.add('kamera');
     this.neustarten = false;
     this.level = gefuehrt ? lvl : null;
+    this.schritte = gefuehrt ? this.mitVorab(lvl) : [];
     this.board = game.board;
     this.schritt = 0;
     this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
     this.vorige = [];
     this.vorigeZiele = [];
     this.vergeblich = 0;
-    this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
+    this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n) && !this.schritte.some((s) => s.weiter === n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
     this.zeichneBand();
+  },
+  /** Die Schritte der Übung lvl; nur mit «Sicht zurück» gibt es den Vergleich, in dem die Kamera ein eigener ist. */
+  mitVorab(lvl) {
+    if (!welle3('sicht')) return lvl.schritte;
+    return welle3('kameraschritt') ? [...lvl.vorab ?? [], ...lvl.schritte] : lvl.schritte;
   },
   /** Das Brett steht (updateFlow): Abdunkeln, Lichtkegel, die Hand zeigt den laufenden Schritt vor. */
   start() {
@@ -149,7 +159,7 @@ const fuehrung = {
    * weiter (nie über den letzten hinaus).
    */
   beginneSchritt(weich = false) {
-    const letzter = this.level.schritte.length - 1;
+    const letzter = this.schritte.length - 1;
     let s = this.aktuell();
     while (s?.weiter === 'strahl' && this.schritt < letzter
       && schrittErfuellt(s, { art: 'strahl', board: this.board, result: game.result })) {
@@ -208,7 +218,7 @@ const fuehrung = {
   ereignis(e) {
     const s = this.aktuell();
     if (!s || this.board !== game.board || !schrittErfuellt(s, e)) return false;
-    if (this.schritt >= this.level.schritte.length - 1) return false;
+    if (this.schritt >= this.schritte.length - 1) return false;
     this.geschafft(s, e.tonAb);
     this.schritt++;
     this.beginneSchritt(true);
@@ -218,6 +228,7 @@ const fuehrung = {
   geschafft(s, tonAb = 0) {
     this.vorige = schrittZellen(s);
     this.vorigeZiele = schrittZiele(s);
+    this.vorigeArt = s.weiter;
     if (tonAb) setTimeout(() => audio.schritt(), tonAb * 1000);
     else audio.schritt();
   },
@@ -312,6 +323,7 @@ const fuehrung = {
       if (!this.satzWechselt) this.zeigeWeiter();
       return true;
     }
+    if (s.weiter === 'kamera') return true; // hier geht es nur mit Ziehen
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
       this.zeigeLang(el);
       return true;
@@ -352,9 +364,11 @@ const fuehrung = {
   schleift() {
     return this.hand && IS_TOUCH && !wenigerBewegung() && schrittGeste(this.aktuell()) === 'zurueck';
   },
-  /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
+  /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera, weit genug gedreht den Schritt dazu. */
   kamera() {
     if (this.nebenbei.includes('kamera')) this.nutze('kamera');
+    if (this.aktuell()?.weiter !== 'kamera' || !this.los) return;
+    if (verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi }, KAMERAWERTE.schritt) && this.ereignis({ art: 'kamera' })) sicht.rufe();
   },
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
   neustart() {
@@ -410,7 +424,7 @@ const fuehrung = {
    * (CSS .wechsel). Ohne laufende Führung (gelöst, anderes Brett) blendet es aus und behält dabei seinen Inhalt.
    */
   zeichneBand() {
-    const b = this.bandTeile(), schritte = this.level?.schritte ?? [];
+    const b = this.bandTeile(), schritte = this.schritte;
     const an = this.aktiv() && this.board === game.board;
     b.el.classList.toggle('aus', !an);
     if (b.punkte.childElementCount !== schritte.length && (an || !schritte.length)) {
@@ -484,7 +498,7 @@ const fuehrung = {
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
     if (hand) this.handEl.classList.toggle('schleife', this.schleift()); // beginnt sie damit, läuft sie von vorn (CSS)
     this.wechsleHand(hand, art, aus);
-    this.bild.classList.toggle('dunkel', zeigt);
+    this.bild.classList.toggle('dunkel', zeigt && (this.wechselt ? this.vorigeArt : s.weiter) !== 'kamera'); // die Sicht: alles hell
     this.sichtbar = zeigt;
     if (zeigt) {
       this.bild.style.display = '';
@@ -664,7 +678,7 @@ const fuehrung = {
    * einen Kristall an, schaltet das den Schritt weiter, und sein Rezept (rezept.js) lässt ihr den Platz frei.
    */
   naechsteHand() {
-    const s = this.aktiv() ? this.level.schritte[this.schritt + 1] : null;
+    const s = this.aktiv() ? this.schritte[this.schritt + 1] : null;
     const el = s && schrittGeste(s) && this.board.elements.find((q) => zelleVon(q) === schrittZellen(s)[0]);
     if (!el) return null;
     const p = this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kuppe);

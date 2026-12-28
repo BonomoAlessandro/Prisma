@@ -632,9 +632,10 @@ const SCHRITTE_MAX = 4;
 /**
  * Was einen Schritt weiterschaltet: erklaerung (der Knopf «Weiter» am Satz, nie Zeit oder eine Drehung), antippen (das
  * Element antippen: ein drehbares dreht sich dabei, ein festes weigert sich), drehen (das Element drehen), strahl (der
- * Strahl trifft das Element bei bzw. trifft).
+ * Strahl trifft das Element bei bzw. trifft), kamera (die Sicht ist von Hand gedreht; ohne Element, das Brett antwortet
+ * nicht; nur im Vergleich ?w3=kameraschritt).
  */
-const SCHRITT_WEITER = ['erklaerung', 'antippen', 'drehen', 'strahl'];
+const SCHRITT_WEITER = ['erklaerung', 'antippen', 'drehen', 'strahl', 'kamera'];
 /**
  * Hinweise nebenbei: warten auf nichts, zählen nicht zu den Schritten, verschwinden bei der ersten Benutzung oder
  * spätestens mit dem Lösen und kommen beim Neustart derselben Übung nicht wieder. text: der Schlüssel des Satzes in
@@ -665,12 +666,14 @@ function strahlTrifft(result, el) {
 const lichtBei = (result, el) => (el.type === 'combiner' ? result.mixes.get(el.id) : result.hits.get(el.id)) ?? 0;
 /**
  * Schaltet das Ereignis e den Schritt s weiter? e: { art: 'weiter' } (Knopf), { art: 'angetippt', el } (ein festes
- * Element weigert sich), { art: 'gedreht', el, delta }, { art: 'strahl', board, result } (nach jeder neuen Rechnung).
+ * Element weigert sich), { art: 'gedreht', el, delta }, { art: 'strahl', board, result } (nach jeder neuen Rechnung),
+ * { art: 'kamera' } (weit genug gedreht).
  */
 function schrittErfuellt(s, e) {
   const zellen = schrittZellen(s), bei = (el) => !!el && zellen.includes(zelleVon(el));
   switch (s.weiter) {
     case 'erklaerung': return e.art === 'weiter';
+    case 'kamera': return e.art === 'kamera';
     case 'antippen': return (e.art === 'angetippt' || e.art === 'gedreht') && bei(e.el);
     case 'drehen': return e.art === 'gedreht' && bei(e.el) && (!s.richtung || Math.sign(e.delta) === s.richtung);
     case 'strahl': return e.art === 'strahl' && (s.trifft === undefined ? zellen : [s.trifft]).some((z) => {
