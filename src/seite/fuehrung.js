@@ -502,7 +502,7 @@ const fuehrung = {
       el.style.display = '';
     } else if (sofort || el.style.display === 'none') weg();
     else if (!this.handWeg) { // sie bleibt bis zuletzt an ihrem Element
-      // drückt der Spieler gerade, ist sie schon weg (CSS, #halten.drueckt) und bleibt es
+      // drückt der Spieler gerade, ist sie schon weg (CSS, #fuehrung.drueckt) und bleibt es
       const von = getComputedStyle(el).opacity;
       this.handWeg = el.animate([{ opacity: von }, { opacity: 0 }], { duration: FUEHRUNG.handAus, fill: 'forwards' });
       this.handWeg.onfinish = weg;
@@ -643,7 +643,8 @@ const fuehrung = {
     this.bild = tmp.firstElementChild;
     this.handEl = this.bild.querySelector('.fz-hand');
     this.handEl.style.display = 'none';
-    document.body.insertBefore(this.bild, $('hud')); // unter Kopfzeile und Band, über der Szene
+    this.bild.classList.add(...halten.svg.classList);
+    document.body.insertBefore(this.bild, halten.svg); // über der Szene, unter dem Füllring (sonst dunkelte sie ihn ab)
   },
   /**
    * Wo die Hand des nächsten Schritts liegen wird, als Kreis { x, y, r } in Pixeln des Canvas (null: keine): Tippt man

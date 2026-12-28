@@ -269,8 +269,7 @@ const halten = {
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
   an(el) {
     this.vor = null;
-    this.svg.classList.remove('zeigt');
-    this.svg.classList.add('drueckt'); // die Hand der Führung weicht solange, ihr Ring gleich (CSS)
+    this.zustand('drueckt'); // die Hand der Führung weicht solange, ihr Ring gleich (CSS)
     this.obj = game.objects.get(el.id);
     this.blende?.cancel();
     this.lauf?.cancel();
@@ -288,7 +287,7 @@ const halten = {
   /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
   zeige(el) {
     this.an(el);
-    this.svg.classList.replace('drueckt', 'zeigt'); // die Hand der Führung bleibt, nur ihr Ring fehlt solange (CSS)
+    this.zustand('zeigt'); // die Hand der Führung bleibt, nur ihr Ring fehlt solange (CSS)
     const lauf = this.vor = this.lauf;
     for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
     lauf.effect.updateTiming({ duration: INPUT.longPressMs });
@@ -296,11 +295,15 @@ const halten = {
   },
   aus() {
     this.obj = this.vor = null;
-    this.svg.classList.remove('drueckt', 'zeigt');
+    this.zustand(null);
     this.lauf.pause();
     this.ein.pause();
     this.svg.style.opacity = 0;
     this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
+  },
+  /** drueckt, zeigt oder null als Klasse, auch an der Ebene der Führung (sie liegt darunter, steht also davor im Dokument). */
+  zustand(name) {
+    for (const el of [this.svg, fuehrung.bild]) for (const k of ['drueckt', 'zeigt']) el?.classList.toggle(k, k === name);
   },
   /** Das Vorzeigen bricht ab (Menü, Neustart, «Dorf überspringen»). Drückt gerade ein Finger, bleibt es bei seinem Ring. */
   vorbei() { if (this.vor) this.aus(); },
