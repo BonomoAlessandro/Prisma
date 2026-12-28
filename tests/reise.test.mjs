@@ -70,20 +70,20 @@ function halt(namen) {
  * Schritt Ort, Grösse und Deckkraft des Lichts, dazu Beginn des Aufbaus und des Lichtkreises (Anteil der Zeit) und des
  * Lichtkreises Form.
  */
-async function falle(namen, { ruhig = false, fest = null, hell = 0 } = {}) {
+async function falle(namen, { ruhig = false, fest = null, hell = 0, inDorf = false } = {}) {
   const camera = new THREE.PerspectiveCamera(44, 393 / 873, 0.1, 200);
   camera.position.set(0, 14, 9);
-  const lauf = { bild: [], aufbau: null, ringe: [], t: 0 };
+  const lauf = { bild: [], aufbau: null, ringe: [], toene: [], t: 0 };
   const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig, welle3: (n) => namen.includes(n),
     STORY_FLUG: { anlauf: 0.1, fall: { dauer: 2.8, kamera: [0.15, 0.35] } }, storyLinear: (k) => k, STORY_SKIP_RUHE: 2000,
     cameraRig: { target: new THREE.Vector3(0, 0.3, 0) }, _gazeLook: new THREE.Vector3(), storyChapterId: () => 'welt', ui: {},
-    setShown() {}, weltwerte: { uWeltHell: { value: hell } }, audio: { stern: (...a) => lauf.ringe.push(['ton', ...a]) },
+    setShown() {}, weltwerte: { uWeltHell: { value: hell } }, audio: { stern: (...wie) => lauf.toene.push(wie) },
     enterLevel: (...wie) => { lauf.aufbau = { t: lauf.t, wie }; }, starteRing: (...ring) => lauf.ringe.push([lauf.t, ...ring]) },
   `${oben(geschichte, 'const storyRampe =')}\n${oben(geschichte, 'const storyFall =')}\n${oben(geschichte, 'const LANDUNG = {')}
-    return { ${methode('fall')} ${geschichte.includes('  aufgluehen() {') ? methode('aufgluehen') : ''} };`);
+    return { ${methode('fall')} ${methode('aufgluehen')} };`);
   const licht = { position: new THREE.Vector3(3, 20, -30), scale: new THREE.Vector3(6, 6, 6), material: { opacity: 1 }, visible: true };
   Object.assign(story, { flare: licht, carrier: { orb: new THREE.Vector3(), strength: 1, stop() {} }, gaze: 1, gazeRun: 0,
-    gazeDir: new THREE.Vector3(0.1, 0.5, -1).normalize(), chapter: () => ({}), steps: [{ c: 1 }], step: 0, inDorf: false,
+    gazeDir: new THREE.Vector3(0.1, 0.5, -1).normalize(), chapter: () => ({}), steps: [{ c: 1 }], step: 0, inDorf,
     kameraNach: (r) => { camera.lookAt(camera.position.clone().add(r)); camera.updateMatrixWorld(); },
     imFall() {}, close() {}, see() {}, land() { assert.fail('gelandet ohne Level'); },
     async tween(dauer, je) {
@@ -170,6 +170,16 @@ await test('landung mit «weniger Bewegung» und mit ?t=: kein Lichtkreis, Aufba
     const { aufbau, ringe } = await falle(['landung'], wie);
     assert.deepEqual([aufbau.wie, ringe, weg(aufbau.t - 1 / 280) <= 0.6], [[7, false, false], [], true]);
   }
+});
+await test('landeton: beim Aufglühen einmal der Stern dieser Welt, eine Oktave tiefer; nur mit landung, im Dorf keiner', async () => {
+  const toene = async (...wie) => (await falle(...wie)).toene;
+  assert.deepEqual(await toene(['landung', 'landeton']), [[2, 0, { gain: 0.04, oktave: 0.5 }]]);
+  assert.deepEqual([await toene(['landung']), await toene(['landeton']), await toene(['landung', 'landeton'], { inDorf: true })], [[], [], []]);
+  const ton = mitNamen({ wagen: { polarstern: 7 }, POLAR_HZ: [[880, 1]] },
+    `${oben(lies('src/seite/ton.js'), 'const STERN_HZ =')}\nreturn { ${lies('src/seite/ton.js').match(/^  stern\([\s\S]*?^  \},/m)[0]} };`), glocken = [];
+  ton._bell = (hz, { gain }) => glocken.push([hz, gain]);
+  ton.stern(1, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(6, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(1);
+  assert.deepEqual(glocken, [[220, 0.04], [440, 0.04], [440, 0.05]]);
 });
 await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Startpuls), jeder andere und der Abbau als Diagonale', () => {
   assert.deepEqual(welle('in', false), { beginn: [0, 21, 21, 42], puls: [0, 315, 315, 630] });

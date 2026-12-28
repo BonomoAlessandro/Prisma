@@ -1918,10 +1918,14 @@ const story = {
     fl.visible = false;
     carrier.stop();
   },
-  /** Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): ein kühler Lichtkreis läuft aus seiner Mitte aus. */
+  /**
+   * Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
+   * ?w3=landeton klingt dazu leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
+   */
   aufgluehen() {
     const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
     starteRing({ position: new THREE.Vector3() }, hell ? L.ringHell : L.ring, L.farbe, hell ? L.hellAufHell : L.hell);
+    if (welle3('landeton') && !this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
   },
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind

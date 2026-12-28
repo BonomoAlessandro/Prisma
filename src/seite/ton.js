@@ -281,9 +281,10 @@ const audio = {
 
   /**
    * Ein Stern des Kleinen Wagens erwacht (k: 1 … 6, STERN_HZ): ein leiser Glockenton mit unharmonischem Teilton, lang
-   * und mit viel Hall. k = 7: der Schlusston des Polarsterns im Finale (POLAR_HZ), voller und länger.
+   * und mit viel Hall. k = 7: der Schlusston des Polarsterns im Finale (POLAR_HZ), voller und länger. oktave: Faktor der
+   * Tonhöhe eines Sterns (0.5: eine Oktave tiefer, story.aufgluehen).
    */
-  stern(k, when = 0, { gain = 0.05, out = null } = {}) {
+  stern(k, when = 0, { gain = 0.05, out = null, oktave = 1 } = {}) {
     const glocke = [[1, 1], [2, 0.2], [2.76, 0.12], [5.4, 0.04]];
     if (k === wagen.polarstern) {
       for (const [hz, g] of POLAR_HZ) {
@@ -292,7 +293,7 @@ const audio = {
       return;
     }
     const hz = STERN_HZ[k - 1];
-    if (hz) this._bell(hz, { when, gain, out, attack: 0.004, decay: 3.6, wet: 0.9, partials: glocke });
+    if (hz) this._bell(hz * oktave, { when, gain, out, attack: 0.004, decay: 3.6, wet: 0.9, partials: glocke });
   },
 
   /** Level gelöst: Akkord aus allen getroffenen Tönen, getragen von einem tiefen A. */
