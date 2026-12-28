@@ -210,6 +210,12 @@ await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunf
   const oval = von(/\.caption\.mitte::before$/);
   assert.ok(oval.length === 1 && !/radial/.test(oval[0][1]) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval[0][1]));
 });
+await test('kicker: 11 px, 0,3 em, nur über dem Untertitel, nicht auf der Bühne', () => {
+  const [[selektor, angaben], ...mehr] = regeln.filter(([s]) => s.includes('.kicker'));
+  assert.equal(mehr.length, 0);
+  assert.match(selektor, / \.caption \.kicker$/, 'schwerer als #story .scene .kicker, darum nur im Untertitel');
+  assert.match(angaben, /font-size: 11px; letter-spacing: 0\.3em; padding-left: 0\.3em; font-weight: 300; color: rgba\(232, 230, 240, 0\.86\)/);
+});
 await test('#story trägt .mitte genau so lange wie sein Untertitel; die Kopie zum Messen ändert daran nichts', () => {
   const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);
   const { story: el, cap, kopie } = untertitel(), mitte = () => [el, cap].map((e) => e.classList.contains('mitte'));

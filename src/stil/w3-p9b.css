@@ -15,3 +15,6 @@ html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"].hidd
 html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"].hidden .caption { opacity: 0; transition-duration: 0.3s; }
 html:is(.w3-schleier, .w3-schleier-dicht).w3-reisetext #story.mitte[data-mode="caption"].hidden .caption { transition-duration: 0.4s; }
 html:is(.w3-schleier, .w3-schleier-dicht) #story .caption.mitte::before { background: linear-gradient(to top, rgba(3, 3, 8, 0.6), rgba(3, 3, 8, 0) 34%); }
+
+/* kicker: grösser, enger gesperrt und heller; der der Bühne (.scene .kicker, 12 px) bleibt */
+html.w3-kicker #story .caption .kicker { font-size: 11px; letter-spacing: 0.3em; padding-left: 0.3em; font-weight: 300; color: rgba(232, 230, 240, 0.86); }
