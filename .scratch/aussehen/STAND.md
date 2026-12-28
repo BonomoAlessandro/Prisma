@@ -659,7 +659,14 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - Fragen, die der Ticket-Autor für den Nutzer vorgemerkt hat (alle an der Vorschau, keine sperrt den Bau): Entscheid 11 (`strahl-kurz`, App-Zeichen), Entscheid 5 (`kameraschritt`), die drei ⚠-Vorschläge, `landung` (erkennt er den abgenommenen Fall wieder), `kopfgrund`, Töne am Ohr, Rot im Dorf nur noch für «steht fest».
 - Gepusht ist `feature/aussehen` bis 41d7558; alles danach lokal.
 
-## Stand 28.12.2026, Nachmittag: Runde 1 von Welle 3 gebaut, Reviews laufen gestaffelt (hier weitermachen)
+## Stand 28.12.2026, 20 Uhr: Runde 1 von Welle 3 ist gemergt, Runde 2 im Bau (hier weitermachen)
+
+- **Runde 1 ist ganz in `feature/aussehen`** (HEAD 5d48607, nur lokal): P10 f0e2d5b, P7b 95ae329 (bis 10e09e5), P9a 62aacb2 (bis 3fea73a, samt Behebung der Ruhe-Bildrate e672a96), P11 2ddad10 (bis 1a555c2); dazu zwei Korrekturen der Leitung für doppelte `import { welle3 }` (ca2e0e5, 5d48607: Git führt gleiche Zeilen an verschiedenen Stellen ohne Konflikt zusammen, der Bau bricht dann). Nach dem letzten Merge grün: Build, `logic` 2109, `geschichte` 35, `oberflaechenplan`, `kamerawerte` 19, `nachlesewerte`, `startbild`, `testschnittstelle`, `texte`, `app`, `speicher`, `drehkurve`, `wechselplan`, `loesungsplan`, `strahlzeit`, `golden`, `typecheck`, `geschichte-probe --handy --rueckfahrt`.
+- **Proben mit Bildtakt auf 5d48607** (ohne Schalter und mit `w3=p9a,p10,p7b,p11`: `start-probe --gpu`, `ruhetakt-probe`, `geschichte-probe --dorf/--uebersicht/--menue`, `app-probe`) liefen beim Schreiben im Hintergrund; Protokolle in `scratchpad/leitung/runde1/*.log`. Ergebnis hier nachtragen.
+- **Runde 2 im Bau** (Opus, parallel, Basis 5d48607): P7c in `../prisma.worktrees/p7c-w3` (`feature/aussehen-p7c`, Ticket 17), P9b in `p9b-w3` (`feature/aussehen-p9b`, Ticket 20); «vorher» ist `w3-basis2` (5d48607, detached). Zuerst P7c mergen, P9b zieht nach. Danach je ein Review (Fable, gestaffelt, Vorlage: Aufträge der Runde 1), dann Runde 3: P8 Töne (Ticket 22).
+- Die Abschnitte darunter sind der Verlauf der Runde 1 (Reviews, Korrekturen, Vormerkungen für die Vorschauseite).
+
+### Verlauf Runde 1 (28.12.2026)
 
 - **Alle vier Pakete der Runde 1 sind gebaut, keines ist gemergt** (Branches lokal, Arbeitskopien sauber, Basis 31bdcc1): P9a `feature/aussehen-p9a` in `p9a-w3` (13 Commits bis 8de3453), P10 `-p10` in `p10-w3` (15 Commits bis 9c3aef6), P7b `-p7b` in `p7b-w3` (6 Commits bis 84763c3), P11 `-p11` in `p11-w3` (16 Commits). Belege und Material für die Vorschauseite je unter `uebergabe/welle-3/<paket>/` mit `inhalt.md` und `masse.json` (P9a: 5,3 GB, davon 4,4 GB Einzelbilder in `film/`, nach der Vorschauseite löschbar).
 - **Reviews (Fable) angehalten, kein Urteil.** Zwischenstand je Review in `C:\Users\AlessandroBonomo\AppData\Local\Temp\claude\s\389418316066\scratchpad\leitung\review-<paket>\pause.md` (`review-p9a`, `-p10`, `-p7b`, `-p11`). Der Scratchpad-Ordner kann bei einem Neustart verschwinden: Dann sind die Zwischenstände weg und die Reviews beginnen neu; die wesentlichen Befunde stehen darum hier.
