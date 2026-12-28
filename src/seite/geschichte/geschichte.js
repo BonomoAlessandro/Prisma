@@ -793,11 +793,13 @@ const story = {
   },
   /**
    * «Gelöst» steht, und «Weiter» führt in eine andere Welt (Reise, beim Wiederholen die Weltgrenze): deren Himmel
-   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s.
+   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s. Mit
+   * ?w3=uebergabe ebenso nach der letzten Übung den Bergwald: Sonst wartet der Abschied vom Dorf auf ihn.
    */
   preloadNext() {
-    const cur = !this.inDorf && this.steps[this.step], next = cur && this.steps[this.step + 1];
-    if (!next || next.c === cur.c) return;
+    const cur = !this.inDorf && this.steps[this.step], wald = this.inDorf && this.uebung === TUTORIAL_COUNT - 1
+      && (welle3('uebergabe') || welle3('uebergabe-ruhig')), next = this.steps[cur ? this.step + 1 : this.step];
+    if (cur ? !next || next.c === cur.c : !wald) return;
     const sky = STORY_CHAPTERS[next.c].sky, index = game.levelIndex;
     setTimeout(() => {
       if (ui.solvedVisible() && game.levelIndex === index && !this.choosing && !this.running) skyTheme.preload(sky);

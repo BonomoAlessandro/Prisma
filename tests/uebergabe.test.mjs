@@ -255,6 +255,18 @@ await test('Nach der letzten gelösten Übung gibt es nichts mehr zu überspring
     assert.equal(gesehen, darf, `Übung ${uebung + 1}, gelöst ${solved}`);
   }
 });
+await test('Karte der letzten Übung: mit uebergabe lädt der Bergwald schon, ohne Schalter und davor nicht; an der Weltgrenze wie bisher', () => {
+  const laedt = (schalter, { inDorf = true, uebung = L.TUTORIAL_COUNT - 1, step = 0, weg = false } = {}) => {
+    const geladen = [], umwelt = { THREE, $: () => null, himmelsWagen: {}, welle3: (n) => schalter.includes(n), TUTORIAL_COUNT: L.TUTORIAL_COUNT, game: { levelIndex: 3 }, setTimeout: (tun) => tun(),
+      STORY_CHAPTERS: [{ sky: 'forest' }, { sky: 'beach' }], ui: { solvedVisible: () => !weg }, skyTheme: { preload: (id) => geladen.push(id) } };
+    const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));
+    Object.assign(story, { inDorf, uebung, step, steps: [{ c: 0 }, { c: 0 }, { c: 1 }], choosing: false, running: false }).preloadNext();
+    return geladen.join();
+  };
+  for (const schalter of [['uebergabe'], ['uebergabe-ruhig']]) assert.deepEqual([laedt(schalter), laedt(schalter, { uebung: 2 }), laedt(schalter, { weg: true })], ['forest', '', '']);
+  for (const schalter of [[], ['uebergabe']]) assert.deepEqual([0, 1, 2].map((step) => laedt(schalter, { inDorf: false, step })), ['', 'beach', '']);
+  assert.equal(laedt([]), '');
+});
 // Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
 await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
   const warte = async (fehlt, ueben = false) => {
