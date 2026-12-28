@@ -437,6 +437,17 @@ const fuehrung = {
     this.zeichneBand();
     this.zeigeHand();
     this.zeichneBild();
+    this.anflugMitEbene();
+  },
+  /**
+   * Aus Menü und Übersicht zurück blendet die ganze Ebene erst nach einem Verzug ein (story.imFall): Anflug und Schleife
+   * der Hand beginnen mit ihr. Sonst wäre der Anflug vorbei, bevor man die Hand sieht, und sie stiege mitten in der
+   * Schleife ein.
+   */
+  anflugMitEbene() {
+    if (!this.hand) return;
+    const verzug = this.bild.getAnimations()[0]?.effect.getTiming().delay;
+    if (verzug) for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = -verzug;
   },
   zeichne() { this.zeichneBand(); this.zeichneBild(); },
 
