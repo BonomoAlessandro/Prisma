@@ -34,9 +34,8 @@ function nachlesewerte(welle3) {
     naht: welle3('naht'),
     // Startpuls auf hellem Grund nur am Strichring (makeInteractive in eingabe.js)
     startpuls: welle3('startpuls'),
-    // Welle des Steinbretts (steinwelle in brett.js): so lange leuchtet eine Linie, und so lange, bis alles aus ist (s)
+    // Welle des Steinbretts (steinwelle in brett.js): s, so lange leuchtet eine Linie hinter der Front
     band: welle3('nachgluehen') ? 0.95 : 0.15,
-    nach: welle3('nachgluehen') ? 2 : 1,
     // … und s, in denen verglimmt, was bei «Weiter» noch leuchtet (0: sofort aus, bisher war dort nichts mehr zu sehen)
     verglimmen: Math.max(welle3('nachgluehen') ? 0.25 : 0, welle3('steinstoff') ? 0.25 : 0),
     // … dazu der Sternenstaub in den Adern: s, bis er verklungen ist; Dauer der Sterne und Anteil der Zellen ohne Stern

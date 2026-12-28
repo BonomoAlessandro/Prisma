@@ -497,7 +497,8 @@ const celebration = {
         this.zeiten.tafel = performance.now();
         ui.showSolved(game.levelIndex, flow.solveStats, { auftritt: true });
       }
-      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + steinwelle.nach : 0; // Licht des Steinbretts am Rand
+      // Licht des Steinbretts am Rand; in den anderen Welten leuchtet dort nichts, da bleibt es bei 1 s
+      const nach = steinwelle.uniforms.uSteinGlut.value ? ringZeit(CELEBRATE.shockReach) + (weltwerte.uWeltAll.value > 0 ? steinwelle.nach : 1) : 0;
       if (fade <= 0 && env < 0.01 && this.panelShown && tc >= nach) this.ende();
     }
   },
