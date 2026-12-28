@@ -394,8 +394,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
   - `node tests/reise.test.mjs` prüft Reise und Schrift der Welle 3 (`?w3=p9b`; unter 1 s) an den Methoden aus dem
     Quelltext der Geschichte und an `src/stil/w3-p9b.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
-    beendet, das Licht fällt auf derselben Bahn, bleibt mit `landung` bis zum Brett und lässt das Level aus der Mitte
-    wachsen, ohne dass es später spielbar ist, ohne die Schalter läuft alles wie bisher, jede Regel hängt an ihrer Klasse.
+    beendet, und fängt bis zum Fall weiter die Finger, das Licht fällt auf derselben Bahn, bleibt mit `landung` bis zum
+    Brett und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist, ohne die Schalter läuft alles wie
+    bisher, jede Regel hängt an ihrer Klasse.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
