@@ -124,9 +124,8 @@ function orbitKeyLight(theta) {
  */
 function cameraGoHome() {
   const theta = cameraRig.goalTheta, phi = cameraRig.goalPhi;
-  if (Math.abs(theta) + Math.abs(phi) < 1e-3) return;
-  schwung = null;
-  cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  schwung = null; // auch einer, der gerade über die Ausgangsansicht läuft
+  if (Math.abs(theta) + Math.abs(phi) >= 1e-3) cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
   sicht.pruefe();
 }
 

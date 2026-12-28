@@ -168,6 +168,17 @@ function spiel(schalter, { dorf = false, breite = 393, hoehe = 873, bandOben = 7
   return { ...s, log, uhren, teile, story, finger, ziehe, laufe, grad, da, band: () => umwelt.document.getElementById('band') };
 }
 
+test('Neues Brett: Auch ein Schwung, der gerade über die Ausgangsansicht läuft, endet, und «Sicht zurück» ist weg', () => {
+  const s = spiel(['schwung', 'sicht']);
+  s.ziehe(-30, { schnell: true });
+  assert.ok(s.laeuft());
+  assert.deepEqual(s.da(), ['btn-sicht']);
+  s.cameraRig.goalTheta = 0.0004;
+  s.cameraGoHome();
+  assert.deepEqual([s.laeuft(), s.da()], [false, []]);
+  s.laufe(2);
+  nah(s.cameraRig.goalTheta, 0.0004);
+});
 test('«Sicht zurück» als Knopf: ab 8 Grad schon beim Ziehen, im Level und im Dorf', () => {
   for (const dorf of [false, true]) {
     const s = spiel(['sicht'], { dorf });
