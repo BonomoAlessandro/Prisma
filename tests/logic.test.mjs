@@ -27,6 +27,7 @@ import { uebersetzer } from '../src/texte/uebersetzung.js';
 import { huelle, stuetzpunkte } from '../src/umriss.js';
 import { KAMERAWERTE, verdreht } from '../src/kamerawerte.js';
 import * as WALD from '../src/waldhilfe.js';
+import * as WUERMCHEN from '../src/wuermchen.js';
 
 /** Deutsche Texte der Übersetzungsschicht (Schritte der Führung sind seit Ticket 07 Schlüssel). */
 const deutsch = uebersetzer(sprachen(), 'de');
@@ -935,7 +936,7 @@ console.log('Führung im Dorf (Schritte)');
     const welle3 = (name) => schalter.includes(name);
     const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
       story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
-      halten: { zeige: nichts, vorbei: nichts }, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
+      halten: { zeige: nichts, vorbei: nichts }, wuermchen: null, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
       welle3, cameraRig, KAMERAWERTE, verdreht, sicht: { rufe: nichts }, ...dazu };
     let f;
     const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
@@ -1251,6 +1252,76 @@ console.log('Führung im Dorf (Schritte)');
     assert.deepEqual(zeiten([]), gefuehrt.map((l) => l.schritte.slice(1).map(() => immer)));
     assert.deepEqual(zeiten(['nachwackeln']), [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
     assert.deepEqual(zeiten(['nachwackeln', 'nein-voll']), zeiten(['nachwackeln']));
+  });
+  // Welle 3, Ticket 17, wuermchen: das Objekt aus brett.js mit einer Uhr der Lichtwelle (uShockT, 99: Ruhe)
+  test('wuermchen: zwölf über den Kräutern hinten und an den Seiten, die langsam schweben und glimmen', () => {
+    const { WUERMCHEN: w, wuermchenPlaetze, wuermchenBild } = WUERMCHEN, halb = 4.2, innen = halb + 0.2, aussen = halb + 0.7 - 0.13;
+    const plaetze = wuermchenPlaetze((innen + aussen) / 2), streifen = (x) => Math.abs(x) >= innen - 0.05 && Math.abs(x) <= aussen + 0.05;
+    assert.equal(plaetze.length, 12);
+    const seiten = { hinten: 0, links: 0, rechts: 0 };
+    for (const p of plaetze) {
+      const hinten = p.z < 0 && streifen(p.z);
+      seiten[hinten ? 'hinten' : p.x < 0 ? 'links' : 'rechts']++;
+      assert.ok(hinten ? Math.abs(p.x) < aussen : streifen(p.x) && p.z < halb / 2, `nicht über dem Feld und nicht vorn: ${p.x}, ${p.z}`);
+      assert.ok(p.y >= 0.25 && p.y <= 0.6);
+      let weit = 0, hell = [], hoch = [];
+      for (let t = 0; t < 40; t += 0.05) {
+        const a = wuermchenBild(p, t), b = wuermchenBild(p, t + 0.05), c = wuermchenBild(p, t + 0.1);
+        weit = Math.max(weit, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 0.05);
+        hell.push(a.hell);
+        if (b.hell > a.hell && b.hell >= c.hell) hoch.push(t);
+        assert.ok(Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) < 0.1, 'bleibt an seinem Platz');
+      }
+      const takt = (hoch.at(-1) - hoch[0]) / (hoch.length - 1);
+      assert.ok(weit > 0.02 && weit <= 0.05, `${weit} je Sekunde`);
+      assert.ok(takt >= 2.35 && takt <= 4.05, `glimmt alle ${takt} s`);
+      assert.ok(Math.max(...hell) <= w.hell && Math.max(...hell) > 0.4 && Math.min(...hell) > 0.08);
+    }
+    assert.deepEqual(seiten, { hinten: 6, links: 3, rechts: 3 });
+    assert.deepEqual(wuermchenPlaetze(4.585), wuermchenPlaetze(4.585), 'immer dieselben');
+  });
+  test('wuermchen: vor der ersten gelösten Übung keine, nach ihrer Lichtwelle bleiben sie bis zum Bergwald; das Dorf von vorn: wieder keine', () => {
+    const text = code('src/seite/brett/brett.js').match(/^const wuermchen = [\s\S]*?^\} : null;/m)[0], shockUniforms = { uShockT: { value: 99 } };
+    let jetzt = 0;
+    const da = new Function('welle3', 'shockUniforms', 'SHOCK_REST_S', 'BED', 'FIXED_TIME', 'performance', 'wuermchenPlaetze', 'wuermchenBild',
+      `${text}\nreturn wuermchen;`);
+    const baue = (schalter, fest = null) => da((n) => schalter.includes(n), shockUniforms, 8, { herbs: [4.4, 4.77] }, fest, { now: () => jetzt },
+      WUERMCHEN.wuermchenPlaetze, WUERMCHEN.wuermchenBild);
+    assert.equal(baue([]), null);
+    const wuermchen = baue(['wuermchen']), feld = () => ({ setXYZ: nichts, setX: nichts }), netz = { geometry: { attributes: { position: feld(), aHell: feld() } } };
+    const story = { drives: () => true, inDorf: true, choosing: false, running: false };
+    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts, wuermchen, story }, ['wuermchen']);
+    f.zeichneBild = nichts;
+    const neu = (i) => { Object.assign(game, { board: L.createBoard(L.LEVELS[i]), levelIndex: i }); f.neu(i); };
+    const bild = (ms, welle = 99) => { shockUniforms.uShockT.value = welle; for (const bis = jetzt + ms; jetzt < bis;) { jetzt += 20; wuermchen.bild(netz); } return +wuermchen.staerke.toFixed(2); };
+    neu(0);
+    assert.deepEqual([bild(3000), netz.visible], [0, false]);
+    f.neustart();
+    neu(0);
+    assert.equal(bild(1000), 0, 'Neustart vor dem Lösen');
+    f.beenden();
+    assert.deepEqual([bild(1000), bild(500, 0.5), bild(500, 1.3)], [0, 0, 0], 'vor und mit der Lichtwelle noch nicht');
+    const halb = bild(600, 1.5);
+    assert.ok(halb > 0.4 && halb < 0.6 && netz.visible, `dahinter blenden sie ein (${halb})`);
+    assert.equal(bild(1000), 1);
+    f.neustart();
+    neu(0);
+    assert.equal(bild(20), 1, 'Neustart der gelösten Übung');
+    neu(1);
+    assert.equal(bild(20), 1);
+    f.beenden();
+    assert.equal(bild(20, 0.3), 1, 'die nächste Lichtwelle lässt sie sitzen');
+    neu(3);
+    assert.equal(bild(20), 1);
+    neu(0);
+    assert.deepEqual([bild(2000), netz.visible], [0, false], 'von vorn');
+    neu(2);
+    assert.equal(bild(20), 1, 'aus der Übersicht');
+    story.inDorf = false;
+    neu(L.TUTORIAL_COUNT);
+    assert.equal(bild(20), 0, 'im Bergwald');
+    const fest = baue(['wuermchen'], 4);
+    assert.deepEqual(fest.jetzt(), fest.jetzt(), '?t=');
   });
   // Welle 3, Ticket 17: Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
   // selbst fehlt (wald.steht: der Satz ist zu sehen), die Uhren laufen mit laufe

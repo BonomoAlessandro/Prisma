@@ -3,6 +3,7 @@ import { $, IS_TOUCH } from './oberflaeche/dom.ts';
 import { camera, sceneLoop } from './szene.js';
 import { FIXED_TIME, PLATE, PLATE_THICK, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
+import { wuermchen } from './brett/brett.js';
 import { canvasEl, halten, sicht } from './eingabe.js';
 import { cameraRig } from './kamera.js';
 import { audio } from './ton.js';
@@ -138,6 +139,7 @@ const fuehrung = {
     if (index !== this.benutztIn || !this.neustarten) { this.benutzt.clear(); this.benutztIn = index; }
     if (index === 0 && !this.neustarten) this.kameraBenutzt = false; // das Dorf beginnt von vorn
     if (this.kameraBenutzt) this.benutzt.add('kamera');
+    wuermchen?.sitzen(gefuehrt && (index > 0 || this.neustarten && wuermchen.da)); // bis das Dorf von vorn beginnt
     this.neustarten = false;
     this.level = gefuehrt ? lvl : null;
     this.schritte = gefuehrt ? this.mitVorab(lvl) : [];
@@ -484,6 +486,7 @@ const fuehrung = {
   /** Gelöst: Schritte und Hinweise nebenbei entfallen, Band, Abdunkeln und Hand gehen weich. */
   beenden() {
     this.fertig = true;
+    wuermchen?.sitzen(true, true);
     this.wechselt = this.satzWechselt = this.satzHaelt = this.hand = false;
     this.nebenbei = [];
     this.stoppeUhren();
