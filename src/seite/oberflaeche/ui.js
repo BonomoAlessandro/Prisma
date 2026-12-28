@@ -49,9 +49,11 @@ const INTRO_REVEAL_MS = 4200;
  * der Polarstern steht: Der Rest des Sternbilds und der Hinweis kommen noch, niemand muss auf sie warten.
  */
 const BEREIT_MS = 2900, BEREIT_STARTBILD_MS = 2600;
-/** Vom Start zum Menü ohne zwei Schriftzüge (ein-titel), in ms: Die Schrift des Starts geht in weg aus, der Kopf des Menüs
- * kommt nach kopf (dann ist der Startbildschirm unter 10 Prozent) in ein. */
-const EIN_TITEL = { weg: 250, kopf: 800, ein: 300 };
+/** Beim Start gehen einzelne Teile vor dem Grund (gehtVoraus): der Polarstern samt Strahl (startbild), die Schrift (ein-titel) */
+const VORAUS_MS = 250;
+/** Vom Start zum Menü ohne zwei Schriftzüge (ein-titel), in ms: Der Kopf des Menüs kommt nach kopf (dann ist der
+ * Startbildschirm unter 10 Prozent) in ein. */
+const EIN_TITEL = { kopf: 800, ein: 300 };
 let markIntroCalm;
 const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
@@ -437,11 +439,15 @@ const ui = {
     this.intro.querySelector('.polar').animate([{ opacity: 1, scale: 1.5, offset: 0 }], 120);
     if (e.pointerType !== 'mouse' && !knopfwerk.ziel(e.target)) knopfwerk.ring(e.clientX, e.clientY); // auf dem Hinweis macht ihn das Knopfwerk
   },
+  /** Beim Start gehen diese Teile des Startbildschirms vor seinem Grund (der braucht 1,1 s) */
+  gehtVoraus(teile) {
+    for (const el of this.intro.querySelectorAll(teile)) {
+      el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: VORAUS_MS, easing: 'ease', fill: 'forwards' });
+    }
+  },
   /** Nie zwei Schriftzüge zugleich (ein-titel): Die Schrift des Starts geht vor seinem Grund, der Kopf des Menüs kommt danach. */
   einTitel() {
-    for (const el of this.intro.querySelectorAll('.stage, .wort, .sub, .start')) {
-      el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: EIN_TITEL.weg, easing: 'ease', fill: 'forwards' });
-    }
+    this.gehtVoraus('.stage, .wort, .sub, .start');
     $('menue').querySelector('.menue-kopf').animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: EIN_TITEL.kopf, duration: EIN_TITEL.ein, easing: 'ease', fill: 'backwards' });
   },
@@ -451,6 +457,7 @@ const ui = {
     if (flow.state !== 'intro' || !this.canStart) return; // erst, wenn „Klicken zum Starten“ da ist
     if (gesture) audio.unlock(); // ohne Geste verweigert der Browser den Ton – dann beim ersten Klick
     setShown(this.intro, false);
+    if (gesture && welle3('startbild')) this.gehtVoraus('.polar, .strahl, .dorf'); // sonst stünden sie über Reitern und Karte
     if (gesture && welle3('ein-titel')) this.einTitel(); // mit ?nointro steht der Kopf gleich
     // nach dem Ausblenden ganz entfernen (die Puls-Animation liefe sonst endlos weiter)
     setTimeout(() => { this.intro.style.display = 'none'; }, 1200);
