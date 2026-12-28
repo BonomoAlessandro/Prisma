@@ -1,1 +1,6 @@
-/* Welle 3, P9b Reise und Schrift: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). */
+/* Welle 3, P9b Reise und Schrift: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). #story.mitte: der
+   Untertitel der Ankunft in einer Welt oder im Dorf (story.fillCaption). */
+
+/* reisetext: Mit dem Tippen geht der ganze Untertitel (story.anhalten), ob das Licht gleich fällt (im-fall kürzte sonst auf
+   0,3 s) oder noch schwebt, weil die Welt erst einblendet */
+html.w3-reisetext #story.mitte[data-mode="caption"].hidden { transition-duration: 0.4s; }

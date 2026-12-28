@@ -2055,7 +2055,7 @@ const story = {
    * warte: die Aufforderung bleibt verborgen (ihr Platz bleibt), bis das, worauf der Satz wartet, fertig ist (Finale)
    * bzw. das Licht über ihm anhält (anhalten). inhalt: { kicker, text, path, tap, neu, warte } oder eine Funktion, die
    * ihn gibt; der Untertitel merkt sie sich (captionInhalt): Ein Wechsel der Sprache schreibt seine Texte daraus neu
-   * (sprachwechsel).
+   * (sprachwechsel). Auch #story trägt .mitte (w3-p9b.css: Grund und Dauer des Ausblendens hängen daran).
    */
   fillCaption(el, inhalt) {
     const { kicker = '', text, path, tap = '', neu = false, warte = false } =
@@ -2064,6 +2064,7 @@ const story = {
     el.querySelector('.kicker').textContent = kicker;
     el.querySelector('.text').textContent = text;
     el.classList.toggle('mitte', path !== undefined);
+    el.parentElement?.classList.toggle('mitte', path !== undefined); // nur der echte hängt schon in #story
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());
@@ -2096,7 +2097,8 @@ const story = {
    * erscheint, und es geht erst weiter, wenn der Spieler tippt, klickt oder Enter bzw. die Leertaste drückt; kein
    * Zeitablauf. Ein Tippen in den ersten STORY_FLUG.halt s galt noch dem Flug (es machte ihn schneller) und zählt
    * nicht. Das Licht bleibt dabei still im Bild (haltAuf, update). e: Zustand des Einstiegs (enter): Esc beendet den
-   * Halt ebenso (skip, e.skip).
+   * Halt ebenso (skip, e.skip). Mit ?w3=reisetext geht der Untertitel mit dem Tipp (400 ms, w3-p9b.css), auch wenn das
+   * Licht danach noch schwebt, weil die Welt erst einblendet; sonst geht er erst mit dem Fall.
    */
   async anhalten(e = null) {
     const cap = this.el.querySelector('.caption'), ab = performance.now();
@@ -2113,7 +2115,8 @@ const story = {
     this.waitTap = null;
     this.halt = false;
     this.haltAuf = null;
-    cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
+    if (welle3('reisetext')) this.close(); // die Aufforderung blendet mit aus
+    else cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
   },
   /**
    * So weit über der Mitte des Bilds steht das Licht, solange der Untertitel steht (Anteil der halben Bildhöhe, wie

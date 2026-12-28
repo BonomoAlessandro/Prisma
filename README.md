@@ -391,6 +391,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
     1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
     einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
+  - `node tests/reise.test.mjs` prüft Reise und Schrift der Welle 3 (`?w3=p9b`; unter 1 s) an den Methoden aus dem
+    Quelltext der Geschichte und an `src/stil/w3-p9b.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
+    beendet, ohne die Schalter läuft alles wie bisher, jede Regel hängt an ihrer Klasse.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
