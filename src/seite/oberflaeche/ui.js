@@ -436,8 +436,9 @@ const ui = {
 
   /**
    * Antwort auf das Aufsetzen des Fingers am Start (tippantwort), noch im selben Bild: Der Hinweis springt auf volle
-   * Helligkeit (steht er noch nicht, bleibt er weg), der Polarstern des Startbilds blitzt, am Finger erscheint der Ring.
-   * Gestartet wird beim Loslassen (click): Der Ton braucht die ganze Geste. Bevor ein Tipp gilt, antwortet nichts.
+   * Helligkeit (steht er noch nicht, bleibt er weg), der Polarstern des Startbilds blitzt (bei weniger Bewegung nur in der
+   * Deckkraft, ohne zu wachsen), am Finger erscheint der Ring. Gestartet wird beim Loslassen (click): Der Ton braucht die
+   * ganze Geste. Bevor ein Tipp gilt, antwortet nichts.
    */
   tippAntwort(e) {
     if (flow.state !== 'intro' || !this.canStart || !e.isPrimary) return;
@@ -445,7 +446,7 @@ const ui = {
     if (+getComputedStyle(hinweis).opacity) {
       for (const el of [hinweis, hinweis.firstElementChild]) el.animate([hell, { ...hell, offset: 0.6 }], 900); // danach pulsiert er weiter
     }
-    this.intro.querySelector('.polar').animate([{ opacity: 1, scale: 1.5, offset: 0 }], 120);
+    this.intro.querySelector('.polar').animate([{ opacity: 1, scale: wenigerBewegung() ? 1 : 1.5, offset: 0 }], 120);
     if (e.pointerType !== 'mouse' && !knopfwerk.ziel(e.target)) knopfwerk.ring(e.clientX, e.clientY); // auf dem Hinweis macht ihn das Knopfwerk
   },
   /** Beim Start gehen diese Teile des Startbildschirms vor seinem Grund (der braucht 1,1 s) */
