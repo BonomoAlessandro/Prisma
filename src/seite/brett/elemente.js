@@ -1440,7 +1440,9 @@ function makeFilter(el) {
   crystal.add(core);
 
   const ringMat = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(0.5) });
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.008, 8, 48), ringMat);
+  const band = inCube() ? null : NACHLESE.filterband; // flach, sichtbar von oben (der Ring liegt mit rotation.x = 90°)
+  const ring = new THREE.Mesh(band ? new THREE.RingGeometry(0.19 - band / 2, 0.19 + band / 2, 64).rotateX(Math.PI)
+    : new THREE.TorusGeometry(0.19, 0.008, 8, 48), ringMat);
   ring.rotation.x = Math.PI / 2;
   ring.position.y = FIXED_BASE_TOP + 0.006;
   if (inCube()) { ring.position.y = BEAM_Y; ring.scale.setScalar(1.5); }
