@@ -19,6 +19,7 @@ const ALLE = {
   texte: 'texte.test.mjs',
   rezept: 'rezept.test.mjs',
   drehkurve: 'drehkurve.test.mjs',
+  kamerawerte: 'kamerawerte.test.mjs',
   strahlzeit: 'strahlzeit.test.mjs',
   vorrat: 'vorrat.test.mjs',
   geschichte: 'geschichte.test.mjs',

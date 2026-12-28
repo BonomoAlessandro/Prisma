@@ -1,1 +1,35 @@
 /* Welle 3, P9a Kamera und Finger: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). */
+/* «Sicht zurück» (eingabe.js, sicht): links neben der Kapsel, auf dem Handy quer über ihr (dort steht sie als Spalte) */
+html.w3-sicht #btn-sicht {
+  position: absolute; top: 4px; right: calc(100% + 8px);
+  background-color: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-rand), 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+@media (max-height: 500px) { html.w3-sicht #btn-sicht { top: auto; right: 4px; bottom: calc(100% + 8px); } }
+html.w3-sicht :is(#btn-sicht, #sicht-zeile) { opacity: 0; transition: opacity 0.2s ease; }
+html.w3-sicht :is(#btn-sicht, #sicht-zeile).an { opacity: 1; }
+/* im Dorf an seinem Platz: «Dorf überspringen» weicht */
+html.w3-sicht #btn-skip.weicht { opacity: 0; transition: opacity 0.2s ease; }
+/* oder dort als Zeile über dem Band: Glas wie das Band, Schrift wie sein Hinweis zur Kamera. Ausserhalb des Flusses, so
+   rückt ihretwegen nichts */
+html.w3-sicht-band #sicht-zeile {
+  position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; pointer-events: auto;
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px 0 10px; border-radius: 22px;
+  background-color: rgba(8, 8, 16, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 217, 138, 0.24), 0 6px 26px rgba(0, 0, 0, 0.45);
+  font-size: 12px; line-height: 1.4; color: rgba(232, 230, 240, 0.9); white-space: nowrap;
+}
+html.w3-sicht-band #sicht-zeile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+html.w3-sicht-band :is(#hud.hidden #sicht-zeile, #band.aus #sicht-zeile) { pointer-events: none; }
+/* Tippt man im Schritt «Sicht drehen» aufs Brett, zieht eine Hand darüber (fuehrung.js, zeigeWisch) */
+html.w3-kameraschritt #fuehrung .fz-wischen { display: inline; }
+/* Ring beim Aufsetzen: die Bahn des Füllrings (eingabe.js, halten.bahn), derselbe Kreis, ganz und fein */
+html.w3-aufsetzring #halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
+/* Die Hand zeigt ihn im selben Takt (Schleife 1,8 s, aufgesetzt bei 35 %): Bahn gleich und in 60 ms, der Ring füllt sich
+   nach 180 ms in 220 ms, steht 50 ms geschlossen, dann dreht der Stein, und beide gehen in 120 ms */
+html.w3-aufsetzring #fuehrung .fz-bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
+html.w3-aufsetzring #fuehrung .schleife .fz-ring { animation-name: w3-fuellen; }
+html.w3-aufsetzring #fuehrung .schleife .fz-bahn { animation-name: w3-bahn; }
+@keyframes w3-fuellen {
+  0%, 45% { stroke-dashoffset: 100; opacity: 0; } 48.3% { opacity: 1; } 57.2% { stroke-dashoffset: 0; }
+  60% { stroke-dashoffset: 0; opacity: 1; } 66.7%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes w3-bahn { 0%, 35% { opacity: 0; } 38.3%, 60% { opacity: 0.4; } 66.7%, 100% { opacity: 0; } }

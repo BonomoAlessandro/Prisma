@@ -47,6 +47,14 @@ function ringHelle(t, { voll = 0, dauer }) {
   return 1 - s * s * (3 - 2 * s);
 }
 
+/**
+ * Ein auslaufender Ring, dessen Schein nicht über die Kante hinausgeht: form mit höchstens so grossem bis. abstand: von
+ * der Mitte bis zur Kante; W.ringRand: Halbmesser des Rings durch den seines Scheins. Ein wenig läuft er immer aus.
+ */
+function ringBisKante(form, abstand) {
+  return { ...form, bis: Math.min(form.bis, Math.max(form.von + W.ringMindest, abstand * W.ringRand)) };
+}
+
 /** Grösse des Elements beim Einrasten, t Sekunden danach: gleich W.stoss, stossVoll lang, dann weich auf genau 1. */
 function stossGroesse(t) {
   return 1 + (W.stoss - 1) * ringHelle(t, { voll: W.stossVoll, dauer: W.stossVoll + W.stossZurueck });
@@ -77,4 +85,4 @@ function akzentWeiter(takt, dt, dreht) {
   return akzent;
 }
 
-export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringHelle, stossGroesse };
+export { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringBisKante, ringHelle, stossGroesse };

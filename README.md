@@ -72,7 +72,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
-    (Drehung), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
+    (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
     `wechselplan.js` (Levelwechsel). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
     Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus `?w3=`, Paket P10;
     fällt weg, sobald gewählt ist).
@@ -365,6 +365,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
     langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle).
+  - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
+    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
+    und den Fang der Raste um die Vierteldrehungen. Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Ein
+    Tipp, der den Schwung anhält, dreht nichts; ein neues Brett beendet ihn; wann der Knopf und wann die Zeile
+    (`?w3=sicht,sicht-band`) steht.
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
@@ -579,7 +584,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     nach einem Tippen aufs leere Brett das erste Bild im nächsten Bildschirmbild, danach jedes, nach etwa 1,5 s wieder
     Ruhe; Drehen und Lösen mit Feier (`__prismaDebug.loese`) im vollen Takt; die Auflösung sinkt dabei nicht. `aus`
     (`?ruhetakt=60`): stetig voller Takt, Grund «Spiel (Ruhe aus)». `wald` (ohne Parameter): auch mit den
-    Glühwürmchen Ruhe. Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
+    Glühwürmchen Ruhe. Beide Level müssen Kristalle haben; ruht eines nicht, nennt die Probe, was die Schleife wach
+    hält (`frameRate.bewegt`). Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
     `tests/output/energie/ruhetakt-*.json`.
   - `node tests/app.test.mjs` prüft die Android-App ohne Android (Ticket 10 des Umbaus; etwa 3 s, in `npm test`): Build
     der App (ohne Source-Maps, `sw.js`, Manifeste; `PRISMA_APP`; Zurück-Taste nur dort), Browser-Fassung ohne Capacitor,
