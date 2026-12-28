@@ -32,8 +32,8 @@
 }
 .ueb.ueb-zu { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.4s ease, visibility 0s 0.4s; }
 /* Beim Öffnen aus dem Spiel kommt ihr dunkler Grund sofort, ihr Kopf erst, wenn die Kopfzeile des Levels unter 10 Prozent
-   ist (nach 0,19 s von 0,3 s, #hud.hidden): nie zwei Köpfe übereinander. Beim Schliessen wartet die Kopfzeile auf das
-   Brett (html.rueckfahrt, story.resume) */
+   ist (nach 0,19 s von 0,3 s, #hud.hidden): nie zwei Köpfe übereinander, auch bei «weniger Bewegung», denn #hud blendet
+   dort ebenso aus. Beim Schliessen wartet die Kopfzeile auf das Brett (html.rueckfahrt, story.resume) */
 .ueb.ueb-aus-spiel:not(.ueb-zu) .ueb-kopf { animation: ueb-kopf-wartet 0.4s; }
 @keyframes ueb-kopf-wartet { from, 50% { opacity: 0; } }
 /* einmal unsichtbar zeichnen (vorwaermen): fast durchsichtig, aber gezeichnet */
@@ -334,5 +334,4 @@
 
 @media (prefers-reduced-motion: reduce) {
   .ueb, .ueb.ueb-zu, .ueb-kachel, .ueb-hinweis { transition-duration: 0.01s; }
-  .ueb.ueb-aus-spiel:not(.ueb-zu) .ueb-kopf { animation: none; }
 }
