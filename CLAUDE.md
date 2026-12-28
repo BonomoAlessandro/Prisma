@@ -39,7 +39,8 @@ die Abnahme am Poco steht aus. Massgeblich ist das Handy: vorerst keine Aufnahme
 Referenzen des Bildvergleichs sind veraltet und werden auf Wunsch des Nutzers erst nach Welle 3 neu geschrieben** (bis
 dahin ist der Bildvergleich kein Massstab; Umbauten mit einem Pixelvergleich vorher gegen nachher belegen, Abläufe mit
 Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen nicht, wann eine Animation beginnt).
-Welle 3 ist offen. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
+Welle 3 (sieben Pakete, Tickets 15 bis 22) ist seit 28.12.2026 im Bau: alles Neue hinter dem Schalter `?w3=<liste>`
+(`src/seite/welle3.js`), alt bleibt Standard, bis der Nutzer an der Vorschau wählt. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
 nächste Schritte, Aufräumliste); das Konzept ist `.scratch/aussehen/spec.md`.
 
 Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
