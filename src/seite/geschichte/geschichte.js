@@ -2003,6 +2003,8 @@ const story = {
     // nach dem Einstieg ins Dorf eine Pause (Review Ticket 07): Der Knopf kommt erst, wenn die Übung gewachsen ist,
     // nicht unter einem Tippen, das noch dem Einstieg galt
     if (performance.now() < this.skipRuhe) return false;
+    // die letzte Übung ist gelöst: nichts mehr zu überspringen (dorf.ende hiesse sonst «uebersprungen»)
+    if (this.uebung === TUTORIAL_COUNT - 1 && flow.solved) return false;
     return this.inDorf && this.dorfLaeuft() && !this.endeWartet; // auch beim Wiederholen einer Übung davor
   },
   /** Altes Feld versinken lassen, ohne dass das neue von selbst wächst (updateFlow ruft sunk). */
