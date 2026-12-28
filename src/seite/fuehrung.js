@@ -644,7 +644,9 @@ const fuehrung = {
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
     if (hand) this.handEl.classList.toggle('schleife', this.schleift()); // beginnt sie damit, läuft sie von vorn (CSS)
     this.wechsleHand(hand, art, aus);
-    this.bild.classList.toggle('dunkel', zeigt && (this.wechselt ? this.vorigeArt : s.weiter) !== 'kamera'); // die Sicht: alles hell
+    const dunkel = zeigt && (this.wechselt ? this.vorigeArt : s.weiter) !== 'kamera'; // die Sicht: alles hell
+    this.bild.classList.toggle('dunkel', dunkel);
+    wuermchen?.hinter(dunkel ? FUEHRUNG.kegel.dunkel : 0);
     this.sichtbar = zeigt;
     if (zeigt) {
       this.bild.style.display = '';

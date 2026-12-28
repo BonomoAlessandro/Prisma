@@ -1347,6 +1347,20 @@ console.log('Führung im Dorf (Schritte)');
     assert.equal(bild(20), 0, 'im Bergwald');
     const fest = baue(['wuermchen'], 4);
     assert.deepEqual(fest.jetzt(), fest.jetzt(), '?t=');
+    // Unter dem Abdunkeln der Führung bleiben sie im Bild so hell wie ohne
+    const hell = [], ort = { setXYZ: nichts }, imBild = (w, deckt) => { hell.length = 0; w.bild({ geometry: { attributes: { position: ort, aHell: { setX: (i, h) => hell.push(h) } } } });
+      return hell.map((h) => h * (1 - deckt)); };
+    fest.sitzen(true);
+    const ohne = imBild(fest, 0);
+    fest.hinter(0.52);
+    imBild(fest, 0.52).forEach((h, i) => assert.ok(Math.abs(h - ohne[i]) < 1e-9 && hell[i] < 1.2, `${h} statt ${ohne[i]}`));
+    wuermchen.sitzen(true);
+    wuermchen.hinter(0.52);
+    bild(240);
+    assert.ok(wuermchen.unter > 0.2 && wuermchen.unter < 0.32, `mit der Ebene, in 0,5 s (${wuermchen.unter})`);
+    bild(300);
+    assert.ok(Math.abs(wuermchen.unter - 0.52) < 1e-9);
+    assert.ok(code('src/stil/oberflaeche.css').includes('#fuehrung .fz-dunkel { fill: rgb(3, 3, 8); opacity: 0; transition: opacity 0.5s ease; }'), 'die Ebene blendet in 0,5 s');
   });
   // Welle 3, Ticket 17: Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
   // selbst fehlt (wald.steht: der Satz ist zu sehen), die Uhren laufen mit laufe

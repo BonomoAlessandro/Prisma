@@ -1359,12 +1359,19 @@ const wuermchen = welle3('wuermchen') ? {
   wartet: false,    // auf die Lichtwelle: erst hinter ihr
   staerke: 0,       // 0 … 1, blendet sie ein
   zuletzt: 0,
+  abgedunkelt: 0,   // Deckkraft des Abdunkelns der Führung (hinter), unter: wie viel davon schon liegt
+  unter: 0,
   plaetze: wuermchenPlaetze((BED.herbs[0] + BED.herbs[1]) / 2),
   /** welle: Sie kommen mit der Lichtwelle, die gleich läuft, sonst gleich. */
   sitzen(da, welle = false) {
     if (da === this.da) return;
     Object.assign(this, { da, wartet: da && welle, staerke: da && !welle ? 1 : 0 });
   },
+  /**
+   * Die Führung dunkelt die Szene ab (deckkraft; 0: nicht mehr), in 0,5 s (oberflaeche.css, .fz-dunkel). Es liegt über
+   * der ganzen Szene und nähme ihnen die Hälfte; so viel heller leuchten sie darunter, im Bild bleiben sie gleich hell.
+   */
+  hinter(deckkraft) { this.abgedunkelt = deckkraft; },
   /** Wo sie jetzt sind und wie hell. */
   jetzt() { const t = FIXED_TIME ?? performance.now() / 1000; return this.plaetze.map((p) => wuermchenBild(p, t)); },
   /** Das Netz: gemalt wie die der Lichtwelle (material), mit eigenem Ort und eigener Helligkeit je Bild. */
@@ -1395,10 +1402,12 @@ const wuermchen = welle3('wuermchen') ? {
     this.zuletzt = jetzt;
     if (this.wartet && welle > 1.4 && welle < SHOCK_REST_S) this.wartet = false; // die der Welle verlöschen schon
     if (this.da && !this.wartet) this.staerke = FIXED_TIME !== null ? 1 : Math.min(1, this.staerke + dt / 1.2);
+    const s = FIXED_TIME !== null ? 1 : dt / 0.5 * 0.52;
+    this.unter += Math.max(-s, Math.min(s, this.abgedunkelt - this.unter));
     netz.visible = this.staerke > 0;
     if (!netz.visible) return;
     const { position, aHell } = netz.geometry.attributes;
-    this.jetzt().forEach((p, i) => { position.setXYZ(i, p.x, p.y, p.z); aHell.setX(i, p.hell * this.staerke); });
+    this.jetzt().forEach((p, i) => { position.setXYZ(i, p.x, p.y, p.z); aHell.setX(i, p.hell * this.staerke / (1 - this.unter)); });
     position.needsUpdate = aHell.needsUpdate = true;
   },
 } : null;
