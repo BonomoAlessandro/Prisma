@@ -73,7 +73,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
     (Drehung), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
-    `wechselplan.js` (Levelwechsel). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
+    `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der Sternkarte des Menüs). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
     Führung ausspart).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
@@ -374,6 +374,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
+  - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
+    1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, und der Stil
+    trägt dieselben Zahlen.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen

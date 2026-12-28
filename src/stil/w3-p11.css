@@ -1,1 +1,12 @@
 /* Welle 3, P11 Nachlese Oberfläche: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). */
+
+/* ---------- menuekarte: Sternkarte des Menüs wie die der Übersicht ----------
+   Der Ring atmet kleiner (STERNKARTE.atmen in src/oberflaechenplan.js), sein Name steht frei davon (karteBild). Hochkant
+   haben beide Karten dieselbe Schrift, ab 11 px */
+html.w3-menuekarte .menue-ring { animation-name: menue-atmen-klein; }
+html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-atmen-klein; }
+@keyframes menue-atmen-klein { 50% { transform: scale(1.12); } }
+@media (max-width: 600px) and (orientation: portrait) {
+  html.w3-menuekarte :is(.menue-etikett, .ueb-h-name) { font-size: 11px; letter-spacing: 0.12em; }
+  html.w3-menuekarte :is(.menue-etikett .menue-klein, .ueb-h-name .ueb-h-zahl) { font-size: 11px; letter-spacing: 0.05em; }
+}

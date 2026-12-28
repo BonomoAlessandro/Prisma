@@ -1,6 +1,7 @@
 // Übersicht des Grads (Sternhaufen) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './menue.js';
 import { beiSprachwechsel, sprache, t } from '../../texte/sprache.js';
+import { welle3 } from '../welle3.js';
 
 /* =====================================================================
    ÜBERSICHT DES GRADS (Ticket 06, Spec .scratch/noa-geschichte/, Entscheide 9, 16, 19, 24) — Baustein aus
@@ -53,6 +54,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     rand: { links: 46, rechts: 132, oben: 74, unten: 70 },
     randKlein: { links: 22, rechts: 46, oben: 48, unten: 54 },
     gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8, zeile: 4, schrift: 11, schriftHandy: 10,
+    ...(welle3('menuekarte') ? { zeile: 4.4, schriftHandy: 11 } : {}), // die Zahl schiebt den Namen je 1 px Schrift 1,15 px höher
   };
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
