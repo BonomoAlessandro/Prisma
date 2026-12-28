@@ -87,3 +87,11 @@ html.w3-startbild #intro .start span { animation-delay: 5.8s; }
 html.w3-startbild #intro.steht .nacht *, html.w3-startbild #intro.steht .sub, html.w3-startbild #intro.steht .start,
 html.w3-startbild #intro.steht .start span { animation: none; }
 html.w3-startbild #intro.steht:not(.ready) .start { opacity: 0; }
+
+/* ---------- strahl-kurz (nur mit startbild): Der Strahl verglüht auf 72 Prozent des Wegs, der Polarstern steht matt ---------- */
+html.w3-strahl-kurz #intro .strahl {
+  /* von den 100 − polar-oben − dorf Prozent der Höhe bleiben 72 */
+  top: calc(var(--polar-oben) + (100% - var(--polar-oben) - var(--dorf)) * 0.28); opacity: 0;
+  background: linear-gradient(to top, #fff4d6, #fff 45%, rgba(255, 255, 255, 0)); box-shadow: none;
+}
+html.w3-strahl-kurz #intro .polar { opacity: 0.3; animation: none; transition: opacity 0.8s ease; }
