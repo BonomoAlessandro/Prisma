@@ -101,3 +101,15 @@ html.w3-tippantwort #intro:not(.ready) .start { pointer-events: none; }
 
 /* ---------- prologrein: Der Inhalt des Menüs geht vor der ersten Zeile des Prologs, sein Schleier wie immer ---------- */
 html.w3-prologrein .menue.menue-aus.menue-rein .menue-inhalt { opacity: 0; transition: opacity 0.3s ease; }
+
+/* ---------- kopfmarke: Schriftzug als Sternbild klein im Kopf des Menüs (menue.js); der Text bleibt für Vorleser ---------- */
+html.w3-kopfmarke .menue-titel { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* hoch: unten 1,45 px Luft, damit Untertitel, Reiter und Karte stehen bleiben (der Text war mit seiner Zeile 27,45 px hoch) */
+html.w3-kopfmarke .menue-marke { display: inline-block; vertical-align: top; height: 26px; width: auto; margin-bottom: 1.45px; overflow: visible; }
+html.w3-kopfmarke .menue-marke path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+html.w3-kopfmarke .menue-marke .linien { stroke: #c9d4ff; stroke-width: 1.2px; }
+html.w3-kopfmarke .menue-marke .punkte { stroke: #fff; stroke-width: 2.6px; }
+/* quer: Fuss der Buchstaben (14 von 148 Teilen über dem Rand des Bilds) auf der Grundlinie des Untertitels daneben */
+@media (orientation: landscape) and (max-height: 500px) {
+  html.w3-kopfmarke .menue-marke { position: relative; top: 2.46px; margin: -8.8px 0 0; }
+}
