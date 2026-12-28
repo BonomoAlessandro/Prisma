@@ -540,7 +540,10 @@ const fuehrung = {
       // ein Ziel, auf das als Nächstes der Lichtkegel geht, bleibt dazu ausgespart: Sonst würde es dazwischen dunkler
       this.zeigeZiele((this.wechselt ? this.vorigeZiele : [...schrittZiele(s),
         ...this.vorigeZiele.filter((z) => schrittZellen(s).includes(z))]).map(am).filter(Boolean));
-      if (s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
+      // ?w3=rezept-bleibt: Das Antippen in Schritt 1 hat es geöffnet; bis zu seiner Erklärung geht es nicht mehr zu
+      const bleibt = welle3('rezept-bleibt') && (s.rezeptBleibt || (s.rezept && this.schritte[this.schritt - 1]?.rezeptBleibt));
+      if (bleibt) this.rezeptFuer = am(bleibt) ?? null;
+      else if (s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
     } else if (aus) this.zeigeKegel([], true);
     if (!this.rezeptFuer) rezept.halte(null); // offen hält es platziere
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;

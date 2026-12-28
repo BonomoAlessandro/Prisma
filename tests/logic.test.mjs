@@ -683,6 +683,11 @@ console.log('Führung im Dorf (Schritte)');
       if (s.rezept !== undefined) {
         assert.ok(s.rezept === true && s.weiter === 'erklaerung' && zellen.length === 1 && am(l, zellen[0]).type === 'target', `${l.name}: rezept`);
       }
+      // rezeptBleibt (?w3=rezept-bleibt): der Kristall, den der Schritt davor antippen lässt und der danach erklärt
+      if (s.rezeptBleibt !== undefined) {
+        const k = l.schritte.indexOf(s), davor = l.schritte[k - 1], danach = l.schritte[k + 1];
+        assert.ok(davor.weiter === 'antippen' && davor.bei === s.rezeptBleibt && danach.rezept && danach.bei === s.rezeptBleibt, `${l.name}: rezeptBleibt`);
+      }
     }
   });
   test('Schritte vorab (Vergleich ?w3=sicht,kameraschritt): nur in «Brechung» einer, die Kamera, ohne Element und mit bekanntem Satz', () => {
@@ -957,7 +962,7 @@ console.log('Führung im Dorf (Schritte)');
   };
   const P9A_DORF = [[], ['jetztnicht'], ['nein-voll'], ['sicht'], ['kameraschritt'], ['sicht', 'kameraschritt'], ['sicht', 'kameraschritt', 'jetztnicht', 'nein-voll']];
   // Welle 3, Ticket 17: was Führung, Rezept und feld.js davon lesen, je einzeln und zusammen
-  const P7C_DORF = ['nachwackeln'].map((n) => [n]), P7C_ALLE = P7C_DORF.flat();
+  const P7C_DORF = ['nachwackeln', 'rezept-bleibt'].map((n) => [n]), P7C_ALLE = P7C_DORF.flat();
   const mitKamera = (schalter) => schalter.includes('sicht') && schalter.includes('kameraschritt');
   // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
   // (eingabe.js, pointerup und langes Drücken): in jedem Stand jedes Element antippen, die freien lang drücken, «Weiter».
@@ -1152,9 +1157,13 @@ console.log('Führung im Dorf (Schritte)');
           f.weiter();
           assert.equal(offen(), null, wo('Rezept nach «Weiter»'));
         } else {
-          laufe(100);
+          // ein Rezept geht von selbst zu; mit ?w3=rezept-bleibt bleibt das von «Mischung» von Schritt 1 bis «Weiter» offen
+          const gehalten = () => (schalter.includes('rezept-bleibt') && l.name === 'Mischung' && [1, 2].includes(f.schritt) ? '3,3' : null);
+          laufe(5000);
+          assert.equal(offen(), gehalten(), wo('Rezept, während man dreht'));
           tippe(board.elements.find((el) => zelle(el) === zellen[0]), s.richtung ?? 1);
           laufe(150);
+          if (gehalten()) assert.equal(rezept.gehalten && zelle(rezept.gehalten), gehalten(), wo('Rezept, während es wechselt'));
           licht();
           const am = f.aktuell() && L.schrittZellen(f.aktuell()), kristall = [...hell].map(zelle).includes(am?.[0]);
           if (f.schritt > k && kristall) assert.deepEqual([f.wechselt, zelle(f.kegel[0].el)], [false, am[0]], wo('Der Kegel wandert mit dem Licht'));
