@@ -375,7 +375,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
   - `node tests/startbild.test.mjs` prüft das Startbild der Welle 3 (`?w3=startbild`) am gebauten Spiel (baut in einen
-    Ordner im Temp, rund 15 s): Ohne den Schalter ist sein festes Markup in `index.html` unsichtbar, das Skript im Kopf
+    Ordner im Temp, rund 15 s): Sein festes Markup in `index.html` liegt ganz in `.nacht`, die ohne den Schalter
+    verborgen ist, der übrige Startbildschirm hat die Elemente von vor der Welle 3; das Skript im Kopf
     setzt `w3-startbild` genau dann, wenn `src/seite/welle3.js` es tut, höchstens 14 Elemente laufen endlos.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue

@@ -1,7 +1,7 @@
 // Startbild der Welle 3 (Ticket 19 von .scratch/aussehen/, Schalter ?w3=startbild) am gebauten Spiel, ohne Browser: Das
-// feste Markup in index.html bleibt ohne den Schalter unsichtbar (jede Regel seines Stils hängt an einer Klasse), das
-// Skript im Kopf setzt w3-startbild genau dann, wenn src/seite/welle3.js es auch tut, und nach der Enthüllung laufen
-// höchstens 14 Elemente weiter. Aufruf: node tests/startbild.test.mjs
+// feste Markup in index.html liegt ganz in .nacht und bleibt ohne den Schalter unsichtbar (jede Regel seines Stils hängt
+// an einer Klasse), der übrige Startbildschirm hat die Elemente von vorher. Das Skript im Kopf setzt w3-startbild
+// genau dann, wenn src/seite/welle3.js es auch tut, und nach der Enthüllung laufen höchstens 14 Elemente weiter. Aufruf: node tests/startbild.test.mjs
 import assert from 'node:assert/strict';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,6 +25,25 @@ try {
 } finally { rmSync(aus, { recursive: true, force: true }); }
 const quelle = readFileSync(join(root, 'src/stil/w3-p7b.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 const nacht = html.match(/<!-- Startbild [\s\S]*?-->\s*(<div class="nacht">[\s\S]*?)<!-- \/Startbild -->/)?.[1] ?? '';
+
+/** Die Elemente eines Stücks HTML der Reihe nach: [Tiefe, tag.klasse.klasse] (Kommentare und Inhalt von Skripten ausgenommen) */
+const LEER = ['meta', 'link', 'br', 'img', 'input', 'hr'];
+const elemente = (text) => {
+  const liste = [];
+  let tiefe = 0;
+  for (const [, zu, tag, attribute, selbst] of text.replace(/<!--[\s\S]*?-->/g, '').replace(/(<(script|style)\b[^>]*>)[\s\S]*?(<\/\2>)/g, '$1$3')
+    .matchAll(/<(\/?)([a-zA-Z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*?)(\/?)>/g)) {
+    if (zu) { tiefe--; continue; }
+    liste.push([tiefe, [tag, ...(attribute.match(/\bclass="([^"]*)"/)?.[1].split(/\s+/) ?? [])].join('.')]);
+    if (!selbst && !LEER.includes(tag)) tiefe++;
+  }
+  return liste;
+};
+/** Was ausser .nacht im Startbildschirm steht: das Markup von vor der Welle 3 */
+const FARBE = ['5 linearGradient', '6 stop', '6 stop'];
+const ALTES_INTRO = ['1 div.stage', '2 div.beam', '2 div.word', '3 h1.title', '3 svg.spectrum', '4 defs', ...FARBE, ...FARBE, ...FARBE,
+  '5 filter', '6 feGaussianBlur', '6 feMerge', '7 feMergeNode', '7 feMergeNode', '4 g', '5 line', '5 line', '5 line',
+  '1 div.sub', '1 button.start', '2 span'];
 
 /** Das Skript aus dem Kopf des gebauten index.html mit dieser Adresse ausführen: Welche Klassen setzt es auf <html>? */
 const kopf = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((s) => s.includes('w3-startbild'));
@@ -52,6 +71,15 @@ test('Das Markup steht einmal im Startbildschirm, ohne Skript und ohne Filter', 
   assert.ok(nacht.length > 5000, 'Block zwischen <!-- Startbild … --> und <!-- /Startbild --> fehlt');
   assert.ok(!/<script|<filter|<image|url\((?!#nacht-(hof|licht)\))/.test(nacht));
   assert.ok(!/filter:|animation-timeline/.test(quelle), 'Filter im Stil');
+});
+test('Alles Neue liegt in .nacht (nur sie ist ohne den Schalter verborgen): Der übrige Startbildschirm ist der alte', () => {
+  const intro = elemente(html.slice(html.indexOf('<div id="intro"'))), innen = intro.slice(1, intro.findIndex(([tiefe], i) => i > 0 && tiefe === 0));
+  const block = innen.findIndex(([, name]) => name === 'div.nacht'), danach = innen.findIndex(([tiefe], i) => i > block && tiefe === 1);
+  assert.deepEqual([...innen.slice(0, block), ...innen.slice(danach)].map(([tiefe, name]) => `${tiefe} ${name}`), ALTES_INTRO);
+  assert.deepEqual(elemente(nacht).filter(([tiefe]) => tiefe === 0).map(([, name]) => name), ['div.nacht'], 'im Block Startbild');
+  const klassen = new Set(elemente(nacht).map(([, name]) => name.split('.')[1]).filter(Boolean));
+  assert.ok(klassen.size >= 11);
+  assert.deepEqual(elemente(html.replace(nacht, '')).filter(([, name]) => name.split('.').slice(1).some((k) => klassen.has(k))), [], 'Klasse des Startbilds anderswo');
 });
 test('Ohne den Schalter ist es unsichtbar: display: none im gebauten Stil, keine Regel ohne Klasse w3-', () => {
   assert.ok(/html:not\(\.w3-startbild\) #intro \.nacht\s*\{\s*display:\s*none;?\s*\}/.test(stil), 'die Regel fehlt im gebauten Stil');
