@@ -24,8 +24,9 @@ function nachlesewerte(welle3) {
       : { licht: 0.9, ruhe: 0.08 },
     // Kern von Rot (1) und Blau (4) auf hellem Grund, als Faktor (BEAM.satt in strahlen.js)
     kern: welle3('kern-heiss') ? { 1: 0.85, 4: 0.9 } : welle3('kern') ? { 1: 0.6, 4: 0.65 } : { 1: 0.35, 4: 0.4 },
-    // Breite von Gelb (3) und Weiss (7) auf hellem Grund (BEAM_EVEN_HELL)
-    breite: welle3('weissbreit') ? { 3: 2, 7: 1.8 } : { 3: 1, 7: 1 },
+    // Breite von Gelb (3) und Weiss (7) auf hellem Grund (BEAM_EVEN_HELL), sand: Weiss in der Wüste (weissFolgen in
+    // strahlen.js): Mit 1,8 überstrahlte dort sein milchiger Saum die Spiegel an den Knicken
+    breite: welle3('weissbreit') ? { 3: 2, 7: 1.8, sand: 1.6 } : { 3: 1, 7: 1, sand: 1 },
     // Funken eines Treffers: Zuwachs der Grösse auf hellem Grund (sprueh in levelfluss.js)
     funken: welle3('funken') ? 0.5 : 0,
     // Levelwechsel ohne leeres Brett (NAHT in wechselplan.js)

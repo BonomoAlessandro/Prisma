@@ -21,7 +21,7 @@ const anders = (w) => { const heute = mit(); return Object.keys(heute).filter((k
 // die heutigen Werte (feature/aussehen 31bdcc1), die ohne ?w3= gelten müssen
 const HEUTE = {
   kardan: 0.01, fuss: [0.012, 0.016], pfeil: null, filterband: null, filterglas: {}, zenit: 0.2, knauf: null,
-  faecher: { licht: 0.9, ruhe: 0.08 }, kern: { 1: 0.35, 4: 0.4 }, breite: { 3: 1, 7: 1 }, funken: 0, naht: false,
+  faecher: { licht: 0.9, ruhe: 0.08 }, kern: { 1: 0.35, 4: 0.4 }, breite: { 3: 1, 7: 1, sand: 1 }, funken: 0, naht: false,
   startpuls: 0, band: 0.15, verglimmen: 0, staub: null, sterne: { dauer: 0.8, leer: 0.6 }, atem: null,
 };
 const WIRKT = {
