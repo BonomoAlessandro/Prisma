@@ -248,6 +248,7 @@ const story = {
   gazeRun: 0,         // zählt die weichen Blickwechsel (gazeTo): ein neuer löst den laufenden ab
   holdEnter: false,   // updateFlow: nach dem Versinken auf die Geschichte warten (sunk)
   running: false,     // eine Zwischenszene läuft
+  rueckfahrt: null,   // der Blick senkt sich gerade aus Menü oder Übersicht zurück aufs Brett (resume, je Fahrt ein Objekt)
   fast: 1,            // Tippen in einer Zwischenszene: schneller
   tweens: [],
   waitTap: null,
@@ -494,11 +495,15 @@ const story = {
   },
   /**
    * «Übersicht» im Spiel (Knopf, Taste L) wie «Menü»: Das Level bleibt stehen (paused), der Blick hebt sich in den
-   * Himmel, darüber die Übersicht des laufenden Grads mit dem laufenden Level. Nur in einem Level der Geschichte.
+   * Himmel, darüber die Übersicht des laufenden Grads mit dem laufenden Level. Nur in einem Level der Geschichte. Sie
+   * öffnet auch gleich nach dem Schliessen: Die Rückfahrt (resume) bricht ab, der Blick hebt sich von dort, wo er ist
+   * (nicht, wenn schon «Dorf überspringen» auf ihr Ende wartet).
    */
   toOverview() {
-    if (this.choosing || this.running || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
+    const zurueck = this.rueckfahrt && !this.endeWartet;
+    if (this.choosing || this.running && !zurueck || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
     if (this.outside || this.grade === null) return;
+    if (zurueck) { this.rueckfahrt = null; this.running = false; }
     this.paused = { grade: this.grade, at: performance.now() };
     this.lift();
     this.openOverview(this.grade, 'spiel');
@@ -549,6 +554,7 @@ const story = {
     this.overview = null;
     this.choosing = false;
     this.paused = null;
+    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (toOverview)
     if (welt === 'dorf') { this.playDorf(i, wiederholen, p); return; }
     if (!wiederholen && p?.grade === o.grade && !this.inDorf && i === this.step && game.board
       && game.levelIndex === this.steps[i].index) {
@@ -673,7 +679,7 @@ const story = {
    * löst den dunklen Grund der Übersicht ab (sonst blitzte dazwischen der helle Himmel auf).
    */
   async resume(p) {
-    const dauer = 1.8;
+    const dauer = 1.8, fahrt = this.rueckfahrt = {};
     this.running = true;
     this.buehneFrei();
     // beide Zeitpunkte verschieben: Kam der Lösungsmoment der letzten Drehung vor dem Menü erst danach, zählte sonst
@@ -692,6 +698,8 @@ const story = {
       this.imFall(false, false, 'rueckfahrt');
       fuehrung.zeigen();
     });
+    if (this.rueckfahrt !== fahrt) return; // abgebrochen (toOverview)
+    this.rueckfahrt = null;
     // gelöst: die Meldung wieder (kam der Lösungsmoment erst unter dem Menü, jetzt; sonst kommt sie noch von selbst)
     if (flow.solved && flow.state === 'play' && (!celebration.active || celebration.panelShown)) {
       ui.showSolved(game.levelIndex, flow.solveStats);
