@@ -168,6 +168,47 @@ function spiel(schalter, { dorf = false, breite = 393, hoehe = 873, bandOben = 7
   return { ...s, log, uhren, teile, story, finger, ziehe, laufe, grad, da, band: () => umwelt.document.getElementById('band') };
 }
 
+test('Finger: Ein Tipp auf den Stein dreht ihn; hält er einen laufenden Schwung an, geschieht sonst nichts, auch nicht beim langen Drücken', () => {
+  const s = spiel(['schwung']);
+  s.finger('pointerdown', 0);
+  s.finger('pointerup', 0);
+  assert.deepEqual(s.log.splice(0), ['Füllring', 'Tipp', 'dreht']);
+  s.ziehe(30, { schnell: true });
+  s.laufe(0.1);
+  assert.ok(s.laeuft(), 'er läuft');
+  s.log.length = 0;
+  const uhren = s.uhren.length, bei = s.grad();
+  s.finger('pointerdown', 0);
+  assert.ok(!s.laeuft(), 'angehalten');
+  s.laufe(0.6);
+  s.finger('pointerup', 0);
+  assert.deepEqual([s.log, s.uhren.length - uhren], [[], 0]);
+  nah(s.grad(), bei, 'die Sicht steht, wo sie war', 1e-3);
+  s.finger('pointerdown', 0);
+  s.finger('pointerup', 0);
+  assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht'], 'der nächste Tipp zählt');
+});
+test('Finger: Nach dem Anhalten kann man weiterziehen, und beim Loslassen rastet die Sicht ein', () => {
+  const s = spiel(['schwung', 'raste']);
+  s.ziehe(40, { schnell: true });
+  s.laufe(0.05);
+  const bei = s.grad();
+  s.ziehe(80 - bei);
+  s.laufe(2);
+  nah(s.grad(), 90, 'eingerastet', 0.1);
+  s.ziehe(-83);
+  s.log.length = 0;
+  s.finger('pointerdown', 0); // es lief kein Schwung mehr
+  s.finger('pointerup', 0);
+  assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht']);
+  const q = spiel(['schwung', 'raste']);
+  q.ziehe(60, { schnell: true }); // liefe bis über 110 Grad
+  while (q.grad() < 80) q.laufe(1 / 60);
+  q.finger('pointerdown', 0);
+  q.finger('pointerup', 0);
+  q.laufe(1);
+  nah(q.grad(), 90, 'auch nur angehalten rastet sie ein', 0.1);
+});
 test('Neues Brett: Auch ein Schwung, der gerade über die Ausgangsansicht läuft, endet, und «Sicht zurück» ist weg', () => {
   const s = spiel(['schwung', 'sicht']);
   s.ziehe(-30, { schnell: true });

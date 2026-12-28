@@ -688,8 +688,9 @@ canvasEl.addEventListener('pointerdown', (e) => {
     return;
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
-  const hielt = haltSchwung(); // ausgelaufen ist er dann nicht
-  const picked = pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
+  // Läuft noch ein Schwung, hält das Aufsetzen ihn nur an, wie beim Scrollen: kein Tipp (nichts getroffen, gleich consumed)
+  const hielt = haltSchwung();
+  const picked = hielt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
   const el = nur ? null : rotatableOnly(picked);
   // x, y: zuletzt fürs Drehen ausgewertet; cx, cy: wo der Zeiger gerade ist (für den Abstand beim Zoomen);
@@ -698,7 +699,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
   input.pointer = {
     id: e.pointerId, type: e.pointerType, button: e.button,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
-    el, nur, fest: el || nur ? null : picked, moved: false, consumed: false, done: false,
+    el, nur, fest: el || nur ? null : picked, moved: false, consumed: hielt, done: false,
     hielt, spur: [{ t: e.timeStamp, theta: 0, phi: 0 }], // hielt: den Schwung an; spur: Wege der gezogenen Kamera (kameraLos)
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
