@@ -72,7 +72,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
-    (Drehung), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
+    (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der Strahlen), `loesungsplan.js` (Lösungsmoment),
     `wechselplan.js` (Levelwechsel). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild, den das Abdunkeln der
     Führung ausspart).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
@@ -364,6 +364,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
     langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle).
+  - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
+    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
+    und den Fang der Raste um die Vierteldrehungen.
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
