@@ -97,19 +97,32 @@ async function falle(namen, { ruhig = false, fest = null, hell = 0, inDorf = fal
   await story.fall(7, licht.position.clone());
   return lauf;
 }
-/** updateFlow (ohne Zeitplan) über ein Brett: Zeit, zu der jedes Element zu wachsen bzw. zu versinken beginnt, und Startpuls */
-function welle(state, mitte) {
-  const elemente = [[0, 0], [3, 3], [6, 0], [6, 6]].map(([x, z]) => ({ x, z })), beginn = new Map(), puls = new Map();
+/**
+ * enterLevel mit diesen Angaben (ohne: wie nach einem Abbau ohne Zeitplan), danach updateFlow über ein Brett der Kantenlänge
+ * size: die Dauer (auch die Wartezeit der Strahlen, loadLevel), die Zeit, zu der jedes Element zu wachsen bzw. (state 'out')
+ * zu versinken beginnt, und der Startpuls
+ */
+function welle(state, wie = [], size = 7) {
+  const m = (size - 1) / 2, elemente = [[0, 0], [m, m], [2 * m, 0], [2 * m, 2 * m]].map(([x, z]) => ({ x, z })), beginn = new Map(), puls = new Map();
   const objects = new Map(elemente.map((element, id) => [id, { userData: { element, appearFrom: 1, startPulse: (v) => puls.set(id, v) },
     scale: { y: 1, setScalar(s) { if (!beginn.has(id) && Math.abs(s - (state === 'in' ? 1e-3 : 1)) > 1e-6) beginn.set(id, flow.t); } } }]));
-  const flow = { state, t: 0, plan: null, mitte, waechst: false, dauer: 1.2, zeiten: { spielbar: null } };
-  const lauf = mitNamen({ flow, game: { objects, board: { size: 7 } }, FLOW: { wave: 0.035, outDuration: 0.45, inDuration: 0.6 }, vonDerMitte,
+  // eine frühere Landung bzw. keine: enterLevel setzt beides neu
+  const flow = { state: 'story', t: 9, plan: null, mitte: !wie[2], waechst: false, dauer: 9, zeiten: { spielbar: null } }, board = { size, elements: elemente };
+  let strahlen = null;
+  const { updateFlow: lauf, enterLevel, waveLength } = mitNamen({ flow, game: { objects, board }, FLOW: { wave: 0.035, outDuration: 0.45, inDuration: 0.6 }, vonDerMitte,
+    LEVELS: { 5: board }, loadLevel: (index, je) => { strahlen = je(board); }, mitPlan: () => false, NACHLESE: { naht: true }, wenigerBewegung: () => false,
+    sceneLoop: { wake() {} }, ui: { showHud() {} },
     easeOutBack, easeInCubic: (k) => k ** 3, auslaufen: () => 1, markShadowsDirty() {}, performance, story: { holdEnter: true, sunk() { flow.state = 'story'; } },
-    warmupShaders() {}, fuehrung: { start() {} } }, `${oben(levelfluss, 'const waveDelay =')}\n${oben(levelfluss, 'const aufbauVerzug =')}
-    ${oben(levelfluss, 'function updateFlow(dt)')}\nreturn updateFlow;`);
+    warmupShaders() {}, fuehrung: { start() {}, neu() {} } }, `${oben(levelfluss, 'const waveDelay =')}\n${oben(levelfluss, 'const aufbauVerzug =')}
+    ${levelfluss.match(/^const waveLength = [\s\S]*?;$/m)[0]}\n${oben(levelfluss, 'function enterLevel(')}
+    ${oben(levelfluss, 'function updateFlow(dt)')}\nreturn { updateFlow, enterLevel, waveLength };`);
+  enterLevel(5, ...wie);
+  const dauer = flow.dauer;
+  beginn.clear();
+  if (state === 'out') Object.assign(flow, { state, t: 0, dauer: 0.45 + waveLength() });
   while (flow.state === state) lauf(0.001);
   const runde = (werte, n) => elemente.map((_, id) => Math.round((werte.get(id) ?? NaN) * n)); // auf 10 ms bzw. 1 ms
-  return { beginn: runde(beginn, 100), puls: runde(puls, 1000) };
+  return { beginn: runde(beginn, 100), puls: runde(puls, 1000), dauer: +dauer.toFixed(3), strahlen: +strahlen.toFixed(3) };
 }
 const smoothstep = THREE.MathUtils.smoothstep, weg = (t) => (t < 0.1 ? t * t / 0.2 : t - 0.05) / 0.95;
 
@@ -194,12 +207,14 @@ await test('landeton: beim Aufglühen einmal der Stern dieser Welt, eine Oktave 
   ton.stern(1, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(6, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(1);
   assert.deepEqual(glocken, [[220, 0.04], [440, 0.04], [440, 0.05]]);
 });
-await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Startpuls), jeder andere und der Abbau als Diagonale', () => {
-  assert.deepEqual(welle('in', false), { beginn: [0, 21, 21, 42], puls: [0, 315, 315, 630] });
-  assert.deepEqual(welle('in', true), { beginn: [21, 0, 21, 21], puls: [318, 0, 318, 318] });
-  assert.ok(welle('out', false).beginn[3] > 40);
-  assert.deepEqual(welle('out', true).beginn, welle('out', false).beginn, 'Abbau nach einer Landung');
-  assert.match(levelfluss, /^function enterLevel\(index, rollen = false, mitte = false\)/m);
+await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Dauer und Startpuls), jeder andere und der Abbau als Diagonale', () => {
+  const landung = [false, true];
+  for (const wie of [[], [false], [false, false]]) assert.deepEqual(welle('in', wie), { beginn: [0, 21, 21, 42], puls: [0, 315, 315, 630], dauer: 1.02, strahlen: 1.02 });
+  assert.deepEqual(welle('in', landung), { beginn: [21, 0, 21, 21], puls: [318, 0, 318, 318], dauer: 0.812, strahlen: 0.812 });
+  assert.deepEqual(welle('in', [], 5), { beginn: [0, 14, 14, 28], puls: [0, 210, 210, 420], dauer: 0.88, strahlen: 0.88 });
+  assert.deepEqual(welle('in', landung, 5), { beginn: [14, 0, 14, 14], puls: [212, 0, 212, 212], dauer: 0.741, strahlen: 0.741 }, 'die Mitte eines kleineren Bretts');
+  assert.ok(welle('out').beginn[3] > 40);
+  assert.deepEqual(welle('out', landung).beginn, welle('out').beginn, 'Abbau nach einer Landung');
   const aufrufe = [...(geschichte + levelfluss).matchAll(/(?<!function )\benterLevel\(([^;]*)\);/g)].map((m) => m[1]);
   assert.deepEqual(aufrufe.filter((a) => /mitte|true/.test(a)), ['index, false, mitte']);
 });
