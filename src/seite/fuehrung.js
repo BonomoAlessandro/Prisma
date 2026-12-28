@@ -13,6 +13,7 @@ import {
   schrittZellen, schrittZiele, zelleVon,
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
+import { welle3 } from './welle3.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 
@@ -643,6 +644,11 @@ const fuehrung = {
     this.bild = tmp.firstElementChild;
     this.handEl = this.bild.querySelector('.fz-hand');
     this.handEl.style.display = 'none';
+    if (welle3('aufsetzring')) { // auch ihr Ring füllt sich auf seiner Bahn, im Takt des echten (w3-p9a.css)
+      const ring = this.bild.querySelector('.fz-ring'), bahn = ring.cloneNode();
+      bahn.setAttribute('class', 'fz-ring fz-bahn');
+      ring.after(bahn);
+    }
     this.bild.classList.add(...halten.svg.classList);
     document.body.insertBefore(this.bild, halten.svg); // über der Szene, unter dem Füllring (sonst dunkelte sie ihn ab)
   },

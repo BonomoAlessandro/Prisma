@@ -19,3 +19,15 @@ html.w3-sicht-band #sicht-zeile {
 }
 html.w3-sicht-band #sicht-zeile svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 html.w3-sicht-band :is(#hud.hidden #sicht-zeile, #band.aus #sicht-zeile) { pointer-events: none; }
+/* Ring beim Aufsetzen: die Bahn des Füllrings (eingabe.js, halten.bahn), derselbe Kreis, ganz und fein */
+html.w3-aufsetzring #halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
+/* Die Hand zeigt ihn im selben Takt (Schleife 1,8 s, aufgesetzt bei 35 %): Bahn gleich und in 60 ms, der Ring füllt sich
+   nach 180 ms in 220 ms, steht 50 ms geschlossen, dann dreht der Stein, und beide gehen in 120 ms */
+html.w3-aufsetzring #fuehrung .fz-bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
+html.w3-aufsetzring #fuehrung .schleife .fz-ring { animation-name: w3-fuellen; }
+html.w3-aufsetzring #fuehrung .schleife .fz-bahn { animation-name: w3-bahn; }
+@keyframes w3-fuellen {
+  0%, 45% { stroke-dashoffset: 100; opacity: 0; } 48.3% { opacity: 1; } 57.2% { stroke-dashoffset: 0; }
+  60% { stroke-dashoffset: 0; opacity: 1; } 66.7%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes w3-bahn { 0%, 35% { opacity: 0; } 38.3%, 60% { opacity: 0.4; } 66.7%, 100% { opacity: 0; } }

@@ -268,6 +268,7 @@ function geloestRing(el) {
  */
 const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
+  bahn: null, // ?w3=aufsetzring: der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
@@ -283,8 +284,9 @@ const halten = {
       { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
-    // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen beide erst mit dem nächsten Bild
-    this.lauf.startTime = this.ein.startTime = performance.now();
+    const bahnEin = this.bahn?.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' });
+    // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
+    for (const a of [this.lauf, this.ein, bahnEin]) if (a) a.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
@@ -293,8 +295,11 @@ const halten = {
     this.an(el);
     this.zustand('zeigt'); // die Hand der Führung bleibt, nur ihr Ring fehlt solange (CSS)
     const lauf = this.vor = this.lauf;
-    for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
-    lauf.effect.updateTiming({ duration: INPUT.longPressMs });
+    if (this.bahn) lauf.effect.updateTiming({ endDelay: DREHWERTE.fuellringZu * 1000 }); // so, wie er wirklich läuft
+    else {
+      for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
+      lauf.effect.updateTiming({ duration: INPUT.longPressMs });
+    }
     lauf.finished.then(() => { if (this.vor === lauf && this.obj) this.aus(); }, () => {}); // abgebrochen: neu begonnen
   },
   aus() {
@@ -316,6 +321,11 @@ const halten = {
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
     this.svg = tmp.firstElementChild;
     this.kreis = this.svg.firstElementChild;
+    if (welle3('aufsetzring')) {
+      this.bahn = this.kreis.firstElementChild.cloneNode();
+      this.bahn.setAttribute('class', 'bahn');
+      this.kreis.append(this.bahn);
+    }
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
