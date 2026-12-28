@@ -649,6 +649,16 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
 - **Wartet auf:** das Ja des Nutzers zum Bau von Welle 3. Dann Tickets 15 ff. unter `issues/` schreiben (je Paket Wertetabelle, Schalternamen, Tests, Beleg), Schaltermodul `?w3=` anlegen, Umsetzer (Opus) in eigenen Arbeitskopien, Reviews (Fable).
 - Lokal vor dem Server: alles nach `41d7558` (nur Doku). Push nur auf Ja.
 
+## Welle 3 im Bau (28.12.2026, Nachmittag; hier weitermachen, gilt vor dem Abschnitt darüber)
+
+- **Freigabe des Nutzers (28.12.2026, wörtlich): «ja baue welle 3 mit allen sieben paketen».**
+- **Tickets 15 bis 22** (`issues/`, geschrieben von einem Fable-Agenten, von der Leitung nur Ticket 15 ganz gelesen): 15 Rahmen (Schalter, 63 sichtbare Namen und 13 Töne, Dateibesitz, dreizehn Regeln), 16 P9a, 17 P7c, 18 P10, 19 P7b, 20 P9b, 21 P11, 22 P8. Kurznamen `p9a` … `p11` und `neu` schalten nur die Grundfassung; zweite Stufen, Varianten mit Risiko und alles mit ⚠ (streift eine frühere Wahl: `waldhand`, `rezept-bleibt`, `knauf`, `kameraschritt`) nur bei Nennung; Töne unter `toene`.
+- **Runde 0 erledigt:** `5f6790a` (`src/seite/welle3.js`, Import als Erstes in `szene.js`, sieben leere `src/stil/w3-<paket>.css`, README); Build, `logic` 2098, `testschnittstelle` 3, `typecheck` grün. Vergleichsstand «vorher»: Arbeitskopie `../prisma.worktrees/w3-basis` (31bdcc1, gebaut).
+- **Runde 1 läuft (vier Opus-Umsetzer nebeneinander):** P9a in `../prisma.worktrees/p9a-w3` (Branch `feature/aussehen-p9a`), P10 in `p10-w3` (`-p10`), P7b in `p7b-w3` (`-p7b`), P11 in `p11-w3` (`-p11`). Belege nach `uebergabe/welle-3/<paket>/`, je mit `inhalt.md` für die Vorschauseite.
+- **Danach:** je Paket Review (Fable), Korrekturen, Merge `--no-ff` in der Folge 16, 18, 19, 21; Runde 2: P7c und P9b (zuerst P7c mergen, P9b zieht nach); Runde 3: P8. Dann Vorschauseite (Fragen bündeln: 63 Namen sind zu viele Einzelfragen; je Paket Grundfassung als Bündel mit Einzelabwahl, Stufen als Auswahl, ⚠ in eigenem Block), Wahl, Festschreiben, Neubenotung, Referenzen neu, ganzer Testsatz, Abnahme am Poco.
+- Fragen, die der Ticket-Autor für den Nutzer vorgemerkt hat (alle an der Vorschau, keine sperrt den Bau): Entscheid 11 (`strahl-kurz`, App-Zeichen), Entscheid 5 (`kameraschritt`), die drei ⚠-Vorschläge, `landung` (erkennt er den abgenommenen Fall wieder), `kopfgrund`, Töne am Ohr, Rot im Dorf nur noch für «steht fest».
+- Gepusht ist `feature/aussehen` bis 41d7558; alles danach lokal.
+
 ## Nächste Schritte (Stand Welle 1; für Welle 2 gilt der Abschnitt darüber)
 
 1. **Vorschau fertigstellen** (Aufnahmen vorher und nachher je Paket, Seite veröffentlichen) und dem Nutzer geben;
