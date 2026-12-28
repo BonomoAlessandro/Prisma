@@ -1433,7 +1433,7 @@ function ohneZwischenszene(log, was) {
  * Brett (Klasse rueckfahrt auf <html>), und wer dazwischen wieder öffnet, bricht sie ab. Geprüft: 0,3 s nach dem
  * Schliessen wieder geöffnet (gespielt sind nur die 0,3 s) und im selben Augenblick (der Blick bleibt oben); von dort in
  * ein Level einer anderen Welt, aus dem Menü in einen anderen Grad; «Menü» auf der zweiten Hälfte der Fahrt; schnell
- * hintereinander auf und zu. Danach sind Kopfzeile und Knöpfe jedes Mal wieder da und antippbar (wiederDa), sonst wäre das
+ * hintereinander auf und zu; im Dorf «Dorf überspringen» auf der Fahrt, dann «Menü» (öffnet nicht). Danach sind Kopfzeile und Knöpfe jedes Mal wieder da und antippbar (wiederDa), sonst wäre das
  * Spiel eine Sackgasse. Ohne Bildzeiten, darum auch als leichter Lauf (--rueckfahrt allein).
  */
 async function rueckfahrtAblauf() {
@@ -1523,6 +1523,24 @@ async function rueckfahrtAblauf() {
   await ev(`(async () => { for (let i = 0; i < 10; i++) { if (i % 2) ${D}.story.closeOverview(); else ${D}.story.toOverview();
     await new Promise((r) => setTimeout(r, 60)); } return true; })()`);
   await wiederDa(4, 'fünfmal schnell auf und zu', 10);
+
+  // im Dorf auf der Rückfahrt «Dorf überspringen»: Es wartet auf ihr Ende (endeWartet), Menü und Übersicht öffnen dann
+  // nicht mehr (sonst bräche sie ab, und das Ende des Dorfs käme erst nach dem Menü). Danach geht es in den Bergwald
+  await laden({ 'prisma.noa.zuletzt': 'leicht', 'prisma.noa.leicht': { platz: 0, geloest: [], gesehen: ['prolog', 'angebot', 'dorf'],
+    geschafft: false, dorf: { ende: null } } });
+  await tippe('#menue .menue-weiter', 'Weiter im Dorf');
+  await until(`${D}.story.inDorf && window.__prisma.playing() && !${D}.story.running && ${D}.story.skipShown`, 'Übung 1', 60);
+  await tippe('#btn-overview', 'Übersicht im Dorf');
+  await oben('Übersicht im Dorf');
+  await uebersichtZu();
+  await until(`${D}.story.rueckfahrt && ${D}.story.skipShown`, '«Dorf überspringen» auf der Rückfahrt', 5);
+  const wartet = await ev(`(() => { const s = ${D}.story; document.querySelector('${SKIP}').click(); const wartet = s.endeWartet;
+    s.toMenu(); const menue = ${menueOffen}; s.toOverview(); return { wartet, menue, uebersicht: ${uebOffen}, running: s.running }; })()`);
+  pruefe(wartet.wartet && !wartet.menue && !wartet.uebersicht && wartet.running,
+    `«Dorf überspringen» auf der Rückfahrt, dann «Menü» ${JSON.stringify(wartet)}`);
+  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Ende des Dorfs nach der Rückfahrt', 20);
+  await tippe('#story .caption .text', 'Untertitel');
+  await wiederDa(0, 'Bergwald nach «Dorf überspringen» auf der Rückfahrt', 90);
 }
 
 /**
