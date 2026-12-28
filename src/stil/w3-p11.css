@@ -12,6 +12,11 @@ html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-
 }
 
 @media not all and (max-height: 500px) {
+  /* ---------- pille: «Neue Bestzeit» als Abzeichen, nach dem Zählen ---------- */
+  html.w3-pille #solved > .best { padding: 0; background-color: transparent; box-shadow: none; }
+  html.w3-pille #solved.auftritt:not([data-stufe="abschluss"]) > .best { animation: pille-da 240ms ease-out 450ms backwards; }
+  html.w3-pille #solved.auftritt:not([data-stufe="abschluss"]) > .best::before { animation: pille-stern 240ms ease-out 450ms backwards; }
+
   /* ---------- abschluss-takt: Zahlen, Wagen, neuer Stern nacheinander ----------
      Die Zeiten sind ABSCHLUSS in src/oberflaechenplan.js (der Test vergleicht sie), --d je Stern und Linie setzt wagenBild.
      Der neue Stern kommt wie ein schlafender und erwacht erst mit dem Blitz */
@@ -30,6 +35,8 @@ html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-
   html.w3-abschluss-luft #solved[data-stufe="abschluss"] #btn-next { margin-top: 8px; }
   html.w3-abschluss-luft #solved.auftritt.blitz #solved-wagen .hof { animation-name: karte-hof-klein; }
 }
+@keyframes pille-da { from { opacity: 0; translate: 0 6px; } }
+@keyframes pille-stern { from { scale: 1.6; } }
 @keyframes karte-hof-klein { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.2; } }
 @keyframes karte-schlaf { from { opacity: 0; } 30%, to { opacity: 0.45; } }
 
