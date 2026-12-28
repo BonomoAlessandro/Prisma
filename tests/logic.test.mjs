@@ -26,6 +26,7 @@ import { sprachen } from '../tools/texte.mjs';
 import { uebersetzer } from '../src/texte/uebersetzung.js';
 import { huelle, stuetzpunkte } from '../src/umriss.js';
 import { KAMERAWERTE, verdreht } from '../src/kamerawerte.js';
+import * as WALD from '../src/waldhilfe.js';
 
 /** Deutsche Texte der Übersetzungsschicht (Schritte der Führung sind seit Ticket 07 Schlüssel). */
 const deutsch = uebersetzer(sprachen(), 'de');
@@ -927,7 +928,7 @@ console.log('Führung im Dorf (Schritte)');
   const baueFuehrung = (dazu, schalter = []) => {
     const game = { board: null, result: null, objects: new Map() }, cameraRig = { goalTheta: 0, goalPhi: 0 };
     const welle3 = (name) => schalter.includes(name);
-    const umwelt = { ...L, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
+    const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
       story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
       halten: { zeige: nichts, vorbei: nichts }, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
       welle3, cameraRig, KAMERAWERTE, verdreht, sicht: { rufe: nichts }, ...dazu };
@@ -955,12 +956,14 @@ console.log('Führung im Dorf (Schritte)');
     return { f, game, rezept, drehSicht, weigern, rot };
   };
   const P9A_DORF = [[], ['jetztnicht'], ['nein-voll'], ['sicht'], ['kameraschritt'], ['sicht', 'kameraschritt'], ['sicht', 'kameraschritt', 'jetztnicht', 'nein-voll']];
+  // Welle 3, Ticket 17: was Führung, Rezept und feld.js davon lesen, je einzeln und zusammen
+  const P7C_DORF = ['nachwackeln'].map((n) => [n]), P7C_ALLE = P7C_DORF.flat();
   const mitKamera = (schalter) => schalter.includes('sicht') && schalter.includes('kameraschritt');
   // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
   // (eingabe.js, pointerup und langes Drücken): in jedem Stand jedes Element antippen, die freien lang drücken, «Weiter».
   // Nur die Regeln: Es wird nichts gezeichnet (zeichneBild, pulse, gibFrei tun nichts), und die Uhren laufen nie; das prüft
   // der nächste Test
-  for (const schalter of P9A_DORF) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+  for (const schalter of [...P9A_DORF, ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
     const vorab = mitKamera(schalter), ohne = ohneSackgasse(null, vorab);
     let antworten = 0, gewischt = 0;
     const { f, game, drehSicht, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
@@ -1029,7 +1032,7 @@ console.log('Führung im Dorf (Schritte)');
   // einem Dokument aus Attrappen und Modellen aus Kästen (three rechnet echt). Geprüft: Nichts wirft; je Schritt stehen
   // Kegel, Ziele und Rezept, wo sie sollen; das Licht holt den Kegel sofort an den Kristall; mit «Weiter» ist das Rezept
   // zu; nach dem Lösen bleibt nichts übrig. Wie es aussieht, prüft der Test nicht (geschichte-probe.mjs --dorf)
-  for (const schalter of [[], P9A_DORF.at(-1)]) test(`Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+  for (const schalter of [[], P9A_DORF.at(-1), ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
     const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
     const zelle = (el) => `${el.x},${el.z}`;
     // Uhren: setTimeout und das Ende der Animationen, in der Reihenfolge ihrer Zeit
@@ -1210,6 +1213,35 @@ console.log('Führung im Dorf (Schritte)');
     };
     for (const schalter of [[], ['nein-voll'], ['nein-schlag']]) assert.deepEqual(toene(schalter), [['Schritt', 0]], `${schalter}`);
     assert.deepEqual(toene(['nein-voll', 'nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
+  });
+  // Welle 3, Ticket 17, nachwackeln: Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
+  test('Satz im Band: mit ?w3=nachwackeln erst nach dem Wackeln (480 ms), nur in «Erstes Licht», Schritt 2; sonst nach 120 ms', () => {
+    const sek = +code('src/seite/brett/feld.js').match(/^const WEIGERN = \{ dauer: ([\d.]+),/m)[1];
+    // je Schritt ausser dem letzten: ihn schaffen, dann die Zeiten (ms), zu denen das Band den alten Satz ausblendet (aus),
+    // den neuen zeigt (satz) und der Schritt gewechselt ist (kegel)
+    const zeiten = (schalter) => gefuehrt.map((l) => l.schritte.slice(0, -1).map((s, k) => {
+      let jetzt = 0;
+      const uhren = [], { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
+        setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) }, schalter);
+      const board = L.createBoard(l), el = board.elements.find((e) => `${e.x},${e.z}` === L.schrittZellen(s)[0]), aus = {};
+      Object.assign(game, { board, result: L.traceBeams(board), levelIndex: L.LEVELS.indexOf(l) });
+      f.neu(game.levelIndex);
+      Object.assign(f, { los: true, sichtbar: true, schritt: k, zeichneBild: nichts, nimmSchein: nichts, zeigeHand: nichts });
+      f.zeichneBand = () => {
+        if (f.satzWechselt && !f.satzHaelt) aus.aus ??= jetzt;
+        if (aus.aus !== undefined && !f.satzWechselt) aus.satz ??= jetzt;
+        if (!f.wechselt) aus.kegel ??= jetzt;
+      };
+      const e = { erklaerung: { art: 'weiter' }, antippen: { art: 'angetippt', el } }[s.weiter] ?? { art: 'strahl', board, result: { solved: false } };
+      if (e.art === 'strahl') f.geschafft(s), f.schritt++, f.beginneSchritt(true); // der Strahl traf
+      else assert.ok(f.ereignis(e), `${l.name}, Schritt ${k + 1}`);
+      for (; jetzt <= 700; jetzt += 10) uhren.forEach((u, i) => { if (u?.wann <= jetzt) { uhren[i] = null; u.tun(); } });
+      return [aus.aus, aus.satz, aus.kegel].join(' ');
+    }));
+    const immer = '0 120 600', nach = `${sek * 1000 - 60} ${sek * 1000 + 60} 600`;
+    assert.deepEqual(zeiten([]), gefuehrt.map((l) => l.schritte.slice(1).map(() => immer)));
+    assert.deepEqual(zeiten(['nachwackeln']), [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
+    assert.deepEqual(zeiten(['nachwackeln', 'nein-voll']), zeiten(['nachwackeln']));
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const l of gefuehrt) {

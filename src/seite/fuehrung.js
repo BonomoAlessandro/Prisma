@@ -15,6 +15,7 @@ import {
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
 import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
+import { satzNach } from '../waldhilfe.js';
 import { welle3 } from './welle3.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
@@ -46,6 +47,7 @@ const FUEHRUNG = {
   kuppe: 0.42,                         // Höhe über dem Brett, wo die Fingerkuppe aufsetzt (Welt)
   wechsel: 0.6,                        // s nach einem geschafften Schritt, bis der nächste weich einblendet
   satz: 120,                           // ms: So bald steht der nächste Satz im Band, vor den Lichtkegeln
+  wackeln: 480,                        // ms: ebenso nach dem Antippen eines festen Steins (?w3=nachwackeln), WEIGERN.dauer + 60
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
@@ -81,6 +83,7 @@ const fuehrung = {
   fertig: false,      // gelöst: nichts mehr bis zum nächsten Brett
   wechselt: false,    // ein Schritt ist geschafft, der nächste blendet nach FUEHRUNG.wechsel ein
   satzWechselt: false, // im Band: so lange fehlt der Satz (FUEHRUNG.satz, kürzer als wechselt)
+  satzHaelt: false,   // dabei steht noch der alte, bis der feste Stein ausgewackelt hat (?w3=nachwackeln)
   satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
   vorigeZiele: [],    // ebenso seine Ziele (zeigeZiele)
@@ -136,7 +139,7 @@ const fuehrung = {
     this.schritte = gefuehrt ? this.mitVorab(lvl) : [];
     this.board = game.board;
     this.schritt = 0;
-    this.los = this.fertig = this.wechselt = this.satzWechselt = this.hand = this.vorzeigen = false;
+    this.los = this.fertig = this.wechselt = this.satzWechselt = this.satzHaelt = this.hand = this.vorzeigen = false;
     this.vorige = [];
     this.vorigeZiele = [];
     this.vergeblich = 0;
@@ -158,9 +161,10 @@ const fuehrung = {
   },
   /**
    * Schritt beginnen (auch nach dem Weiterschalten, weich: nach FUEHRUNG.wechsel). Trifft der Strahl schon: gleich
-   * weiter (nie über den letzten hinaus).
+   * weiter (nie über den letzten hinaus). satz: ms, bis im Band der nächste Satz steht; länger als FUEHRUNG.satz bleibt
+   * bis kurz davor der alte stehen.
    */
-  beginneSchritt(weich = false) {
+  beginneSchritt(weich = false, satz = FUEHRUNG.satz) {
     const letzter = this.schritte.length - 1;
     let s = this.aktuell();
     while (s?.weiter === 'strahl' && this.schritt < letzter
@@ -175,10 +179,13 @@ const fuehrung = {
     this.vergeblich = 0;
     this.vorzeigen = !!(s && schrittGeste(s));
     this.wechselt = this.satzWechselt = weich;
+    this.satzHaelt = weich && satz > FUEHRUNG.satz;
     if (weich) {
-      this.satzUhr = setTimeout(() => { this.satzWechselt = false; this.zeichneBand(); }, FUEHRUNG.satz);
+      const wechsle = () => { this.satzUhr = setTimeout(() => { this.satzWechselt = false; this.zeichneBand(); }, FUEHRUNG.satz); };
+      if (this.satzHaelt) this.satzUhr = setTimeout(() => { this.satzHaelt = false; this.zeichneBand(); wechsle(); }, satz - FUEHRUNG.satz);
+      else wechsle();
       this.wechselUhr = setTimeout(() => {
-        this.wechselt = this.satzWechselt = false;
+        this.wechselt = this.satzWechselt = this.satzHaelt = false;
         this.zeigeHand();
         this.zeichne();
       }, FUEHRUNG.wechsel * 1000);
@@ -223,7 +230,7 @@ const fuehrung = {
     if (this.schritt >= this.schritte.length - 1) return false;
     this.geschafft(s, e.tonAb);
     this.schritt++;
-    this.beginneSchritt(true);
+    this.beginneSchritt(true, welle3('nachwackeln') ? satzNach(e, FUEHRUNG) : undefined);
     return true;
   },
   /** Rückmeldung zum geschafften Schritt s: Ton (nach tonAb s); den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
@@ -415,7 +422,7 @@ const fuehrung = {
   /** Gelöst: Schritte und Hinweise nebenbei entfallen, Band, Abdunkeln und Hand gehen weich. */
   beenden() {
     this.fertig = true;
-    this.wechselt = this.satzWechselt = this.hand = false;
+    this.wechselt = this.satzWechselt = this.satzHaelt = this.hand = false;
     this.nebenbei = [];
     this.stoppeUhren();
     this.zeichne();
@@ -477,7 +484,7 @@ const fuehrung = {
       p.classList.toggle('jetzt', an && !this.satzWechselt && i === this.schritt);
     });
     if (!an) return;
-    b.zeile.classList.toggle('wechsel', this.satzWechselt);
+    b.zeile.classList.toggle('wechsel', this.satzWechselt && !this.satzHaelt);
     if (!this.satzWechselt) {
       const s = this.aktuell();
       b.satzSchluessel = s.text;
