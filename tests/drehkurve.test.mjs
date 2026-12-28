@@ -3,7 +3,9 @@
 // Geschwindigkeit; die Lichtakzente und der Füllring. Läuft in Node ohne Browser: node tests/drehkurve.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringHelle, stossGroesse } from '../src/drehkurve.js';
+import {
+  akzentRast, akzentTakt, akzentWeiter, blitzHelle, drehKurve, drehLage, ringBisKante, ringHelle, stossGroesse,
+} from '../src/drehkurve.js';
 import { DREHWERTE as W } from '../src/drehwerte.js';
 
 let passed = 0;
@@ -131,6 +133,16 @@ test('«Nein» als Doppelschlag (?w3=nein-doppelt): im Takt des Wackelns, der er
     nah(b.ab + b.dauer, 0.51, 'Ende');
   }
   for (const f of W.ringeNeinHell) assert.deepEqual([f.voll, f.deckt], [0.08, W.ringWeigernHell.deckt]);
+});
+test('Der rote Ring endet an der Brettkante (?w3=wellenrand): in der Randreihe kleiner, mitten im Brett wie sonst, nie gar nicht', () => {
+  const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
+  assert.match(eingabe, /g\.addColorStop\(0\.74, 'rgba\(255,255,255,0\.55\)'\)/); // dort ist die Textur am hellsten
+  assert.equal(W.ringRand, 0.74);
+  const rand = ringBisKante(W.ringFinger, 4.9 - 3.6); // Platte 9,8, äusserste Reihe bei 3 · 1,2
+  nah(rand.bis / 0.74, 1.3, 'der Schein endet auf der Kante');
+  assert.deepEqual({ ...rand, bis: 1.1 }, W.ringFinger);
+  assert.deepEqual(ringBisKante(W.ringFinger, 2.5), W.ringFinger);
+  nah(ringBisKante(W.ringFinger, 0.3).bis, 0.65, 'mindestens');
 });
 test('Aufsetzring (?w3=aufsetzring): Die Hand zeigt ihn im Takt des echten (w3-p9a.css, Schleife 1,8 s ab 35 %)', () => {
   const stil = readFileSync(new URL('../src/stil/w3-p9a.css', import.meta.url), 'utf8');

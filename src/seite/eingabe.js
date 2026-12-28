@@ -7,7 +7,7 @@ import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from '.
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
-import { wenigerBewegung } from './konfiguration.ts';
+import { PLATE, wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
@@ -18,7 +18,7 @@ import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
 import { verdreht } from '../kamerawerte.js';
 import { t } from '../texte/sprache.js';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringBisKante, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -193,7 +193,7 @@ function mergeGeometries(parts) {
  * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
  * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
  */
-const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
+const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: DREHWERTE.ringRand * 1.15 / 2 }; // radius: sein hellster Kreis
 const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei, negativ: wartet
 function neuerRing() {
   const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
@@ -250,8 +250,9 @@ function starteRing(obj, form, farbe, hell, t = 0) {
 function roteWelle(obj, farbe) {
   if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
   const W = DREHWERTE, hell = hellerGrund(), doppelt = welle3('nein-doppelt');
+  const kante = PLATE / 2 - Math.max(Math.abs(obj.position.x), Math.abs(obj.position.z)); // auch das Beet im Dorf endet dort
   for (const form of hell ? doppelt ? W.ringeNeinHell : [W.ringWeigernHell] : doppelt ? W.ringeNein : [W.ringFinger]) {
-    starteRing(obj, form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -(form.ab ?? 0));
+    starteRing(obj, welle3('wellenrand') ? ringBisKante(form, kante) : form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -(form.ab ?? 0));
   }
 }
 const WEIGERN_HELL = new THREE.Color(0.42, 0.004, 0.004);
