@@ -107,7 +107,8 @@ const BEAM_EVEN = {
  * Der Shader mischt nach uWeltHell, dunkle Bretter behalten den Satz oben.
  */
 const BEAM_EVEN_HELL = {
-  1: [1.2, 1.18, 1.12], 2: [1, 1, 1], 3: [1, 1, 1], 4: [1.15, 1.3, 1.25], 5: [1.05, 1.03, 1], 6: [1.05, 1.03, 1], 7: [1, 1, 1],
+  1: [1.2, 1.18, 1.12], 2: [1, 1, 1], 3: [NACHLESE.breite[3], 1, 1], 4: [1.15, 1.3, 1.25], 5: [1.05, 1.03, 1], 6: [1.05, 1.03, 1],
+  7: [NACHLESE.breite[7], 1, 1],
 };
 
 /**
