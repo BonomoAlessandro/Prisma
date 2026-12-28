@@ -646,6 +646,7 @@ function flacherSpiegel(pivot, drehbar) {
   pivot.add(glass);
   pivot.add(shadowed(new THREE.Mesh(geteilteGeometrie('spiegel-kante', () => mergeGeometries([
     new THREE.BoxGeometry(aussen, s.hoch, s.breit).translate(0, oben + s.hoch / 2, 0), rahmenFase(aussen, H + 2 * rand, mitte),
+    ...(NACHLESE.knauf ? [-1, 1].map((k) => new THREE.SphereGeometry(NACHLESE.knauf, 16, 12).translate(k * aussen / 2, oben + s.hoch / 2, 0)) : []),
   ])), MAT.spiegelkante)));
   if (!drehbar) return;
   const streifen = new THREE.Mesh(geteilteGeometrie('spiegel-streifen', () => new THREE.PlaneGeometry(aussen - 2 * s.rand, s.streifen)
