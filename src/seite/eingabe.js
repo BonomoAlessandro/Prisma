@@ -16,6 +16,10 @@ import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle3 } from './welle3.js';
+import { nachlesewerte } from '../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    INTERAKTION — Klick/Tap dreht +45°, Rechtsklick/langes Drücken −45°,

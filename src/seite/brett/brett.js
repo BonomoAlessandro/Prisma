@@ -8,6 +8,10 @@ import { boardTextures, createStoneTextures } from '../texturen.js';
 import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { welle3 } from '../welle3.js';
+import { nachlesewerte } from '../../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    BRETT mit planarer Spiegelung (Spec .scratch/brett-je-himmel/)

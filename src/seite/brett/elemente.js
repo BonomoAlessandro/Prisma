@@ -11,6 +11,10 @@ import { beamView, spotTexture } from './strahlen.js';
 import { mergeGeometries, SHARED_GEOMETRIES } from '../eingabe.js';
 import { AXES, dirToRotationY, MIRROR_HALF_WIDTH } from '../../logik.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { welle3 } from '../welle3.js';
+import { nachlesewerte } from '../../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    VERTRAG DER FELDER AM MODELL — was andere Module und Proben in userData eines Elementmodells (game.objects) lesen

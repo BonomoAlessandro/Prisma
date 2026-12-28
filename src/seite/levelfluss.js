@@ -23,6 +23,10 @@ import { abbauplan, aufbauplan, easeOutBack, fallhoehe, strecken, versinken } fr
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle3 } from './welle3.js';
+import { nachlesewerte } from '../nachlesewerte.js';
+
+const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
 
 /* =====================================================================
    LÖSUNGSMOMENT — er beginnt, sobald der letzte Strahl ankommt (T): Strahlen und

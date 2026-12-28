@@ -32,6 +32,7 @@ const ALLE = {
   app: 'app.test.mjs',
   wechselplan: 'wechselplan.test.mjs',
   loesungsplan: 'loesungsplan.test.mjs',
+  nachlesewerte: 'nachlesewerte.test.mjs',
 };
 const wahl = process.argv.slice(2);
 const unbekannt = wahl.filter((n) => !ALLE[n]);
