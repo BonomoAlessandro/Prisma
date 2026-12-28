@@ -53,16 +53,17 @@ const gewicht = (selektor) => {
 };
 const schwerer = (a, b) => { const x = gewicht(a), y = gewicht(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return true; };
 
-/** story.anhalten mit einer Uhr zum Stellen: was wann am Untertitel geschah */
+/** story.anhalten und story.tap mit einer Uhr zum Stellen: was wann am Untertitel geschah */
 function halt(namen) {
-  const { story: el, cap } = untertitel(), lauf = { zu: 0, uhr: 0 };
+  const { story: el, cap } = untertitel(), lauf = { uhr: 0 };
   cap.querySelector('.tap').textContent = 'Tippen';
-  const story = mitNamen({ performance: { now: () => lauf.uhr }, camera: { position: 0 }, STORY_FLUG: { halt: 0.6 }, welle3: (n) => namen.includes(n) },
-    `return { ${methode('anhalten')} };`);
+  const story = mitNamen({ performance: { now: () => lauf.uhr }, camera: { position: 0 }, STORY_FLUG: { halt: 0.6 }, welle3: (n) => namen.includes(n), audio: { rotate() {} } },
+    `return { ${methode('anhalten')} ${methode('tap')} };`);
   Object.assign(story, { el, flare: { position: { clone: () => ({ sub: () => 'Ort' }) } },
-    untilTap() { return new Promise((weiter) => { this.waitTap = weiter; }); }, close() { lauf.zu++; } });
-  const tippe = async (ms) => { lauf.uhr = ms; story.waitTap(); await new Promise(setImmediate); };
-  return { story, cap, lauf, tippe };
+    untilTap() { return new Promise((weiter) => { this.waitTap = weiter; }); }, close() { el.classList.add('hidden'); } });
+  /** Der Finger trifft #story nur, solange es offen ist (.hidden: pointer-events none, grund.css), sonst das Brett */
+  const tippe = async (ms) => { lauf.uhr = ms; if (!el.classList.contains('hidden')) story.tap(); await new Promise(setImmediate); };
+  return { story, cap, tippe, klassen: () => ['getippt', 'hidden'].filter((k) => el.classList.contains(k)) };
 }
 
 /**
@@ -121,22 +122,34 @@ await test('Jede Regel hängt an html.w3-<name>, ohne :has() und ohne Geschwiste
   }
 });
 await test('reisetext: Der Untertitel geht mit dem Tippen, das den Halt beendet, nicht vorher und nicht erst im Fall', async () => {
-  const { story, cap, lauf, tippe } = halt(['reisetext']);
+  const { story, cap, klassen, tippe } = halt(['reisetext']);
   let fertig = false;
   const ende = story.anhalten().then(() => { fertig = true; });
   assert.equal(story.halt, true);
   await tippe(500);
-  assert.deepEqual([fertig, lauf.zu, story.halt], [false, 0, true], 'ein Tippen in den ersten 0,6 s gilt noch dem Flug');
+  assert.deepEqual([fertig, klassen(), story.halt], [false, [], true], 'ein Tippen in den ersten 0,6 s gilt noch dem Flug');
   await tippe(700);
   await ende;
-  assert.deepEqual([lauf.zu, story.halt], [1, false], 'nach dem Tippen ist er zu, bevor die Reise weiterwartet');
+  assert.deepEqual([klassen(), story.halt], [['getippt'], false], 'nach dem Tippen geht er, bevor die Reise weiterwartet');
   assert.equal(cap.querySelector('.tap').textContent, 'Tippen', 'die Aufforderung verschwände vor dem Satz');
 });
+await test('Im Schweben nach dem Tippen fängt #story weiter die Finger: Ein zweites Tippen macht es schneller, mit und ohne reisetext', async () => {
+  for (const namen of [[], ['reisetext'], ['reisetext', 'schleier']]) {
+    const { story, klassen, tippe } = halt(namen), ende = story.anhalten();
+    await tippe(700);
+    await ende;
+    assert.deepEqual([story.fast, klassen().includes('hidden')], [1, false], 'geschlossen wird erst im Fall');
+    await tippe(1200);
+    assert.equal(story.fast, 3, namen.join() || 'ohne Schalter');
+  }
+  assert.match(lies('src/stil/grund.css'), /^\.hidden \{[^}]*pointer-events: none/m);
+  for (const [s, a] of regeln) assert.ok(!/pointer-events|visibility|display/.test(a), `${s}: unsichtbar, aber zu treffen`);
+});
 await test('Ohne reisetext wie bisher: nur die Aufforderung geht, der Untertitel bleibt bis zum Fall', async () => {
-  const { story, cap, lauf, tippe } = halt(['landung', 'schleier']), ende = story.anhalten();
+  const { story, cap, klassen, tippe } = halt(['landung', 'schleier']), ende = story.anhalten();
   await tippe(700);
   await ende;
-  assert.deepEqual([lauf.zu, cap.querySelector('.tap').textContent], [0, '']);
+  assert.deepEqual([klassen(), cap.querySelector('.tap').textContent], [[], '']);
 });
 await test('Fall ohne Schalter wie bisher: Licht weg bei 0,95, Aufbau ab 0,6 als Diagonale, kein Lichtkreis', async () => {
   const { bild, aufbau, ringe } = await falle(['reisetext', 'schleier']);
@@ -192,19 +205,19 @@ await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Startpuls), 
 });
 await test('reisetext: 400 ms, auch wenn das Licht gleich fällt (im-fall kürzt sonst auf 0,3 s)', () => {
   const [selektor, angaben] = regeln.find(([s]) => s.startsWith('html.w3-reisetext #story'));
-  assert.match(angaben, /transition-duration: 0\.4s/);
+  assert.match(angaben, /^opacity: 0; transition-duration: 0\.4s/);
   assert.ok(schwerer(selektor, 'html.im-fall #story.hidden'), selektor);
-  assert.match(selektor, /\.mitte\[data-mode="caption"\]\.hidden$/, 'nur der Untertitel der Ankunft, nicht die Bühne');
+  assert.match(selektor, /\.mitte\[data-mode="caption"\]\.getippt$/, 'nur der Untertitel der Ankunft, nicht die Bühne');
 });
 await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunft, geht in 0,6 s, der Untertitel vorher', () => {
-  const zu = '[data-mode="caption"].hidden', von = (re) => regeln.filter(([s]) => re.test(s));
+  const von = (re) => regeln.filter(([s]) => re.test(s));
   const gruende = regeln.filter(([, a]) => a.includes('background-color: rgba'));
   assert.deepEqual(gruende.map(([s, a]) => [s.includes('.w3-schleier,'), a.match(/background-color: ([^;]+);/)[1]]), [[true, 'rgba(3, 3, 8, 0.22)'], [false, 'rgba(3, 3, 8, 0.32)']]);
   // die Bühne ([data-mode="scene"], deckend) und die Untertitel des Finales (ohne .mitte) bekommen ihn nie, ein geschlossener auch nicht
-  for (const [s] of gruende) assert.match(s, /#story\.mitte\[data-mode="caption"\]:not\(\.hidden\)$/);
-  const story = von(/schleier\) #story\S*\.hidden$|schleier-dicht\) #story\S*\.hidden$/).at(-1), cap = von(/\.hidden \.caption$/);
+  for (const [s] of gruende) assert.match(s, /#story\.mitte\[data-mode="caption"\]:not\(\.hidden, \.getippt\)$/);
+  const story = von(/schleier-dicht\) #story\S*:is\(\.hidden, \.getippt\)$/).at(-1), cap = von(/\.(?:hidden, \.)?getippt\)? \.caption$/);
   assert.match(story[1], /transition: opacity 0\.6s ease, background-color 0s 0\.6s/);
-  assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s === `html.w3-reisetext #story.mitte${zu}`), 'gleich schwer wie reisetext, also danach');
+  assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s.startsWith('html.w3-reisetext #story')), 'gleich schwer wie reisetext, also danach');
   assert.ok(schwerer(story[0], 'html.im-fall #story.hidden'));
   assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.4'], [true, '0.6']]);
   const tippen = von(/\.caption\.mitte \.tap$/);
@@ -236,16 +249,18 @@ await test('vignette: nur in den hellen Welten leichter, dazwischen gleitend; oh
   }
   assert.equal(schritte.split('uVignette.value').length, 2, 'sonst setzt sie niemand');
 });
-await test('#story trägt .mitte genau so lange wie sein Untertitel; die Kopie zum Messen ändert daran nichts', () => {
+await test('#story behält .mitte (Ausblenden) und .getippt, bis der nächste Untertitel kommt; die Kopie zum Messen ändert daran nichts', () => {
   const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);
   const { story: el, cap, kopie } = untertitel(), mitte = () => [el, cap].map((e) => e.classList.contains('mitte'));
   Object.assign(story, { el, fillPath() {} });
   story.fillCaption(cap, { kicker: 'Kapitel 1', text: 'Ankunft', path: 1 });
   assert.deepEqual(mitte(), [true, true]);
+  el.classList.add('getippt');
+  el.classList.add('hidden');
   story.fillCaption(kopie, { text: 'Finale' });
-  assert.deepEqual(mitte(), [true, true], 'die Kopie von captionVorab');
+  assert.deepEqual([...mitte(), el.classList.contains('getippt')], [true, true, true], 'die Kopie von captionVorab');
   story.fillCaption(cap, { text: 'Finale' });
-  assert.deepEqual(mitte(), [false, false]);
+  assert.deepEqual([...mitte(), el.classList.contains('getippt')], [false, false, false], 'sonst bliebe der nächste Satz unsichtbar');
   story.fillCaption(cap, () => ({ text: 'Dorf', path: 0 }));
   assert.deepEqual(mitte(), [true, true], 'das Dorf ist Station 0');
 });
