@@ -696,6 +696,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     zeichne();
     offen = true;
     root.inert = false;
+    root.classList.toggle('ueb-aus-spiel', !!d.aktuell); // ihr Kopf wartet, bis der des Levels weg ist (CSS)
     root.classList.remove('ueb-zu');
     removeEventListener('keydown', taste, true);
     addEventListener('keydown', taste, true);
