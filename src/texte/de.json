@@ -43,6 +43,10 @@
     "menue": {
       "titel": "Menü (Esc)",
       "name": "Menü"
+    },
+    "sicht": {
+      "titel": "Sicht zurück",
+      "name": "Sicht zurück"
     }
   },
   "kopf": {

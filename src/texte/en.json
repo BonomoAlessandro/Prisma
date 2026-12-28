@@ -43,6 +43,10 @@
     "menue": {
       "titel": "Menu (Esc)",
       "name": "Menu"
+    },
+    "sicht": {
+      "titel": "Reset view",
+      "name": "Reset view"
     }
   },
   "kopf": {

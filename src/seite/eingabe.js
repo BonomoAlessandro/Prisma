@@ -1,7 +1,7 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
+import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -11,9 +11,13 @@ import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
+import { story } from './geschichte/geschichte.js';
+import { welle3 } from './welle3.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
+import { verdreht } from '../kamerawerte.js';
+import { t } from '../texte/sprache.js';
 import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -327,6 +331,62 @@ const halten = {
 halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
+/**
+ * «Sicht zurück» (Welle 3, ?w3=sicht): ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist
+ * (kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug,
+ * nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange. Mit ?w3=sicht-band steht er dort
+ * stattdessen als Zeile über dem Band, am Platz des Hinweises zur Kamera (der ist mit dem ersten Ziehen weg).
+ */
+const sicht = {
+  knopf: null, zeile: null, // zeile: nur mit sicht-band
+  an: false,
+  baue() {
+    const bild = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>';
+    const neu = (id, klasse) => {
+      const b = document.createElement('button');
+      Object.assign(b, { id, type: 'button', className: klasse, innerHTML: bild, inert: true });
+      b.title = t(b.dataset.tTitle = 'steuerung.sicht.titel'); // nach einem Wechsel der Sprache setzt es sprache.js
+      b.addEventListener('click', () => { cameraGoHome(); this.pruefe(); });
+      return b;
+    };
+    this.knopf = neu('btn-sicht', 'k-rund glas');
+    this.knopf.setAttribute('aria-label', t(this.knopf.dataset.tAriaLabel = 'steuerung.sicht.name'));
+    document.getElementById('controls').prepend(this.knopf); // ui gibt es beim Laden noch nicht
+    if (welle3('sicht-band')) {
+      this.zeile = neu('sicht-zeile', '');
+      const wort = document.createElement('span');
+      wort.textContent = t(wort.dataset.t = 'steuerung.sicht.name');
+      this.zeile.append(wort);
+      document.getElementById('band').prepend(this.zeile);
+    }
+    // «Dorf überspringen» kommt und geht von selbst (story.update), im Hoch- und Querformat steht es woanders
+    new MutationObserver(() => this.ordne()).observe(document.getElementById('btn-skip'), { attributeFilter: ['class', 'inert'] });
+    window.addEventListener('resize', () => this.ordne());
+  },
+  /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
+  pruefe() {
+    const an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+    if (!this.knopf || an === this.an) return;
+    this.an = an;
+    const imBand = !!this.zeile && story.inDorf;
+    for (const [el, da] of [[this.knopf, an && !imBand], [this.zeile, an && imBand]]) {
+      el?.classList.toggle('an', da);
+      if (el) el.inert = !da;
+    }
+    this.ordne();
+  },
+  /** «Dorf überspringen» weicht, solange der Knopf darauf läge. */
+  ordne() {
+    const skip = document.getElementById('btn-skip'), verborgen = skip.classList.contains('hidden');
+    const a = this.knopf.getBoundingClientRect(), b = skip.getBoundingClientRect();
+    const weicht = !verborgen && this.knopf.classList.contains('an')
+      && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (weicht !== skip.classList.contains('weicht')) skip.classList.toggle('weicht', weicht);
+    if (skip.inert !== (weicht || verborgen)) skip.inert = weicht || verborgen;
+  },
+};
+if (welle3('sicht')) sicht.baue();
+
 /** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
 function animateEingabe(dt) {
   if (input.zeigt && !zeigtRezept(input.zeigt)) setZeigt(null); // gelöst, anderes Brett, Schritt der Führung
@@ -510,11 +570,12 @@ sceneLoop.weckstelle('Einrasten', () => {
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
-  fuehrung.kamera();
   cameraRig.goalTheta -= dx * s;
   wickleTheta();
   const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
   cameraRig.goalPhi = THREE.MathUtils.clamp(cameraRig.goalPhi - dy * s, -up, down);
+  fuehrung.kamera();
+  sicht.pruefe();
   return { theta: -dx * s, phi: cameraRig.goalPhi - phi };
 }
 
@@ -530,7 +591,7 @@ function phiLimits() {
 
 /** Zoom um den Faktor f (> 1: weiter weg), in den Grenzen von cameraRig. */
 function zoomCamera(f) {
-  cameraRig.homing = null;
+  if (cameraRig.homing) { cameraRig.homing = null; sicht.pruefe(); }
   fuehrung.kamera();
   cameraRig.goalZoom = THREE.MathUtils.clamp(cameraRig.goalZoom * f, cameraRig.zoomMin, cameraRig.zoomMax);
 }
@@ -682,5 +743,5 @@ alsGlobal({
 
 export {
   animateEingabe, canvasEl, halten, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
-  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES,
+  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES, sicht,
 };

@@ -11,7 +11,7 @@ import { camera, markShadowsDirty, renderer, sceneLoop } from './szene.js';
 import { updateSky } from './himmel/sterne.js';
 import { skyTheme } from './himmel/skybox.js';
 import { CUBE } from './brett/feld.js';
-import { phiLimits } from './eingabe.js';
+import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
 import { welle3 } from './welle3.js';
@@ -127,6 +127,7 @@ function cameraGoHome() {
   if (Math.abs(theta) + Math.abs(phi) < 1e-3) return;
   schwung = null;
   cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  sicht.pruefe();
 }
 
 /** Nach dem Ziehen (Welle 3, ?w3=schwung, raste): Schwung, der gerade ausläuft (src/kamerawerte.js), sonst null. */
@@ -139,6 +140,7 @@ const fang = welle3('raste-weit') ? KAMERAWERTE.rasteWeit : welle3('raste') ? KA
 function kameraLos(spur, jetzt) {
   if (welle3('schwung') && !wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt), fang);
   if (!schwung) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta, fang) ?? cameraRig.goalTheta;
+  sicht.pruefe();
 }
 /** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: Lief einer? */
 function haltSchwung() {
@@ -166,6 +168,7 @@ function updateCamera(t, dt) {
     cameraRig.goalPhi = neu.phi;
     schwung = s;
     wickleTheta();
+    if (!schwung) sicht.pruefe();
   }
   const h = cameraRig.homing;
   if (h) {
@@ -173,7 +176,7 @@ function updateCamera(t, dt) {
     const e = h.t < 0.5 ? 4 * h.t ** 3 : 1 - (2 - 2 * h.t) ** 3 / 2; // ease-in-out
     cameraRig.goalTheta = h.theta * (1 - e);
     cameraRig.goalPhi = h.phi * (1 - e);
-    if (h.t >= 1) cameraRig.homing = null;
+    if (h.t >= 1) { cameraRig.homing = null; sicht.pruefe(); }
   }
   const k = 1 - Math.pow(0.00002, dt); // Zeitkonstante ≈ 0.09 s: weich, aber nicht träge
   cameraRig.userTheta += (cameraRig.goalTheta - cameraRig.userTheta) * k;
