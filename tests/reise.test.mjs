@@ -222,6 +222,18 @@ await test('scheiben: durchscheinend mit einem Rand von 1 px auf jeder Grösse d
   assert.ok(schwerer(selektor, '#story .path .scheibe') && selektor.startsWith('html.w3-scheiben '));
   assert.match(angaben, /fill: rgba\(8, 8, 16, 0\.55\); stroke: rgba\(232, 230, 240, 0\.2\); stroke-width: 1px; vector-effect: non-scaling-stroke/);
 });
+await test('vignette: nur in den hellen Welten leichter, dazwischen gleitend; ohne Schalter fasst sie niemand an', () => {
+  const schritte = lies('src/seite/bildschritte.js'), setzt = schritte.match(/^    if \(VIGNETTE_HELL !== null\) \{\n[\s\S]*?^    \}/m)[0];
+  const staerke = (namen, uWeltHell) => mitNamen({ welle3: (n) => namen.includes(n), LOOK: { vignette: 0.55 }, weltwerte: { uWeltHell: { value: uWeltHell } } },
+    `${oben(schritte, 'const VIGNETTE_HELL =')}\nconst finalPass = { uniforms: { uVignette: { value: 'unberührt' } } };\n${setzt}\nreturn finalPass.uniforms.uVignette.value;`);
+  assert.deepEqual([staerke([], 1), staerke(['schleier'], 0)], ['unberührt', 'unberührt']);
+  for (const [namen, hell] of [[['vignette'], 0.35], [['vignette-leicht'], 0.2], [['vignette', 'vignette-leicht'], 0.2]]) {
+    assert.equal(staerke(namen, 0), 0.55, 'Bergwald, Vulkan, Planeten, Sterne und Dorf bleiben bis aufs Bit');
+    assert.ok(Math.abs(staerke(namen, 1) - hell) < 1e-12);
+    assert.ok(Math.abs(staerke(namen, 0.5) - (0.55 + hell) / 2) < 1e-12);
+  }
+  assert.equal(schritte.split('uVignette.value').length, 2, 'sonst setzt sie niemand');
+});
 await test('#story trägt .mitte genau so lange wie sein Untertitel; die Kopie zum Messen ändert daran nichts', () => {
   const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);
   const { story: el, cap, kopie } = untertitel(), mitte = () => [el, cap].map((e) => e.classList.contains('mitte'));

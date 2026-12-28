@@ -1,6 +1,6 @@
 // Beleuchtung und Bildschritte (Bloom, Pinsel, letzter Schritt) (Ticket 04 von .scratch/umbau/, bis dahin in
 // index.html).
-import './brett/brett.js';
+import { weltwerte } from './brett/brett.js';
 import { IS_MOBILE, LOOK, PLATE, QUALITY } from './konfiguration.ts';
 import { camera, discardDepth, HDR_SUPPORTED, HDR_TYPE, renderer, scene, SCENE_PREPASSES } from './szene.js';
 import { glf, glm3, glv, skyTheme } from './himmel/skybox.js';
@@ -38,6 +38,11 @@ scene.add(keyLight, keyLight.target);
  * reicht nicht. 0: aus, der Schritt (nach der Vignette, uKopf) steht dann nicht im Shader.
  */
 const KOPFGRUND = welle3('kopfgrund-stark') ? 0.55 : welle3('kopfgrund') ? 0.35 : 0;
+/**
+ * Vignette in den Welten bei Tag (Meer, Wüste: Weltwert uWeltHell) statt LOOK.vignette, null: überall dieselbe. Auf hellem
+ * Himmel und Sand lag sie als dunkler Rahmen; mit dem Weltwert gleitet sie von einer Welt zur anderen.
+ */
+const VIGNETTE_HELL = welle3('vignette-leicht') ? 0.2 : welle3('vignette') ? 0.35 : null;
 
 const FinalShader = {
   uniforms: {
@@ -841,6 +846,9 @@ function createComposer() {
   finalPass.render = function (...args) {
     bloomUniforms.uBloom.value = bloom.applied ? bloom.copyUniforms.opacity.value : 0;
     bloom.applied = false;
+    if (VIGNETTE_HELL !== null) {
+      finalPass.uniforms.uVignette.value = LOOK.vignette + (VIGNETTE_HELL - LOOK.vignette) * weltwerte.uWeltHell.value;
+    }
     if (KOPFGRUND) {
       const u = finalPass.uniforms, hoch = u.uResolution.value.x < u.uResolution.value.y;
       u.uKopf.value = hoch ? KOPFGRUND * ((skyTheme.weight.volcano ?? 0) + (skyTheme.weight.solar ?? 0)) : 0;
