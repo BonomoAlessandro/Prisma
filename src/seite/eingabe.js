@@ -355,6 +355,7 @@ halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 const sicht = {
   knopf: null, zeile: null, // zeile: nur mit sicht-band
   an: false,
+  ruftNoch: false, // rufe
   baue() {
     const bild = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>';
     const neu = (id, klasse) => {
@@ -395,8 +396,13 @@ const sicht = {
     }
     this.ordne();
   },
-  /** Er macht auf sich aufmerksam wie «Weiter» (nach dem Schritt «Sicht drehen», ?w3=kameraschritt). */
+  /**
+   * Er macht auf sich aufmerksam wie «Weiter» (nach dem Schritt «Sicht drehen», ?w3=kameraschritt). Solange der Finger noch
+   * zieht, sähe man es kaum: Dann ruft er beim Loslassen (endPointer).
+   */
   rufe() {
+    this.ruftNoch = drag.active;
+    if (drag.active) return;
     const da = [this.zeile, this.knopf].find((el) => el?.classList.contains('an'));
     if (da) fuehrung.rufe(da, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
   },
@@ -630,6 +636,7 @@ function endPointer() {
   input.pinch = null;
   if (drag.active) {
     drag.active = false;
+    if (sicht.ruftNoch) sicht.rufe();
     adaptiveResolution.hold(1);
   }
 }
