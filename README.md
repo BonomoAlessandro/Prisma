@@ -378,6 +378,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/nachlesewerte.test.mjs` prüft die Werte der Nachlese an Brett und Licht (`src/nachlesewerte.js`; unter
     1 s): ohne `?w3=` genau die heutigen, je Name nur seine eigenen, von zwei Stufen gewinnt die zweite, die Namen
     decken sich mit `src/seite/welle3.js`, keine feine Linie unter 0,03.
+  - `node tests/startbild.test.mjs` prüft das Startbild der Welle 3 (`?w3=startbild`) am gebauten Spiel (baut in einen
+    Ordner im Temp, rund 15 s): Sein festes Markup in `index.html` liegt ganz in `.nacht`, die ohne den Schalter
+    verborgen ist, der übrige Startbildschirm hat die Elemente von vor der Welle 3; das Skript im Kopf
+    setzt `w3-startbild` genau dann, wenn `src/seite/welle3.js` es tut, höchstens 14 Elemente laufen endlos.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen

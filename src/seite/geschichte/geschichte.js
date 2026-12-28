@@ -2,6 +2,7 @@
 // dahin in index.html).
 import { createStoryScene } from './buehne.js';
 import { FIXED_TIME, LOOK, wenigerBewegung } from '../konfiguration.ts';
+import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
@@ -715,6 +716,7 @@ const story = {
     const angebot = !this.inDorf && this.angebotSteht();
     if (this.seen('prolog') && !angebot) this.buehneFrei(); // kein Prolog: die gehaltene Bühne ruht
     if (!this.seen('prolog') || angebot) {
+      if (welle3('prologrein')) this.menueRein();
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
       // vor dem Angebot schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
@@ -730,6 +732,15 @@ const story = {
     if (this.inDorf) await leistung.waehrend('einstieg', this.enter(index, ch, sunk, STORY_DORF.einstieg));
     else await leistung.waehrend('einstieg', this.enter(index, ch, sunk));
     this.done();
+  },
+  /**
+   * Vom Menü auf die Bühne (prologrein): Der Inhalt des Menüs geht in 300 ms aus (CSS), sein Schleier wie immer in 800 ms;
+   * die erste Zeile der Bühne kommt nach 500 ms. Nur für dieses Ausblenden: Menü → Level und Übersicht bleiben.
+   */
+  menueRein() {
+    const el = $('menue');
+    el.classList.add('menue-rein');
+    setTimeout(() => el.classList.remove('menue-rein'), 1000);
   },
   /**
    * Himmel des Dorfs hinter der Bühne wählen. Steht noch ein anderer (neuer Grad nach einem gespielten),
