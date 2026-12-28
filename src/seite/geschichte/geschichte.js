@@ -686,11 +686,13 @@ const story = {
   /**
    * Zurück ins Level, das beim Öffnen von Menü oder Übersicht lief: Der Blick senkt sich aufs Brett, es geht weiter
    * wie vorher; die Zeit dort zählt nicht für die Bestzeit. Kopfzeile, Band, Bild der Führung und Knöpfe kommen erst mit
-   * dem Brett, ab der halben Fahrt (imFall), nicht vor leerem Himmel; nur der Schleier der Kopfzeile kommt gleich, er
-   * löst den dunklen Grund der Übersicht ab (sonst blitzte dazwischen der helle Himmel auf).
+   * dem Brett, sobald der Blick halb unten ist (imFall; nach 0,9 s), nicht vor leerem Himmel und nicht über dem Menü, das
+   * noch ausblendet; nur der Schleier der Kopfzeile kommt gleich, er löst den dunklen Grund der Übersicht ab (sonst
+   * blitzte dazwischen der helle Himmel auf). War der Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die
+   * Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
    */
   async resume(p) {
-    const dauer = 1.8, fahrt = this.rueckfahrt = {};
+    const dauer = 1.8, weg = storyEase(0.4 / dauer), fahrt = this.rueckfahrt = {};
     this.running = true;
     this.buehneFrei();
     // beide Zeitpunkte verschieben: Kam der Lösungsmoment der letzten Drehung vor dem Menü erst danach, zählte sonst
@@ -704,7 +706,7 @@ const story = {
     fuehrung.verbergen(); // die Hand zeigt erst vor, wenn man sie sieht, von vorn
     let da = false;
     await this.gazeTo(0, dauer, (k) => {
-      if (da || k < 0.5) return;
+      if (da || k < weg || this.gaze > 0.5) return;
       da = true;
       this.imFall(false, false, 'rueckfahrt');
       fuehrung.zeigen();
