@@ -62,6 +62,8 @@ const FUEHRUNG = {
   // «Weiter» nach einem Tipp aufs Brett in einer Erklärung: Der Knopf wächst um gross und leuchtet, mit
   // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
   weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
+  // ebenso auf der Karte «Gelöst», in Weiss: Gold bleibt der Führung (?w3=weiterruf)
+  weiterKarte: { flaeche: 'rgba(255, 255, 255, 0.3)', schein: '0 0 0 4px rgba(255, 255, 255, 0.28), 0 0 30px 8px rgba(255, 255, 255, 0.45)' },
 };
 
 /** Kleinere Hand? Am Handy hochkant (dieselbe Breite wie im CSS, .fz-hand). */
@@ -321,10 +323,13 @@ const fuehrung = {
    * Animation im Skript, denn dort hält das CSS im Band jede an).
    */
   zeigeWeiter() {
-    const { dauer, gross, flaeche, schein } = FUEHRUNG.weiter, { knopf } = this.bandTeile();
     this.weiterRuf?.cancel();
+    this.weiterRuf = this.rufe(this.bandTeile().knopf, FUEHRUNG.weiter);
+  },
+  /** Der Schwung selbst, auch für «Weiter» auf der Karte «Gelöst» (ui.weiterLeuchte): seine Animation. */
+  rufe(knopf, { dauer, gross, flaeche, schein }) {
     const hoch = { backgroundColor: flaeche, boxShadow: schein, ...(wenigerBewegung() ? {} : { scale: gross }) };
-    this.weiterRuf = knopf.animate([{ easing: 'ease-out' }, { ...hoch, offset: 0.28 }, { ...hoch, offset: 0.5, easing: 'ease-in-out' }, {}], dauer);
+    return knopf.animate([{ easing: 'ease-out' }, { ...hoch, offset: 0.28 }, { ...hoch, offset: 0.5, easing: 'ease-in-out' }, {}], dauer);
   },
   /** Die Hand zeigt die Geste jetzt vor, von vorn, auch wenn sie sie gerade zeigt (wechselt es, gleich danach). */
   zeigeSofort() {
@@ -735,4 +740,4 @@ alsGlobal({
   fuehrung: () => fuehrung, FUEHRUNG: () => FUEHRUNG,
 });
 
-export { fuehrung };
+export { FUEHRUNG, fuehrung };

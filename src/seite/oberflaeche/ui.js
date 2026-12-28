@@ -1,7 +1,7 @@
 // Oberfläche: Kopfzeile, kleine Schaltflächen, «Level gelöst», Startbildschirm (Ticket 04 von .scratch/umbau/, bis
 // dahin in index.html).
 import { rezept } from '../rezept.js';
-import { fuehrung } from '../fuehrung.js';
+import { FUEHRUNG, fuehrung } from '../fuehrung.js';
 import { nextFrame, ruhe, sceneLoop } from '../szene.js';
 import { game } from '../brett/feld.js';
 import { hellerHimmel } from '../brett/brett.js';
@@ -15,6 +15,7 @@ import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
 import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
+import { welle3 } from '../welle3.js';
 
 /** Sekunden als m:ss bzw. h:mm:ss. */
 function formatDuration(seconds) {
@@ -362,7 +363,11 @@ const ui = {
   },
   /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
   weiterLeuchte() {
-    if (this.solvedVisible() && !this.next.hidden) knopfwerk.leuchte(this.next, 300);
+    if (!this.solvedVisible() || this.next.hidden) return;
+    if (welle3('weiterruf')) { // wie im Band der Führung
+      this.weiterRuf?.cancel();
+      this.weiterRuf = fuehrung.rufe(this.next, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
+    } else knopfwerk.leuchte(this.next, 300);
   },
   hideSolved() {
     if (this.solvedVisible()) { // sie blendet aus, wie sie gerade ist
