@@ -292,6 +292,23 @@ await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die V
   assert.deepEqual([...new Set(await vorschau({ skip: false, traegt: true }))], [0]);
   for (const entering of [null, { skip: false }]) assert.ok(Math.max(...await vorschau(entering)) === 1, 'ohne uebergabe wie bisher');
 });
+// Die Bühne geht zweimal aus (F5): vor dem Ladezeichen ohne die Glühwürmchen, vor der Blende in den Einstieg alles
+await test('Bühne: Der zweite Aufruf von himmelWeg lässt den Stern aus und nimmt nur noch die Glühwürmchen, der dritte nichts', () => {
+  const [glatt, dauer, noch, weg] = [/^  const smooth01 = .*$/m, /^  const HIMMEL_AUS_MS = \d+;/m, /^ +const noch = \(seit\) => .*?;/m, /^    himmelWeg\(wuermer = true\) \{[\s\S]*?^    \},/m]
+    .map((re) => stuecke('src/seite/geschichte/buehne.js', [re]));
+  let jetzt = 1000;
+  const { scene, hell } = new Function('performance', 'storySleep', `${glatt}\n${dauer}\nconst scene = { himmelAus: Infinity, wuermerAus: Infinity,\n${weg}\n};
+    return { scene, hell: (ts) => { ${noch.trim()} return [noch(scene.himmelAus), noch(scene.wuermerAus)]; } };`)({ now: () => jetzt }, () => null);
+  assert.deepEqual(hell(jetzt), [1, 1]);
+  scene.himmelWeg(false);
+  assert.deepEqual([hell(1075), hell(1150), hell(4000)], [[0.5, 1], [0, 1], [0, 1]], 'Polarstern und Wagen in 150 ms aus, die Glühwürmchen bleiben');
+  jetzt = 4000;
+  scene.himmelWeg();
+  assert.deepEqual([hell(4000), hell(4075), hell(4150)], [[0, 1], [0, 0.5], [0, 0]], 'der Stern blitzt nicht wieder auf');
+  jetzt = 5000;
+  scene.himmelWeg();
+  assert.deepEqual([hell(5000), hell(5075)], [[0, 0], [0, 0]], 'was aus ist, bleibt aus');
+});
 // Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
 await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
   const warte = async (fehlt, ueben = false) => {
