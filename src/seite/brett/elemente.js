@@ -232,7 +232,7 @@ for (const m of [MAT.metalDark, MAT.metalBright, MAT.stone, MAT.satin, MAT.fase,
  * jeder Stellung null; das braucht keinen Wert je Spiegel. Dazu höchstens zenit der Zenitfarbe der Welt, nie dunkler als
  * ohne sie und unter grenze (sonst blühte das Glas).
  */
-const SPIEGELGLAS = { gleiten: 0.35, spitze: 0.6, zenit: 0.2, grenze: 0.45 };
+const SPIEGELGLAS = { gleiten: 0.35, spitze: 0.6, zenit: NACHLESE.zenit, grenze: 0.45 };
 function spiegelShader(shader) {
   const s = SPIEGELGLAS, f = (x) => x.toFixed(4);
   shader.uniforms.uWeltZenit = weltwerte.uWeltZenit;
