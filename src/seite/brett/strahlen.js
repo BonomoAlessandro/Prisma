@@ -65,8 +65,8 @@ const BEAM = {
   // Rot und Blau auf hellem Grund satter: tint, lum und floor statt tint, tintLum und floorTint, dazu Kern und
   // Leuchten als Faktor (additives Licht kippt über dem Sand ins Orange und ins helle Violett, die Tönung trägt die Farbe)
   satt: {
-    1: { tint: 0.95, lum: 0.24, floor: 0.4, kern: 0.35, hof: 0.6 },
-    4: { tint: 0.95, lum: 0.2, floor: 0.4, kern: 0.4, hof: 0.6 },
+    1: { tint: 0.95, lum: 0.24, floor: 0.4, kern: NACHLESE.kern[1], hof: 0.6 },
+    4: { tint: 0.95, lum: 0.2, floor: 0.4, kern: NACHLESE.kern[4], hof: 0.6 },
   },
   quadWidth: 0.34,     // halbe Breite der Billboard-Fläche (Halo und Saum laufen an ihrem Rand auf null aus)
   floorWidth: 0.75,
