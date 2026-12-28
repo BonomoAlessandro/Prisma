@@ -24,6 +24,11 @@ html.w3-sprachliste .menue-sl { max-width: calc(100vw / var(--seite, 1) - 32px);
 }
 
 @media not all and (max-height: 500px) {
+  /* ---------- kapsel-ruhig: unter der Karte bleibt das Glas dicht, nur die Zeichen treten zurück ---------- */
+  html.w3-kapsel-ruhig #controls svg { transition: opacity 0.6s ease; }
+  html.w3-kapsel-ruhig body.is-solved #controls { opacity: 1; }
+  html.w3-kapsel-ruhig body.is-solved #controls svg { opacity: 0.45; }
+
   /* ---------- pille: «Neue Bestzeit» als Abzeichen, nach dem Zählen ---------- */
   html.w3-pille #solved > .best { padding: 0; background-color: transparent; box-shadow: none; }
   html.w3-pille #solved.auftritt:not([data-stufe="abschluss"]) > .best { animation: pille-da 240ms ease-out 450ms backwards; }
