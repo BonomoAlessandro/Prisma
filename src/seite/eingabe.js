@@ -1,7 +1,7 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { cameraRig, drag } from './kamera.js';
+import { cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -506,19 +506,16 @@ sceneLoop.weckstelle('Einrasten', () => {
 
 /* ---------- Zeiger-Ereignisse ---------- */
 
-/** dx, dy in Pixeln der Oberfläche (SEITE) */
+/** dx, dy in Pixeln der Oberfläche (SEITE). Zurück der Weg { theta, phi }, den die Kamera davon nimmt. */
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
   fuehrung.kamera();
   cameraRig.goalTheta -= dx * s;
-  // Nach einer ganzen Runde beide Winkel um 2π zurücknehmen (gleiches Bild): Der Rückflug beim Levelwechsel
-  // nimmt so den kürzesten Weg, statt alle Runden zurückzudrehen.
-  const wrap = Math.round(cameraRig.goalTheta / (2 * Math.PI)) * 2 * Math.PI;
-  cameraRig.goalTheta -= wrap;
-  cameraRig.userTheta -= wrap;
-  const { up, down } = phiLimits();
+  wickleTheta();
+  const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
   cameraRig.goalPhi = THREE.MathUtils.clamp(cameraRig.goalPhi - dy * s, -up, down);
+  return { theta: -dx * s, phi: cameraRig.goalPhi - phi };
 }
 
 /**
@@ -572,6 +569,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     return;
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
+  const hielt = haltSchwung(); // ausgelaufen ist er dann nicht
   const picked = pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
   const el = nur ? null : rotatableOnly(picked);
@@ -582,6 +580,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     id: e.pointerId, type: e.pointerType, button: e.button,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
     el, nur, fest: el || nur ? null : picked, moved: false, consumed: false, done: false,
+    hielt, spur: [{ t: e.timeStamp, theta: 0, phi: 0 }], // hielt: den Schwung an; spur: Wege der gezogenen Kamera (kameraLos)
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
   if (el) setHovered(el, e.pointerType === 'mouse');
@@ -630,7 +629,8 @@ canvasEl.addEventListener('pointermove', (e) => {
     setHovered(null);
     setZeigt(null);
   }
-  dragCamera((e.clientX - p.x) / SEITE, (e.clientY - p.y) / SEITE);
+  p.spur.push({ t: e.timeStamp, ...dragCamera((e.clientX - p.x) / SEITE, (e.clientY - p.y) / SEITE) });
+  if (p.spur.length > 40) p.spur.splice(0, 20); // mehr als das Fenster des Schwungs, auch bei 240 Hz
   p.x = e.clientX;
   p.y = e.clientY;
 });
@@ -656,6 +656,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
     ui.weiterLeuchte(); // nur, solange «Gelöst» steht
   }
+  if ((p.moved || p.hielt) && !p.done) kameraLos(p.spur, e.timeStamp);
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);
 });
