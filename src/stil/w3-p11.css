@@ -18,6 +18,11 @@ html.w3-sprachliste .menue-sl { max-width: calc(100vw / var(--seite, 1) - 32px);
   html.w3-sprachliste .menue-sprache { right: calc(env(safe-area-inset-right) + 2.5px); }
 }
 
+/* ---------- datenschutz-leise ---------- */
+@media (max-width: 600px) and (orientation: portrait) {
+  html.w3-datenschutz-leise .menue-datenschutz { font-size: 11px; letter-spacing: 0.04em; text-transform: none; }
+}
+
 @media not all and (max-height: 500px) {
   /* ---------- pille: «Neue Bestzeit» als Abzeichen, nach dem Zählen ---------- */
   html.w3-pille #solved > .best { padding: 0; background-color: transparent; box-shadow: none; }
