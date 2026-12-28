@@ -2507,12 +2507,21 @@ const story = {
         const K = this.kind;
         if (!K) return;
         this.t += dt;
-        history.push([this.t, this.orb.x, this.orb.y, this.orb.z, this.massstab]);
+        // orb steht noch, wo er im Bild davor war (die Tweens laufen danach)
+        history.push([this.von ? this.t - dt : this.t, this.orb.x, this.orb.y, this.orb.z, this.massstab]);
         while (history.length > 2 && history[1][0] < this.t - 3) history.shift();
-        const t = this.t, back = (time) => { let i = history.length - 1; while (i > 0 && history[i][0] > time) i--; return history[i]; };
+        const t = this.t, back = (time) => {
+          let i = history.length - 1;
+          while (i > 0 && history[i][0] > time) i--;
+          const a = history[i], b = history[i + 1];
+          // Vom Brett steigt das Licht so schnell, dass ein Punkt sonst je nach Länge der Bilder stockt und springt:
+          // dort zwischen zwei Bildern gerechnet
+          return this.von && b ? a.map((v, j) => THREE.MathUtils.lerp(v, b[j], THREE.MathUtils.clamp((time - a[0]) / (b[0] - a[0]), 0, 1))) : a;
+        };
         seeds.forEach((sd, i) => {
           if (i >= K.count) { A.aAlpha.array[i] = 0; return; }
-          const [, hx, hy, hz, m] = back(t - K.delay * sd.d), r = (K.radius[0] + (K.radius[1] - K.radius[0]) * sd.r) * m;
+          // von: nie ganz vorn, dort fehlte das nächste Bild zum Rechnen dazwischen
+          const [, hx, hy, hz, m] = back(t - Math.max(K.delay * sd.d, this.von ? 0.05 : 0)), r = (K.radius[0] + (K.radius[1] - K.radius[0]) * sd.r) * m;
           const ang = sd.ph + t * (K.spin ? K.spin[0] + (K.spin[1] - K.spin[0]) * sd.sp : 0);
           let x = hx, y = hy, z = hz, alpha, size = (K.size[0] + (K.size[1] - K.size[0]) * sd.s) * m;
           if (K.motion === 'swarm' || K.motion === 'helix') {
