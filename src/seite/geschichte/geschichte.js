@@ -422,9 +422,16 @@ const story = {
    * Menü oder Übersicht öffnet: Kopfzeile, Knöpfe und «Gelöst» gehen weg, der Blick hebt sich vom Brett in den Himmel
    * (sofort: unter dem Startbildschirm). Bis zur Wahl oder zum Schliessen ist choosing gesetzt: Dann erscheinen
    * Kopfzeile und «Gelöst» nicht (ui), Tippen wirkt nicht (tap), steht der Blick im Himmel, reichen 10 Bilder/s (frameRate).
+   * Eine Rückfahrt ins Level (resume) bricht ab: Der Blick hebt sich von dort, wo er ist. Ihre Klasse auf <html> bleibt
+   * solange (sonst blitzte die Kopfzeile im Ausblenden auf); choose und playFromOverview nehmen sie weg.
    */
   lift(sofort = false) {
     this.choosing = true;
+    if (this.rueckfahrt) {
+      this.rueckfahrt = null;
+      this.running = false;
+      this.gazeRun++; // vor ihrem ersten Bild ist der Blick noch ganz oben: Unten löste sie dann kein neuer ab
+    }
     this.fast = 1;
     setHovered(null);
     ui.hideHud();
@@ -486,24 +493,27 @@ const story = {
     const reihe = uebung ? LEVELS.map((l) => l.name) : welten.find((w) => w.includes(name)) ?? [];
     return { name, n: reihe.indexOf(name) + 1, uebung };
   },
+  /**
+   * Dürfen Menü und Übersicht im Spiel jetzt öffnen? Nicht in einer Zwischenszene, wohl aber gleich nach dem Schliessen,
+   * auf der Rückfahrt ins Level (resume; lift bricht sie ab), ausser «Dorf überspringen» wartet schon auf ihr Ende.
+   */
+  darfHoch() {
+    return !this.choosing && !this.holdEnter && ['play', 'in', 'out'].includes(flow.state)
+      && (!this.running || !!this.rueckfahrt && !this.endeWartet);
+  },
   /** «Menü» im Spiel (Entscheid 17, Esc): Der Stand bleibt; der Blick hebt sich vom Brett in den Himmel. */
   toMenu() {
-    if (this.choosing || this.running || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
+    if (!this.darfHoch()) return;
     // zurück ins selbe Level (choose): Es steht noch auf dem Brett; at: die Zeit im Menü zählt nicht
     this.paused = this.outside || this.grade === null ? null : { grade: this.grade, at: performance.now() };
     this.openMenu();
   },
   /**
    * «Übersicht» im Spiel (Knopf, Taste L) wie «Menü»: Das Level bleibt stehen (paused), der Blick hebt sich in den
-   * Himmel, darüber die Übersicht des laufenden Grads mit dem laufenden Level. Nur in einem Level der Geschichte. Sie
-   * öffnet auch gleich nach dem Schliessen: Die Rückfahrt (resume) bricht ab, der Blick hebt sich von dort, wo er ist
-   * (nicht, wenn schon «Dorf überspringen» auf ihr Ende wartet).
+   * Himmel, darüber die Übersicht des laufenden Grads mit dem laufenden Level. Nur in einem Level der Geschichte.
    */
   toOverview() {
-    const zurueck = this.rueckfahrt && !this.endeWartet;
-    if (this.choosing || this.running && !zurueck || this.holdEnter || !['play', 'in', 'out'].includes(flow.state)) return;
-    if (this.outside || this.grade === null) return;
-    if (zurueck) { this.rueckfahrt = null; this.running = false; }
+    if (!this.darfHoch() || this.outside || this.grade === null) return;
     this.paused = { grade: this.grade, at: performance.now() };
     this.lift();
     this.openOverview(this.grade, 'spiel');
@@ -554,7 +564,7 @@ const story = {
     this.overview = null;
     this.choosing = false;
     this.paused = null;
-    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (toOverview)
+    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (lift)
     if (welt === 'dorf') { this.playDorf(i, wiederholen, p); return; }
     if (!wiederholen && p?.grade === o.grade && !this.inDorf && i === this.step && game.board
       && game.levelIndex === this.steps[i].index) {
@@ -657,6 +667,7 @@ const story = {
     if (!this.choosing) return;
     this.choosing = false;
     menu.hide();
+    this.imFall(false, true, 'rueckfahrt'); // auf der Rückfahrt wieder geöffnet (lift)
     // zurück in ein Wiederholen eines geschafften Grads (Esc): Es bleibt der zuletzt gespielte, nicht geschaffte Grad
     // (Entscheid 25 und 3 zu Ticket 06)
     if (!(grade === this.grade && this.stand?.geschafft)) progress.setLast(grade);
@@ -698,8 +709,9 @@ const story = {
       this.imFall(false, false, 'rueckfahrt');
       fuehrung.zeigen();
     });
-    if (this.rueckfahrt !== fahrt) return; // abgebrochen (toOverview)
+    if (this.rueckfahrt !== fahrt) return; // abgebrochen (lift)
     this.rueckfahrt = null;
+    this.imFall(false, true, 'rueckfahrt'); // löste ein anderer Blick die Fahrt vor der Hälfte ab
     // gelöst: die Meldung wieder (kam der Lösungsmoment erst unter dem Menü, jetzt; sonst kommt sie noch von selbst)
     if (flow.solved && flow.state === 'play' && (!celebration.active || celebration.panelShown)) {
       ui.showSolved(game.levelIndex, flow.solveStats);
