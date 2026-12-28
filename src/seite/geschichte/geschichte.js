@@ -854,7 +854,15 @@ const story = {
     if (!ueben || this.dorfFolgt) this.setSky((ueben ? STORY_DORF : STORY_CHAPTERS[0]).sky, false);
     this.dorfFolgt = false;
     const bis = this.himmelBis = performance.now() + STORY_DORF.warte; // der Einstieg wartet danach nicht noch einmal so lang (skyOf)
-    while (!skyTheme.ready && performance.now() < bis) { ladeZeichen.warte(true, true); await storySleep(100); }
+    // Das Ladezeichen (nach 0,4 s) ist selbst ein Kleiner Wagen mit Polarstern: Davor gehen die der Bühne aus, sonst
+    // ständen zwei am Himmel. Ihre Glühwürmchen bleiben, bis der Einstieg kommt (enter)
+    const himmelAb = performance.now() + 200;
+    let weg = false;
+    while (!skyTheme.ready && performance.now() < bis) {
+      ladeZeichen.warte(true, true);
+      if (!weg && performance.now() >= himmelAb) { weg = true; sc.himmelWeg(false); }
+      await storySleep(100);
+    }
     // fehlt er auch dann noch, nimmt der Einstieg das Ladezeichen (skyOf): Es bleibt stehen, statt aus- und einzublenden
     if (skyTheme.ready) ladeZeichen.warte(false);
     this.stillBild = false;
