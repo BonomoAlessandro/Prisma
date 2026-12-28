@@ -514,13 +514,14 @@ const fuehrung = {
   },
   /**
    * Nach dem Fall ins Level und aus Menü und Übersicht zurück blendet die ganze Ebene erst nach einem Verzug ein
-   * (story.imFall): Anflug und Schleife der Hand beginnen mit ihr. Sonst wäre der Anflug vorbei, bevor man die Hand sieht, und sie stiege mitten in der
-   * Schleife ein.
+   * (story.imFall, Animation «ebene»): Anflug und Schleife der Hand beginnen mit ihr. Sonst wäre der Anflug vorbei,
+   * bevor man die Hand sieht, und sie stiege mitten in der Schleife ein. Ist der Verzug vorbei, läuft sie, wie sie läuft.
    */
   anflugMitEbene() {
     if (!this.hand) return;
-    const verzug = this.bild.getAnimations()[0]?.effect.getTiming().delay;
-    if (verzug) for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = -verzug;
+    const ebene = this.bild.getAnimations().filter((a) => a.id === 'ebene').pop();
+    const noch = ebene ? ebene.effect.getTiming().delay - ebene.currentTime : 0; // ms, bis sie einblendet
+    if (noch > 0) for (const a of this.handEl.getAnimations({ subtree: true })) a.currentTime = -noch;
   },
   zeichne() { this.zeichneBand(); this.zeichneBild(); },
 
