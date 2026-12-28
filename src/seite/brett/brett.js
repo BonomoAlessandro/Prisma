@@ -81,9 +81,13 @@ const shockUniforms = {
  * Welle des Steinbretts im All: Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie, dahinter blitzen Sterne
  * in den Adern, und über den Sternen läuft ein Lichtkreis im Raum weiter (createRaumkreis, levelfluss.js). uSteinGlut:
  * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
- * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (die Sterne).
+ * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (die Sterne,
+ * mit ?w3=steinstoff bis 1,4 s). verglimmen: s, so lange klingt ab, was beim Abbruch noch leuchtet (0: sofort aus).
  */
-const steinwelle = { band: 0.15, nach: 1, uniforms: { uSteinGlut: { value: 0 } } };
+const steinwelle = {
+  band: NACHLESE.band, nach: Math.max(NACHLESE.nach, 0.2 + NACHLESE.sterne.dauer), verglimmen: NACHLESE.verglimmen,
+  uniforms: { uSteinGlut: { value: 0 } },
+};
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
  * Uhr der Lichtwelle (uShockT), je Bild nach Feier und Geschichte (animate): Solange der Ring läuft, ist sie genau seine

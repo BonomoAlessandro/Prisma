@@ -346,6 +346,7 @@ const celebration = {
   chordDone: false,
   panelShown: false,
   colors: [],
+  glutRest: 0,        // s, bis das Licht des Steinbretts nach dem Abbruch verglommen ist (steinwelle.verglimmen)
   rain: createSparkRain(CELEBRATE.particles),
   shell: createShockShell(),
   raumkreis: createRaumkreis(),
@@ -367,7 +368,7 @@ const celebration = {
     }
     this.colors = this.steps.map(s => s.obj.userData.element.color);
     this.zeiten = { t0: performance.now(), stoss: null, akkord: null, tafel: null };
-    this.t = 0;
+    this.t = this.glutRest = 0;
     this.active = true;
     sceneLoop.wake();
     this.chordDone = this.panelShown = false;
@@ -387,7 +388,10 @@ const celebration = {
     if (this.active && this.sound) { this.sound.fadeOut(); this.sound = null; }
     if (this.active && this.plan) { beamView.puls(0, 0); beamView.atem(1); }
     this.rain.stop();
+    const glut = steinwelle.uniforms.uSteinGlut;
+    if (this.active && glut.value) this.glutRest = steinwelle.verglimmen;
     this.ende();
+    if (this.glutRest) glut.value = 1;
   },
   /** Alles zurück in Ruhe: Lichtwelle aus, Bloom wie sonst. */
   ende() {
@@ -430,6 +434,10 @@ const celebration = {
 
   update(dt, t) {
     this.rain.update(dt, t);
+    if (this.glutRest) {
+      this.glutRest = Math.max(0, this.glutRest - dt);
+      steinwelle.uniforms.uSteinGlut.value = (this.glutRest / steinwelle.verglimmen) ** 2;
+    }
     if (!this.active) return;
     this.t += dt;
     if (this.plan && !this.chordDone) this.vorspiel();
