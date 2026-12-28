@@ -22,6 +22,7 @@ import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.
 import { drehKurve, drehLage } from '../../drehkurve.js';
 import { DREHWERTE } from '../../drehwerte.js';
 import { EINSCHLAG, einschlagFrei } from '../../strahlzeit.js';
+import { welle3 } from '../welle3.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -425,6 +426,7 @@ function makeRefusing(obj) {
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
  * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
  * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
+ * Mit ?w3=jetztnicht zeigt im Dorf auch ein drehbarer Stein oder ein Kristall, der bloss nicht dran ist, kein Rot.
  * zeiger: pointerType der Eingabe.
  */
 function weigern(el, blitz = true, zeiger = 'mouse') {
@@ -432,16 +434,18 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
-  const nichtDran = fuehrung.nichtDran(el); // vor angetippt: gilt für den Schritt, in dem getippt wurde
+  // vor angetippt: gilt für den Schritt, in dem getippt wurde
+  const ohneRot = welle3('jetztnicht') && !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
+  const nichtDran = fuehrung.nichtDran(el);
   fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  } else if (nichtDran && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
+  } else if (nichtDran && !ohneRot && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
-  const mat = (blitz && u.sockelRand?.material.clone()) || null;
+  const mat = (blitz && !ohneRot && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
   u.weigern = { t: 0, mat, rotY: obj.rotation.y, winkel: wenigerBewegung() ? 0 : WEIGERN.winkel };
   weigernde.add(obj);
