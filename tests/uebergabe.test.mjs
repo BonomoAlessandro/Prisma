@@ -269,6 +269,29 @@ await test('Karte der letzten Übung: mit uebergabe lädt der Bergwald schon, oh
   for (const schalter of [[], ['uebergabe']]) assert.deepEqual([0, 1, 2].map((step) => laedt(schalter, { inDorf: false, step })), ['', 'beach', '']);
   assert.equal(laedt([]), '');
 });
+await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die Vorschau auf der Kugel aus, sonst blendet sie wie bisher', async () => {
+  const vorschau = async (entering) => {
+    const himmel = (hell) => ({ sky: { rings: Array.from({ length: 9 }, () => [hell, hell, hell]), stars: 1, starsAboveHorizon: true } }), werte = [], uniform = (value) => ({ value });
+    const skyTheme = { current: 'village', fadeTime: 1, byId: new Map([['village', himmel(0)], ['forest', himmel(1)]]), weight: { village: 1, forest: 0 }, set(id) { this.current = id; }, get ready() { return this.weight.forest === 1; } };
+    const bg = { uPano: uniform(1), uRings: uniform(Array.from({ length: 9 }, () => new THREE.Vector3())), uPreviewOn: uniform(1) };
+    const umwelt = { THREE, $: () => null, himmelsWagen: {}, skyTheme, urlSky: null, starsFromSin: () => 0, ladeZeichen: { warte: nichts }, performance: { now: () => 0 },
+      background: { material: { uniforms: bg } }, stars: { material: { uniforms: { uFade: uniform(1), uHorizon: uniform(1), uFrom: uniform(0) } } } };
+    const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));
+    Object.assign(story, { entering, ersterHimmel: false, wait: async () => {
+      const w = skyTheme.weight;
+      if (w.village > 0) w.village = Math.max(0, w.village - 0.25); else w.forest = Math.min(1, w.forest + 0.25);
+      bg.uPreviewOn.value = 1; // skyTheme.update
+      story.blendSky();
+      werte.push([bg.uPreviewOn.value, bg.uRings.value[4].x]);
+    } });
+    await story.skyOf({ sky: 'forest' });
+    assert.equal(story.blend, null);
+    assert.ok(werte.every(([, farbe], i) => !i || farbe > werte[i - 1][1]) && werte.at(-1)[1] === 1, 'die Farben gleiten von der alten Welt zur neuen');
+    return werte.map(([an]) => an);
+  };
+  assert.deepEqual([...new Set(await vorschau({ skip: false, traegt: true }))], [0]);
+  for (const entering of [null, { skip: false }]) assert.ok(Math.max(...await vorschau(entering)) === 1, 'ohne uebergabe wie bisher');
+});
 // Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
 await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
   const warte = async (fehlt, ueben = false) => {

@@ -886,6 +886,7 @@ const story = {
       skyTheme.fadeTime = 2.4;
       const earth = (id) => skyTheme.byId.get(id)?.sky.rings;
       this.blend = earth(old) && earth(skyTheme.current) ? { from: old, to: skyTheme.current } : null;
+      if (this.blend && this.entering?.traegt) this.blend.nurFarben = true; // uebergabe: der Horizont steht im Bild
     }
     // Steht der erste Himmel nach dem Start noch nicht (wer weiterspielt und gleich «Weiter» wählt; im Prolog nicht
     // fertig geworden): Laden hinter der Überblendung, ruhig und im Messwerkzeug markiert (ruhe.lade). Die Kamera
@@ -1206,16 +1207,17 @@ const story = {
    * Himmelskugel (skyTheme zeigt immer nur eines zugleich). Dazwischen zeigte die Kugel den leeren Weltraum; hier zeigt
    * sie stattdessen den Farbverlauf beider Welten (sky.rings), der während des ganzen Überblendens von der alten zur
    * neuen gleitet. Die Vorschau eines Panoramas auf der Kugel (uPreview) blendet mit ihm aus und ein, die Sterne gehen
-   * von der alten zur neuen Helligkeit.
+   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Sie liegt ohne Parallaxe auf der
+   * Kugel, das Netz davor mit: Steht der Horizont im Bild, sähe man die Berge beim Überblenden zweimal übereinander.
    */
   blendSky() {
-    const { from, to } = this.blend, a = skyTheme.byId.get(from).sky, b = skyTheme.byId.get(to).sky;
+    const { from, to, nurFarben } = this.blend, a = skyTheme.byId.get(from).sky, b = skyTheme.byId.get(to).sky;
     const wa = skyTheme.weight[from], wb = skyTheme.weight[to], smooth = (w) => w * w * (3 - 2 * w);
     const p = wa > 0 ? 0.5 * (1 - wa) : 0.5 + 0.5 * wb; // 0 … 1 über das ganze Überblenden
     const bg = background.material.uniforms, su = stars.material.uniforms;
     bg.uPano.value = 1;
     bg.uRings.value.forEach((c, i) => c.fromArray(a.rings[i]).lerp(_storyDir.fromArray(b.rings[i]), p));
-    bg.uPreviewOn.value = Math.min(bg.uPreviewOn.value, smooth(Math.max(wa, wb)));
+    bg.uPreviewOn.value = nurFarben ? 0 : Math.min(bg.uPreviewOn.value, smooth(Math.max(wa, wb)));
     su.uFade.value = a.stars + (b.stars - a.stars) * p;
     su.uHorizon.value = (a.starsAboveHorizon ? 1 : 0) + ((b.starsAboveHorizon ? 1 : 0) - (a.starsAboveHorizon ? 1 : 0)) * p;
     su.uFrom.value = starsFromSin(a) + (starsFromSin(b) - starsFromSin(a)) * p;
