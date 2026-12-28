@@ -227,9 +227,9 @@ function createSparkRain(count) {
     },
     /**
      * Funken der Farbe farbe aus dem Punkt ort: in alle Richtungen oder um richtung (Einheitsvektor) herum, nach verzug s,
-     * keiner lebt länger als hoechstens s. Nimmt nur freie Funken; sind weniger frei, sprühen weniger.
+     * keiner lebt länger als hoechstens s. Nimmt nur freie Funken; sind weniger frei, sprühen weniger. gross: Grösse mal …
      */
-    spruehe(ort, richtung, farbe, anzahl, verzug = 0, hoechstens = Infinity) {
+    spruehe(ort, richtung, farbe, anzahl, verzug = 0, hoechstens = Infinity, gross = 1) {
       const p = geo.attributes.position.array, cl = geo.attributes.aColor.array, c = COLOR_RGB[farbe];
       const zwischen = ([von, bis]) => von + rand() * (bis - von);
       let n = 0;
@@ -244,7 +244,7 @@ function createSparkRain(count) {
         s.max = Math.min(zwischen(FUNKEN.leben), hoechstens);
         s.life = -verzug;
         p[i * 3] = ort.x; p[i * 3 + 1] = ort.y; p[i * 3 + 2] = ort.z;
-        size[i] = sizeGrund[i] * FUNKEN.groesse;
+        size[i] = sizeGrund[i] * FUNKEN.groesse * gross;
         const hot = 1.0 + rand() * 1.2;
         cl[i * 3] = c.r * hot; cl[i * 3 + 1] = c.g * hot; cl[i * 3 + 2] = c.b * hot;
         n++;
@@ -504,7 +504,7 @@ const celebration = {
  */
 function sprueh(ort, richtung, farbe, anzahl, verzug = 0) {
   if (game.result?.solved || cubeView.size || fuehrung.fuehrt(game.levelIndex) || wenigerBewegung()) return;
-  celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug);
+  celebration.rain.spruehe(ort, richtung, farbe, anzahl, verzug, Infinity, 1 + NACHLESE.funken * weltwerte.uWeltHell.value);
 }
 
 /** T des Lösungsmoments: Der letzte Strahl hat den letzten Kristall erreicht. */
