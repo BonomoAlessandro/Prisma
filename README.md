@@ -374,6 +374,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
+  - `node tests/startbild.test.mjs` prüft das Startbild der Welle 3 (`?w3=startbild`) am gebauten Spiel (baut in einen
+    Ordner im Temp, rund 15 s): Ohne den Schalter ist sein festes Markup in `index.html` unsichtbar, das Skript im Kopf
+    setzt `w3-startbild` genau dann, wenn `src/seite/welle3.js` es tut, höchstens 14 Elemente laufen endlos.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen

@@ -1,1 +1,89 @@
 /* Welle 3, P7b Start und Marke: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). */
+
+/* ---------- startbild: «Sternbild über Noas Dorf» (Markup in index.html, #intro .nacht) ----------
+   Ab dem ersten Bild stehen Himmel, Sterne, Berge und das Licht des Dorfs. Zeiten ab .go (bis dahin hält start.css alle
+   Animationen an): 0,6 s steigt der Strahl, 2,1 s kommt der Polarstern, 2,6 s das Sternbild, 4,1 s der Untertitel, 4,6 s
+   der Hinweis. Nur Deckkraft und Transform: Das Sternbild entsteht noch, wenn die Szene dahinter schon lädt (introCalm).
+   Prozente zählen von der Höhe von #intro; Längen aus dem Viewport durch --seite (seite.css). */
+html:not(.w3-startbild) #intro .nacht { display: none; }
+html.w3-startbild #intro .stage { display: none; }
+html.w3-startbild #intro {
+  --wort: min(560px, 86vw / var(--seite)); /* Breite des Sternbilds; hoch ist es 148/588 davon */
+  --wort-oben: 31%;
+  --dorf: 24%;        /* das Licht des Dorfs über dem unteren Rand, auf dem mittleren Gipfel */
+  --polar-oben: 16%;
+  --polar: 90px;
+  background: linear-gradient(#020212 0%, #0a0d2c 55%, #241a4a 100%);
+}
+html.w3-startbild #intro .nacht { position: absolute; inset: 0; overflow: hidden; }
+html.w3-startbild #intro .nacht svg { display: block; overflow: visible; }
+/* Sterne: Strecken der Länge 0 mit runden Enden, die Dicke in Pixeln der Oberfläche */
+html.w3-startbild #intro .sterne { position: absolute; inset: 0; width: 100%; height: 100%; }
+html.w3-startbild #intro .sterne path { stroke: #fff; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+html.w3-startbild #intro .funkelt {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; opacity: 0.75;
+  animation: nacht-funkeln 3s ease-in-out infinite;
+}
+html.w3-startbild #intro .berge { position: absolute; left: 0; bottom: 0; width: 100%; height: 30%; }
+html.w3-startbild #intro .dorf {
+  position: absolute; left: 50%; bottom: var(--dorf); width: 10px; height: 10px; margin: 0 0 -5px -5px; border-radius: 50%;
+  background: #ffe6a8; box-shadow: 0 0 12px 4px rgba(255, 220, 150, 0.8), 0 0 40px 10px rgba(255, 190, 110, 0.35);
+  animation: nacht-flackern 1.8s ease-in-out infinite;
+}
+html.w3-startbild #intro .strahl {
+  position: absolute; left: 50%; top: var(--polar-oben); bottom: var(--dorf); width: 2px; margin-left: -1px;
+  transform-origin: bottom; opacity: 0.12;
+  background: linear-gradient(to top, #fff4d6, #fff 60%, rgba(255, 255, 255, 0.9));
+  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.5);
+  animation: nacht-steigen 1.6s cubic-bezier(0.6, 0, 0.3, 1) 0.6s backwards, nacht-verblassen 2s ease 2.4s backwards;
+}
+html.w3-startbild #intro .polar {
+  position: absolute; left: 50%; top: var(--polar-oben); width: var(--polar); height: var(--polar);
+  margin: calc(var(--polar) / -2) 0 0 calc(var(--polar) / -2);
+  animation: nacht-eindrehen 1.4s cubic-bezier(0.2, 1.4, 0.4, 1) 2.1s backwards;
+}
+html.w3-startbild #intro .polar svg { width: 100%; height: 100%; animation: nacht-puls 4s ease-in-out 3.5s infinite; }
+/* Sternbild: je Linienzug zuerst seine Sterne, dann wachsen seine Strecken eine nach der anderen aus ihrem Anfang. Eigene
+   Ebenen von Anfang an: Sonst legte Chrome jede am Ende zurück und rasterte neu, in jeder Linie ein Bild zu spät. */
+html.w3-startbild #intro .wort {
+  position: absolute; left: 50%; top: var(--wort-oben); width: var(--wort); height: auto; aspect-ratio: 588 / 148;
+  margin-left: calc(var(--wort) / -2);
+}
+html.w3-startbild #intro .wort path { fill: none; stroke-linecap: round; }
+html.w3-startbild #intro .zug {
+  stroke: #c9d4ff; stroke-width: 1.6; stroke-opacity: 0.75; will-change: transform;
+  animation: nacht-ziehen var(--d) linear var(--a) backwards;
+}
+html.w3-startbild #intro .pkt { stroke: #fff; stroke-width: 6; will-change: opacity; animation: nacht-stern 0.24s ease-out var(--a) backwards; }
+/* der Hof der Sterne: breite, durchsichtige Kreise statt eines Filters */
+html.w3-startbild #intro .hof {
+  stroke: #b9c8ff; opacity: 0.8; will-change: opacity;
+  animation: nacht-hof 0.6s ease-out var(--a) backwards;
+}
+html.w3-startbild #intro .sub, html.w3-startbild #intro .start {
+  position: absolute; left: 50%; translate: -50%; margin: 0; white-space: nowrap; opacity: 1;
+  top: calc(var(--wort-oben) + var(--wort) * 148 / 588 + 34px);
+}
+html.w3-startbild #intro .sub { font-size: 11px; letter-spacing: 0.42em; padding-left: 0.42em; animation: nacht-ein 1.2s ease 4.1s backwards; }
+html.w3-startbild #intro .start { margin-top: 56px; animation: nacht-ein 1.2s ease 4.6s backwards; }
+html.w3-startbild #intro .start span { animation-delay: 5.8s; }
+@keyframes nacht-funkeln { 50% { opacity: 0.15; } }
+@keyframes nacht-flackern { 50% { opacity: 0.8; } }
+@keyframes nacht-steigen { from { transform: scaleY(0); } }
+@keyframes nacht-verblassen { from { opacity: 1; } }
+@keyframes nacht-eindrehen { from { opacity: 0; transform: scale(0.2) rotate(-30deg); } }
+@keyframes nacht-puls { 50% { transform: scale(1.12) rotate(8deg); } }
+@keyframes nacht-ziehen { from { transform: scale(0); } }
+@keyframes nacht-stern { from { opacity: 0; } }
+@keyframes nacht-hof { 0% { opacity: 0; } 40% { opacity: 1; } }
+@keyframes nacht-ein { from { opacity: 0; } }
+/* Handy quer: Polarstern und Sternbild kleiner, die Schrift näher, damit alles über den Bergen steht */
+@media (orientation: landscape) and (max-height: 500px) {
+  html.w3-startbild #intro { --wort: 330px; --wort-oben: 28%; --polar: 60px; --polar-oben: 13%; }
+  html.w3-startbild #intro .sub, html.w3-startbild #intro .start { top: calc(var(--wort-oben) + var(--wort) * 148 / 588 + 14px); }
+  html.w3-startbild #intro .start { margin-top: 30px; }
+}
+/* weniger Bewegung und stehende Zeit (?t=): alles steht gleich, der Hinweis, sobald ein Tipp gilt (ui.init setzt .steht) */
+html.w3-startbild #intro.steht .nacht *, html.w3-startbild #intro.steht .sub, html.w3-startbild #intro.steht .start,
+html.w3-startbild #intro.steht .start span { animation: none; }
+html.w3-startbild #intro.steht:not(.ready) .start { opacity: 0; }

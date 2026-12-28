@@ -13,6 +13,7 @@ import { wagen } from '../geschichte/daten.js';
 import { LEVELS, TUTORIAL_COUNT } from '../../logik.js';
 import { beiSprachwechsel, levelTitel, t } from '../../texte/sprache.js';
 import { FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
+import { welle3 } from '../welle3.js';
 import { skyTheme } from '../himmel/skybox.js';
 import { knopfwerk } from './knopf.js';
 
@@ -43,6 +44,11 @@ const seitenstartAngestossen = new Promise((resolve) => { markSeitenstart = reso
  * Vorher laufen Dekodieren (Worker), Netz und Ebenen in Häppchen. Ohne Intro (?nointro) sofort.
  */
 const INTRO_REVEAL_MS = 4200;
+/**
+ * Ab wann ein Tipp startet (ms ab .go): heute am Ende der Enthüllung; mit dem Startbild der Welle 3 (startbild), sobald
+ * der Polarstern steht: Der Rest des Sternbilds und der Hinweis kommen noch, niemand muss auf sie warten.
+ */
+const BEREIT_MS = 2900, BEREIT_STARTBILD_MS = 2600;
 let markIntroCalm;
 const introCalm = new Promise((resolve) => { markIntroCalm = resolve; });
 
@@ -101,6 +107,7 @@ const ui = {
       this.intro.classList.add('go');
       // reduzierte Bewegung: die Animationen sind gleich fertig (CSS), also nicht warten
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (welle3('startbild')) this.intro.classList.toggle('steht', still || FIXED_TIME !== null); // alles gleich im Endzustand (CSS)
       setTimeout(markIntroCalm, still ? 0 : INTRO_REVEAL_MS);
       introCalm.then(() => { sceneLoop.calm = ruhe.calm = true; sceneLoop.wake(); }); // was liegen blieb, jetzt
       // „Klicken zum Starten“ am Ende der Enthüllung (2,9 s: der Strahl ist verglüht), ohne auf den Himmel dahinter zu
@@ -108,7 +115,7 @@ const ui = {
       setTimeout(() => {
         this.canStart = true;
         this.intro.classList.add('ready');
-      }, still ? 0 : 2900);
+      }, still ? 0 : welle3('startbild') ? BEREIT_STARTBILD_MS : BEREIT_MS);
     });
     // Ton freischalten, sobald der Spieler irgendwo interagiert (Autoplay-Regeln der Browser)
     const unlock = (e) => { if (e.isTrusted) audio.unlock(); }; // synthetische Ereignisse (Tests) zählen nicht als Geste
