@@ -11,6 +11,13 @@ html.w3-menuekarte .menue-ring.menue-spaeter { animation-name: menue-auf, menue-
   html.w3-menuekarte :is(.menue-etikett .menue-klein, .ueb-h-name .ueb-h-zahl) { font-size: 11px; letter-spacing: 0.05em; }
 }
 
+/* ---------- sprachliste: deckend, auf dem Rand von 16 px (RAND in sprachliste.js) ----------
+   Hochkant rückt der Schalter so weit nach aussen, dass sein ▾ auf derselben Kante endet */
+html.w3-sprachliste .menue-sl { max-width: calc(100vw / var(--seite, 1) - 32px); background: rgb(8, 8, 22); }
+@media (max-width: 600px) and (orientation: portrait) {
+  html.w3-sprachliste .menue-sprache { right: calc(env(safe-area-inset-right) + 2.5px); }
+}
+
 @media not all and (max-height: 500px) {
   /* ---------- pille: «Neue Bestzeit» als Abzeichen, nach dem Zählen ---------- */
   html.w3-pille #solved > .best { padding: 0; background-color: transparent; box-shadow: none; }
