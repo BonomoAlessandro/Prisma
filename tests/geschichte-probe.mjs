@@ -1497,6 +1497,36 @@ async function uebersichtAblauf() {
     && nachher.start - vorher.start > 2500 && (view.phone || nachher.fokus === 'btn-overview'),
   `zurück aus der Übersicht ${JSON.stringify({ vorher, nachher })}`);
 
+  // Schliessen und 0,3 s später wieder öffnen (Welle 3, Ticket 21): Die Rückfahrt bricht ab, der Blick hebt sich von
+  // dort, wo er ist; gespielt sind dazwischen nur die 0,3 s. Kopfzeile und Knöpfe kommen erst mit dem Brett
+  const oeffne = () => ev(`${D}.story.toOverview(); true`), oben = `${uebOffen} && ${D}.story.gaze === 1 && !${D}.story.tweens.length`;
+  const gespielt = `(${D}.story.paused ? ${D}.story.paused.at - ${D}.game.stats.startedAt : null)`;
+  const rueck = () => ev(`(() => { const html = document.documentElement.classList; return { rueckfahrt: html.contains('rueckfahrt'),
+    running: ${D}.story.running, blick: ${D}.story.gaze, kopf: +getComputedStyle(document.querySelector('#hud .title')).opacity,
+    knoepfe: +getComputedStyle(document.getElementById('controls')).opacity }; })()`);
+  await oeffne();
+  await until(oben, 'Übersicht für die Rückfahrt', 10);
+  const vorZeit = await ev(gespielt);
+  await sleep(1000);
+  await uebersichtZu();
+  await until(`${D}.story.running`, 'Rückfahrt', 5);
+  await sleep(300);
+  const unterwegs = await rueck();
+  await oeffne();
+  const wieder = await ev(`({ offen: ${uebOffen}, running: ${D}.story.running, zeit: ${gespielt} })`);
+  pruefe(unterwegs.rueckfahrt && unterwegs.running && unterwegs.blick > 0.3 && unterwegs.kopf < 0.05 && unterwegs.knoepfe < 0.05,
+    `Rückfahrt nach 0,3 s: Kopfzeile und Knöpfe vor leerem Himmel ${JSON.stringify(unterwegs)}`);
+  pruefe(wieder.offen && !wieder.running && wieder.zeit - vorZeit > 200 && wieder.zeit - vorZeit < 1000,
+    `gleich wieder geöffnet ${JSON.stringify({ vorZeit, wieder })}`);
+  await until(oben, 'Übersicht nach der abgebrochenen Rückfahrt', 10);
+  await sleep(1000);
+  await uebersichtZu();
+  await until(`!${uebOffen} && ${D}.story.gaze === 0 && !${D}.story.running`, 'zurück nach der abgebrochenen Rückfahrt', 10);
+  await sleep(700);
+  const da = await ev(`({ zeit: performance.now() - ${D}.game.stats.startedAt, spielt: window.__prisma.playing() })`), dann = await rueck();
+  pruefe(da.spielt && !dann.rueckfahrt && dann.kopf > 0.9 && dann.knoepfe > 0.9 && da.zeit - wieder.zeit < 4000,
+    `im Level nach der abgebrochenen Rückfahrt ${JSON.stringify({ da, dann, wieder })}`);
+
   // wieder öffnen (Desktop mit L: Tasten unter der Übersicht), dann das erste Level im Bergwald wiederholen
   if (view.phone) await tippe('#btn-overview', 'Übersicht');
   else await taste('KeyL');
