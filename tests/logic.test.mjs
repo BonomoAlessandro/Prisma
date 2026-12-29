@@ -683,11 +683,6 @@ console.log('Führung im Dorf (Schritte)');
       if (s.rezept !== undefined) {
         assert.ok(s.rezept === true && s.weiter === 'erklaerung' && zellen.length === 1 && am(l, zellen[0]).type === 'target', `${l.name}: rezept`);
       }
-      // rezeptBleibt (?w3=rezept-bleibt): der Kristall, den der Schritt davor antippen lässt und der danach erklärt
-      if (s.rezeptBleibt !== undefined) {
-        const k = l.schritte.indexOf(s), davor = l.schritte[k - 1], danach = l.schritte[k + 1];
-        assert.ok(davor.weiter === 'antippen' && davor.bei === s.rezeptBleibt && danach.rezept && danach.bei === s.rezeptBleibt, `${l.name}: rezeptBleibt`);
-      }
     }
   });
   test('Schritte: ein Ziel nennt der Satz, und wartet er auf den Strahl zu einem Kristall oder Prisma, ist es das', () => {
@@ -924,7 +919,7 @@ console.log('Führung im Dorf (Schritte)');
     const welle3 = (name) => schalter.includes(name);
     const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
       story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
-      halten: { zeige: nichts, vorbei: nichts }, wuermchen: null, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
+      halten: { zeige: nichts, vorbei: nichts }, wuermchen: { da: false, sitzen: nichts, hinter: nichts }, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
       welle3, ...dazu };
     let f;
     const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
@@ -947,16 +942,14 @@ console.log('Führung im Dorf (Schritte)');
       };`)(f, game, welle3, L.isRotatable, rot, { ...umwelt, audio: { schritt: nichts, weigern: nichts, ...umwelt.audio }, haptik: { weigerung: nichts } });
     return { f, game, rezept, weigern, rot };
   };
-  // Welle 3, Ticket 17: was Führung, Rezept und feld.js davon lesen, je einzeln und zusammen
-  const P7C_DORF = ['nachwackeln', 'rezept-bleibt', 'waldsatz', 'waldhand'].map((n) => [n]), P7C_ALLE = P7C_DORF.flat();
   // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
   // (eingabe.js, pointerup und langes Drücken): in jedem Stand jedes Element antippen, die freien lang drücken, «Weiter».
   // Nur die Regeln: Es wird nichts gezeichnet (zeichneBild, pulse, gibFrei tun nichts), und die Uhren laufen nie; das prüft
   // der nächste Test
-  for (const schalter of [[], ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+  test('Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse', () => {
     const ohne = ohneSackgasse();
     let antworten = 0;
-    const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
+    const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts });
     Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
     const nachfolger = (l, brett, k, tipps, neu) => {
       const erg = { geloest: false, lang: false };
@@ -1019,7 +1012,7 @@ console.log('Führung im Dorf (Schritte)');
   // einem Dokument aus Attrappen und Modellen aus Kästen (three rechnet echt). Geprüft: Nichts wirft; je Schritt stehen
   // Kegel, Ziele und Rezept, wo sie sollen; das Licht holt den Kegel sofort an den Kristall; mit «Weiter» ist das Rezept
   // zu; nach dem Lösen bleibt nichts übrig. Wie es aussieht, prüft der Test nicht (geschichte-probe.mjs --dorf)
-  for (const schalter of [[], ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+  test('Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)', () => {
     const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
     const zelle = (el) => `${el.x},${el.z}`;
     // Uhren: setTimeout und das Ende der Animationen, in der Reihenfolge ihrer Zeit
@@ -1055,7 +1048,7 @@ console.log('Führung im Dorf (Schritte)');
     camera.position.set(0, 14, 9);
     camera.lookAt(0, 0, 0);
     const { f, game, rezept } = baueFuehrung({ THREE, camera, canvasEl: { clientWidth: 393, clientHeight: 873 },
-      document: { createElementNS: () => new Teil() }, getComputedStyle: () => ({ opacity: '1' }), setTimeout: setze, clearTimeout: loesche }, schalter);
+      document: { createElementNS: () => new Teil() }, getComputedStyle: () => ({ opacity: '1' }), setTimeout: setze, clearTimeout: loesche });
     Object.assign(rezept, { el: new Teil(), vorlesen: {} });
     f.baueBild = function () { // im Spiel aus HTML
       const teile = ['fz-loecher', 'fz-scheine', 'fz-hand'].map((k) => new Teil(k));
@@ -1124,15 +1117,12 @@ console.log('Führung im Dorf (Schritte)');
           f.weiter();
           assert.equal(offen(), null, wo('Rezept nach «Weiter»'));
         } else {
-          // ein Rezept geht von selbst zu; mit ?w3=rezept-bleibt bleibt das von «Mischung» von Schritt 1 bis «Weiter» offen
-          const gehalten = () => (schalter.includes('rezept-bleibt') && l.name === 'Mischung' && [1, 2].includes(f.schritt) ? '3,3' : null);
           const erster = l.name === 'Mischung' && k === 1; // gleich nach dem Antippen des Kristalls
           laufe(erster ? 5000 : 100);
-          if (erster || gehalten()) assert.equal(offen(), gehalten(), wo('Rezept, während man dreht'));
+          if (erster) assert.equal(offen(), null, wo('Das Rezept ist von selbst zugegangen'));
           if (erster) { f.vorzeigen = true; f.zeigeHand(); f.zeichneBild(); } // sie ging inzwischen in ihre Pause
           tippe(board.elements.find((el) => zelle(el) === zellen[0]), s.richtung ?? 1);
           laufe(150);
-          if (gehalten()) assert.equal(rezept.gehalten && zelle(rezept.gehalten), gehalten(), wo('Rezept, während es wechselt'));
           licht();
           const am = f.aktuell() && L.schrittZellen(f.aktuell()), kristall = [...hell].map(zelle).includes(am?.[0]);
           if (f.schritt > k && kristall) assert.deepEqual([f.wechselt, zelle(f.kegel[0].el)], [false, am[0]], wo('Der Kegel wandert mit dem Licht'));
@@ -1186,7 +1176,7 @@ console.log('Führung im Dorf (Schritte)');
     assert.deepEqual(toene([]), [['Schritt', 0]]);
     assert.deepEqual(toene(['nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
   });
-  // Welle 3, Ticket 17 (F1, F4): Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
+  // Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
   test('Hand: wer geht, verliert zuerst seine Form, der Stil wird gerechnet, dann erst ist er verborgen; ihr Anflug wartet auf die Ebene', () => {
     const { f } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }), log = [], stil = { display: '' }, daten = { art: 'tippen' };
     f.handEl = { getBoundingClientRect: () => log.push('Stil'),
@@ -1220,15 +1210,15 @@ console.log('Führung im Dorf (Schritte)');
     const imFall = code('src/seite/geschichte/geschichte.js').match(/^  imFall\([\s\S]*?^  \},/m)[0];
     assert.match(imFall, /#fuehrung'[\s\S]*id: 'ebene', duration: 300, delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
   });
-  // Welle 3, Ticket 17, nachwackeln: Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
-  test('Satz im Band: mit ?w3=nachwackeln erst nach dem Wackeln (480 ms), nur in «Erstes Licht», Schritt 2; sonst nach 120 ms', () => {
+  // Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
+  test('Satz im Band: nach dem festen Spiegel erst nach dem Wackeln (480 ms, nur in «Erstes Licht», Schritt 2), sonst nach 120 ms', () => {
     const sek = +code('src/seite/brett/feld.js').match(/^const WEIGERN = \{ dauer: ([\d.]+),/m)[1];
     // je Schritt ausser dem letzten: ihn schaffen, dann die Zeiten (ms), zu denen das Band den alten Satz ausblendet (aus),
     // den neuen zeigt (satz) und der Schritt gewechselt ist (kegel)
-    const zeiten = (schalter) => gefuehrt.map((l) => l.schritte.slice(0, -1).map((s, k) => {
+    const zeiten = gefuehrt.map((l) => l.schritte.slice(0, -1).map((s, k) => {
       let jetzt = 0;
       const uhren = [], { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
-        setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) }, schalter);
+        setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) });
       const board = L.createBoard(l), el = board.elements.find((e) => `${e.x},${e.z}` === L.schrittZellen(s)[0]), aus = {};
       Object.assign(game, { board, result: L.traceBeams(board), levelIndex: L.LEVELS.indexOf(l) });
       f.neu(game.levelIndex);
@@ -1245,10 +1235,9 @@ console.log('Führung im Dorf (Schritte)');
       return [aus.aus, aus.satz, aus.kegel].join(' ');
     }));
     const immer = '0 120 600', nach = `${sek * 1000 - 60} ${sek * 1000 + 60} 600`;
-    assert.deepEqual(zeiten([]), gefuehrt.map((l) => l.schritte.slice(1).map(() => immer)));
-    assert.deepEqual(zeiten(['nachwackeln']), [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
+    assert.deepEqual(zeiten, [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
   });
-  // Welle 3, Ticket 17, wuermchen: das Objekt aus brett.js mit einer Uhr der Lichtwelle (uShockT, 99: Ruhe)
+  // wuermchen: das Objekt aus brett.js mit einer Uhr der Lichtwelle (uShockT, 99: Ruhe)
   test('wuermchen: zwölf über den Kräutern hinten und an den Seiten, die langsam schweben und glimmen', () => {
     const { WUERMCHEN: w, wuermchenPlaetze, wuermchenBild } = WUERMCHEN, halb = 4.2, innen = halb + 0.2, aussen = halb + 0.7 - 0.13;
     const plaetze = wuermchenPlaetze((innen + aussen) / 2), streifen = (x) => Math.abs(x) >= innen - 0.05 && Math.abs(x) <= aussen + 0.05;
@@ -1276,16 +1265,15 @@ console.log('Führung im Dorf (Schritte)');
     assert.deepEqual(wuermchenPlaetze(4.585), wuermchenPlaetze(4.585), 'immer dieselben');
   });
   test('wuermchen: vor der ersten gelösten Übung keine, nach ihrer Lichtwelle bleiben sie bis zum Bergwald; das Dorf von vorn: wieder keine', () => {
-    const text = code('src/seite/brett/brett.js').match(/^const wuermchen = [\s\S]*?^\} : null;/m)[0], shockUniforms = { uShockT: { value: 99 } };
+    const text = code('src/seite/brett/brett.js').match(/^const wuermchen = [\s\S]*?^\};/m)[0], shockUniforms = { uShockT: { value: 99 } };
     let jetzt = 0;
-    const da = new Function('welle3', 'shockUniforms', 'SHOCK_REST_S', 'BED', 'FIXED_TIME', 'performance', 'wuermchenPlaetze', 'wuermchenBild',
+    const da = new Function('shockUniforms', 'SHOCK_REST_S', 'BED', 'FIXED_TIME', 'performance', 'wuermchenPlaetze', 'wuermchenBild',
       `${text}\nreturn wuermchen;`);
-    const baue = (schalter, fest = null) => da((n) => schalter.includes(n), shockUniforms, 8, { herbs: [4.4, 4.77] }, fest, { now: () => jetzt },
+    const baue = (fest = null) => da(shockUniforms, 8, { herbs: [4.4, 4.77] }, fest, { now: () => jetzt },
       WUERMCHEN.wuermchenPlaetze, WUERMCHEN.wuermchenBild);
-    assert.equal(baue([]), null);
-    const wuermchen = baue(['wuermchen']), feld = () => ({ setXYZ: nichts, setX: nichts }), netz = { geometry: { attributes: { position: feld(), aHell: feld() } } };
+    const wuermchen = baue(), feld = () => ({ setXYZ: nichts, setX: nichts }), netz = { geometry: { attributes: { position: feld(), aHell: feld() } } };
     const story = { drives: () => true, inDorf: true, choosing: false, running: false, grade: 'leicht', steps: [{ c: 0 }], step: 0, stand: { geloest: [], gesehen: [] } };
-    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts, wuermchen, story }, ['wuermchen']);
+    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts, wuermchen, story });
     f.zeichneBild = nichts;
     const neu = (i) => { Object.assign(game, { board: L.createBoard(L.LEVELS[i]), levelIndex: i }); f.neu(i); };
     const bild = (ms, welle = 99) => { shockUniforms.uShockT.value = welle; for (const bis = jetzt + ms; jetzt < bis;) { jetzt += 20; wuermchen.bild(netz); } return +wuermchen.staerke.toFixed(2); };
@@ -1315,7 +1303,7 @@ console.log('Führung im Dorf (Schritte)');
     story.inDorf = false;
     neu(L.TUTORIAL_COUNT);
     assert.equal(bild(20), 0, 'im Bergwald');
-    const fest = baue(['wuermchen'], 4);
+    const fest = baue(4);
     assert.deepEqual(fest.jetzt(), fest.jetzt(), '?t=');
     // Unter dem Abdunkeln der Führung bleiben sie im Bild so hell wie ohne
     const hell = [], ort = { setXYZ: nichts }, imBild = (w, deckt) => { hell.length = 0; w.bild({ geometry: { attributes: { position: ort, aHell: { setX: (i, h) => hell.push(h) } } } });
@@ -1332,9 +1320,9 @@ console.log('Führung im Dorf (Schritte)');
     assert.ok(Math.abs(wuermchen.unter - 0.52) < 1e-9);
     assert.ok(code('src/stil/oberflaeche.css').includes('#fuehrung .fz-dunkel { fill: rgb(3, 3, 8); opacity: 0; transition: opacity 0.5s ease; }'), 'die Ebene blendet in 0,5 s');
   });
-  // Welle 3, Ticket 17: Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
+  // Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
   // selbst fehlt (wald.steht: der Satz ist zu sehen), die Uhren laufen mit laufe
-  const imWald = (schalter, { grad = 'leicht', platz = 0, geloest = [], gesehen = ['prolog', 'angebot', 'wald'], dorf, replay = false } = {}) => {
+  const imWald = ({ grad = 'leicht', platz = 0, geloest = [], gesehen = ['prolog', 'angebot', 'wald'], dorf, replay = false } = {}) => {
     let jetzt = 0;
     const uhren = [], byName = new Map(L.LEVELS.map((l, i) => [l.name, i])), gesagt = [];
     const steps = L.STORY_LEVELS[grad].flatMap((namen, c) => namen.map((n) => ({ c, index: byName.get(n) })));
@@ -1342,26 +1330,20 @@ console.log('Führung im Dorf (Schritte)');
       stand: { geloest, gesehen: [...gesehen], dorf }, see(m) { this.stand.gesehen.push(m); } };
     const flow = { state: 'in', solved: false };
     const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, story, flow, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
-      setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) }, schalter);
-    const hand = []; // was die Hand zeigt: [ms, Zelle, Geste, in Schleife]
-    let schleife = false;
-    Object.assign(f, { nimmSchein: nichts, zeichneBand() { gesagt.push(this.wald?.steht ? this.wald.satz.text : null); }, bild: { style: {} }, platziere: nichts,
-      handEl: { classList: { remove: () => { schleife = false; }, toggle: (k, an) => { schleife = an; } } },
-      wechsleHand: (el, art) => hand.push([jetzt, `${el.x},${el.z}`, art, schleife]),
-      zeichneBild() { if (hand.length && !this.hand && hand.at(-1)[1]) hand.push([jetzt, null]); } });
+      setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) });
+    Object.assign(f, { nimmSchein: nichts, zeichneBand() { gesagt.push(this.wald?.steht ? this.wald.satz.text : null); }, bild: { style: {}, getAnimations: () => [] }, zeichneBild: nichts });
     const index = steps[platz].index, board = L.createBoard(L.LEVELS[index]);
     Object.assign(game, { board, result: L.traceBeams(board), levelIndex: index });
     f.neu(index);
     const laufe = (ms) => { for (const ende = jetzt + ms; jetzt < ende;) { jetzt += 10; uhren.forEach((u, i) => { if (u?.wann <= jetzt) { uhren[i] = null; u.tun(); } }); } };
-    return { f, story, flow, board, laufe, hand, satz: () => (f.wald?.steht ? f.wald.satz.text : null), gesagt, steht: () => { flow.state = 'play'; f.start(); } };
+    return { f, story, flow, board, laufe, satz: () => (f.wald?.steht ? f.wald.satz.text : null), gesagt, steht: () => { flow.state = 'play'; f.start(); } };
   };
-  test('waldsatz: je ein Satz in den ersten zwei Leveln von «Leicht», im Durchgang und nur bis zum Lösen; ohne Schalter keiner', () => {
-    const namen = L.STORY_LEVELS.leicht.flat(), nach = (schalter, o) => { const w = imWald(schalter, o); w.steht(); w.laufe(1000); return w.satz(); };
-    assert.deepEqual([0, 1, 2, 10].map((platz) => nach(['waldsatz'], { platz })), ['fuehrung.wald.1', 'fuehrung.wald.2', null, null]);
+  test('waldsatz: je ein Satz in den ersten zwei Leveln von «Leicht», im Durchgang und nur bis zum Lösen', () => {
+    const namen = L.STORY_LEVELS.leicht.flat(), nach = (o) => { const w = imWald(o); w.steht(); w.laufe(1000); return w.satz(); };
+    assert.deepEqual([0, 1, 2, 10].map((platz) => nach({ platz })), ['fuehrung.wald.1', 'fuehrung.wald.2', null, null]);
     assert.deepEqual(namen.slice(0, 2), ['Wasserfarbe', 'Lichtblick']);
-    for (const o of [{ replay: true }, { geloest: ['Wasserfarbe'] }, { grad: 'mittel' }, { grad: 'schwer' }]) assert.equal(nach(['waldsatz'], o), null, JSON.stringify(o));
-    assert.equal(nach(['waldsatz'], { platz: 1, geloest: ['Wasserfarbe'] }), 'fuehrung.wald.2');
-    assert.equal(nach([]), null);
+    for (const o of [{ replay: true }, { geloest: ['Wasserfarbe'] }, { grad: 'mittel' }, { grad: 'schwer' }]) assert.equal(nach(o), null, JSON.stringify(o));
+    assert.equal(nach({ platz: 1, geloest: ['Wasserfarbe'] }), 'fuehrung.wald.2');
   });
   test('waldsatz: unten; deckte er die Platte, oben, aber nie über den hinteren Steinen (quer bleibt er unten)', () => {
     const lage = (kasten, oben, unten, kopf = 60) => WALD.satzLage({ kasten: { oben: kasten, hoehe: 44 }, platte: { oben, unten }, kopf, abstand: 8 });
@@ -1372,7 +1354,7 @@ console.log('Führung im Dorf (Schritte)');
   });
   test('waldsatz: 0,6 s nachdem das Brett steht, ohne Sperre; weg mit der ersten Drehung, der zweite auch mit dem ersten Kristall', () => {
     for (const platz of [0, 1]) {
-      const w = imWald(['waldsatz'], { platz }), dreh = w.board.elements.find((e) => L.isRotatable(e)), kristall = w.board.elements.find((e) => e.type === 'target');
+      const w = imWald({ platz }), dreh = w.board.elements.find((e) => L.isRotatable(e)), kristall = w.board.elements.find((e) => e.type === 'target');
       w.laufe(2000);
       assert.equal(w.satz(), null, 'das Brett wächst noch');
       w.steht();
@@ -1392,12 +1374,12 @@ console.log('Führung im Dorf (Schritte)');
       assert.equal(w.satz(), null, 'er kommt auf diesem Brett nicht wieder');
     }
     // schon im Aufbau gedreht: kein Satz mehr; unter dem Menü wartet er
-    const w = imWald(['waldsatz']);
+    const w = imWald();
     w.f.gedreht(w.board.elements.find((e) => L.isRotatable(e)), 1);
     w.steht();
     w.laufe(2000);
     assert.equal(w.satz(), null);
-    const m = imWald(['waldsatz']);
+    const m = imWald();
     m.story.choosing = true;
     m.steht();
     m.laufe(2000);
@@ -1406,31 +1388,6 @@ console.log('Führung im Dorf (Schritte)');
     m.f.zeigen();
     m.laufe(600);
     assert.equal(m.satz(), 'fuehrung.wald.1');
-  });
-  test('waldhand: im ersten Level des Bergwalds einmal Tippen und langes Drücken am ersten Stein der Lösung, wenn das Dorf nicht gespielt ist', () => {
-    const ganz = [[1000, '2,3', 'tippen', false], [3600, '2,3', 'halten', true], [5400, null]];
-    const w = imWald(['waldhand']), dreh = w.board.elements.find((e) => L.isRotatable(e));
-    assert.equal(Object.keys(L.LEVELS.find((l) => l.name === 'Wasserfarbe').solution)[0], '2,3');
-    w.steht();
-    w.laufe(900);
-    assert.ok(!w.story.stand.gesehen.includes('waldhand'), 'gesehen ist sie erst, wenn sie kommt');
-    w.laufe(9000);
-    assert.deepEqual([w.hand, w.f.hand, w.satz(), w.gesagt.some(Boolean)], [ganz, false, null, false]);
-    assert.ok(!w.f.aktiv() && w.board.elements.every((e) => w.f.darf(e)), 'nichts ist gesperrt');
-    assert.deepEqual(w.story.stand.gesehen.filter((m) => m === 'waldhand'), ['waldhand']);
-    const nach = (schalter, o) => { const x = imWald(schalter, o); x.steht(); x.laufe(9000); return x.hand; };
-    for (const dorf of [undefined, { ende: null }, { ende: 'uebersprungen' }]) assert.deepEqual(nach(['waldhand'], { dorf }), ganz, JSON.stringify(dorf));
-    for (const o of [{ dorf: { ende: 'gespielt' } }, { platz: 1 }, { replay: true }, { gesehen: ['waldhand'] }]) assert.deepEqual(nach(['waldhand'], o), [], JSON.stringify(o));
-    for (const schalter of [[], ['waldsatz']]) assert.deepEqual(nach(schalter), []);
-    // sie geht mit der Drehung, in jeder ihrer Gesten und schon vorher
-    for (const [ms, bisher] of [[500, []], [2000, ganz.slice(0, 1)], [4000, ganz.slice(0, 2)]]) {
-      const x = imWald(['waldhand', 'waldsatz']);
-      x.steht();
-      x.laufe(ms);
-      x.f.gedreht(dreh, 1);
-      x.laufe(9000);
-      assert.deepEqual([x.hand, x.f.hand, x.satz()], [[...bisher, ...(bisher.length ? [[ms, null]] : [])], false, null], `${ms} ms`);
-    }
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const l of gefuehrt) {

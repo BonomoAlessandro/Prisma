@@ -151,7 +151,7 @@ test('Schritte: je ein oder zwei kurze Sätze (3–18 Wörter, höchstens 105 Ze
     }
   }
 });
-test('Sätze im Bergwald (?w3=waldsatz): kurz wie die der Schritte, auf beiden Geräten', () => {
+test('Sätze im Bergwald: kurz wie die der Schritte, auf beiden Geräten', () => {
   for (const k of Object.keys(SPRACHEN)) for (const { text } of WALDSATZ.saetze) for (const touch of [true, false]) {
     const x = uebersetzer(SPRACHEN, k)(text, { touch });
     assert.ok(x !== text && wort(x) >= 3 && wort(x) <= 18 && x.length <= 105 && !/[{}]/.test(x), `${k}: «${x}»`);
@@ -297,7 +297,7 @@ test('index.html: Seitentitel und Beschreibung wie in de.json; sonst kein Elemen
 
 console.log('Englisch und Ton (Ticket 08)');
 /** Texte, die sich vorlesen: die Geschichte (ohne Knöpfe und Titel) und die Führung. */
-const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende|endeLicht)$'
+const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende)$'
   + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei|wald)\\.)');
 test('Geschichte und Führung ohne Gedankenstrich, Doppelpunkt und Strichpunkt (PLAN 1a.2), je Sprache', () => {
   for (const [k, texte] of Object.entries(SPRACHEN)) {

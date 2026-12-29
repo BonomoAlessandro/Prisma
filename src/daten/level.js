@@ -120,7 +120,7 @@ const UEBUNGEN = [
     name: 'Mischung', tutorial: true,
     schritte: [
       { text: 'fuehrung.schritt.mischung.1', bei: '3,3', weiter: 'antippen' },
-      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow', ziel: '3,3', rezeptBleibt: '3,3' }, // rezeptBleibt: das Rezept des Kristalls bleibt offen, nur ?w3=rezept-bleibt
+      { text: 'fuehrung.schritt.mischung.2', bei: '3,1', weiter: 'strahl', trifft: '3,3', farbe: 'yellow', ziel: '3,3' },
       { text: 'fuehrung.schritt.mischung.3', bei: '3,3', weiter: 'erklaerung', rezept: true },
       { text: 'fuehrung.schritt.mischung.4', bei: '5,2', weiter: 'drehen', ziel: '6,2' },
     ],

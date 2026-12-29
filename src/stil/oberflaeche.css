@@ -82,6 +82,8 @@
 #band .band-zeile { display: flex; align-items: center; gap: 14px; min-height: 34px; transition: opacity 0.13s ease; }
 #band .band-zeile.wechsel { opacity: 0; transition-duration: 0.1s; }
 #band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: rgba(242, 240, 248, 0.96); }
+/* neben «Weiter» (fuehrung.zeichneBand): kein Wort allein auf der letzten Zeile */
+#band.mit-weiter .band-satz { text-wrap: balance; }
 #band .fuehrung-weiter {
   pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em);
   font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #17130a;
@@ -97,6 +99,10 @@
 }
 @keyframes band-neben { from { opacity: 0; } }
 #band .band-neben[hidden] { display: none; }
+/* Satz im Bergwald (fuehrung.zeichneWaldsatz), ohne Punkte; oben: unter der Kopfzeile, wo es unten die Platte deckte und
+   oben Platz ist */
+#band.wald .band-punkte { display: none; }
+#band.oben { bottom: auto; top: var(--band-oben); }
 @media (max-width: 520px) {
   #band .band-kasten { padding: 9px 10px 10px 14px; }
   #band .band-satz { font-size: 14px; }
@@ -115,6 +121,8 @@
   #band .band-zeile { flex: 1 1 auto; min-width: 0; min-height: 30px; }
   #band .band-satz { font-size: 13.5px; line-height: 1.4; }
   #band .band-neben { font-size: 11px; padding: 3px 10px; }
+  /* im Bergwald nur so breit wie der Satz: In Level 2 stehen vorn rechts Steine */
+  #band.wald .band-kasten { width: fit-content; max-width: 100%; margin-right: auto; padding-right: 14px; }
 }
 /* Abdunkeln, Lichtkegel und Hand über dem Brett (fuehrung.zeichneBild): an der Bildschirmlage der Elemente
    (fuehrung.platziere), unter Kopfzeile und Band (im Dokument davor). Nur sichtbar, solange die Führung etwas zeigt;

@@ -803,12 +803,12 @@ const story = {
   },
   /**
    * «Gelöst» steht, und «Weiter» führt in eine andere Welt (Reise, beim Wiederholen die Weltgrenze): deren Himmel
-   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s. Mit
-   * ?w3=uebergabe ebenso nach der letzten Übung den Bergwald: Sonst wartet der Abschied vom Dorf auf ihn.
+   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s.
+   * Ebenso nach der letzten Übung den Bergwald: Sonst wartete der Abschied vom Dorf auf ihn.
    */
   preloadNext() {
-    const cur = !this.inDorf && this.steps[this.step], wald = this.inDorf && this.uebung === TUTORIAL_COUNT - 1
-      && (welle3('uebergabe') || welle3('uebergabe-ruhig')), next = this.steps[cur ? this.step + 1 : this.step];
+    const cur = !this.inDorf && this.steps[this.step], wald = this.inDorf && this.uebung === TUTORIAL_COUNT - 1;
+    const next = this.steps[cur ? this.step + 1 : this.step];
     if (cur ? !next || next.c === cur.c : !wald) return;
     const sky = STORY_CHAPTERS[next.c].sky, index = game.levelIndex;
     setTimeout(() => {
@@ -903,8 +903,7 @@ const story = {
     // schaut in den Himmel, die Vorschau steht schon, das Netz und das scharfe Bild blenden weich darüber ein. Solange
     // der Himmel fehlt, zeichnet sich der Kleine Wagen (ladeZeichen; unter Menü und Übersicht nicht)
     const warte = async () => {
-      // nicht, solange ein Satz auf Tippen wartet (Ende des Dorfs: Der Wald lädt schon, während man liest) oder das
-      // Licht über ihm steht (uebergabe)
+      // nicht, solange ein Satz auf Tippen wartet oder das Licht über ihm steht (uebergabe: Der Wald lädt, während man liest)
       for (let t = 0; !skyTheme.ready && t < 8 && performance.now() < this.himmelBis; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap && !this.entering?.traegt); await this.wait(0.1); }
       ladeZeichen.warte(false);
     };
@@ -970,8 +969,7 @@ const story = {
   },
   /**
    * Ende des Kapitels «Im Dorf» (art: 'gespielt' nach der letzten Übung, 'uebersprungen'): «Gelöst», Kopfzeile und
-   * Knöpfe gehen weg, der Blick hebt sich, darunter versinkt die Übung; der Satz zum Ende wartet auf Tippen, dann
-   * tragen die Glühwürmchen das Licht in den Bergwald (Einstieg wie nach dem Prolog). Während einer Zwischenszene
+   * Knöpfe gehen weg, dann tragen die Glühwürmchen das Licht in den Bergwald (uebergabe). Während einer Zwischenszene
    * wartet ein «Überspringen», bis sie fertig ist (done).
    */
   async dorfEnde(art) {
@@ -990,41 +988,13 @@ const story = {
     this.inDorf = false;
     this.replay = false;
     this.save();
-    if (welle3('uebergabe') || welle3('uebergabe-ruhig')) {
-      await leistung.waehrend('einstieg', this.uebergabe());
-      this.done();
-      return;
-    }
-    if (this.gaze === 0) this.aimGaze(STORY_UP);
-    const hoch = this.gazeTo(1, 1.8);
-    await this.wait(0.6);
-    this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el,
-      () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, tap: t('geschichte.tippen') })));
-    await hoch;
-    const { index } = this.steps[this.step], sunk = this.sinkTo(index); // erst im Himmel: kein leeres Brett
-    // der Himmel des Bergwalds kommt schon, während der Satz steht («Am Waldrand blinken schon …»): Nach dem Tippen
-    // wartet der Einstieg dann nicht mehr auf ihn (Review Ticket 07)
-    const wald = this.skyOf(STORY_CHAPTERS[0]);
-    await this.untilTap();
-    this.tippWeg();
-    await wald;
-    await leistung.waehrend('einstieg', this.enter(index, STORY_CHAPTERS[0], sunk));
+    await leistung.waehrend('einstieg', this.uebergabe());
     this.done();
   },
   /**
-   * Ende des Dorfs, getippt: Die Aufforderung blendet in 150 ms aus, von der Helligkeit aus, die sie im Puls gerade hat;
-   * ihr Platz bleibt (warte; geleert fiele ihre Zeile weg, und der Satz rückte hinab).
-   */
-  tippWeg() {
-    const cap = this.el.querySelector('.caption'), tap = cap.querySelector('.tap'), { opacity } = getComputedStyle(tap);
-    cap.classList.add('warte');
-    tap.animate([{ opacity, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 150);
-  },
-  /**
-   * Vom Dorf in den Bergwald mit einem einzigen Tipp (?w3=uebergabe; STORY_UEBERGABE), statt Satz mit Tippen und Einstieg
-   * mit Tippen: Die Glühwürmchen heben von den Kräutern am Rand des Bretts ab und sammeln sich über den Kristallen (ist
-   * die Übung nicht gelöst, übersprungen, über der Mitte); dort entsteht der Lichtpunkt und steigt mit dem Blick in den
-   * Himmel, bis er über dem Satz steht: im Bild gerade, sein Abstand geht dabei von dem des Bretts zu dem des Einstiegs
+   * Vom Dorf in den Bergwald mit einem einzigen Tipp (STORY_UEBERGABE): Die Glühwürmchen heben von den Kräutern am Rand
+   * des Bretts ab und sammeln sich über den Kristallen (ist die Übung nicht gelöst, übersprungen, über der Mitte); dort
+   * entsteht der Lichtpunkt und steigt mit dem Blick in den Himmel, bis er über dem Satz steht: im Bild gerade, sein Abstand geht dabei von dem des Bretts zu dem des Einstiegs
    * (im Kehrwert gleichmässig, wie in fall), im Bild ist er immer so gross wie dort. Danach versinkt das Brett, und der
    * Himmel des Bergwalds kommt. Der Satz bleibt, bis man ihn gelesen hat (ein Tipp kürzt das ab) und der Himmel da ist;
    * dann wechselt er in den Untertitel der Ankunft (enter mit wie.licht), wo das Licht auf den Tipp wartet.
@@ -1033,7 +1003,7 @@ const story = {
   async uebergabe() {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
-    const inhalt = () => ({ kicker: STORY_DORF.title, text: t('geschichte.dorf.endeLicht'), path: 0 });
+    const inhalt = () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, path: 0 });
     // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
     const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
     this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
@@ -1052,9 +1022,9 @@ const story = {
       carrier.orb.copy(fl.position);
       carrier.massstab = r / dist;
     };
-    const sitzende = wuermchen?.da ? wuermchen.jetzt() : [];
+    const sitzende = wuermchen.da ? wuermchen.jetzt() : [];
     carrier.start('glow', von, still ? null : abflug(STORY_CARRIERS.glow.count, (BOARD + PLATE) / 4, sitzende, U.verzug));
-    wuermchen?.sitzen(false);
+    wuermchen.sitzen(false);
     stelle(0);
     fl.material.opacity = 0;
     fl.visible = true;
@@ -1078,7 +1048,7 @@ const story = {
       }
     })();
     const wald = this.skyOf(ch);
-    const bis = await steht + (welle3('uebergabe-ruhig') ? U.ruhig : U.lesen) * 1000;
+    const bis = await steht + U.lesen * 1000;
     this.fast = 1; // Tippen beim Aufsteigen macht nur dieses schneller; ab jetzt heisst es: gelesen
     while (!e.skip && this.fast === 1 && performance.now() < bis) await this.wait(0.05);
     this.fast = 1;

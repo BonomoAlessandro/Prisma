@@ -9,7 +9,6 @@ import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
 import { wuermchenBild, wuermchenPlaetze } from '../../wuermchen.js';
 import { alsGlobal } from '../testschnittstelle.ts';
-import { welle3 } from '../welle3.js';
 import { NACHLESE } from '../../nachlesewerte.js';
 
 /* =====================================================================
@@ -1312,11 +1311,10 @@ function raisedBedBoard(v) {
   flies.frustumCulled = false;
   flies.renderOrder = 6;
   flies.visible = false;
-  const sitzende = wuermchen?.punkte(flies.material);
+  const sitzende = wuermchen.punkte(flies.material);
 
   const group = new THREE.Group();
-  group.add(floorTop, box, caps, pegMesh, stalkMesh, blobMesh, flowerMesh, sproutMesh, flies);
-  if (sitzende) group.add(sitzende);
+  group.add(floorTop, box, caps, pegMesh, stalkMesh, blobMesh, flowerMesh, sproutMesh, flies, sitzende);
 
   // Überblenden: boardBlend (für alle Arten gleich); die Glühwürmchen blenden mit dem Anteil (uBed.x)
   const all = [floorMaterial, sideMat, capMat, plantMat, sproutMat];
@@ -1337,22 +1335,22 @@ function raisedBedBoard(v) {
       uBed.value.set(k, s.y > 0 && s.x < 0.5 ? Math.min(1, s.y * 3) : 1, renderer.getPixelRatio(), 0);
       sproutMesh.visible = t < BED.sproutsEnd;
       flies.visible = t < BED.fliesEnd;
-      if (sitzende) wuermchen.bild(sitzende);
+      wuermchen.bild(sitzende);
     },
     dispose() {
       group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const m of [...all, flies.material]) m.dispose();
-      sitzende?.material.dispose();
+      sitzende.material.dispose();
       for (const t of textures) t.dispose();
     },
   };
 }
 /**
- * ?w3=wuermchen: Zwölf Glühwürmchen bleiben nach der Lichtwelle der ersten gelösten Übung auf dem Hochbeet sitzen
+ * Zwölf Glühwürmchen bleiben nach der Lichtwelle der ersten gelösten Übung auf dem Hochbeet sitzen
  * (Plätze, Schweben und Glimmen: src/wuermchen.js), immer gleich viele. Ob sie da sind, sagt die Führung (sitzen); fürs
  * Hochbeet ein eigenes Netz aus zwölf Punkten. Sie laufen in der Ruhe-Bildrate mit: keine Weckstelle.
  */
-const wuermchen = welle3('wuermchen') ? {
+const wuermchen = {
   da: false,        // sie sitzen dort (oder kommen gerade)
   wartet: false,    // auf die Lichtwelle: erst hinter ihr
   staerke: 0,       // 0 … 1, blendet sie ein
@@ -1408,7 +1406,7 @@ const wuermchen = welle3('wuermchen') ? {
     this.jetzt().forEach((p, i) => { position.setXYZ(i, p.x, p.y, p.z); aHell.setX(i, p.hell * this.staerke / (1 - this.unter)); });
     position.needsUpdate = aHell.needsUpdate = true;
   },
-} : null;
+};
 
 /* ---------- Moospolster (Art moss): das Brett des Bergwalds (Ticket 07) ---------- */
 
