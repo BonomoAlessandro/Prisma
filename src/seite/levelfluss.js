@@ -381,6 +381,7 @@ const celebration = {
     else if (this.plan.tempo) this.plan.antworten.forEach((a, i) => { if (a.ton !== null) ton(this.colors[i], a.ton); });
     else for (const color of new Set(this.colors)) ton(color, LOESUNG.einatmen); // alle zugleich: jede Farbe einmal
     audio.chord(this.colors, this.chordAt, out);
+    if (this.plan) audio.stoffklang(skyTheme.current, this.chordAt, out); // ?w3=klang-…: mit dem Lichtring
     adaptiveResolution.hold(this.chordAt + 3); // Funken und Bloom-Puls nicht als Leistungsproblem werten
   },
 
@@ -620,6 +621,7 @@ function changeLevel(index) {
   flow.ruhig = wenigerBewegung();
   flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index])
     ? abbauplan(game.board.elements, NACHLESE.naht && { anlauf: !flow.ruhig }) : null;
+  audio.abbau(flow.plan && index !== game.levelIndex); // ?w3=abbautoene: nicht beim Neustart
   flow.waechst = false;
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
@@ -675,6 +677,7 @@ function enterLevel(index, rollen = false) {
   flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
   if (flow.t) wechselBild(false); // die erste Lampe steht schon in diesem Bild
+  if (flow.plan) audio.aufbau(flow.plan, flow.t); // ?w3=ticks: je Art von Stein einer
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
   ui.showHud(index);
 }

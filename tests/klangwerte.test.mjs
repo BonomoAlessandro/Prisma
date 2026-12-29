@@ -241,6 +241,62 @@ test('Stumm: kein Knoten, kein Zähler; «Ton aus» blendet den Ausgang für all
   assert.deepEqual(audio.master.gain.verlauf.at(-1).slice(0, 2), ['hin', 0]);
   assert.deepEqual(baut(tun), []);
 });
+/** Eine Funktion oder Methode aus levelfluss.js als Text, bis zu ihrer schliessenden Klammer auf derselben Einrückung */
+const levelfluss = lies('src/seite/levelfluss.js');
+const stueck = (anfang) => {
+  const [, rand] = levelfluss.match(new RegExp(`^( *)${anfang.replace(/[()]/g, '\\$&')}`, 'm')) ?? assert.fail(`${anfang} nicht gefunden`);
+  const ab = levelfluss.slice(levelfluss.search(new RegExp(`^${rand}${anfang.replace(/[()]/g, '\\$&')}`, 'm')));
+  return ab.slice(0, ab.search(new RegExp(`^${rand}\\}`, 'm')) + rand.length + 1);
+};
+/** Alles, was die Funktionen sonst noch nennen: lässt sich rufen, lesen und setzen und tut nichts (als Zahl 0) */
+const egal = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : egal()),
+  apply: egal, set: () => true });
+/** Code aus levelfluss.js mit diesen Namen; was fehlt, ist egal */
+const mit = (namen, code) => new Function('umwelt', `with (umwelt) { ${code} }`)(new Proxy(namen, { has: (_, k) => typeof k === 'string' && !(k in globalThis && !(k in namen)),
+  get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : egal()) }));
+const ziel = (color) => ({ userData: { element: { ...el('target', 3, 3), color }, arrivals: [{ worldDist: 4 }] } });
+
+test('Feier (celebration): der Stoffklang der Welt einmal, mit dem Akkord, über ihren Ausgang; im Würfel keiner', () => {
+  for (const wuerfel of [0, 3]) {
+    const { audio, ctx, baut } = ton(['klang-meer']), rufe = [], echt = audio.stoffklang, plan = { antworten: [{ kristall: 0, zeit: 0.4, ton: 0.4, funken: 0 }], akkord: 0.52, tafel: 1.42, tempo: 9 };
+    audio.stoffklang = function (...x) { rufe.push(x); echt.apply(this, x); };
+    const feier = mit({ audio, cubeView: { size: wuerfel }, loesungsplan: () => plan, skyTheme: { current: 'beach' }, game: {}, CELEBRATE: { step: 0.2, chordPause: 0.12, panelDelay: 1.2 }, LOESUNG: { einatmen: 0.25 } },
+      `return { rain: egal, ende() { this.active = false; }, ${stueck('start(targets) {')}, ${stueck('cancel() {')} };`.replace('egal', '{ stop() {} }'));
+    const neu = baut(() => feier.start([ziel(1)])), aus = feier.sound;
+    if (wuerfel) { assert.deepEqual([rufe, audio.gespielt], [[], {}]); continue; }
+    assert.deepEqual(rufe.map(([h, wann, out]) => [h, wann, out === aus]), [['beach', plan.akkord, true]]);
+    const quelle = neu.filter((k) => k.art === 'BufferSource');
+    assert.deepEqual(quelle.map((q) => q.von), [plan.akkord]);
+    // Abbruch (wieder verdreht, «Weiter», Neustart): Alles, was die Feier baut, hängt an ihrem Ausgang, und der blendet aus
+    const enden = new Set(neu.flatMap((k) => k.nach).filter((z) => !neu.includes(z)));
+    assert.deepEqual([...enden].sort(), [audio.dry, audio.wet].sort());
+    assert.deepEqual(neu.filter((k) => k.nach.includes(audio.dry) || k.nach.includes(audio.wet)), [aus.dry, aus.wet]);
+    ctx.currentTime = 0.9;
+    feier.cancel();
+    assert.deepEqual([aus.dry, aus.wet].map((g) => g.gain.verlauf.at(-1)), [['hin', 0, 0.9, 0.05], ['hin', 0, 0.9, 0.05]]);
+    assert.equal(feier.sound, null);
+  }
+});
+test('Levelwechsel: Abschied bei «Weiter», keiner beim Neustart; Ticks nach dem Zeitplan; in der Geschichte und im Würfel nichts', () => {
+  const lauf = ({ index = 4, holdEnter = false, dim, rollen = true, vorsprung = 0 }) => {
+    const rufe = [], brett = { elements: ROLLEN.map(([type], i) => el(type, i, 1)), dim }, flow = { state: 'play', t: 0, reste: new Map(), plan: null };
+    const namen = { audio: { abbau: (x) => rufe.push(['abbau', !!x]), aufbau: (...x) => rufe.push(['aufbau', ...x]) }, flow, LEVELS: Array(9).fill({ dim }), story: { holdEnter },
+      game: { board: brett, levelIndex: 3, objects: new Map() }, abbauplan, aufbauplan, mitPlan: (b) => b.dim !== 3, NACHLESE: { naht: !!vorsprung }, NAHT: { ...NAHT, vorsprung },
+      loadLevel: (_, tun) => tun(brett), wenigerBewegung: () => false };
+    mit(namen, `${stueck('function changeLevel(index) {')}\nchangeLevel(${index});`);
+    const plan = flow.plan;
+    mit(namen, `${stueck('function enterLevel(')}\nenterLevel(${index}, ${rollen && !!plan});`);
+    return { rufe, flow };
+  };
+  for (const vorsprung of [0, 0.03]) {
+    const { rufe, flow } = lauf({ vorsprung });
+    assert.deepEqual(rufe, [['abbau', true], ['aufbau', flow.plan, vorsprung]], '«Weiter»');
+    assert.ok(flow.plan.steht.size === 6);
+  }
+  assert.deepEqual(lauf({ index: 3 }).rufe.map(([was, x]) => [was, was === 'abbau' ? x : !!x]), [['abbau', false], ['aufbau', true]], 'Neustart');
+  assert.deepEqual(lauf({ holdEnter: true }).rufe, [['abbau', false]], 'Geschichte');
+  assert.deepEqual(lauf({ dim: 3 }).rufe, [['abbau', false]], 'Würfel');
+});
 test('Wechsel: Abschied nur bei «Weiter», je Rolle ein Tick, zweite Stufen gewinnen, der nächste Wechsel blendet aus', () => {
   const lauf = (namen, weiter) => { const t = ton(namen); t.neu = t.baut(() => { t.audio.abbau(weiter); t.audio.aufbau(BRETT, 0.03); }); return t; };
   assert.deepEqual(lauf(['ticks', 'abbautoene'], true).audio.gespielt, { abbautoene: 1, ticks: 6 });
