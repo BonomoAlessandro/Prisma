@@ -34,6 +34,7 @@ const ALLE = {
   app: 'app.test.mjs',
   wechselplan: 'wechselplan.test.mjs',
   loesungsplan: 'loesungsplan.test.mjs',
+  klangwerte: 'klangwerte.test.mjs',
   nachlesewerte: 'nachlesewerte.test.mjs',
   startbild: 'startbild.test.mjs',
   oberflaechenplan: 'oberflaechenplan.test.mjs',

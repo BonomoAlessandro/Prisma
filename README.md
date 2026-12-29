@@ -77,7 +77,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus
     `?w3=`, Paket P10; fällt weg, sobald gewählt ist), `waldhilfe.js` (Satz und Hand in den ersten Leveln des Bergwalds,
-    `?w3=waldsatz,waldhand`) und `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug, `?w3=wuermchen,uebergabe`).
+    `?w3=waldsatz,waldhand`), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug, `?w3=wuermchen,uebergabe`) und
+    `klangwerte.js` (Rezepte der Klänge aus `?w3=toene`: Stoffklang der Lichtwelle je Welt, Töne des Levelwechsels, Zeiten
+    der Ticks; die Knoten baut `ton.js`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -382,6 +384,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
+  - `node tests/klangwerte.test.mjs` prüft die Klänge der Welle 3 (`src/klangwerte.js`, `?w3=toene`; rund 1 s): Dauer der
+    Stoffklänge 1,2 bis 2,0 s, kein Band und kein Ton unter 400 Hz, A-Dur, der Ausgleich des Rauschens; Ticks in jedem
+    flachen Level steigend und mindestens 40 ms auseinander; ohne Schalter kein neuer Knoten, mit Schalter höchstens zwölf je
+    Klang und alles über den Ausgang der Feier. Wie etwas klingt, prüft kein Test.
   - `node tests/nachlesewerte.test.mjs` prüft die Werte der Nachlese an Brett und Licht (`src/nachlesewerte.js`; unter
     1 s): ohne `?w3=` genau die heutigen, je Name nur seine eigenen, von zwei Stufen gewinnt die zweite, die Namen
     decken sich mit `src/seite/welle3.js`, keine feine Linie unter 0,03.
