@@ -1,6 +1,7 @@
-// Klänge als reine Werte (Ticket 22 von .scratch/aussehen/): der Stoffklang der Lichtwelle je Welt und die Töne des Levelwechsels. Ohne Dokument und ohne AudioContext (tests/klangwerte.test.mjs); die Knoten
-// baut src/seite/ton.js. Alle tragenden Anteile liegen über 400 Hz (der Lautsprecher eines Handys gibt darunter kaum
-// etwas wieder), alles Gestimmte in A-Dur wie die Töne der Ziele.
+// Klänge als reine Werte (Ticket 22 von .scratch/aussehen/): der Stoffklang der Lichtwelle je Welt und die Töne des
+// Levelwechsels. Ohne Dokument und ohne AudioContext (tests/klangwerte.test.mjs); die Knoten baut src/seite/ton.js. Alle
+// tragenden Anteile liegen über 400 Hz (der Lautsprecher eines Handys gibt darunter kaum etwas wieder), alles Gestimmte in
+// A-Dur wie die Töne der Ziele.
 import { mulberry32 } from './zufall.js';
 import { ROLLEN, SCHEITEL } from './wechselplan.js';
 

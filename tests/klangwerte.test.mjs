@@ -1,7 +1,7 @@
-// Klänge der Lichtwelle und des Levelwechsels (Ticket 22 von .scratch/aussehen/): die Rezepte in src/klangwerte.js (Dauer, Bänder,
-// Stimmung, Pegel, Ausgleich des Rauschens), die Zeiten der Ticks über alle Level, und was src/seite/ton.js daraus an
-// Knoten baut (mit einem Kontext, der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft kein
-// Test. Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
+// Klänge der Lichtwelle und des Levelwechsels (Ticket 22 von .scratch/aussehen/): die Rezepte in src/klangwerte.js (Dauer,
+// Bänder, Stimmung, Pegel, Ausgleich des Rauschens), die Zeiten der Ticks über alle Level, und was src/seite/ton.js daraus
+// an Knoten baut (mit einem Kontext, der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft
+// kein Test. Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HALL_SECONDS, hallImpulse } from '../src/hall.js';

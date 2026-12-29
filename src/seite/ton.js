@@ -114,7 +114,7 @@ const audio = {
 
   /**
    * Die Kette von den Klängen zum Ausgang des Kontexts ctx: trocken und über den Hall in den Kompressor. Zurück: der
-   * Convolver, noch ohne Puffer. Für einen OfflineAudioContext (Messwerkzeug von Ticket 22) an einer Ableitung von audio.
+   * Convolver, noch ohne Puffer. Für einen OfflineAudioContext (Messung der Klänge) an einer Ableitung von audio.
    */
   _kette(ctx) {
     const comp = ctx.createDynamicsCompressor(); // fängt Spitzen ab, wenn viele Töne zusammenkommen

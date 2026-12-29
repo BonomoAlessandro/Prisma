@@ -1449,7 +1449,7 @@ function ohneZwischenszene(log, was) {
 }
 
 /**
- * Rückfahrt aus Menü und Übersicht ins Level (Welle 3, Ticket 21; story.resume): Kopfzeile und Knöpfe kommen erst mit dem
+ * Rückfahrt aus Menü und Übersicht ins Level (story.resume): Kopfzeile und Knöpfe kommen erst mit dem
  * Brett (Klasse rueckfahrt auf <html>), und wer dazwischen wieder öffnet, bricht sie ab. Geprüft: 0,3 s nach dem
  * Schliessen wieder geöffnet (gespielt sind nur die 0,3 s) und im selben Augenblick (der Blick bleibt oben); von dort in
  * ein Level einer anderen Welt, aus dem Menü in einen anderen Grad; «Menü» auf der zweiten Hälfte der Fahrt; schnell

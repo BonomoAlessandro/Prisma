@@ -402,7 +402,7 @@ function animateRotations(dt) {
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
  * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger zwei rote Wellen am Boden (roteWelle). Unter der
- * Führung zeigt die Wellen nur, was fest steht, auch der Stein der Lektion, und der Rand blitzt dort nur auf das Doppelte
+ * Führung klingt der Schlag nur am Stein der Lektion, die Wellen zeigt nur, was fest steht, und der Rand blitzt dort nur auf das Doppelte
  * (blitzDorf): Im hellen Lichtkegel würde er sonst blassrosa. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
  */
 const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4, blitzDorf: 1 };

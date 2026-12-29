@@ -1,6 +1,6 @@
-// Die Kamera von Hand: Schwung und Raste nach dem Loslassen, ab wann es eine Sicht
-// zurück gibt. Reine Rechnung ohne Szene und Dokument (tests/kamerawerte.test.mjs). Winkel in rad, wo nicht anders
-// genannt; lage { theta, phi }: die Drehung und Neigung gegen die Ausgangsansicht (cameraRig.goalTheta, goalPhi).
+// Die Kamera von Hand: Schwung und Raste nach dem Loslassen, ab wann es «Sicht zurück» gibt. Reine Rechnung ohne Szene
+// und Dokument (tests/kamerawerte.test.mjs). Winkel in rad, wo nicht anders genannt; lage { theta, phi }: die Drehung und
+// Neigung gegen die Ausgangsansicht (cameraRig.goalTheta, goalPhi).
 
 const KAMERAWERTE = {
   sichtAb: 0.14,         // so weit verdreht (8 Grad, Drehung und Neigung zusammen) zeigt sich «Sicht zurück»

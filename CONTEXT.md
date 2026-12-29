@@ -51,14 +51,36 @@ _Vermeiden_: Steinplatte, Plattform
 
 **Weigerung**:
 Ein festes Element auf eckigem Sockel (Quelle, Ziel, Filter, fester Spiegel, festes Prisma, fester Kombinator) wackelt
-beim Antippen kurz, sein roter Rand blitzt auf; dazu klingt ein trockener Doppelschlag, und unter dem Finger läuft eine
-rote Welle am Boden aus (nicht mit der Maus). Schlag und Welle fehlen in den Übungen mit Führung. Ohne Text, ohne Zug;
+beim Antippen kurz, sein roter Rand blitzt auf; dazu klingt ein trockener Doppelschlag, und unter dem Finger laufen im
+selben Takt zwei rote Wellen am Boden aus (nicht mit der Maus). In den Übungen mit Führung klingt der Schlag nur am
+Spiegel der Lektion «steht fest», und was bloss nicht dran ist, drehbare Steine und Kristalle, wackelt ohne Rot. Ohne Text, ohne Zug;
 Strahlen und Speicherstand bleiben. Es gilt im ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel);
 Elemente ohne Sockel (Blocker) reagieren nicht. Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt
 immer das drehbare (unter der Sperre der Führung gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne
-Blitz). Rund heisst drehbar, eckig heisst fest. Ein Kristall (Ziel) wackelt ohne Blitz, Schlag und Welle, wo er mit
+Rot). Rund heisst drehbar, eckig heisst fest. Ein Kristall (Ziel) wackelt ohne Blitz, Schlag und Welle, wo er mit
 seinem Rezept antwortet. Im Code `weigern`, die Auswahl `pickTapped`.
 _Vermeiden_: Fehlklick, Ablehnung
+
+**Aufsetzring**:
+Der feine Kreis um einen drehbaren Stein, der mit dem Finger erscheint, sobald er aufsetzt (nicht mit der Maus). Hält der
+Finger, füllt sich auf ihm der Ring des langen Drückens; hebt er vorher ab, dreht der Stein vorwärts. Im Code
+`halten.bahn`.
+_Vermeiden_: Füllring (das ist der, der sich auf ihm füllt)
+
+**Schwung**:
+Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt. Hält er vorher still, gibt es
+keinen; setzt er wieder auf, hält sie an, und dieser Tipp dreht keinen Stein. Im Code `schwung` in
+`src/seite/kamera.js`, die Rechnung in `src/kamerawerte.js`.
+
+**Raste**:
+Lässt der Finger die Ansicht nahe an einer Vierteldrehung los (12 Grad), dreht sie sich genau gerade; mit Schwung läuft sie
+gleich dorthin aus. Im Code `rasteZiel`.
+_Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt)
+
+**Sicht zurück**:
+Der runde Knopf links neben der Kapsel, der die verdrehte Ansicht wieder gerade stellt. Er steht nur da, wenn sie von Hand um
+mehr als 8 Grad verdreht ist. Im Code `sicht`, `#btn-sicht`.
+_Vermeiden_: Kamera zurücksetzen
 
 **Rezept**:
 Was ein Ziel beim Antippen kurz neben sich zeigt: woraus sich seine Farbe mischt, «Rot + Grün = Gelb», je Farbe mit
@@ -93,11 +115,20 @@ _Vermeiden_: Sperre (für den Schutz; das ist die der Führung), Erwachen (das i
 **Lichtwelle**:
 Der Ring aus Licht in der Mischung der Zielfarben, der mit dem Akkord des Lösungsmoments aus der Brettmitte über das
 Brett läuft; wo er ein drehbares Element erreicht, blitzt dessen Ring. Jedes Brett antwortet auf seine Art (siehe
-Brett). Auf dem Steinbrett im All (Planeten und Sterne) leuchten die Rasterlinien auf, und in den Adern blitzen Sterne;
-über den Sternen läuft der Ring als Lichtkreis über den Rand hinaus in den Raum weiter. Im Code `shockUniforms`, der
+Brett). Auf dem Steinbrett im All (Planeten und Sterne) leuchten die Rasterlinien auf und glühen nach, in den Adern blitzen
+Sterne und klingt Sternenstaub aus; über den Sternen läuft der Ring als Lichtkreis über den Rand hinaus in den Raum weiter. Im Code `shockUniforms`, der
 Zusatz im All `steinwelle`, der Lichtkreis `raumkreis`. Den einfachen Ring lässt auch die Geschichte laufen, wenn das
 Licht aufs Brett fällt (`story.shock`).
 _Vermeiden_: Schockwelle, rote Welle (die gehört zur Weigerung)
+
+**Stoffklang**:
+Womit eine Welt auf die Lichtwelle antwortet, leise unter dem Akkord: Laub, auslaufende Welle, Sand, Glut, singender Stein,
+Sternenstaub, im Dorf Holz. In Würfel-Leveln keiner. Im Code `audio.stoffklang`, die Rezepte in `src/klangwerte.js`.
+
+**Ticks und Abbautöne**:
+Die Töne des Levelwechsels: nach «Weiter» drei absteigende, während das alte Feld versinkt, dann je Art von Stein ein
+aufsteigender Tick, sobald ihr erster Stein steht. Beim Neustart nur die Ticks; in der Geschichte zwischen den Welten und
+in Würfel-Leveln keine. Im Code `audio.abbau`, `audio.aufbau`.
 
 ## Noas Geschichte
 
@@ -111,6 +142,10 @@ _Vermeiden_: Storyline, Story-Modus, Signal (Namen aus der Zeit, als sie ein Pro
 Kurz für Schwierigkeitsgrad. Der Spieler wählt ihn im Menü für einen ganzen Durchgang und wechselt ihn nur dort; jeder
 Grad hat seine eigenen 60 Level und seinen eigenen Stand. Im Code `grad`.
 _Vermeiden_: Schwierigkeit (das ist das Mass, aus dem der Grad folgt), Modus
+
+**Startbildschirm**:
+Was vor dem Menü steht: Noas Dorf bei Nacht, darüber der Kleine Wagen, der Name des Spiels und «Tippen zum Starten», sobald
+ein Tipp gilt. Der erste Tipp startet und schaltet den Ton frei. Im Code `#intro`, sein festes Bild `.nacht`.
 
 **Menü**:
 Was nach dem Startbildschirm kommt und wohin «Menü» (Knopf, Esc) im Spiel und «Zum Menü» nach dem Epilog führen: die
@@ -186,8 +221,7 @@ Hinweissatz je Übung gibt es seit der Führung nicht mehr. Nach «Mit Noa üben
 dann die Übungen der Reihe nach. Die Karte nach dem Lösen zeigt dort nur einen Satz («Das Licht ist angekommen.»), weder
 Zeit noch Drehungen; nach der 4. «Das Dorf leuchtet» mit «In den Bergwald». Der Knopf «Dorf überspringen»
 beendet das Kapitel jederzeit (nicht Esc: Das öffnet im Dorf wie in jedem Level das Menü). Gespielt oder übersprungen,
-folgt ein Satz zum Ende («Jetzt hat Noa den Dreh raus …», wartet auf Tippen), dann bringen die
-Glühwürmchen das Licht in den Bergwald wie nach «Gleich in den Wald». Es ist ein Kapitel, aber keine der sechs Welten:
+folgt die Übergabe an den Bergwald. Es ist ein Kapitel, aber keine der sechs Welten:
 ohne Nummer, sein Einstieg ohne Träger, und die Übungen zählen nicht zu den 60 Leveln des Grads (im Menü steht der Grad
 dort auf «Dorf · 0 / 60»). Menü und Übersicht sind auch im Dorf erreichbar und behalten die laufende Übung und ihren
 Schritt. Das Dorf merkt sich keinen Platz (Entscheid des Nutzers, 14.11.2026): Wer es startet, auch nach dem Neuladen
@@ -200,6 +234,15 @@ laufende Übung), im Stand `prisma.noa.<grad>.dorf` nur das Ende (`ende`: null, 
 übersprungen), nur nach «Mit Noa üben»; ein altes Feld `platz` zählt nicht, ein beendetes Dorf bleibt beendet.
 _Vermeiden_: Tutorial (für das Kapitel; Tutorial heissen die 4 Level selbst, in den Werkzeugen und ausserhalb der
 Geschichte), Welt (für das Dorf)
+
+**Übergabe**:
+Der Weg vom Dorf in den Bergwald mit einem einzigen Tipp: Die Glühwürmchen, die seit der ersten gelösten Übung auf den
+Kräutern am Rand des Hochbeets sitzen, heben ab, sammeln sich über den Kristallen und tragen das Licht in den Himmel, unter
+dem Satz zum Ende («Jetzt hat Noa den Dreh raus …», wartet nicht auf Tippen). Er wechselt von selbst in den Untertitel des
+Bergwalds; erst dort hält das Licht an, und mit dem Tipp fällt es aufs Brett. In den ersten zwei Leveln des Bergwalds steht
+danach je ein Satz im Band, bis zur ersten Drehung. Im Code `story.uebergabe`, `STORY_UEBERGABE`,
+`src/wuermchen.js`, `fuehrung.waldhilfe`.
+_Vermeiden_: Reise (die führt von Welt zu Welt), Abschied
 
 **Führung**:
 Wie eine Übung im Dorf den Spieler durch ihre Schritte leitet (Richtung «Vorzeigen», neu gestaltet mit PLAN 1a.3
@@ -237,8 +280,8 @@ _Vermeiden_: Ziel (allein: das ist der Kristall, der leuchten soll)
 
 **Sperre**:
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
-ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln, am Handy dazu die rote Welle,
-kein Schlag, kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
+ein drehbares daneben), jedes andere weigert sich, auch drehbare (Wackeln, nur bei festen Steinen mit Rot, kein Schlag,
+kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
 und der Lichtkegel des richtigen pulst einmal. Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt
 stattdessen die Geste, und ab dem dritten Tipp bleibt sie stehen. Während der Spieler drückt, geht die Hand. Bei einer
 Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs Brett lässt den Knopf aufleuchten, und
@@ -288,7 +331,7 @@ _Vermeiden_: Überspringen für Level (gibt es nicht), Abbrechen
 **Einstieg in eine Welt**:
 Das Licht kommt zum ersten Mal je Grad in einer Welt an, ohne Reise davor (nach dem Prolog oder «Im Dorf», beim
 Fortsetzen): Ein Träger bringt es am schlafenden Stern dieser Welt vorbei, der kurz aufzuckt, ein Untertitel nennt die
-Welt (derselbe wie auf der Reise dorthin), dann fällt es aufs Brett. Kommt je Grad nur einmal und lässt sich mit Esc
+Welt (derselbe wie auf der Reise dorthin), und mit dem Tippen geht er, und es fällt aufs Brett (siehe Landung). Kommt je Grad nur einmal und lässt sich mit Esc
 überspringen (ohne Knopf, siehe Überspringen); das Licht landet dann ohne Schnitt auf dem Brett. «Im Dorf» hat einen
 eigenen Einstieg, ohne Träger und ohne Stern. Abgrenzung: Die Reise lässt sich nicht überspringen. Ein Einstieg im
 Level ist ein kurzer Strang, den ein anderer Strahl an einem seiner Spiegel trifft (siehe Füllteil).
@@ -298,11 +341,22 @@ Der Übergang von einer Welt in die nächste: Die Strahlen der Ziele steigen zum
 Träger nimmt das Licht und fliegt am nächsten, noch schlafenden Stern vorbei, der kurz aufzuckt, hinab in die nächste
 Welt. Der Kleine Wagen bleibt dabei stehen, nur die Welt darunter blendet über. Der Untertitel in der Mitte nennt
 Kapitel und Welt und erzählt, welcher Stern erwacht ist und wohin er weist, das Licht steht darüber; die Leiste am
-unteren Rand zeigt den Wagen mit den Zeichen der Welten, der eben geweckte Stern blitzt darin auf. Sie läuft immer
+unteren Rand zeigt den Wagen mit den Zeichen der Welten, der eben geweckte Stern blitzt darin auf. Hinter der Schrift liegt
+der Schleier; mit dem Tippen gehen beide, und das Licht fällt (siehe Landung). Sie läuft immer
 ganz und lässt sich nicht überspringen (Entscheid des Nutzers), nur durch Tippen beschleunigen. Beim Wiederholen gibt
 es keine; dann blendet nur der Hintergrund. Nach den Sternen kommt statt einer Reise das Finale. Im Code
 `story.travel`.
 _Vermeiden_: Reise für den Durchgang (die 60 Level eines Grads in ihrer Reihenfolge) und für den Einstieg in eine Welt
+
+**Schleier** (der Ankunft):
+Das gleichmässige leichte Abdunkeln des ganzen Bilds hinter dem Untertitel einer Ankunft, damit die Schrift vor jedem
+Himmel zu lesen ist. Er kommt und geht mit ihm. Im Stil `#story.mitte`. Abgrenzung: Der Schleier der Kopfzeile ist ein
+Verlauf am oberen Rand.
+
+**Landung**:
+Der Schluss von Reise und Einstieg: Das Licht fällt bis aufs Brett, aus dessen Mitte ein kühler Lichtkreis läuft, dazu
+klingt leise der Stern der Welt (im Dorf keiner), und das Level wächst aus der Mitte heraus. Mit «weniger Bewegung» ohne
+Kreis und Ton. Im Code `story.fall`, `LANDUNG`, `story.aufgluehen`.
 
 **Träger**:
 Was das Licht vom eben geweckten Stern in die nächste Welt trägt, je Welt eines: Glühwürmchen, Gischt, Sand, Glut,
