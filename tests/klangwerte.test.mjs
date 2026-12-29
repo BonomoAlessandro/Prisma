@@ -154,10 +154,10 @@ test('Alle flachen Level: höchstens sechs, steigend, mindestens 0,04 s auseinan
   }
   assert.ok(weit < 0.08, `verschoben um ${weit.toFixed(3)} s`);
 });
-test('Der letzte Abbauton beginnt in jedem Level vor dem ersten Tick, auch mit der Naht', () => {
+test('Der letzte Abbauton beginnt in jedem Level vor dem ersten Tick', () => {
   const letzter = Math.max(...[...WECHSELTON.abbau.hoch, ...WECHSELTON.abbau.tief].map(([t]) => t));
   assert.equal(letzter, 0.26);
-  const abbau = Math.min(...FLACH.flatMap(([, e]) => [abbauplan(e).dauer, ...[true, false].map((anlauf) => abbauplan(e, { anlauf }).dauer - NAHT.vorsprung)]));
+  const abbau = Math.min(...FLACH.flatMap(([, e]) => [abbauplan(e, true).dauer, abbauplan(e, false).dauer]).map((dauer) => dauer - NAHT.vorsprung));
   const tick = Math.min(...FLACH.map(([, e]) => W.tickzeiten(aufbauplan(e))[0].zeit));
   assert.ok(abbau + tick > letzter + 0.1, `${(abbau + tick).toFixed(3)} s`);
   for (const [liste, erster] of [[WECHSELTON.abbau.hoch, 0.06], [WECHSELTON.abbau.tief, 0.12]]) {
@@ -300,21 +300,19 @@ test('Feier (celebration): der Stoffklang der Welt einmal, mit dem Akkord, über
   }
 });
 test('Levelwechsel: Abschied bei «Weiter», keiner beim Neustart; Ticks nach dem Zeitplan; in der Geschichte und im Würfel nichts', () => {
-  const lauf = ({ index = 4, holdEnter = false, dim, rollen = true, vorsprung = 0 }) => {
+  const lauf = ({ index = 4, holdEnter = false, dim, rollen = true, }) => {
     const rufe = [], brett = { elements: ROLLEN.map(([type], i) => el(type, i, 1)), dim }, flow = { state: 'play', t: 0, reste: new Map(), plan: null };
     const namen = { audio: { abbau: (x) => rufe.push(['abbau', !!x]), aufbau: (...x) => rufe.push(['aufbau', ...x]) }, flow, LEVELS: Array(9).fill({ dim }), story: { holdEnter },
-      game: { board: brett, levelIndex: 3, objects: new Map() }, abbauplan, aufbauplan, mitPlan: (b) => b.dim !== 3, NACHLESE: { naht: !!vorsprung }, NAHT: { ...NAHT, vorsprung },
+      game: { board: brett, levelIndex: 3, objects: new Map() }, abbauplan, aufbauplan, mitPlan: (b) => b.dim !== 3, NAHT,
       loadLevel: (_, tun) => tun(brett), wenigerBewegung: () => false };
     mit(namen, `${stueck('function changeLevel(index) {')}\nchangeLevel(${index});`);
     const plan = flow.plan;
     mit(namen, `${stueck('function enterLevel(')}\nenterLevel(${index}, ${rollen && !!plan});`);
     return { rufe, flow };
   };
-  for (const vorsprung of [0, 0.03]) {
-    const { rufe, flow } = lauf({ vorsprung });
-    assert.deepEqual(rufe, [['abbau', true], ['aufbau', flow.plan, vorsprung]], '«Weiter»');
-    assert.ok(flow.plan.steht.size === 6);
-  }
+  const { rufe, flow } = lauf({});
+  assert.deepEqual(rufe, [['abbau', true], ['aufbau', flow.plan, NAHT.vorsprung]], '«Weiter»');
+  assert.ok(flow.plan.steht.size === 6);
   assert.deepEqual(lauf({ index: 3 }).rufe.map(([was, x]) => [was, was === 'abbau' ? x : !!x]), [['abbau', false], ['aufbau', true]], 'Neustart');
   assert.deepEqual(lauf({ holdEnter: true }).rufe, [['abbau', false]], 'Geschichte');
   assert.deepEqual(lauf({ dim: 3 }).rufe, [['abbau', false]], 'Würfel');

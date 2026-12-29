@@ -10,9 +10,7 @@ import { mulberry32 } from '../../zufall.js';
 import { wuermchenBild, wuermchenPlaetze } from '../../wuermchen.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 import { welle3 } from '../welle3.js';
-import { nachlesewerte } from '../../nachlesewerte.js';
-
-const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
+import { NACHLESE } from '../../nachlesewerte.js';
 
 /* =====================================================================
    BRETT mit planarer Spiegelung (Spec .scratch/brett-je-himmel/)
@@ -83,11 +81,11 @@ const shockUniforms = {
  * in den Adern, und über den Sternen läuft ein Lichtkreis im Raum weiter (createRaumkreis, levelfluss.js). uSteinGlut:
  * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
  * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (Linien, Sterne
- * und Sternenstaub: 1 s, mit ?w3=steinstoff 1,4 s), so lange bleibt die Feier im All aktiv. verglimmen: s, so lange
- * klingt ab, was beim Abbruch noch leuchtet (0: sofort aus).
+ * und Sternenstaub), so lange bleibt die Feier im All aktiv. verglimmen: s, so lange klingt ab, was beim Abbruch noch
+ * leuchtet.
  */
 const steinwelle = {
-  band: NACHLESE.band, nach: Math.max(NACHLESE.band, 0.2 + NACHLESE.sterne.dauer, NACHLESE.staub ?? 0), verglimmen: NACHLESE.verglimmen,
+  band: NACHLESE.band, nach: Math.max(NACHLESE.band, 0.2 + NACHLESE.sterne.dauer, NACHLESE.staub), verglimmen: NACHLESE.verglimmen,
   uniforms: { uSteinGlut: { value: 0 } },
 };
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
@@ -336,11 +334,11 @@ const STEIN_GLUT_DECL = `
     return (s - 13.0 - 44.0 * (ro - 0.175)) / 20.3;
   }
 `;
-/** ?w3=steinstoff: Hinter der Front leuchten die Adern selbst auf, körnig wie Sternenstaub, und klingen in staub s ab. */
-const STEIN_STAUB_GLSL = NACHLESE.staub ? `
+/** Sternenstaub: Hinter der Front leuchten die Adern selbst auf, körnig wie Sternenstaub, und klingen in staub s ab. */
+const STEIN_STAUB_GLSL = `
         float gKorn = steinHash(floor(gp / 0.028) + 17.0).x;
         float gStaub = smoothstep(0.2, 0.75, steinAder(vUv)) * smoothstep(-0.04, 0.02, gt) * pow(1.0 - clamp(gt / ${NACHLESE.staub.toFixed(2)}, 0.0, 1.0), 1.5);
-        gLicht += mix(gFarbe, vec3(1.0), 0.6) * gStaub * (0.07 + 0.38 * gKorn * gKorn * gKorn);` : '';
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * gStaub * (0.07 + 0.38 * gKorn * gKorn * gKorn);`;
 const STEIN_GLUT_GLSL = `
       if (uSteinGlut * uWeltAll > 0.0) {
         vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
