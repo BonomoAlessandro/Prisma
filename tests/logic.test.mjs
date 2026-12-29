@@ -1238,16 +1238,27 @@ console.log('Führung im Dorf (Schritte)');
     assert.ok(!log.splice(0).includes('Stil'), 'schon weg: nichts zu rechnen');
     f.wechsleHand({}, 'tippen', false);
     assert.deepEqual(log.splice(0), ['Form tippen', 'display ']);
-    const anflug = (hand, verzug) => {
+    const ebene = (delay, currentTime = 0, id = 'ebene') => ({ id, currentTime, effect: { getTiming: () => ({ delay }) } });
+    const anflug = (hand, ...animationen) => {
       const zeiten = [{ currentTime: 40 }, { currentTime: 40 }];
       f.handEl.getAnimations = () => zeiten;
-      Object.assign(f, { hand, bild: { getAnimations: () => (verzug === null ? [] : [{ effect: { getTiming: () => ({ delay: verzug }) } }]) } });
+      Object.assign(f, { hand, bild: { getAnimations: () => animationen } });
       f.anflugMitEbene();
       return zeiten.map((a) => a.currentTime);
     };
-    assert.deepEqual([anflug(true, 200), anflug(true, null), anflug(false, 200)], [[-200, -200], [40, 40], [40, 40]]);
+    assert.deepEqual([anflug(true, ebene(200)), anflug(true), anflug(false, ebene(200))], [[-200, -200], [40, 40], [40, 40]]);
+    assert.deepEqual([anflug(true, ebene(200, 150)), anflug(true, ebene(200, 260))], [[-50, -50], [40, 40]], 'nur der Rest des Verzugs; blendet die Ebene schon ein, läuft die Hand weiter');
+    assert.deepEqual([anflug(true, ebene(900, 0, '')), anflug(true, ebene(900, 0, ''), ebene(200)), anflug(true, ebene(200, 260), ebene(200))],
+      [[40, 40], [-200, -200], [-200, -200]], 'nur die Animation aus imFall, die letzte gilt');
+    // Menü oder Übersicht zu, die Kopfzeile ist wieder da (zeigen): erst kommt die Hand, dann wartet ihr Anflug auf die Ebene
+    const kommt = [{ currentTime: 40 }];
+    f.handEl.getAnimations = () => [];
+    Object.assign(f, { hand: false, bild: { getAnimations: () => [ebene(200)] },
+      zeigeHand() { this.hand = true; }, zeichneBild() { if (this.hand) this.handEl.getAnimations = () => kommt; } });
+    f.zeigen();
+    assert.equal(kommt[0].currentTime, -200, 'zeigen: der Anflug beginnt mit der Ebene');
     const imFall = code('src/seite/geschichte/geschichte.js').match(/^  imFall\([\s\S]*?^  \},/m)[0];
-    assert.match(imFall, /delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
+    assert.match(imFall, /#fuehrung'[\s\S]*id: 'ebene', duration: 300, delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
   });
   // Welle 3, Ticket 17, nachwackeln: Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
   test('Satz im Band: mit ?w3=nachwackeln erst nach dem Wackeln (480 ms), nur in «Erstes Licht», Schritt 2; sonst nach 120 ms', () => {

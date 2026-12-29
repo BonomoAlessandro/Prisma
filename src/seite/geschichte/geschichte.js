@@ -2026,7 +2026,7 @@ const story = {
     if (klasse === 'im-fall') ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
     ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
-      el.animate([{ opacity: 0 }, {}], { duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
+      el.animate([{ opacity: 0 }, {}], { id: 'ebene', duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
     }
     fuehrung.anflugMitEbene(); // das Brett stand ein Bild früher (start): Die Hand ist schon da
   },
