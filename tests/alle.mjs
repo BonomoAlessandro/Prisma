@@ -37,6 +37,7 @@ const ALLE = {
   nachlesewerte: 'nachlesewerte.test.mjs',
   startbild: 'startbild.test.mjs',
   oberflaechenplan: 'oberflaechenplan.test.mjs',
+  reise: 'reise.test.mjs',
 };
 const wahl = process.argv.slice(2);
 const unbekannt = wahl.filter((n) => !ALLE[n]);

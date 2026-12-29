@@ -6,13 +6,13 @@ import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
-import { shockUniforms, urlSky, wuermchen } from '../brett/brett.js';
+import { shockUniforms, urlSky, weltwerte, wuermchen } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
 import { BEAM_Y, COLOR_RGB, faerbeLampe, gridToWorld } from '../brett/elemente.js';
 import { game, prepareLevel, recomputeBeams } from '../brett/feld.js';
 import { WHITE } from '../brett/strahlen.js';
-import { setHovered } from '../eingabe.js';
+import { setHovered, starteRing } from '../eingabe.js';
 import { audio } from '../ton.js';
 import { CELEBRATE, celebration, changeLevel, enterLevel, flow, restartLevel } from '../levelfluss.js';
 import { $, IS_TOUCH } from '../oberflaeche/dom.ts';
@@ -53,6 +53,16 @@ const storyRampe = (a, b = 0) => (k) => {
 /** Fall des Lichts aufs Brett im Bild (story.fall; Abnahme Ticket 11, 12): kurzer Anlauf (STORY_FLUG.anlauf), dann
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
+/**
+ * Schlusspunkt des Falls (?w3=landung): Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
+ * läuft um seinen Aufprall ein Lichtkreis übers Brett (Form wie die Ringe der Eingabe, auf hellem Grund als deckende
+ * Farbe), und das Level wächst aus der Mitte des Bretts: ab waechst, so steht es nicht später als sonst.
+ */
+const LANDUNG = {
+  licht: [0.85, 1], glut: 0.93, waechst: 0.67,
+  ring: { von: 0.6, bis: 2.4, dauer: 0.3 }, deckt: 0.9,
+  farbe: new THREE.Color(0.34, 0.44, 0.55), farbeHell: new THREE.Color(1.376, 1.472, 1.6), // auf dunklem Grund bläulich, weiss wirkte der Ring grau
+};
 /** Einstieg ins Dorf aus der Bühne (enter): so weit seitlich und so viel tiefer als der Blick beginnt das Licht (rad) */
 const DORF_SEITE = 0.35, DORF_TIEF = 0.2;
 const storySleep = (ms) => new Promise((r) => setTimeout(r, ms)); // für Übergänge im DOM (CSS läuft in echter Zeit)
@@ -1957,6 +1967,7 @@ const story = {
    * der Kamera durch seinen Punkt im Bild, im Abstand, der von dem am Halt zu dem des Bretts geht (im Kehrwert
    * gleichmässig, wie die Tiefe im Bild). Bis Ticket 11 fiel es in der Welt gleichmässig und die Kamera folgte ihm:
    * Im Bild beschleunigte es, bremste und beschleunigte wieder (gemessen in der Probe, pruefeFallImBild).
+   * Mit ?w3=landung hat er einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
    */
   async fall(index, from, moment = storyChapterId(this.chapter()), e = null) {
     const fl = this.flare, carrier = this.carrier, to = new THREE.Vector3(0, BEAM_Y, 0), size = fl.scale.x;
@@ -1972,7 +1983,9 @@ const story = {
     const s0 = from.clone().project(camera), r0 = from.distanceTo(cam), s1 = new THREE.Vector3();
     const brett = new THREE.Vector3(), dreh = new THREE.Quaternion(), q = new THREE.Quaternion(), keine = q.clone();
     // der Untertitel der Reise oder des Einstiegs geht schon jetzt, die Kopfzeile kommt erst, wenn das Brett steht (imFall)
-    let entered = false;
+    let entered = false, gelandet = false;
+    const [vonK, bisK] = welle3('landung') ? LANDUNG.licht : [0.72, 0.95];
+    const mitte = welle3('landung') && FIXED_TIME === null && !wenigerBewegung();
     this.imFall(true);
     this.close();
     await this.tween(F.dauer, (t) => {
@@ -1988,17 +2001,18 @@ const story = {
       const r = 1 / (1 / r0 + (1 / to.distanceTo(cam) - 1 / r0) * k);
       fl.position.lerpVectors(s0, s1, k).setZ(0.5).unproject(camera).sub(cam).normalize().multiplyScalar(r).add(cam);
       fl.scale.setScalar(size + (2 - size) * k);
-      fl.material.opacity = 1 - THREE.MathUtils.smoothstep(k, 0.72, 0.95);
+      fl.material.opacity = 1 - THREE.MathUtils.smoothstep(k, vonK, bisK);
       carrier.orb.copy(fl.position);
       carrier.strength = Math.min(carrier.strength, 1 - THREE.MathUtils.smoothstep(k, 0.55, 0.95));
       if (t >= 1) this.gaze = 0; // genau aufs Brett (der Blick ist dort angekommen)
-      if (!entered && k > 0.6) {
+      if (mitte && !gelandet && k >= LANDUNG.glut) { gelandet = true; this.aufgluehen(); }
+      if (!entered && k > (mitte ? LANDUNG.waechst : 0.6)) {
         entered = true;
         if (e && this.entering === e) { // ab hier nicht mehr zu überspringen
           this.entering = null;
           this.skipRuhe = performance.now() + STORY_SKIP_RUHE;
         }
-        enterLevel(index);
+        enterLevel(index, false, mitte);
         setShown(ui.controls, true); // nach dem Menü wieder da
         this.see(moment); // hier beginnt das erste Level dieser Welt: ihr Einstieg ist gesehen
       }
@@ -2007,6 +2021,15 @@ const story = {
     this.imFall(false);
     fl.visible = false;
     carrier.stop();
+  },
+  /**
+   * Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
+   * ?w3=landeton klingt dazu leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
+   */
+  aufgluehen() {
+    const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
+    starteRing({ position: new THREE.Vector3() }, hell ? { ...L.ring, deckt: L.deckt } : L.ring, hell ? L.farbeHell : L.farbe, 1);
+    if (welle3('landeton') && !this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
   },
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
@@ -2163,7 +2186,8 @@ const story = {
    * warte: die Aufforderung bleibt verborgen (ihr Platz bleibt), bis das, worauf der Satz wartet, fertig ist (Finale)
    * bzw. das Licht über ihm anhält (anhalten). inhalt: { kicker, text, path, tap, neu, warte } oder eine Funktion, die
    * ihn gibt; der Untertitel merkt sie sich (captionInhalt): Ein Wechsel der Sprache schreibt seine Texte daraus neu
-   * (sprachwechsel).
+   * (sprachwechsel). Auch #story trägt .mitte, bis der nächste kommt (w3-p9b.css: Grund und Ausblenden hängen daran);
+   * .getippt (anhalten) endet hier.
    */
   fillCaption(el, inhalt) {
     const { kicker = '', text, path, tap = '', neu = false, warte = false } =
@@ -2172,6 +2196,8 @@ const story = {
     el.querySelector('.kicker').textContent = kicker;
     el.querySelector('.text').textContent = text;
     el.classList.toggle('mitte', path !== undefined);
+    el.parentElement?.classList.toggle('mitte', path !== undefined); // nur der echte hängt schon in #story
+    el.parentElement?.classList.remove('getippt');
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());
@@ -2204,7 +2230,10 @@ const story = {
    * erscheint, und es geht erst weiter, wenn der Spieler tippt, klickt oder Enter bzw. die Leertaste drückt; kein
    * Zeitablauf. Ein Tippen in den ersten STORY_FLUG.halt s galt noch dem Flug (es machte ihn schneller) und zählt
    * nicht. Das Licht bleibt dabei still im Bild (haltAuf, update). e: Zustand des Einstiegs (enter): Esc beendet den
-   * Halt ebenso (skip, e.skip).
+   * Halt ebenso (skip, e.skip). Mit ?w3=reisetext geht der Untertitel mit dem Tipp (.getippt an #story, 400 ms,
+   * w3-p9b.css), auch wenn das Licht danach noch schwebt, weil die Welt erst einblendet; sonst geht er erst mit dem Fall.
+   * Geschlossen wird #story in beiden Fällen erst dort (fall, land): Bis dahin fängt es die Finger, ein Tippen macht das
+   * Schweben schneller, und ein Wisch dreht nicht die Kamera.
    */
   async anhalten(e = null) {
     const cap = this.el.querySelector('.caption'), ab = performance.now();
@@ -2221,7 +2250,8 @@ const story = {
     this.waitTap = null;
     this.halt = false;
     this.haltAuf = null;
-    cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
+    if (welle3('reisetext')) this.el.classList.add('getippt'); // die Aufforderung blendet mit aus
+    else cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
   },
   /**
    * So weit über der Mitte des Bilds steht das Licht, solange der Untertitel steht (Anteil der halben Bildhöhe, wie

@@ -46,6 +46,12 @@ function aufbauplan(elemente) {
   return plan(elemente, WECHSEL.wachsen, (el) => Math.max(0, da.findIndex((arten) => arten.includes(el.type))));
 }
 
+/**
+ * Verzug eines Elements im Aufbau, wenn das Licht auf dem Brett landet (?w3=landung): von der Mitte nach aussen, je
+ * Zelle Abstand 0,05 s, in den Ecken 0,21 s (sonst dort höchstens 0,42 s, als Diagonale). size: Zellen je Seite.
+ */
+const vonDerMitte = (el, size = 7) => Math.hypot(el.x - (size - 1) / 2, el.z - (size - 1) / 2) * 0.05;
+
 /** Kurve des Wachsens: schiesst über 1 hinaus und kommt zurück; ihr Scheitel liegt bei SCHEITEL. */
 const UEBER = 1.6;
 const easeOutBack = (x) => 1 + (UEBER + 1) * Math.pow(x - 1, 3) + UEBER * Math.pow(x - 1, 2);
@@ -76,4 +82,4 @@ function fallhoehe(k) {
   return FORM.fall * (1 - q * q * (3 - 2 * q));
 }
 
-export { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, ROLLEN, SCHEITEL, strecken, versinken, versunkenAb, WECHSEL };
+export { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, ROLLEN, SCHEITEL, strecken, versinken, versunkenAb, vonDerMitte, WECHSEL };
