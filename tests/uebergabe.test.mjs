@@ -22,7 +22,7 @@ const stuecke = (p, muster) => { const t = text(p); return muster.map((re) => t.
 const DATEN = stuecke('src/seite/geschichte/daten.js', [/^const STORY_UP = [\d.]+;/m, /^const STORY_CARRIERS = \{[\s\S]*?^\};/m,
   /^const STORY_FLUG = \{[\s\S]*?^\};/m, /^const STORY_UEBERGABE = \{[\s\S]*?^\};/m, /^const STORY_SKIP_RUHE = .*$/m]);
 const ABLAUF = stuecke('src/seite/geschichte/geschichte.js', [/^const storyEase = .*$/m, /^const storyLinear = .*$/m,
-  /^const storyRampe = [\s\S]*?^\};/m, /^const storyFall = .*$/m, /^const DORF_SEITE = .*$/m, /^const storySleep = .*$/m,
+  /^const storyRampe = [\s\S]*?^\};/m, /^const storyFall = .*$/m, /^const LANDUNG = \{[\s\S]*?^\};/m, /^const DORF_SEITE = .*$/m, /^const storySleep = .*$/m,
   /^const story = \{[\s\S]*?^\};/m, /^const _storyDir = .*$/m]);
 const UEBERGABE = new Function(`${DATEN}\nreturn STORY_UEBERGABE;`)();
 
@@ -66,6 +66,7 @@ async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0
       versunken = jetzt + sinkt * 1000;
       if (cameraRig.goalTheta) cameraRig.homing = { theta: cameraRig.goalTheta, t: 0, duration: 0.8 + 0.25 * Math.abs(cameraRig.goalTheta) };
     },
+    weltwerte: { uWeltHell: { value: 0 } }, starteRing: () => melde('Lichtkreis'),
     enterLevel(i) { melde('Brett', { index: i }); flow.state = 'in'; flow.solved = false; },
     performance: { now: () => jetzt }, setTimeout: (tun, ms = 0) => { uhren.set(++nummer, { wann: jetzt + ms, tun }); return nummer; }, clearTimeout: (id) => uhren.delete(id) };
   const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));

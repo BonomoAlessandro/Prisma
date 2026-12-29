@@ -54,7 +54,7 @@ const storyRampe = (a, b = 0) => (k) => {
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /**
- * Schlusspunkt des Falls (?w3=landung): Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
+ * Schlusspunkt des Falls: Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
  * läuft um seinen Aufprall ein Lichtkreis übers Brett (Form wie die Ringe der Eingabe, auf hellem Grund als deckende
  * Farbe), und das Level wächst aus der Mitte des Bretts: ab waechst, so steht es nicht später als sonst.
  */
@@ -1937,7 +1937,7 @@ const story = {
    * der Kamera durch seinen Punkt im Bild, im Abstand, der von dem am Halt zu dem des Bretts geht (im Kehrwert
    * gleichmässig, wie die Tiefe im Bild). Bis Ticket 11 fiel es in der Welt gleichmässig und die Kamera folgte ihm:
    * Im Bild beschleunigte es, bremste und beschleunigte wieder (gemessen in der Probe, pruefeFallImBild).
-   * Mit ?w3=landung hat er einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
+   * Er hat einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
    */
   async fall(index, from, moment = storyChapterId(this.chapter()), e = null) {
     const fl = this.flare, carrier = this.carrier, to = new THREE.Vector3(0, BEAM_Y, 0), size = fl.scale.x;
@@ -1954,8 +1954,7 @@ const story = {
     const brett = new THREE.Vector3(), dreh = new THREE.Quaternion(), q = new THREE.Quaternion(), keine = q.clone();
     // der Untertitel der Reise oder des Einstiegs geht schon jetzt, die Kopfzeile kommt erst, wenn das Brett steht (imFall)
     let entered = false, gelandet = false;
-    const [vonK, bisK] = welle3('landung') ? LANDUNG.licht : [0.72, 0.95];
-    const mitte = welle3('landung') && FIXED_TIME === null && !wenigerBewegung();
+    const [vonK, bisK] = LANDUNG.licht, mitte = FIXED_TIME === null && !wenigerBewegung();
     this.imFall(true);
     this.close();
     await this.tween(F.dauer, (t) => {
@@ -1993,7 +1992,7 @@ const story = {
     carrier.stop();
   },
   /**
-   * Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
+   * Das Brett glüht auf, wo das Licht ankommt (fall): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
    * ?w3=landeton klingt dazu leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
    */
   aufgluehen() {
@@ -2156,7 +2155,7 @@ const story = {
    * warte: die Aufforderung bleibt verborgen (ihr Platz bleibt), bis das, worauf der Satz wartet, fertig ist (Finale)
    * bzw. das Licht über ihm anhält (anhalten). inhalt: { kicker, text, path, tap, neu, warte } oder eine Funktion, die
    * ihn gibt; der Untertitel merkt sie sich (captionInhalt): Ein Wechsel der Sprache schreibt seine Texte daraus neu
-   * (sprachwechsel). Auch #story trägt .mitte, bis der nächste kommt (w3-p9b.css: Grund und Ausblenden hängen daran);
+   * (sprachwechsel). Auch #story trägt .mitte, bis der nächste kommt (CSS: Schleier und Ausblenden hängen daran);
    * .getippt (anhalten) endet hier.
    */
   fillCaption(el, inhalt) {
@@ -2200,10 +2199,9 @@ const story = {
    * erscheint, und es geht erst weiter, wenn der Spieler tippt, klickt oder Enter bzw. die Leertaste drückt; kein
    * Zeitablauf. Ein Tippen in den ersten STORY_FLUG.halt s galt noch dem Flug (es machte ihn schneller) und zählt
    * nicht. Das Licht bleibt dabei still im Bild (haltAuf, update). e: Zustand des Einstiegs (enter): Esc beendet den
-   * Halt ebenso (skip, e.skip). Mit ?w3=reisetext geht der Untertitel mit dem Tipp (.getippt an #story, 400 ms,
-   * w3-p9b.css), auch wenn das Licht danach noch schwebt, weil die Welt erst einblendet; sonst geht er erst mit dem Fall.
-   * Geschlossen wird #story in beiden Fällen erst dort (fall, land): Bis dahin fängt es die Finger, ein Tippen macht das
-   * Schweben schneller, und ein Wisch dreht nicht die Kamera.
+   * Halt ebenso (skip, e.skip). Der Untertitel geht mit dem Tipp (.getippt an #story, 400 ms, CSS), auch wenn
+   * das Licht danach noch schwebt, weil die Welt erst einblendet. Geschlossen wird #story erst mit dem Fall (fall, land):
+   * Bis dahin fängt es die Finger, ein Tippen macht das Schweben schneller, und ein Wisch dreht nicht die Kamera.
    */
   async anhalten(e = null) {
     const cap = this.el.querySelector('.caption'), ab = performance.now();
@@ -2220,8 +2218,7 @@ const story = {
     this.waitTap = null;
     this.halt = false;
     this.haltAuf = null;
-    if (welle3('reisetext')) this.el.classList.add('getippt'); // die Aufforderung blendet mit aus
-    else cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
+    this.el.classList.add('getippt'); // die Aufforderung blendet mit aus
   },
   /**
    * So weit über der Mitte des Bilds steht das Licht, solange der Untertitel steht (Anteil der halben Bildhöhe, wie
