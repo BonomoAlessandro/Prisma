@@ -402,12 +402,11 @@ function animateRotations(dt) {
  * Weigerung (Ticket 02 von .scratch/tutorial-fuehrung/): Ein festes Element mit eckigem Sockel wackelt beim Antippen
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
- * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger eine rote Welle am Boden (roteWelle), beides nur mit
- * dem Blitz und nicht unter der Führung; dort zeigt nur ein Stein, der nicht dran ist, die Welle (fuehrung.nichtDran),
- * ohne den Schlag. Mit ?w3=nein-voll zeigt sie dort jeder feste Stein, auch der in der Lektion, und sein Rand blitzt nur
- * auf das Doppelte (blitzDorf): Im hellen Lichtkegel wurde er sonst blassrosa. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
+ * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger zwei rote Wellen am Boden (roteWelle). Unter der
+ * Führung zeigt die Wellen nur, was fest steht, auch der Stein der Lektion, und der Rand blitzt dort nur auf das Doppelte
+ * (blitzDorf): Im hellen Lichtkegel würde er sonst blassrosa. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
  */
-const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4, blitzDorf: 1 }; // blitzDorf: nur ?w3=nein-voll
+const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4, blitzDorf: 1 };
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
 
 /** Rüstet ein festes Element mit Sockel mit einem Trefferzylinder aus (ohne Sockel: nichts, es reagiert nicht). */
@@ -427,7 +426,7 @@ function makeRefusing(obj) {
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
  * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
  * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
- * Mit ?w3=jetztnicht zeigt im Dorf auch ein drehbarer Stein oder ein Kristall, der bloss nicht dran ist, kein Rot.
+ * Ebenso ohne Rot antwortet unter der Führung ein drehbarer Stein oder ein Kristall, der bloss nicht dran ist.
  * zeiger: pointerType der Eingabe.
  */
 function weigern(el, blitz = true, zeiger = 'mouse') {
@@ -436,24 +435,24 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
   // vor angetippt: gilt für den Schritt, in dem getippt wurde
-  const ohneRot = welle3('jetztnicht') && !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
+  const ohneRot = !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
   const nichtDran = fuehrung.nichtDran(el);
-  const voll = welle3('nein-voll') && fuehrung.fuehrt(game.levelIndex), lektion = voll && blitz && !!el.fixed;
+  const dorf = fuehrung.fuehrt(game.levelIndex), fest = dorf && blitz && !!el.fixed;
   // ?w3=nein-schlag: Auch die Lektion klingt nach «Nein», der Ton des geschafften Schritts wartet, bis es ausgewackelt hat
-  const schlag = lektion && fuehrung.darf(el) && welle3('nein-schlag');
+  const schlag = fest && fuehrung.darf(el) && welle3('nein-schlag');
   if (schlag) audio.weigern();
   fuehrung.angetippt(el, schlag ? WEIGERN.dauer : 0); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
-  if (blitz && !fuehrung.fuehrt(game.levelIndex)) {
+  if (blitz && !dorf) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  } else if ((lektion || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
+  } else if ((fest || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && !ohneRot && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
   u.weigern = { t: 0, mat, rotY: obj.rotation.y, winkel: wenigerBewegung() ? 0 : WEIGERN.winkel,
-    blitz: voll ? WEIGERN.blitzDorf : WEIGERN.blitz };
+    blitz: dorf ? WEIGERN.blitzDorf : WEIGERN.blitz };
   weigernde.add(obj);
   sceneLoop.wake();
 }

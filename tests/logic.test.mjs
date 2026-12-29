@@ -25,7 +25,6 @@ import { REISE as REISE_DATEN, UEBUNGEN as UEBUNGEN_DATEN } from '../src/daten/l
 import { sprachen } from '../tools/texte.mjs';
 import { uebersetzer } from '../src/texte/uebersetzung.js';
 import { huelle, stuetzpunkte } from '../src/umriss.js';
-import { KAMERAWERTE, verdreht } from '../src/kamerawerte.js';
 import * as WALD from '../src/waldhilfe.js';
 import * as WUERMCHEN from '../src/wuermchen.js';
 
@@ -691,15 +690,6 @@ console.log('Führung im Dorf (Schritte)');
       }
     }
   });
-  test('Schritte vorab (Vergleich ?w3=sicht,kameraschritt): nur in «Brechung» einer, die Kamera, ohne Element und mit bekanntem Satz', () => {
-    assert.deepEqual(gefuehrt.map(l => (l.vorab ?? []).map(s => Object.entries(s).join(' '))),
-      [[], ['text,fuehrung.nebenbei.kamera weiter,kamera'], [], []]);
-    const s = gefuehrt[1].vorab[0];
-    assert.ok(deutsch(s.text) !== s.text && L.SCHRITT_WEITER.includes(s.weiter) && L.schrittGeste(s) === null);
-    assert.ok(L.schrittErfuellt(s, { art: 'kamera' }) && !L.schrittErfuellt(s, { art: 'weiter' }));
-    for (const el of gefuehrt[1].elements) assert.ok(!L.schrittErlaubt(s, el), 'das Brett antwortet nicht');
-    for (const l of gefuehrt) assert.ok(l.schritte.every(q => q.weiter !== 'kamera') && (l.vorab ?? []).length + l.schritte.length <= L.SCHRITTE_MAX);
-  });
   test('Schritte: ein Ziel nennt der Satz, und wartet er auf den Strahl zu einem Kristall oder Prisma, ist es das', () => {
     assert.deepEqual(gefuehrt.map(l => l.schritte.map(s => L.schrittZiele(s).join(' '))),
       [['5,4', '', ''], ['4,4', '4,1 6,2 6,4'], ['', '4,0', '4,4'], ['', '3,3', '', '6,2']]);
@@ -851,13 +841,11 @@ console.log('Führung im Dorf (Schritte)');
   // (mit Zähler 0), brauchen also keine eigenen Kanten
   // schritt(rots, k, tipps): die Stände, in die eine Handlung führt, statt der Rechnung hier (die Führung des Spiels, der
   // nächste Test); zurück: je Übung ihr Graph
-  // vorab: mit den Schritten davor (?w3=sicht,kameraschritt); die Kamera dreht man immer weit genug, wie «Weiter»
-  const schritteVon = (l, vorab) => (vorab ? [...(l.vorab ?? []), ...l.schritte] : l.schritte);
-  const ohneSackgasse = (nachfolger = null, vorab = false) => {
+  const ohneSackgasse = (nachfolger = null) => {
     let staende = 0, schleifen = 0;
     const graphen = new Map();
     for (const l of gefuehrt) {
-      const s = schritteVon(l, vorab), letzter = s.length - 1, b0 = L.createBoard(l);
+      const s = l.schritte, letzter = s.length - 1, b0 = L.createBoard(l);
       const drehbar = b0.elements.map((e, i) => i).filter(i => L.isRotatable(b0.elements[i]));
       const stell = (el) => (el.type === 'combiner' ? el.dir : el.rot);
       const brett = (rots) => {
@@ -878,7 +866,7 @@ console.log('Führung im Dorf (Schritte)');
         const [rots, k, tipps] = offen.pop(), b = brett(rots), nach = [], schleife = L.schrittHandBleibt(s[k], tipps);
         let geloest = false, lang = false; // lang: langes Drücken löst oder schaltet weiter
         if (nachfolger) ({ geloest, lang } = nachfolger(l, b, k, tipps, (z) => nach.push([drehbar.map(j => stell(z.board.elements[j])), z.schritt, Math.min(z.vergeblich, L.SCHRITT_GEDULD)])));
-        else if (['erklaerung', 'kamera'].includes(s[k].weiter)) nach.push([rots, ueberspringe(b, k + 1), 0]);
+        else if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1), 0]);
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
           for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
@@ -932,19 +920,17 @@ console.log('Führung im Dorf (Schritte)');
     .replace(/^import [^;]*;/gm, '').replace(/^export (?=const)/gm, '').replace(/^export \{[^}]*\};/gm, '');
   const werte = (p, name, umwelt) => new Function(...Object.keys(umwelt), `${code(p)}\nreturn ${name};`)(...Object.values(umwelt));
   const baueFuehrung = (dazu, schalter = []) => {
-    const game = { board: null, result: null, objects: new Map() }, cameraRig = { goalTheta: 0, goalPhi: 0 };
+    const game = { board: null, result: null, objects: new Map() };
     const welle3 = (name) => schalter.includes(name);
     const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
       story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
       halten: { zeige: nichts, vorbei: nichts }, wuermchen: null, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
-      welle3, cameraRig, KAMERAWERTE, verdreht, sicht: { rufe: nichts }, ...dazu };
+      welle3, ...dazu };
     let f;
     const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
     Object.assign(rezept, { texte: nichts, messe: nichts, platziere: nichts });
     f = werte('src/seite/fuehrung.js', 'fuehrung', { ...umwelt, rezept });
     Object.assign(f, { zeichneBand: nichts, zeigeWeiter: nichts, bandTeile: () => ({ satz: { getAnimations: () => [], animate: nichts } }) });
-    // die Sicht von Hand um so viel drehen (dragCamera) und zurück
-    const drehSicht = (rad) => { cameraRig.goalTheta = rad; f.kamera(); cameraRig.goalTheta = 0; };
     // weigern aus feld.js: rot sammelt, was dabei rot wird
     const rot = [], feld = code('src/seite/brett/feld.js'), stueck = (re) => feld.match(re)?.[0] ?? assert.fail(`${re} nicht gefunden`);
     const weigern = new Function('fuehrung', 'game', 'welle3', 'isRotatable', 'rot', 'umwelt', `const { audio, haptik, sceneLoop, wenigerBewegung } = umwelt;
@@ -959,21 +945,19 @@ console.log('Führung im Dorf (Schritte)');
         game.objects = echt;
         if (u.weigern?.mat) rot.push(['Rand', obj.zelle, u.weigern.blitz]);
       };`)(f, game, welle3, L.isRotatable, rot, { ...umwelt, audio: { schritt: nichts, weigern: nichts, ...umwelt.audio }, haptik: { weigerung: nichts } });
-    return { f, game, rezept, drehSicht, weigern, rot };
+    return { f, game, rezept, weigern, rot };
   };
-  const P9A_DORF = [[], ['jetztnicht'], ['nein-voll'], ['sicht'], ['kameraschritt'], ['sicht', 'kameraschritt'], ['sicht', 'kameraschritt', 'jetztnicht', 'nein-voll']];
   // Welle 3, Ticket 17: was Führung, Rezept und feld.js davon lesen, je einzeln und zusammen
   const P7C_DORF = ['nachwackeln', 'rezept-bleibt', 'waldsatz', 'waldhand'].map((n) => [n]), P7C_ALLE = P7C_DORF.flat();
-  const mitKamera = (schalter) => schalter.includes('sicht') && schalter.includes('kameraschritt');
   // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
   // (eingabe.js, pointerup und langes Drücken): in jedem Stand jedes Element antippen, die freien lang drücken, «Weiter».
   // Nur die Regeln: Es wird nichts gezeichnet (zeichneBild, pulse, gibFrei tun nichts), und die Uhren laufen nie; das prüft
   // der nächste Test
-  for (const schalter of [...P9A_DORF, ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
-    const vorab = mitKamera(schalter), ohne = ohneSackgasse(null, vorab);
-    let antworten = 0, gewischt = 0;
-    const { f, game, drehSicht, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
-    Object.assign(f, { zeigeWisch: () => { gewischt++; }, zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
+  for (const schalter of [[], ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+    const ohne = ohneSackgasse();
+    let antworten = 0;
+    const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
+    Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
     const nachfolger = (l, brett, k, tipps, neu) => {
       const erg = { geloest: false, lang: false };
       const handle = (tun) => { // eine Handlung im Stand (Stellungen, Schritt k, vergebliche Tipps)
@@ -986,7 +970,7 @@ console.log('Führung im Dorf (Schritte)');
         Object.assign(f, { schritt: k, vergeblich: tipps });
         tun(board);
         if (f.fertig) { erg.geloest = true; return 'geloest'; }
-        assert.ok(f.schritt < schritteVon(l, vorab).length, `${l.name}, Schritt ${k + 1}: Die Führung schaltet über den letzten Schritt hinaus`);
+        assert.ok(f.schritt < l.schritte.length, `${l.name}, Schritt ${k + 1}: Die Führung schaltet über den letzten Schritt hinaus`);
         neu(f);
         return f.schritt > k ? 'weiter' : 'bleibt';
       };
@@ -997,10 +981,8 @@ console.log('Führung im Dorf (Schritte)');
       };
       for (const i of brett.elements.keys()) {
         handle((b) => { // antippen (pointerup)
-          const el = b.elements[i], ziehen = f.aktuell()?.weiter === 'kamera', bis = gewischt;
-          const antwort = f.beantworte(el, 1);
-          assert.deepEqual([antwort || !ziehen, gewischt - bis], [true, ziehen ? 1 : 0], 'im Schritt «Sicht drehen» zeigt die Hand das Ziehen, sonst geschieht nichts');
-          if (antwort) return;
+          const el = b.elements[i];
+          if (f.beantworte(el, 1)) return;
           if (L.isRotatable(el) && f.darf(el)) drehe(el, 1);
           else weigern(el);
         });
@@ -1013,11 +995,10 @@ console.log('Führung im Dorf (Schritte)');
       }
       handle(() => f.beantworte(null, 1)); // daneben
       handle(() => f.weiter());
-      handle(() => drehSicht(0.36));
-      assert.equal(handle(() => drehSicht(0.34)), 'bleibt', 'unter 20 Grad');
+      assert.equal(handle(() => f.kamera()), 'bleibt', 'die Sicht drehen');
       return erg;
     };
-    const mit = ohneSackgasse(nachfolger, vorab);
+    const mit = ohneSackgasse(nachfolger);
     for (const [name, graph] of ohne.graphen) {
       assert.deepEqual([...mit.graphen.get(name).keys()].sort(), [...graph.keys()].sort(), `${name}: andere Stände`);
       for (const [key, v] of graph) {
@@ -1028,7 +1009,7 @@ console.log('Führung im Dorf (Schritte)');
     assert.ok(antworten > 0, 'die Antwort auf einen Stein, der nicht dran ist');
     // der Hinweis zur Kamera nur in der zweiten Übung, und ob die Hand das lange Drücken von Anfang an in Schleife zeigt
     const kamera = gefuehrt.map(l => { f.neu(L.LEVELS.indexOf(l)); return f.nebenbei.length; });
-    assert.deepEqual(kamera, [0, vorab ? 0 : 1, 0, 0], 'Hinweis zur Kamera');
+    assert.deepEqual(kamera, [0, 1, 0, 0], 'Hinweis zur Kamera');
     const schleife = [0, 2].map((k) => { f.neu(0); Object.assign(f, { schritt: k, hand: true }); return f.schleift(); });
     assert.deepEqual(schleife, [false, true], 'Schleife der Hand');
     console.log(`    ${ohne.staende} Stände`);
@@ -1038,7 +1019,7 @@ console.log('Führung im Dorf (Schritte)');
   // einem Dokument aus Attrappen und Modellen aus Kästen (three rechnet echt). Geprüft: Nichts wirft; je Schritt stehen
   // Kegel, Ziele und Rezept, wo sie sollen; das Licht holt den Kegel sofort an den Kristall; mit «Weiter» ist das Rezept
   // zu; nach dem Lösen bleibt nichts übrig. Wie es aussieht, prüft der Test nicht (geschichte-probe.mjs --dorf)
-  for (const schalter of [[], P9A_DORF.at(-1), ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
+  for (const schalter of [[], ...P7C_DORF, P7C_ALLE]) test(`Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)${schalter.length ? ` (?w3=${schalter})` : ''}`, () => {
     const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
     const zelle = (el) => `${el.x},${el.z}`;
     // Uhren: setTimeout und das Ende der Animationen, in der Reihenfolge ihrer Zeit
@@ -1073,8 +1054,7 @@ console.log('Führung im Dorf (Schritte)');
     const camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 100);
     camera.position.set(0, 14, 9);
     camera.lookAt(0, 0, 0);
-    let gerufen = 0;
-    const { f, game, rezept, drehSicht } = baueFuehrung({ THREE, camera, sicht: { rufe: () => { gerufen++; } }, canvasEl: { clientWidth: 393, clientHeight: 873 },
+    const { f, game, rezept } = baueFuehrung({ THREE, camera, canvasEl: { clientWidth: 393, clientHeight: 873 },
       document: { createElementNS: () => new Teil() }, getComputedStyle: () => ({ opacity: '1' }), setTimeout: setze, clearTimeout: loesche }, schalter);
     Object.assign(rezept, { el: new Teil(), vorlesen: {} });
     f.baueBild = function () { // im Spiel aus HTML
@@ -1129,7 +1109,7 @@ console.log('Führung im Dorf (Schritte)');
         laufe(1000);
         const s = f.aktuell(), k = f.schritt, zellen = L.schrittZellen(s), offen = () => (rezept.ziel ? zelle(rezept.ziel) : null);
         assert.deepEqual(f.kegel.map((q) => zelle(q.el)), zellen, wo('Lichtkegel'));
-        const ziele = [...L.schrittZiele(s), ...L.schrittZiele(f.schritte[k - 1]).filter((z) => zellen.includes(z))];
+        const ziele = [...L.schrittZiele(s), ...L.schrittZiele(l.schritte[k - 1]).filter((z) => zellen.includes(z))];
         assert.deepEqual(f.ziele.map((q) => zelle(q.el)), ziele, wo('Ziele'));
         assert.ok(f.ziele.every((q) => /^M.*Z$/.test(q.loch.firstElementChild.getAttribute('d'))), wo('Umriss der Ziele'));
         // Die Bewegung des langen Drückens hängt an .schleife: Ohne die Klasse käme die Hand mitten im Füllen des Rings
@@ -1137,22 +1117,8 @@ console.log('Führung im Dorf (Schritte)');
         if (geste) assert.deepEqual(hand, geste === 'tippen' ? ['tippen', false] : ['halten', true], wo('Hand'));
         tippe(board.elements.find((el) => !f.darf(el) && (L.isRotatable(el) || el.fixed)));
         assert.equal(f.schritt, k, wo('Ein falscher Stein schaltet weiter'));
-        const dunkel = () => f.bild.classList.contains('dunkel');
-        assert.equal(dunkel(), s.weiter !== 'kamera', wo('Abdunkeln'));
-        const wischt = () => f.bild.kinder.filter((q) => q.querySelector('.fz-wischen')).map((q) => [q.style.display, !!q.querySelector('.fz-finger'), !!q.querySelector('.fz-welle')]);
-        if (s.weiter === 'kamera') {
-          assert.deepEqual(wischt(), [['', true, false]], wo('Nach dem Tipp zieht eine Hand übers Brett'));
-          assert.equal(f.wisch.attr.transform, 'translate(196.5 436.5)', wo('von der Mitte des Bretts aus'));
-          tippe(null);
-          assert.equal(wischt().length, 1, wo('Ein zweiter Tipp beginnt von vorn'));
-          laufe(1300);
-          assert.equal(wischt().length, 0, wo('danach ist sie weg'));
-          tippe(null);
-          drehSicht(0.1);
-          assert.deepEqual([wischt().length, f.schritt], [0, k], wo('Zieht man, geht sie'));
-          drehSicht(0.36);
-          assert.deepEqual([f.schritt, gerufen, dunkel()], [k + 1, 1, false], wo('Sicht gedreht'));
-        } else if (s.weiter === 'erklaerung') {
+        assert.ok(f.bild.classList.contains('dunkel'), wo('Abdunkeln'));
+        if (s.weiter === 'erklaerung') {
           laufe(6000);
           assert.equal(offen(), s.rezept ? zellen[0] : null, wo('Rezept zur Erklärung'));
           f.weiter();
@@ -1177,12 +1143,11 @@ console.log('Führung im Dorf (Schritte)');
       assert.deepEqual([reste, f.gehende.length, f.handEl.style.display, f.bild.style.display, rezept.gehalten], [[0, 0], 0, 'none', 'none', null], wo('Reste nach dem Lösen'));
     }
     assert.ok(antworten > 0, 'Antwort auf einen Stein, der nicht dran ist');
-    assert.equal(gerufen, mitKamera(schalter) ? 1 : 0, '«Sicht zurück» ruft einmal');
   });
   // Rot im Dorf (weigern in feld.js): was beim Antippen jedes Steins rot wird, Schritt für Schritt
-  test('«Nein» im Dorf: wer rot antwortet, ohne Schalter, mit ?w3=jetztnicht (nur noch, was fest steht) und mit nein-voll (auch die Lektion)', () => {
-    const rotIn = (uebung, schritt, schalter) => {
-      const { f, game, weigern, rot } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }, schalter);
+  test('«Nein» im Dorf: rot antwortet nur, was fest steht, auch in der Lektion, und der Rand blitzt dort schwächer als in den Welten', () => {
+    const rotIn = (uebung, schritt) => {
+      const { f, game, weigern, rot } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts });
       const board = L.createBoard(L.LEVELS[uebung]);
       Object.assign(game, { board, result: L.traceBeams(board), levelIndex: uebung });
       Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: nichts, nimmSchein: nichts, handEl: { getAnimations: () => [] } });
@@ -1197,19 +1162,14 @@ console.log('Führung im Dorf (Schritte)');
       }
       return aus;
     };
-    const heute = { Lampe: 'Welle, Rand 4', Spiegel: 'Welle', 'fester Spiegel': 'Welle, Rand 4', Kristall: 'Welle, Rand 4' };
     // Schritt 1: der vordere Spiegel ist dran, der hintere nicht; Schritt 2 (die Lektion): der feste Spiegel ist dran
-    assert.deepEqual(rotIn(0, 0, []), heute);
-    assert.deepEqual(rotIn(0, 1, []), { ...heute, 'fester Spiegel': 'Rand 4' });
-    for (const k of [0, 1]) assert.deepEqual(rotIn(0, k, ['jetztnicht']), { ...rotIn(0, k, []), Spiegel: '–', Kristall: '–' });
-    assert.deepEqual(rotIn(0, 0, ['nein-voll']), { Lampe: 'Welle, Rand 1', Spiegel: 'Welle', 'fester Spiegel': 'Welle, Rand 1', Kristall: 'Welle, Rand 1' });
-    assert.deepEqual(rotIn(0, 1, ['nein-voll']), rotIn(0, 0, ['nein-voll']), 'auch die Lektion');
+    for (const k of [0, 1]) assert.deepEqual(rotIn(0, k), { Lampe: 'Welle, Rand 1', Spiegel: '–', 'fester Spiegel': 'Welle, Rand 1', Kristall: '–' }, `Schritt ${k + 1}`);
     const wald = L.LEVELS.findIndex((l) => !l.tutorial && !l.dim && ['mirror', 'target'].every((art) => l.elements.some((e) => e.type === art && (e.fixed || art === 'target'))));
-    assert.deepEqual(rotIn(wald, 0, ['nein-voll', 'jetztnicht']), rotIn(wald, 0, []), 'ausserhalb des Dorfs wie immer');
-    assert.equal(rotIn(wald, 0, []).Kristall, 'Welle, Rand 4');
-    assert.deepEqual(rotIn(0, 1, ['nein-voll', 'jetztnicht']), { Lampe: 'Welle, Rand 1', Spiegel: '–', 'fester Spiegel': 'Welle, Rand 1', Kristall: '–' });
+    const drueben = rotIn(wald, 0);
+    assert.ok(drueben.Kristall && drueben['fester Spiegel'] && drueben.Lampe);
+    assert.deepEqual([...new Set(Object.values(drueben))], ['Welle, Rand 4'], 'ausserhalb des Dorfs');
   });
-  test('Töne der Lektion: ohne Schalter nur der des Schritts, mit ?w3=nein-voll,nein-schlag zuerst der Schlag, der andere 0,42 s später', () => {
+  test('Töne der Lektion: ohne Schalter nur der des Schritts, mit ?w3=nein-schlag zuerst der Schlag, der andere 0,42 s später', () => {
     const toene = (schalter) => {
       const folge = [];
       let jetzt = 0;
@@ -1223,8 +1183,8 @@ console.log('Führung im Dorf (Schritte)');
       weigern(board.elements.find((el) => el.fixed));
       return folge;
     };
-    for (const schalter of [[], ['nein-voll'], ['nein-schlag']]) assert.deepEqual(toene(schalter), [['Schritt', 0]], `${schalter}`);
-    assert.deepEqual(toene(['nein-voll', 'nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
+    assert.deepEqual(toene([]), [['Schritt', 0]]);
+    assert.deepEqual(toene(['nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
   });
   // Welle 3, Ticket 17 (F1, F4): Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
   test('Hand: wer geht, verliert zuerst seine Form, der Stil wird gerechnet, dann erst ist er verborgen; ihr Anflug wartet auf die Ebene', () => {
@@ -1287,7 +1247,6 @@ console.log('Führung im Dorf (Schritte)');
     const immer = '0 120 600', nach = `${sek * 1000 - 60} ${sek * 1000 + 60} 600`;
     assert.deepEqual(zeiten([]), gefuehrt.map((l) => l.schritte.slice(1).map(() => immer)));
     assert.deepEqual(zeiten(['nachwackeln']), [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
-    assert.deepEqual(zeiten(['nachwackeln', 'nein-voll']), zeiten(['nachwackeln']));
   });
   // Welle 3, Ticket 17, wuermchen: das Objekt aus brett.js mit einer Uhr der Lichtwelle (uShockT, 99: Ruhe)
   test('wuermchen: zwölf über den Kräutern hinten und an den Seiten, die langsam schweben und glimmen', () => {

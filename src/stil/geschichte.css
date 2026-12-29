@@ -186,6 +186,7 @@
   position: fixed; z-index: 8; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right));
   text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); /* auf dem Brett lesbar */
 }
+#btn-skip.weicht { opacity: 0; transition: opacity 0.2s ease; } /* «Sicht zurück» steht an seinem Platz (eingabe.js, sicht) */
 /* Beim Fall aufs Brett steht keine Schrift darüber (story.fall, imFall), ebenso, bis der Blick aus Menü oder Übersicht
    zurück beim Brett ist (.rueckfahrt, story.resume) */
 html.im-fall #story.hidden { transition-duration: 0.3s; }

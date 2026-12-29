@@ -4,21 +4,20 @@ import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop 
 import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
-import { FUEHRUNG, fuehrung } from './fuehrung.js';
+import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
 import { flow } from './levelfluss.js';
-import { PLATE, wenigerBewegung } from './konfiguration.ts';
+import { wenigerBewegung } from './konfiguration.ts';
 import { haptik } from './haptik.js';
 import { ui } from './oberflaeche/ui.js';
 import { weltwerte } from './brett/brett.js';
-import { story } from './geschichte/geschichte.js';
 import { welle3 } from './welle3.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
 import { DREHWERTE } from '../drehwerte.js';
-import { KAMERAWERTE, untenZwischen, verdreht } from '../kamerawerte.js';
+import { verdreht } from '../kamerawerte.js';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
-import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringBisKante, ringHelle, stossGroesse } from '../drehkurve.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { nachlesewerte } from '../nachlesewerte.js';
 
@@ -196,7 +195,7 @@ function mergeGeometries(parts) {
  * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
  * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
  */
-const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: DREHWERTE.ringRand * 1.15 / 2 }; // radius: sein hellster Kreis
+const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
 const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei, negativ: wartet
 function neuerRing() {
   const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
@@ -246,16 +245,15 @@ function starteRing(obj, form, farbe, hell, t = 0) {
   zeichneRing(r);
 }
 /**
- * Weigerung unter dem Finger: dieselbe Welle in Rot, so hell wie der Lichtkreis, je Element höchstens alle folgeAbstand s.
- * Auf hellem Grund liegt sie als dunkles Rot auf dem Sand (WEIGERN_HELL), sonst ginge sie dort unter. Mit
- * ?w3=nein-doppelt sind es zwei kurze Ringe nacheinander: So ist «Nein» auch ohne die Farbe nicht das «Ja» (ein Ring).
+ * Weigerung unter dem Finger: zwei kurze Ringe in Rot nacheinander, so hell wie der Lichtkreis, je Element höchstens alle
+ * folgeAbstand s. So ist «Nein» auch ohne die Farbe nicht das «Ja» (ein Ring). Auf hellem Grund liegen sie als dunkles Rot
+ * auf dem Sand (WEIGERN_HELL), sonst gingen sie dort unter.
  */
 function roteWelle(obj, farbe) {
   if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
-  const W = DREHWERTE, hell = hellerGrund(), doppelt = welle3('nein-doppelt');
-  const kante = PLATE / 2 - Math.max(Math.abs(obj.position.x), Math.abs(obj.position.z)); // auch das Beet im Dorf endet dort
-  for (const form of hell ? doppelt ? W.ringeNeinHell : [W.ringWeigernHell] : doppelt ? W.ringeNein : [W.ringFinger]) {
-    starteRing(obj, welle3('wellenrand') ? ringBisKante(form, kante) : form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -(form.ab ?? 0));
+  const hell = hellerGrund();
+  for (const form of hell ? DREHWERTE.ringeNeinHell : DREHWERTE.ringeNein) {
+    starteRing(obj, form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -form.ab);
   }
 }
 const WEIGERN_HELL = new THREE.Color(0.42, 0.004, 0.004);
@@ -276,7 +274,7 @@ function geloestRing(el) {
  */
 const halten = {
   svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
-  bahn: null, // ?w3=aufsetzring: der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
+  bahn: null, // der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
@@ -292,9 +290,9 @@ const halten = {
       { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
-    const bahnEin = this.bahn?.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' });
+    const bahnEin = this.bahn.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' });
     // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
-    for (const a of [this.lauf, this.ein, bahnEin]) if (a) a.startTime = performance.now();
+    for (const a of [this.lauf, this.ein, bahnEin]) a.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
@@ -303,11 +301,7 @@ const halten = {
     this.an(el);
     this.zustand('zeigt'); // die Hand der Führung bleibt, nur ihr Ring fehlt solange (CSS)
     const lauf = this.vor = this.lauf;
-    if (this.bahn) lauf.effect.updateTiming({ endDelay: DREHWERTE.fuellringZu * 1000 }); // so, wie er wirklich läuft
-    else {
-      for (const a of [this.lauf, this.ein]) a.effect.updateTiming({ delay: 0 });
-      lauf.effect.updateTiming({ duration: INPUT.longPressMs });
-    }
+    lauf.effect.updateTiming({ endDelay: DREHWERTE.fuellringZu * 1000 }); // so, wie er wirklich läuft
     lauf.finished.then(() => { if (this.vor === lauf && this.obj) this.aus(); }, () => {}); // abgebrochen: neu begonnen
   },
   aus() {
@@ -329,11 +323,9 @@ const halten = {
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
     this.svg = tmp.firstElementChild;
     this.kreis = this.svg.firstElementChild;
-    if (welle3('aufsetzring')) {
-      this.bahn = this.kreis.firstElementChild.cloneNode();
-      this.bahn.setAttribute('class', 'bahn');
-      this.kreis.append(this.bahn);
-    }
+    this.bahn = this.kreis.firstElementChild.cloneNode();
+    this.bahn.setAttribute('class', 'bahn');
+    this.kreis.append(this.bahn);
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
@@ -349,34 +341,20 @@ const halten = {
 halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
-const KASTEN = 0.6; // so tief reicht das Beet im Dorf unter die Fläche (BED.depth in brett.js)
 /**
- * «Sicht zurück» (Welle 3, ?w3=sicht): ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist
- * (kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug,
- * nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange. Mit ?w3=sicht-band steht er dort
- * stattdessen als Zeile über dem Band, am Platz des Hinweises zur Kamera (der ist mit dem ersten Ziehen weg), wo sie dort
- * nicht auf dem Brett liegt (waehle).
+ * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist (kamerawerte.js,
+ * sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug, nicht je
+ * Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange.
  */
 const sicht = {
-  knopf: null, zeile: null, // zeile: nur mit sicht-band
-  an: false, // die Kamera ist verdreht
-  da: null,  // was davon gerade zu sehen ist: knopf oder zeile
-  ruftNoch: false, // rufe
+  knopf: null,
+  an: false, // die Kamera ist verdreht, er ist zu sehen
   baue() {
-    const bild = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>';
-    const neu = (id, klasse) => {
-      const b = document.createElement('button');
-      Object.assign(b, { id, type: 'button', className: klasse, innerHTML: bild, inert: true });
-      b.addEventListener('click', () => { cameraGoHome(); this.pruefe(); });
-      return b;
-    };
-    this.knopf = neu('btn-sicht', 'k-rund glas');
+    this.knopf = document.createElement('button');
+    Object.assign(this.knopf, { id: 'btn-sicht', type: 'button', className: 'k-rund glas', inert: true,
+      innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>' });
+    this.knopf.addEventListener('click', () => { cameraGoHome(); this.pruefe(); });
     document.getElementById('controls').prepend(this.knopf); // ui gibt es beim Laden noch nicht
-    if (welle3('sicht-band')) {
-      this.zeile = neu('sicht-zeile', '');
-      this.zeile.append(document.createElement('span'));
-      document.getElementById('band').prepend(this.zeile);
-    }
     this.beschrifte();
     beiSprachwechsel(() => this.beschrifte());
     // «Dorf überspringen» kommt und geht von selbst (story.update), im Hoch- und Querformat steht es woanders
@@ -386,62 +364,26 @@ const sicht = {
   beschrifte() {
     this.knopf.title = t('steuerung.sicht.titel');
     this.knopf.setAttribute('aria-label', t('steuerung.sicht.name'));
-    if (!this.zeile) return;
-    this.zeile.title = this.knopf.title;
-    this.zeile.lastElementChild.textContent = t('steuerung.sicht.name');
   },
   /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
   pruefe() {
-    if (!this.knopf) return;
-    this.an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-    if (!this.an) this.ruftNoch = false;
-    if (!this.an || !this.zeile) this.zeige(this.an ? this.knopf : null);
-  },
-  /**
-   * Knopf oder Zeile (je Bild, nur mit sicht-band)? Die Zeile gibt es im Dorf, solange das Band da ist und sie unter dem
-   * Brett Platz hat. Gewählt wird, wenn die Kamera steht; dreht man weiter und käme das Brett darunter, geht sie gleich.
-   */
-  waehle(steht) {
-    if (!this.zeile || !this.an) return;
-    if (!story.inDorf || document.getElementById('band').classList.contains('aus')) { this.zeige(this.knopf); return; }
-    const z = this.zeile.getBoundingClientRect(), w = canvasEl.clientWidth, h = canvasEl.clientHeight, a = PLATE / 2;
-    const ecken = [-a, a].flatMap((x) => [-a, a].flatMap((q) => [0, -KASTEN].map((y) => {
-      const p = new THREE.Vector3(x, y, q).project(camera);
-      return { x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h };
-    })));
-    const frei = z.top / SEITE - untenZwischen(ecken, z.left / SEITE, z.right / SEITE);
-    if (steht) this.zeige(frei >= (this.da === this.zeile ? KAMERAWERTE.zeileNah : KAMERAWERTE.zeileFrei) ? this.zeile : this.knopf);
-    else if (this.da === this.zeile && frei < KAMERAWERTE.zeileNah) this.zeige(null);
-  },
-  zeige(da) {
-    if (da === this.da) return;
-    this.da = da;
-    for (const el of [this.knopf, this.zeile]) {
-      el?.classList.toggle('an', el === da);
-      if (el) el.inert = el !== da;
-    }
+    const an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+    if (an === this.an) return;
+    this.an = an;
+    this.knopf.classList.toggle('an', an);
+    this.knopf.inert = !an;
     this.ordne();
-    if (da && this.ruftNoch) this.rufe();
-  },
-  /**
-   * Er macht auf sich aufmerksam wie «Weiter» (nach dem Schritt «Sicht drehen», ?w3=kameraschritt). Solange der Finger noch
-   * zieht, sähe man es kaum: Dann ruft er beim Loslassen (endPointer), die Zeile, sobald sie da ist (zeige).
-   */
-  rufe() {
-    this.ruftNoch = drag.active || !this.da;
-    if (!this.ruftNoch) fuehrung.rufe(this.da, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
   },
   /** «Dorf überspringen» weicht, solange der Knopf darauf läge. */
   ordne() {
     const skip = document.getElementById('btn-skip'), verborgen = skip.classList.contains('hidden');
     const a = this.knopf.getBoundingClientRect(), b = skip.getBoundingClientRect();
-    const weicht = !verborgen && this.knopf.classList.contains('an')
-      && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const weicht = !verborgen && this.an && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     if (weicht !== skip.classList.contains('weicht')) skip.classList.toggle('weicht', weicht);
     if (skip.inert !== (weicht || verborgen)) skip.inert = weicht || verborgen;
   },
 };
-if (welle3('sicht')) sicht.baue();
+sicht.baue();
 
 /** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
 function animateEingabe(dt) {
@@ -669,7 +611,6 @@ function endPointer() {
   input.pinch = null;
   if (drag.active) {
     drag.active = false;
-    if (sicht.ruftNoch) sicht.rufe();
     adaptiveResolution.hold(1);
   }
 }

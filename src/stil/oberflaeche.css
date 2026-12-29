@@ -148,9 +148,9 @@
 #fuehrung .fz-falte { fill: none; stroke: #b8b2a6; stroke-width: 1.2; stroke-linecap: round; }
 #fuehrung .fz-tippen .fz-finger { animation: fz-tipp 1.3s ease-in-out infinite; }
 @keyframes fz-tipp { 0%, 100% { transform: translate(6px, 9px); } 40%, 55% { transform: scale(0.95); } }
-/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s): Der Finger setzt auf, der Ring füllt sich in 450 ms
-   (INPUT.longPressMs) gegen den Uhrzeigersinn und so gross wie der Füllring (#halten, Halbmesser 36), der Finger hebt ab,
-   Pause. Die Bewegung hängt an .schleife (fuehrung.zeichneBild), nicht an der Form: In der verborgenen Hand liefe sie
+/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s, aufgesetzt bei 35 %): Mit dem Finger steht in 60 ms die feine
+   Bahn, darauf füllt sich der Ring nach 180 ms in 220 ms gegen den Uhrzeigersinn, so gross wie der Füllring (#halten,
+   Halbmesser 36), steht 50 ms geschlossen, dann (450 ms, INPUT.longPressMs) dreht der Stein, beide gehen in 120 ms, Pause. Die Bewegung hängt an .schleife (fuehrung.zeichneBild), nicht an der Form: In der verborgenen Hand liefe sie
    schon seit Beginn der Übung, und der Ring wäre halb voll, wenn sie zum ersten Mal kommt */
 #fuehrung .schleife .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; }
 @keyframes fz-halt { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
@@ -158,8 +158,14 @@
 @keyframes fz-welle { 40% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.4); } }
 #fuehrung .fz-ring { r: 36px; transform: scale(-1, 1) rotate(-90deg); fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100; }
 @media (max-width: 520px) { #fuehrung .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
+#fuehrung .fz-bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
 #fuehrung .schleife .fz-ring { animation: fz-halten 1.8s linear infinite; transition: visibility 0s 0.2s; }
-@keyframes fz-halten { 0%, 34.9% { stroke-dashoffset: 100; opacity: 0; } 35% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 67%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+#fuehrung .schleife .fz-bahn { animation-name: fz-bahn; }
+@keyframes fz-halten {
+  0%, 45% { stroke-dashoffset: 100; opacity: 0; } 48.3% { opacity: 1; } 57.2% { stroke-dashoffset: 0; }
+  60% { stroke-dashoffset: 0; opacity: 1; } 66.7%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes fz-bahn { 0%, 35% { opacity: 0; } 38.3%, 60% { opacity: 0.4; } 66.7%, 100% { opacity: 0; } }
 /* Drückt der Spieler selbst, zählt nur sein Ring; ihrer kommt erst danach wieder, wenn sie nicht ohnehin geht
    (FUEHRUNG.handAus). Mit «weniger Bewegung» steht er still und geht mit der Hand. Füllt sich der echte nur zum Vorzeigen
    (halten.zeige), fehlt ihrer solange */
@@ -175,6 +181,7 @@
 /* Füllring beim langen Drücken (eingabe.js, halten: Füllen, Ausblenden, Lage), Form und Schatten wie der Ring der Zeigehand */
 #halten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; }
 #halten circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100 200; }
+#halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; } /* derselbe Kreis, ganz und fein, ab dem Aufsetzen */
 #halten g { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
@@ -269,6 +276,13 @@
   transition: opacity 0.6s ease;
 }
 #btn-restart { margin-right: 8px; } /* weg von «Ton»: ein Fehltipp löschte den Stand */
+/* «Sicht zurück» (eingabe.js, sicht): links neben der Kapsel, auf dem Handy quer über ihr (dort steht sie als Spalte) */
+#btn-sicht {
+  position: absolute; top: 4px; right: calc(100% + 8px);
+  background-color: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-rand), 0 4px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0; transition: opacity 0.2s ease;
+}
+#btn-sicht.an { opacity: 1; }
 #controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #btn-sound .off { display: none; }
 #btn-sound.muted .on { display: none; }
@@ -365,7 +379,7 @@
   #solved.auftritt.blitz circle.neu { animation: karte-stern 700ms ease-in-out 280ms backwards; }
   #solved.auftritt.blitz .hof { animation: karte-hof 1100ms ease-out 280ms backwards; }
   /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
-  body.is-solved :is(#controls, #btn-skip) { opacity: 0.55; }
+  body.is-solved :is(#controls, #btn-skip:not(.weicht)) { opacity: 0.55; }
 }
 /* Unter 860 px Höhe (auch das Handy mit Adressleiste) läge die Karte mit dem ganzen Wagen weiter über der vorderen
    Brettkante: Er wird dort nur so gross, dass sie höchstens 166 px hoch ist */
@@ -384,6 +398,7 @@
 @media (max-height: 500px) { /* Handy quer: Schaltflächen und Meldung an den Rand (nach den Grundregeln) */
   #controls { flex-direction: column; bottom: auto; top: 50%; transform: translateY(-50%); } /* die Kapsel als Spalte */
   #btn-restart { margin: 0 0 8px; }
+  #btn-sicht { top: auto; right: 4px; bottom: calc(100% + 8px); }
   /* Meldung ersetzt oben die Kopfzeile, in einer Zeile ohne Glas – dort ist der Platz ohnehin frei */
   #solved {
     top: max(4px, env(safe-area-inset-top)); display: flex; justify-content: center; align-items: center; gap: 18px;

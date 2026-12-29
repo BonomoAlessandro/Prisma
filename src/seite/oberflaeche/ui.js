@@ -385,13 +385,11 @@ const ui = {
     this.solved.classList.remove('auftritt');
     if (this.zahl) this.zahlSteht(this.geloest.stats.turns);
   },
-  /** Tipp aufs gelöste Brett: «Weiter» leuchtet auf und zeigt, wo es weitergeht. */
+  /** Tipp aufs gelöste Brett: «Weiter» macht auf sich aufmerksam wie im Band der Führung und zeigt, wo es weitergeht. */
   weiterLeuchte() {
     if (!this.solvedVisible() || this.next.hidden) return;
-    if (welle3('weiterruf')) { // wie im Band der Führung
-      this.weiterRuf?.cancel();
-      this.weiterRuf = fuehrung.rufe(this.next, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
-    } else knopfwerk.leuchte(this.next, 300);
+    this.weiterRuf?.cancel();
+    this.weiterRuf = fuehrung.rufe(this.next, { ...FUEHRUNG.weiter, ...FUEHRUNG.weiterKarte });
   },
   hideSolved() {
     if (this.solvedVisible()) { // sie blendet aus, wie sie gerade ist

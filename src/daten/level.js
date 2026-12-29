@@ -31,8 +31,7 @@
  *   fixed:    Element ist nicht drehbar
  *   tutorial: Lern-Level am Anfang (die Übungen im Dorf); schritte ist ihre Führung (höchstens SCHRITTE_MAX,
  *             { text, bei, weiter, richtung?, trifft?, farbe?, ziel?, rezept? }, siehe SCHRITT_WEITER; text ist der Schlüssel des Satzes,
- *             fuehrung.schritt.<übung>.<n>), dazu nebenbei: Hinweise nebenbei (NEBENBEI), und vorab: Schritte davor, nur
- *             im Vergleich (?w3=sicht,kameraschritt; statt des Hinweises zur Kamera). Einen Hinweis (hint) haben
+ *             fuehrung.schritt.<übung>.<n>), dazu nebenbei: Hinweise nebenbei (NEBENBEI). Einen Hinweis (hint) haben
  *             sie seit Ticket 03 der Führung nicht mehr
  *   solution: { "x,z": rot bzw. dir } für jedes drehbare Element – die einzige Lösung.
  *             Die Elemente stehen zu Beginn in ihrer Startstellung (nie bereits gelöst).
@@ -76,7 +75,6 @@ const UEBUNGEN = [
       { text: 'fuehrung.schritt.brechung.2', bei: '4,4', weiter: 'drehen', ziel: ['4,1', '6,2', '6,4'] },
     ],
     nebenbei: ['kamera'],
-    vorab: [{ text: 'fuehrung.nebenbei.kamera', weiter: 'kamera' }],
     elements: [
       { type: 'source', x: 2, z: 1, dir: 2 },
       { type: 'mirror', x: 2, z: 4, rot: 3 },
