@@ -37,9 +37,9 @@ const HOCH = { [SATZ.neu]: 0.44, [SATZ.wald]: 0.38 };
 
 /**
  * Das Ende des Dorfs von «In den Bergwald» bzw. «Dorf überspringen» an. himmel: s, bis der Himmel des Bergwalds da ist;
- * theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
+ * sinkt: s, bis das alte Brett versunken ist; theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
  */
-async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false } = {}) {
+async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5 } = {}) {
   let jetzt = 0, nummer = 0, bereitAb = 0, versunken = Infinity;
   const uhren = new Map(), log = [], bilder = [], zeit = () => jetzt / 1000, melde = (was, mehr = {}) => log.push({ t: zeit(), was, ...mehr });
   const board = L.createBoard(L.LEVELS[L.TUTORIAL_COUNT - 1]), camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 200);
@@ -61,9 +61,9 @@ async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6,
     setShown: (e, an) => e?.classList?.toggle('hidden', !an), ladeZeichen: { warte: (an) => { if (an && !(log.at(-1)?.was === 'Ladezeichen')) melde('Ladezeichen'); } },
     STORY_CHAPTERS: [{ station: 1, sky: 'forest', title: 'Bergwald', travel: SATZ.wald, carrier: 'glow' }], storyChapterId: () => 'wald',
     STORY_DORF: { station: 0, title: 'Im Dorf', sky: 'village', get ende() { return SATZ.alt; } },
-    changeLevel(i) { // das Brett versinkt in 0,5 s, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
+    changeLevel(i) { // das Brett versinkt, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
       melde('versinkt');
-      versunken = jetzt + 500;
+      versunken = jetzt + sinkt * 1000;
       if (cameraRig.goalTheta) cameraRig.homing = { theta: cameraRig.goalTheta, t: 0, duration: 0.8 + 0.25 * Math.abs(cameraRig.goalTheta) };
     },
     enterLevel(i) { melde('Brett', { index: i }); flow.state = 'in'; flow.solved = false; },
@@ -224,6 +224,16 @@ await test('gedrehtes Brett: Die Kamera fliegt heim, das Licht bleibt vor ihr, u
     ankunft(r);
   }
 });
+await test('Das Licht fällt erst, wenn das alte Brett versunken ist, auch wenn längst getippt ist, mit und ohne uebergabe', async () => {
+  for (const schalter of [[], ['uebergabe']]) {
+    const sinkt = 16, r = await abschied(schalter, { sinkt }), frei = r.erst('versinkt') + sinkt, getippt = r.log.findLast((x) => x.was === 'Tipp').t;
+    assert.ok(getippt < frei - 3, `${schalter}: der letzte Tipp kommt vorher (${getippt}, versunken nach ${frei} s)`);
+    const oben = r.bilder.filter((b) => b.t > getippt && b.t < frei - 0.02);
+    assert.ok(oben.length > 100 && oben.every((b) => b.gaze === 1), `${schalter}: der Blick senkt sich vor dem Versinken`);
+    assert.ok(r.erst('Brett') > frei, `${schalter}: das neue Brett wächst nach ${r.erst('Brett')} s, das alte versinkt bis ${frei} s`);
+    ankunft(r);
+  }
+});
 await test('«weniger Bewegung»: nichts fliegt, Licht und Träger blenden an ihrem Platz mit dem Satz ein', async () => {
   const r = await abschied(['uebergabe'], { ruhig: true });
   assert.equal(r.story.carrier.von, null);
@@ -291,6 +301,23 @@ await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die V
   };
   assert.deepEqual([...new Set(await vorschau({ skip: false, traegt: true }))], [0]);
   for (const entering of [null, { skip: false }]) assert.ok(Math.max(...await vorschau(entering)) === 1, 'ohne uebergabe wie bisher');
+});
+// Die Bühne geht zweimal aus (F5): vor dem Ladezeichen ohne die Glühwürmchen, vor der Blende in den Einstieg alles
+await test('Bühne: Der zweite Aufruf von himmelWeg lässt den Stern aus und nimmt nur noch die Glühwürmchen, der dritte nichts', () => {
+  const [glatt, dauer, noch, weg] = [/^  const smooth01 = .*$/m, /^  const HIMMEL_AUS_MS = \d+;/m, /^ +const noch = \(seit\) => .*?;/m, /^    himmelWeg\(wuermer = true\) \{[\s\S]*?^    \},/m]
+    .map((re) => stuecke('src/seite/geschichte/buehne.js', [re]));
+  let jetzt = 1000;
+  const { scene, hell } = new Function('performance', 'storySleep', `${glatt}\n${dauer}\nconst scene = { himmelAus: Infinity, wuermerAus: Infinity,\n${weg}\n};
+    return { scene, hell: (ts) => { ${noch.trim()} return [noch(scene.himmelAus), noch(scene.wuermerAus)]; } };`)({ now: () => jetzt }, () => null);
+  assert.deepEqual(hell(jetzt), [1, 1]);
+  scene.himmelWeg(false);
+  assert.deepEqual([hell(1075), hell(1150), hell(4000)], [[0.5, 1], [0, 1], [0, 1]], 'Polarstern und Wagen in 150 ms aus, die Glühwürmchen bleiben');
+  jetzt = 4000;
+  scene.himmelWeg();
+  assert.deepEqual([hell(4000), hell(4075), hell(4150)], [[0, 1], [0, 0.5], [0, 0]], 'der Stern blitzt nicht wieder auf');
+  jetzt = 5000;
+  scene.himmelWeg();
+  assert.deepEqual([hell(5000), hell(5075)], [[0, 0], [0, 0]], 'was aus ist, bleibt aus');
 });
 // Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
 await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
