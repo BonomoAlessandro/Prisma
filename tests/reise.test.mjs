@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { STERN_HZ } from '../src/klangwerte.js';
 import { easeOutBack, vonDerMitte } from '../src/wechselplan.js';
 
 const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
@@ -201,8 +202,8 @@ await test('landeton: beim Aufglühen einmal der Stern dieser Welt, eine Oktave 
   const toene = async (...wie) => (await falle(...wie)).toene;
   assert.deepEqual(await toene(['landung', 'landeton']), [[2, 0, { gain: 0.04, oktave: 0.5 }]]);
   assert.deepEqual([await toene(['landung']), await toene(['landeton']), await toene(['landung', 'landeton'], { inDorf: true })], [[], [], []]);
-  const ton = mitNamen({ wagen: { polarstern: 7 }, POLAR_HZ: [[880, 1]] },
-    `${oben(lies('src/seite/ton.js'), 'const STERN_HZ =')}\nreturn { ${lies('src/seite/ton.js').match(/^  stern\([\s\S]*?^  \},/m)[0]} };`), glocken = [];
+  const ton = mitNamen({ wagen: { polarstern: 7 }, POLAR_HZ: [[880, 1]], STERN_HZ },
+    `return { ${lies('src/seite/ton.js').match(/^  stern\([\s\S]*?^  \},/m)[0]} };`), glocken = [];
   ton._bell = (hz, { gain }) => glocken.push([hz, gain]);
   ton.stern(1, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(6, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(1);
   assert.deepEqual(glocken, [[220, 0.04], [440, 0.04], [440, 0.05]]);
