@@ -88,6 +88,11 @@ test('Das Band der Lichtwelle wandert, solange der Ring auf dem Brett ist: im Wa
   const [wald, meer] = ['klang-wald', 'klang-meer'].map((n) => KLAENGE[n].schichten[0].filter[0].hz);
   assert.deepEqual([wald, meer], [[[0, 600], [0.7, 1600]], [[0, 2400], [1, 700]]]);
 });
+test('Güte der Bänder und Abklingen von Tick und Abbauton wie im Ticket', () => {
+  assert.deepEqual(['klang-wald', 'klang-meer'].map((n) => KLAENGE[n].schichten[0].filter[0].guete), [1.2, 0.8]);
+  assert.deepEqual([TICKS.glocke, WECHSELTON.abbau.glocke], [{ attack: 0.002, decay: 0.09, wet: 0.3 }, { gain: 0.012, attack: 0.002, decay: 0.14, wet: 0.4 }]);
+  assert.deepEqual([TICKS.trocken.verlauf.at(-1)[0], TICKS.trocken.filter[0].guete], [0.006, 4]);
+});
 
 console.log('Rauschen');
 /** Gefiltertes Rauschen nachgerechnet (Biquad wie in der Web Audio API, feste Frequenz): Effektivwert */
@@ -324,6 +329,19 @@ test('Wechsel: Abschied nur bei «Weiter», je Rolle ein Tick, zweite Stufen gew
   assert.deepEqual(hz.slice(3).map((o) => +o.von.toFixed(4)), W.tickzeiten(BRETT).map((t) => +(t.zeit - 0.03).toFixed(4)), 'Vorsprung des Aufbaus abgezogen');
   assert.deepEqual(baut(() => audio.abbau(false)), [], 'Neustart ohne neue Töne');
   for (const o of lauf(['ticks-trocken'], false).neu.filter((k) => k.art === 'BufferSource')) assert.ok(Math.abs(o.bis - o.von - 0.006) < 1e-9);
+});
+test('Töne des Wechsels: alle über einen gemeinsamen Ausgang, den der nächste Wechsel ausblendet; auch trocken und tief', () => {
+  for (const ticks of ['ticks', 'ticks-trocken', null]) for (const abbau of ['abbautoene', 'abbautoene-tief', null]) for (const weiter of [true, false]) {
+    const { audio, baut, bild } = ton([ticks, abbau].filter(Boolean)), fall = `${ticks}, ${abbau}, ${weiter ? '«Weiter»' : 'Neustart'}`;
+    const neu = baut(() => { audio.abbau(weiter); audio.aufbau(BRETT, 0); bild(); }), bus = audio._wechsel;
+    if (!ticks && !(abbau && weiter)) { assert.deepEqual([neu, bus], [[], null], fall); continue; }
+    assert.deepEqual(neu.filter((k) => k.nach.includes(audio.dry) || k.nach.includes(audio.wet)), [bus.dry, bus.wet], `${fall}: ein Ausgang`);
+    // trockene Ticks gehen nicht in den Hall
+    assert.deepEqual(neu.some((k) => k.nach.includes(bus.wet)), ticks === 'ticks' || !!(abbau && weiter), `${fall}: Hall`);
+    audio.abbau(false);
+    assert.deepEqual([bus.dry, bus.wet].map((g) => g.gain.verlauf.at(-1).slice(0, 2)), [['hin', 0], ['hin', 0]], `${fall}: blendet aus`);
+    assert.equal(audio._wechsel, null);
+  }
 });
 test('Ticks: gebaut im nächsten Bild, zur selben Zeit wie ohne den Aufschub; nach einem neuen Wechsel nicht mehr', () => {
   const soll = W.tickzeiten(BRETT).map((t) => t.zeit), rund = (l) => l.map((x) => +x.toFixed(6));

@@ -106,7 +106,7 @@ const WECHSELTON = {
   abbau: { hoch: [[0.06, STERN_HZ[3] * 2], [0.16, STERN_HZ[2] * 2], [0.26, STERN_HZ[0] * 2]], tief: [[0.12, STERN_HZ[2]], [0.24, STERN_HZ[0]]],
     glocke: { gain: 0.012, attack: 0.002, decay: 0.14, wet: 0.4 } },
   ticks: { hz: STERN_HZ.map((hz) => hz * 2), pegel: 0.012, kristall: 0.016, abstand: 0.04,
-    glocke: { attack: 0.002, decay: 0.085, wet: 0.3 },
+    glocke: { attack: 0.002, decay: 0.09, wet: 0.3 },
     trocken: { pegel: 0.014, filter: [{ art: 'bandpass', hz: [[0, 3000]], guete: 4 }], verlauf: [[0, 0], [0.001, 1], [0.006, 0]] } },
 };
 const KRISTALL = ROLLEN.length - 1;
