@@ -1,1 +1,28 @@
-/* Welle 3, P9b Reise und Schrift: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). */
+/* Welle 3, P9b Reise und Schrift: jede Regel hängt an einer Klasse html.w3-<name> (src/seite/welle3.js). #story.mitte: der
+   Untertitel der Ankunft in einer Welt oder im Dorf (story.fillCaption). */
+
+/* reisetext: Mit dem Tippen geht der ganze Untertitel (story.anhalten, .getippt), ob das Licht gleich fällt (im-fall kürzte
+   sonst auf 0,3 s) oder noch schwebt, weil die Welt erst einblendet. Unsichtbar fängt #story weiter die Finger, bis der Fall
+   es schliesst (.hidden): Tippen macht das Schweben schneller, ein Wisch dreht nicht die Kamera */
+html.w3-reisetext #story.mitte[data-mode="caption"].getippt { opacity: 0; transition-duration: 0.4s; }
+
+/* schleier, schleier-dicht (gewinnt): Hinter dem Satz liegt statt des Ovals ein gleichmässiger dunkler Schleier über dem
+   ganzen Bild, der Verlauf unter der Leiste bleibt. Er liegt als Grund auf #story und geht beim Schliessen (mit
+   reisetext beim Tippen) mit dessen Deckkraft in 0,6 s, der Untertitel darauf schneller (so wie ohne ihn). Danach ist der
+   Grund wieder durchsichtig, sonst blendete er mit dem nächsten Untertitel ohne Ankunft noch einmal ein. Auf der Schrift
+   wirken beide Deckkräfte: 0,4 s ergeben mit den 0,6 s die Kurve des Falls (0,3 s), 0,6 s die von reisetext (0,4 s) */
+html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"]:not(.hidden, .getippt) { background-color: rgba(3, 3, 8, 0.22); transition: opacity 0.8s ease, background-color 0.6s ease; }
+html.w3-schleier-dicht #story.mitte[data-mode="caption"]:not(.hidden, .getippt) { background-color: rgba(3, 3, 8, 0.32); }
+html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"]:is(.hidden, .getippt) { transition: opacity 0.6s ease, background-color 0s 0.6s; }
+html:is(.w3-schleier, .w3-schleier-dicht) #story.mitte[data-mode="caption"]:is(.hidden, .getippt) .caption { opacity: 0; transition-duration: 0.4s; }
+html:is(.w3-schleier, .w3-schleier-dicht).w3-reisetext #story.mitte[data-mode="caption"].getippt .caption { transition-duration: 0.6s; }
+/* Ohne Oval stand «Tippen» am Taghimmel der Wüste noch schwächer da als vorher, es hatte als einzige Zeile keinen Schatten:
+   jetzt hell wie der Satz und mit dessen Schatten (dichter, die Striche sind feiner) */
+html:is(.w3-schleier, .w3-schleier-dicht) #story .caption.mitte .tap { color: var(--ink); text-shadow: 0 0 14px rgba(2, 2, 8, 0.95), 0 0 8px rgba(2, 2, 8, 0.95), 0 0 3px rgba(2, 2, 8, 0.9); }
+html:is(.w3-schleier, .w3-schleier-dicht) #story .caption.mitte::before { background: linear-gradient(to top, rgba(3, 3, 8, 0.6), rgba(3, 3, 8, 0) 34%); }
+
+/* kicker: grösser, enger gesperrt und heller; der der Bühne (.scene .kicker, 12 px) bleibt */
+html.w3-kicker #story .caption .kicker { font-size: 11px; letter-spacing: 0.3em; padding-left: 0.3em; font-weight: 300; color: rgba(232, 230, 240, 0.86); }
+
+/* scheiben: Die Zeichen im Wagen stehen auf durchscheinenden Scheiben mit feinem Rand statt auf fast schwarzen */
+html.w3-scheiben #story .path .scheibe { fill: rgba(8, 8, 16, 0.55); stroke: rgba(232, 230, 240, 0.2); stroke-width: 1px; vector-effect: non-scaling-stroke; }

@@ -383,7 +383,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Lichtstosses, Töne mindestens 80 ms auseinander, höchstens 90 Funken, dazu «weniger Bewegung».
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
-    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau.
+    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau, bei der Landung des Lichts
+    (`?w3=landung`) von der Mitte nach aussen.
   - `node tests/klangwerte.test.mjs` prüft die Klänge der Welle 3 (`src/klangwerte.js`, `?w3=toene`; rund 1 s): Dauer der
     Stoffklänge 1,2 bis 2,0 s, kein Band und kein Ton unter 400 Hz, A-Dur, der Ausgleich des Rauschens; Ticks in jedem
     flachen Level steigend und mindestens 40 ms auseinander; ohne Schalter kein neuer Knoten, mit Schalter höchstens zwölf je
@@ -402,6 +403,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
     1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
     einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
+  - `node tests/reise.test.mjs` prüft Reise und Schrift der Welle 3 (`?w3=p9b`; unter 1 s) an den Methoden aus dem
+    Quelltext der Geschichte und an `src/stil/w3-p9b.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
+    beendet, und fängt bis zum Fall weiter die Finger, das Licht fällt auf derselben Bahn, bleibt mit `landung` bis zum
+    Brett und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist, ohne die Schalter läuft alles wie
+    bisher, jede Regel hängt an ihrer Klasse.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
