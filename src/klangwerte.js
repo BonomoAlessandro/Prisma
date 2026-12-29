@@ -132,10 +132,12 @@ function tickzeiten(plan) {
   });
 }
 
+/** Die Namen in ?w3=, deren Klang aus diesen Werten entsteht (nein-schlag und landeton sind Töne von audio) */
+const KLANGNAMEN = [...Object.keys(KLAENGE), 'ticks', 'ticks-trocken', 'abbautoene', 'abbautoene-tief'];
 /** Braucht der Klang name (wie in ?w3=) den Puffer mit Rauschen? */
 const brauchtRauschen = (name) => name === 'ticks-trocken' || !!KLAENGE[name]?.schichten.some((s) => s.filter);
 
 export {
-  brauchtRauschen, durchlass, KLAENGE, LEISE, RAUSCHEN, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL, tickzeiten,
-  WECHSELTON,
+  brauchtRauschen, durchlass, KLAENGE, KLANGNAMEN, LEISE, RAUSCHEN, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL,
+  tickzeiten, WECHSELTON,
 };
