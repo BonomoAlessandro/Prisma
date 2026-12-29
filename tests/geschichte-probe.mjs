@@ -250,6 +250,37 @@ async function halt(was, { station = null, warten = 0, name = null } = {}) {
     await until(`${D}.story.halt === false`, `${was}: weiter nach dem Tippen`, 5);
   } finally { tippeHalt = false; }
 }
+// Ende des Dorfs. Ohne Schalter: der Satz «ende» wartet auf Tippen, dann der Einstieg in den Bergwald mit seinem Halt.
+// Mit ?w3=uebergabe (Welle 3, Ticket 17; PRISMA_SCHALTER='w3=uebergabe') tragen die Glühwürmchen das Licht unter dem Satz
+// «endeLicht» hinüber: Er wartet nicht auf Tippen und wechselt von selbst in den Untertitel des Bergwalds; erst dort hält
+// das Licht an (halt), und ein einziger Tipp führt ins Level.
+const mitUebergabe = () => ev(`['w3-uebergabe', 'w3-uebergabe-ruhig'].some((k) => document.documentElement.classList.contains(k))`);
+/** Bis der Satz zum Ende des Dorfs steht. Zurück: ob mit uebergabe (dann zählt die Seite ab hier, worunter das Spiel auf Tippen wartet). */
+async function dorfEnde(was, sekunden = 20) {
+  if (!(await mitUebergabe())) {
+    await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, was, sekunden);
+    return false;
+  }
+  await ev(`(() => { const liste = window.__wartet = []; let an = false; (function schau() { if (window.__wartet !== liste) return;
+    const s = ${D}.story, w = s.waitTap !== null;
+    if (w && !an) liste.push(document.querySelector('#story .caption .kicker').textContent);
+    an = w; requestAnimationFrame(schau); })(); return true; })()`);
+  await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .text').textContent === `
+    + JSON.stringify(T('geschichte.dorf.endeLicht')), `${was} (uebergabe)`, sekunden);
+  const tap = await ev(`(() => { const t = document.querySelector('#story .caption .tap');
+    return { wartet: ${D}.story.waitTap !== null, sichtbar: !!t.textContent && getComputedStyle(t).visibility === 'visible' }; })()`);
+  pruefe(!tap.wartet && !tap.sichtbar, `${was}: Der Satz der Übergabe wartet auf Tippen ${JSON.stringify(tap)}`);
+  return true;
+}
+/** Vom Satz weiter in den Bergwald: ohne Schalter tippen, mit uebergabe geht es von selbst. */
+const dorfWeiter = async (uebergabe) => { if (!uebergabe) await tippe('#story .caption .text', 'Untertitel'); };
+/** Im Bergwald angekommen: Mit uebergabe wartete das Spiel seit dem Dorf genau einmal auf Tippen, über dem Untertitel des Bergwalds. */
+async function einTipp(uebergabe, was) {
+  if (!uebergabe) return;
+  const wartet = await ev('(() => { const l = window.__wartet; window.__wartet = null; return l; })()');
+  pruefe(wartet.join('|') === KAPITEL(0), `${was}: Vom Dorf in den Bergwald nicht genau ein Tipp, gewartet unter: ${JSON.stringify(wartet)}`);
+  console.log(`  ${was}: mit uebergabe ein Tipp vom Dorf in den Bergwald`);
+}
 let fotos = null; // während einer Messung (messe … ende): Zeitfenster der Bilder in der Zeit der Seite
 // Ende des letzten Bilds der Probe (Date.now): Eine Messung beginnt frühestens BILD_NACHLAUF_MS danach (messe). Ein Bild
 // der Probe hielt die Seite auf dem Handy noch nach seinem Ende an (Lücken bis 280 ms im ersten Bild einer Messung, die
@@ -1538,9 +1569,10 @@ async function rueckfahrtAblauf() {
     s.toMenu(); const menue = ${menueOffen}; s.toOverview(); return { wartet, menue, uebersicht: ${uebOffen}, running: s.running }; })()`);
   pruefe(wartet.wartet && !wartet.menue && !wartet.uebersicht && wartet.running,
     `«Dorf überspringen» auf der Rückfahrt, dann «Menü» ${JSON.stringify(wartet)}`);
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Ende des Dorfs nach der Rückfahrt', 20);
-  await tippe('#story .caption .text', 'Untertitel');
+  const uebergabe = await dorfEnde('Ende des Dorfs nach der Rückfahrt');
+  await dorfWeiter(uebergabe);
   await wiederDa(0, 'Bergwald nach «Dorf überspringen» auf der Rückfahrt', 90);
+  await einTipp(uebergabe, 'Bergwald nach «Dorf überspringen» auf der Rückfahrt');
 }
 
 /**
@@ -2408,6 +2440,7 @@ async function einstiegWeg(g, was, moment, { sky } = {}) {
  * zurück in dieselbe Übung und denselben Schritt → Übersicht im Dorf (Reihe «Im Dorf», die zwei gelösten gelöst, die
  * laufende Übung 1) → zu und wieder auf, die offene Übung 3 gewählt: im normalen Ablauf ab ihr → «Überspringen» mitten
  * in der Übung → Satz zum Ende → Glühwürmchen in den Bergwald (dorf.ende uebersprungen) → Übersicht: übrige Übungen frei.
+ * Mit ?w3=uebergabe wartet der Satz zum Ende nicht auf Tippen, bis ins Level ist es ein einziger Tipp (dorfEnde, einTipp).
  * Mittel: Einstieg ins Dorf während des Flugs übersprungen (Esc, einen Knopf gibt es im Einstieg nicht), «Dorf
  * überspringen» während die nächste Übung wächst, dann den Einstieg in den Bergwald während des Falls.
  * Schwer: «Gleich los» (Desktop: Tab und Enter), den Einstieg in den Bergwald gleich zu Beginn übersprungen (Himmel lädt
@@ -2545,16 +2578,17 @@ async function dorfAblauf() {
   // Überspringen mitten in der Übung (und der Führung): Satz zum Ende, dann die Glühwürmchen in den Bergwald
   await messe();
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Leicht: Ende des Dorfs', 20);
+  let uebergabe = await dorfEnde('Leicht: Ende des Dorfs');
   const ende1 = await ev("document.querySelector('#story .caption .text').textContent");
   s = await stand('leicht');
-  pruefe(await kicker() === T('geschichte.dorf.titel') && ende1.startsWith(anfang(T('geschichte.dorf.ende'))) && s.dorf?.ende === 'uebersprungen'
+  pruefe(await kicker() === T('geschichte.dorf.titel') && (uebergabe
+    ? ende1 === T('geschichte.dorf.endeLicht') : ende1.startsWith(anfang(T('geschichte.dorf.ende')))) && s.dorf?.ende === 'uebersprungen'
     && !(await skipSichtbar()), `Leicht: Ende des Dorfs «${ende1}», ${JSON.stringify(s.dorf)}`);
   await sleep(900);
   await bild('dorf-ende');
   await ende('Leicht: Überspringen → Satz zum Ende');
   await messe();
-  await tippe('#story .caption .text', 'Untertitel');
+  await dorfWeiter(uebergabe);
   await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .kicker').textContent === `
     + JSON.stringify(KAPITEL(0)), 'Leicht: Einstieg in den Bergwald', 30);
   pruefe(!(await skipSichtbar()), 'Leicht: «Überspringen» im Einstieg in den Bergwald (Tippen genügt)');
@@ -2563,6 +2597,7 @@ async function dorfAblauf() {
   await halt('Leicht: Einstieg in den Bergwald nach dem Dorf', { station: 1 });
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'Leicht: Bergwald 1', 40);
   await ende('Leicht: Satz zum Ende → Bergwald 1');
+  await einTipp(uebergabe, 'Leicht');
   await kopfzeile('leicht', 0);
   s = await stand('leicht');
   pruefe(s.gesehen.join() === 'prolog,angebot,dorf,wald' && !(await skipSichtbar()) && !(await ev(`${D}.story.inDorf`)),
@@ -2595,12 +2630,15 @@ async function dorfAblauf() {
   await until(`${D}.flow.state === 'in'`, 'Mittel: Übung 2 wächst', 10);
   await messe();
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Mittel: Ende des Dorfs', 20);
+  uebergabe = await dorfEnde('Mittel: Ende des Dorfs');
   await ende('Mittel: Überspringen beim Herauswachsen → Satz zum Ende');
   pruefe((await stand('mittel')).dorf?.ende === 'uebersprungen', 'Mittel: dorf.ende');
-  await tippe('#story .caption .text', 'Untertitel');
-  await until(`${D}.story.entering && ${D}.story.flare.scale.x < 4.9`, 'Mittel: Fall in den Bergwald', 30);
+  await dorfWeiter(uebergabe);
+  // mit uebergabe ist das Licht schon beim Aufsteigen vom Brett kleiner: erst wenn es fällt (im-fall)
+  await until(`${D}.story.entering && ${D}.story.flare.scale.x < 4.9`
+    + (uebergabe ? " && document.documentElement.classList.contains('im-fall')" : ''), 'Mittel: Fall in den Bergwald', 30);
   await einstiegWeg('mittel', 'Einstieg in den Bergwald (Fall)', 'wald');
+  await einTipp(uebergabe, 'Mittel');
   await kopfzeile('mittel', 0);
 
   // Schwer: «Gleich los», Einstieg gleich zu Beginn überspringen
@@ -2624,10 +2662,10 @@ async function dorfAblauf() {
   await prologWeg(g);
   await angebot(g, 'Üben');
   for (let n = 0; n < 4; n++) await uebung(g, n, { bilder: n === 3, fuehren: true }); // jeder Schritt jeder Übung
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Sehr schwer: Ende des Dorfs', 30);
+  uebergabe = await dorfEnde('Sehr schwer: Ende des Dorfs', 30);
   s = await stand(g);
   pruefe(JSON.stringify(s.dorf) === '{"ende":"gespielt"}' && s.geloest.length === 4, `Sehr schwer nach dem Dorf ${JSON.stringify(s)}`);
-  await tippe('#story .caption .text', 'Untertitel');
+  await dorfWeiter(uebergabe);
   // den Einstieg in den Bergwald überspringen, während das Licht über dem Untertitel wartet (Abnahme Ticket 11)
   tippeHalt = true;
   try { await until(`${D}.story.halt === true`, 'Sehr schwer: Licht hält über dem Untertitel an', 60); }
@@ -2636,6 +2674,7 @@ async function dorfAblauf() {
   await einstiegWeg(g, 'Einstieg in den Bergwald (Halt)', 'wald');
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'Sehr schwer: Bergwald 1',
     60);
+  await einTipp(uebergabe, 'Sehr schwer');
   await tippe('#btn-overview', 'Übersicht');
   await until(`${uebOffen} && !${D}.story.tweens.length`, 'Sehr schwer: Übersicht', 10);
   if (view.phone) { // eine Welt je Seite, offen ist der Bergwald: zur Station des Dorfs blättern
@@ -2669,7 +2708,7 @@ async function dorfAblauf() {
     if (performance.now() < window.__schau) requestAnimationFrame(schau); })(); true`);
   const feier = await ev(`${D}.celebration.active && !${D}.celebration.panelShown`);
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Leicht: Ende des Dorfs (Feier)', 20);
+  await dorfEnde('Leicht: Ende des Dorfs (Feier)');
   await sleep(2500);
   pruefe(feier && !(await ev('window.__geloestDanach')) && JSON.stringify((await stand('leicht')).dorf) === '{"ende":"uebersprungen"}',
     `Leicht: «Gelöst» nach «Überspringen» in der Feier (Feier ohne «Gelöst» beim Tippen: ${feier})`);
@@ -2777,9 +2816,10 @@ async function dorfRaender() {
   await tippe('#btn-next', 'Weiter');
   await until(`${D}.flow.state === 'out'`, 'e: Übung 1 versinkt', 10);
   await tippe(SKIP, 'Dorf überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'e: Satz zum Ende', 20);
-  await tippe('#story .caption .text', 'Untertitel');
+  let uebergabe = await dorfEnde('e: Satz zum Ende');
+  await dorfWeiter(uebergabe);
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'e: Bergwald 1', 60);
+  await einTipp(uebergabe, 'e');
   const logE = await ende('e: Überspringen beim Versinken → Bergwald 1');
   pruefe(wachsen(logE) === 1 && (await stand('schwer')).dorf?.ende === 'uebersprungen',
     `e: ${wachsen(logE)}× Herauswachsen, ${JSON.stringify((await stand('schwer')).dorf)}`);
@@ -2873,15 +2913,16 @@ async function dorfRaender() {
     await tippeVorn();
     await until(`${D}.fuehrung.wechselt`, 'g: Wechsel nach Schritt 1', 3);
     await tippe(SKIP, 'g: Dorf überspringen');
-    await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'g: Satz zum Ende', 20);
+    uebergabe = await dorfEnde('g: Satz zum Ende');
     await sleep(3500); // länger als der Wechsel
     const f = await fuehrungIn([]);
     s = await stand('leicht');
     pruefe(f.satz === null && !f.knopf && !f.kegel.length && !f.hand && s.dorf?.ende === 'uebersprungen',
       `g: Satz zum Ende nach dem Überspringen im Wechsel ${JSON.stringify({ f, dorf: s.dorf })}`);
   } finally { await ev('FUEHRUNG.wechsel = window.__wechselVorher; true'); }
-  await tippe('#story .caption .text', 'Untertitel');
+  await dorfWeiter(uebergabe);
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'g: Bergwald 1', 60);
+  await einTipp(uebergabe, 'g');
   await kopfzeile('leicht', 0);
   await ohneFuehrung('Leicht, Bergwald 1');
 }
