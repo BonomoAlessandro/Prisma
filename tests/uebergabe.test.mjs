@@ -53,9 +53,9 @@ async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0
   const wuermchen = { da: sitzen, plaetze: wuermchenPlaetze(4.585), jetzt() { return this.plaetze.map((p) => wuermchenBild(p, 3)); }, sitzen(da) { this.da = da; } };
   const umwelt = { THREE, camera, cameraRig, flow, skyTheme, wuermchen, abflug, mulberry32, Y_AXIS: new THREE.Vector3(0, 1, 0), _gazeLook: new THREE.Vector3(),
     FIXED_TIME: null, BOARD: 8.4, PLATE: 9.8, LAYER_NO_REFLECT: 1, BEAM_Y: 0.42, innerHeight: 873, urlSky: null,
-    wenigerBewegung: () => ruhig, welle3: () => false, $: () => el, t: (k) => k, gridToWorld: (x, z, y, v) => v.set((x - 3) * 1.2, y, (z - 3) * 1.2),
+    wenigerBewegung: () => ruhig, $: () => el, t: (k) => k, gridToWorld: (x, z, y, v) => v.set((x - 3) * 1.2, y, (z - 3) * 1.2),
     renderer: { getPixelRatio: () => 1 }, ruhe: { lade: (p) => p }, scene: { add: nichts }, sceneLoop: { wake: nichts }, game: { board },
-    prepareLevel: nichts, setHovered: nichts, audio: { rotate: nichts }, celebration: { active: false }, leistung: { waehrend: (n, p) => p },
+    prepareLevel: nichts, setHovered: nichts, audio: { rotate: nichts, stern: nichts }, celebration: { active: false }, leistung: { waehrend: (n, p) => p },
     himmelsWagen: { richtung: (k, z) => z.set((k - 4) * 0.08, 0.75 + 0.03 * (k % 2), -1).normalize() }, wagen: { form: Array(7) }, progress: { save: nichts }, LEVELS: L.LEVELS, STORY_LEVELS: L.STORY_LEVELS, TUTORIAL_COUNT: L.TUTORIAL_COUNT, IS_TOUCH: true,
     ui: { hideSolved: nichts, hideHud: nichts, sternGezeigt: () => false }, document: { activeElement: null }, getComputedStyle: () => ({ opacity: '1' }),
     setShown: (e, an) => e?.classList?.toggle('hidden', !an), ladeZeichen: { warte: (an) => { if (an && !(log.at(-1)?.was === 'Ladezeichen')) melde('Ladezeichen'); } },

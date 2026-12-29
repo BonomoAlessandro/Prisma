@@ -2,7 +2,6 @@
 // dahin in index.html).
 import { createStoryScene } from './buehne.js';
 import { BOARD, FIXED_TIME, LOOK, PLATE, wenigerBewegung } from '../konfiguration.ts';
-import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
@@ -1992,13 +1991,13 @@ const story = {
     carrier.stop();
   },
   /**
-   * Das Brett glüht auf, wo das Licht ankommt (fall): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
-   * ?w3=landeton klingt dazu leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
+   * Das Brett glüht auf, wo das Licht ankommt (fall): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Dazu
+   * klingt leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
    */
   aufgluehen() {
     const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
     starteRing({ position: new THREE.Vector3() }, hell ? { ...L.ring, deckt: L.deckt } : L.ring, hell ? L.farbeHell : L.farbe, 1);
-    if (welle3('landeton') && !this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
+    if (!this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
   },
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind

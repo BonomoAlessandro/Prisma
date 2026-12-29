@@ -22,7 +22,6 @@ import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.
 import { drehKurve, drehLage } from '../../drehkurve.js';
 import { DREHWERTE } from '../../drehwerte.js';
 import { EINSCHLAG, einschlagFrei } from '../../strahlzeit.js';
-import { welle3 } from '../welle3.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -438,15 +437,15 @@ function weigern(el, blitz = true, zeiger = 'mouse') {
   const ohneRot = !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
   const nichtDran = fuehrung.nichtDran(el);
   const dorf = fuehrung.fuehrt(game.levelIndex), fest = dorf && blitz && !!el.fixed;
-  // ?w3=nein-schlag: Auch die Lektion klingt nach «Nein», der Ton des geschafften Schritts wartet, bis es ausgewackelt hat
-  const schlag = fest && fuehrung.darf(el) && welle3('nein-schlag');
+  // Auch die Lektion «steht fest» klingt nach «Nein», der Ton des geschafften Schritts wartet, bis es ausgewackelt hat
+  const schlag = fest && fuehrung.darf(el);
   if (schlag) audio.weigern();
   fuehrung.angetippt(el, schlag ? WEIGERN.dauer : 0); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
   if (blitz && !dorf) {
     audio.weigern();
     haptik.weigerung();
     if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
-  } else if ((fest || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung weiter ohne Ton
+  } else if ((fest || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung ohne weiteren Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
   const mat = (blitz && !ohneRot && u.sockelRand?.material.clone()) || null;

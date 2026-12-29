@@ -76,7 +76,7 @@ async function falle({ ruhig = false, fest = null, hell = 0, inDorf = false } = 
   const camera = new THREE.PerspectiveCamera(44, 393 / 873, 0.1, 200);
   camera.position.set(0, 14, 9);
   const lauf = { bild: [], aufbau: null, ringe: [], toene: [], t: 0 };
-  const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig, welle3: () => true,
+  const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig,
     STORY_FLUG: { anlauf: 0.1, fall: { dauer: 2.8, kamera: [0.15, 0.35] } }, storyLinear: (k) => k, STORY_SKIP_RUHE: 2000,
     cameraRig: { target: new THREE.Vector3(0, 0.3, 0) }, _gazeLook: new THREE.Vector3(), storyChapterId: () => 'welt', ui: {},
     setShown() {}, weltwerte: { uWeltHell: { value: hell } }, audio: { stern: (...wie) => lauf.toene.push(wie) },

@@ -914,13 +914,12 @@ console.log('Führung im Dorf (Schritte)');
   const code = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
     .replace(/^import [^;]*;/gm, '').replace(/^export (?=const)/gm, '').replace(/^export \{[^}]*\};/gm, '');
   const werte = (p, name, umwelt) => new Function(...Object.keys(umwelt), `${code(p)}\nreturn ${name};`)(...Object.values(umwelt));
-  const baueFuehrung = (dazu, schalter = []) => {
+  const baueFuehrung = (dazu) => {
     const game = { board: null, result: null, objects: new Map() };
-    const welle3 = (name) => schalter.includes(name);
     const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
       story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
       halten: { zeige: nichts, vorbei: nichts }, wuermchen: { da: false, sitzen: nichts, hinter: nichts }, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
-      welle3, ...dazu };
+      ...dazu };
     let f;
     const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
     Object.assign(rezept, { texte: nichts, messe: nichts, platziere: nichts });
@@ -928,7 +927,7 @@ console.log('Führung im Dorf (Schritte)');
     Object.assign(f, { zeichneBand: nichts, zeigeWeiter: nichts, bandTeile: () => ({ satz: { getAnimations: () => [], animate: nichts } }) });
     // weigern aus feld.js: rot sammelt, was dabei rot wird
     const rot = [], feld = code('src/seite/brett/feld.js'), stueck = (re) => feld.match(re)?.[0] ?? assert.fail(`${re} nicht gefunden`);
-    const weigern = new Function('fuehrung', 'game', 'welle3', 'isRotatable', 'rot', 'umwelt', `const { audio, haptik, sceneLoop, wenigerBewegung } = umwelt;
+    const weigern = new Function('fuehrung', 'game', 'isRotatable', 'rot', 'umwelt', `const { audio, haptik, sceneLoop, wenigerBewegung } = umwelt;
       const eingabeFrei = () => true, weigernde = new Set(), FIXED_EDGE = { color: 'rot' }, roteWelle = (obj) => rot.push(['Welle', obj.zelle]);
       ${stueck(/^const WEIGERN = .*$/m)}
       ${stueck(/^function weigern\([\s\S]*?^\}/m)}
@@ -939,7 +938,7 @@ console.log('Führung im Dorf (Schritte)');
         weigern(el, true, 'touch');
         game.objects = echt;
         if (u.weigern?.mat) rot.push(['Rand', obj.zelle, u.weigern.blitz]);
-      };`)(f, game, welle3, L.isRotatable, rot, { ...umwelt, audio: { schritt: nichts, weigern: nichts, ...umwelt.audio }, haptik: { weigerung: nichts } });
+      };`)(f, game, L.isRotatable, rot, { ...umwelt, audio: { schritt: nichts, weigern: nichts, ...umwelt.audio }, haptik: { weigerung: nichts } });
     return { f, game, rezept, weigern, rot };
   };
   // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
@@ -1159,13 +1158,13 @@ console.log('Führung im Dorf (Schritte)');
     assert.ok(drueben.Kristall && drueben['fester Spiegel'] && drueben.Lampe);
     assert.deepEqual([...new Set(Object.values(drueben))], ['Welle, Rand 4'], 'ausserhalb des Dorfs');
   });
-  test('Töne der Lektion: ohne Schalter nur der des Schritts, mit ?w3=nein-schlag zuerst der Schlag, der andere 0,42 s später', () => {
-    const toene = (schalter) => {
+  test('Töne der Lektion: zuerst der Schlag des festen Spiegels, der des geschafften Schritts 0,42 s später', () => {
+    const toene = () => {
       const folge = [];
       let jetzt = 0;
       const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, clearTimeout: nichts,
         setTimeout: (tun, ms) => { const alt = jetzt; jetzt = ms / 1000; tun(); jetzt = alt; return 0; },
-        audio: { schritt: () => folge.push(['Schritt', jetzt]), weigern: () => folge.push(['Schlag', jetzt]) } }, schalter);
+        audio: { schritt: () => folge.push(['Schritt', jetzt]), weigern: () => folge.push(['Schlag', jetzt]) } });
       const board = L.createBoard(L.LEVELS[0]);
       Object.assign(game, { board, result: L.traceBeams(board), levelIndex: 0 });
       f.neu(0);
@@ -1173,8 +1172,7 @@ console.log('Führung im Dorf (Schritte)');
       weigern(board.elements.find((el) => el.fixed));
       return folge;
     };
-    assert.deepEqual(toene([]), [['Schritt', 0]]);
-    assert.deepEqual(toene(['nein-schlag']), [['Schlag', 0], ['Schritt', 0.42]]);
+    assert.deepEqual(toene(), [['Schlag', 0], ['Schritt', 0.42]]);
   });
   // Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
   test('Hand: wer geht, verliert zuerst seine Form, der Stil wird gerechnet, dann erst ist er verborgen; ihr Anflug wartet auf die Ebene', () => {
