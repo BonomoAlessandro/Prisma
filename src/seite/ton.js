@@ -6,7 +6,11 @@ import { ui } from './oberflaeche/ui.js';
 import { wagen } from './geschichte/daten.js';
 import { HALL_SECONDS, hallImpulse } from '../hall.js';
 import { einstellungen } from '../spielstand.js';
+import {
+  brauchtRauschen, KLAENGE, KLANGNAMEN, LEISE, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL, tickzeiten, WECHSELTON,
+} from '../klangwerte.js';
 import { alsGlobal } from './testschnittstelle.ts';
+import { welle3 } from './welle3.js';
 
 /* =====================================================================
    AUDIO — alles mit der Web Audio API erzeugt, keine Dateien.
@@ -28,9 +32,6 @@ const TONE_HZ = {
 };
 const GLASS_HZ = [1760, 1975.5, 2217.5, 2637.0, 2960.0]; // A6 … F#7 (Pentatonik)
 const SHIMMER_HZ = [1318.5, 1480.0, 1760, 1975.5, 2217.5]; // E6 … C#7: Hintergrund-Glitzern, etwas tiefer und weicher
-// Glockentöne der Sterne 1–6 des Kleinen Wagens (audio.stern, Ticket 05 von .scratch/kleiner-wagen/): A4 … A5 in der
-// Pentatonik der Zieltöne, Stern 1 der tiefste; über dem Akkord der Strahlen, unter dem Glitzern
-const STERN_HZ = [440, 493.88, 554.37, 659.26, 739.99, 880];
 // Schlusston des Polarsterns im Finale (audio.stern(7), Ticket 06): das A des sechsten Sterns, darunter Quinte und
 // Oktave, die die steigende Reihe auflösen ([Hz, Anteil der Lautstärke])
 const POLAR_HZ = [[880, 1], [659.26, 0.45], [440, 0.6]];
@@ -82,6 +83,9 @@ const audio = {
   muted: false,
   _ctx: null,    // vorab angelegt (prepare)
   _shimmerOn: false, _shimmerTimer: 0, // Hintergrund-Glitzern läuft (ab unlock); sein Zeitgeber (0: ruht)
+  _rauschen: null, // Puffer mit weissem Rauschen (prepare), nur wenn ein Klang aus ?w3= ihn braucht
+  _wechsel: null,  // Ausgang der Töne des laufenden Levelwechsels (abbau, aufbau)
+  gespielt: {},    // wie oft jeder Klang aus ?w3= gebaut wurde, je Name (Proben)
 
   /**
    * Vorab, ohne Geste: Kontext angehalten anlegen, Knoten aufbauen und die Impulsantwort des Halls (hallData, seit dem
@@ -97,6 +101,25 @@ const audio = {
     if (!AC) return;
     const ctx = this._ctx = new AC();
     if (ctx.state === 'running') ctx.suspend(); // darf er ohne Geste laufen: bis zum ersten Klick trotzdem ruhen
+    const reverb = this._kette(ctx), genannt = KLANGNAMEN.filter((name) => welle3(name));
+    if (genannt.some((name) => brauchtRauschen(name))) this._rauschen = this._rauschpuffer(ctx);
+    if (genannt.length) this._vorwaermen(ctx);
+    // der Puffer des Convolvers kostet für sich mehr als die ganze Berechnung
+    hallData(ctx.sampleRate).then((data) => this._quiet(() => {
+      const buf = ctx.createBuffer(2, data[0].length, ctx.sampleRate);
+      data.forEach((d, ch) => buf.getChannelData(ch).set(d)); // copyToChannel fehlt dem alten webkitAudioContext
+      reverb.buffer = buf;
+      // Klick vor dem Hall: weich dazublenden (Töne, die schon klingen, kommen allmählich in den Hall)
+      if (ctx.state === 'running') this.wet.gain.setTargetAtTime(HALL_WET, ctx.currentTime, 0.4);
+      else this.wet.gain.value = HALL_WET;
+    }));
+  },
+
+  /**
+   * Die Kette von den Klängen zum Ausgang des Kontexts ctx: trocken und über den Hall in den Kompressor. Zurück: der
+   * Convolver, noch ohne Puffer. Für einen OfflineAudioContext (Messwerkzeug von Ticket 22) an einer Ableitung von audio.
+   */
+  _kette(ctx) {
     const comp = ctx.createDynamicsCompressor(); // fängt Spitzen ab, wenn viele Töne zusammenkommen
     comp.threshold.value = -14; comp.ratio.value = 3;
     comp.connect(ctx.destination);
@@ -110,15 +133,23 @@ const audio = {
     this.wet.gain.value = 0; // bis der Hall da ist (ein Convolver ohne Puffer schweigt)
     this.wet.connect(reverb);
     reverb.connect(this.master);
-    // der Puffer des Convolvers kostet für sich mehr als die ganze Berechnung
-    hallData(ctx.sampleRate).then((data) => this._quiet(() => {
-      const buf = ctx.createBuffer(2, data[0].length, ctx.sampleRate);
-      data.forEach((d, ch) => buf.getChannelData(ch).set(d)); // copyToChannel fehlt dem alten webkitAudioContext
-      reverb.buffer = buf;
-      // Klick vor dem Hall: weich dazublenden (Töne, die schon klingen, kommen allmählich in den Hall)
-      if (ctx.state === 'running') this.wet.gain.setTargetAtTime(HALL_WET, ctx.currentTime, 0.4);
-      else this.wet.gain.value = HALL_WET;
-    }));
+    return reverb;
+  },
+  /** Weisses Rauschen (src/klangwerte.js) als Puffer für den Kontext ctx. */
+  _rauschpuffer(ctx) {
+    const werte = rauschwerte(ctx.sampleRate), puffer = ctx.createBuffer(1, werte.length, ctx.sampleRate);
+    puffer.getChannelData(0).set(werte);
+    return puffer;
+  },
+  /**
+   * Jede Bauform der Klänge aus ?w3= einmal stumm bauen, damit der Browser ihren Code nicht erst im Lösungsmoment
+   * übersetzt: Der Klang des Dorfs hat eine Schicht Rauschen (nur mit Puffer) und einen Sinus. Zählt nicht als gespielt.
+   */
+  _vorwaermen(ctx) {
+    const stumm = ctx.createGain();
+    stumm.gain.value = 0;
+    stumm.connect(this.dry);
+    Object.assign(Object.create(this), { ctx, muted: false })._schichten('klang-dorf', { when: 0, out: { dry: stumm, wet: stumm } });
   },
 
   /** Beim ersten Klick/Tastendruck: den vorbereiteten Kontext wecken und das Hintergrund-Glitzern starten. */
@@ -233,6 +264,114 @@ const audio = {
       o.start(t);
       o.stop(t + attack + decay + 0.05);
     }
+  },
+
+  /**
+   * Eine Schicht eines Klangs aus src/klangwerte.js: Quelle (Rauschen durch ein bis zwei Filter oder ein Sinus) →
+   * Hüllkurve → Ausgang, mit wet auch in den Hall. verlauf: [[Zeit, Anteil an gain], …]; wet: Hallanteil.
+   */
+  _huelle(quelle, ende, { t, gain, verlauf, wet, out }) {
+    const ctx = this.ctx, env = ctx.createGain(), leise = gain * LEISE;
+    let vorher = 0;
+    env.gain.setValueAtTime(0, t);
+    for (const [zeit, anteil] of verlauf) {
+      const wert = Math.max(gain * anteil, leise);
+      if (zeit === 0) env.gain.setValueAtTime(wert, t);
+      else if (anteil > vorher) env.gain.linearRampToValueAtTime(wert, t + zeit);
+      else env.gain.exponentialRampToValueAtTime(wert, t + zeit);
+      vorher = anteil;
+    }
+    ende.connect(env);
+    env.connect(out ? out.dry : this.dry);
+    if (wet) {
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      env.connect(send).connect(out ? out.wet : this.wet);
+    }
+    quelle.start(t);
+    quelle.stop(t + verlauf.at(-1)[0]);
+  },
+  /** Frequenz über die Zeit: hz [[Zeit, Hz], …], dazwischen gleitend oder mit stufen springend. */
+  _wandern(param, hz, t, stufen) {
+    hz.forEach(([zeit, f], i) => (i && !stufen ? param.exponentialRampToValueAtTime(f, t + zeit) : param.setValueAtTime(f, t + zeit)));
+  },
+  /** Rauschen: gain ist die Amplitude eines gleich starken Sinus (rauschAusgleich). */
+  _rausch({ when = 0, gain, filter, stufen = false, verlauf, wet = 0, out = null }) {
+    if (!this.ctx || this.muted || !this._rauschen) return;
+    const ctx = this.ctx, t = ctx.currentTime + when, quelle = ctx.createBufferSource();
+    quelle.buffer = this._rauschen;
+    quelle.loop = true;
+    let ende = quelle;
+    for (const f of filter) {
+      const b = ctx.createBiquadFilter();
+      b.type = f.art;
+      b.Q.value = f.guete;
+      this._wandern(b.frequency, f.hz, t, stufen || f.stufen);
+      ende = ende.connect(b);
+    }
+    this._huelle(quelle, ende, { t, gain: gain * rauschAusgleich(filter, ctx.sampleRate), verlauf, wet, out });
+  },
+  _sinus({ when = 0, gain, hz, stufen = false, verlauf, wet = 0, out = null }) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator();
+    this._wandern(o.frequency, hz, t, stufen);
+    this._huelle(o, o, { t, gain, verlauf, wet, out });
+  },
+  /** Zählt einen Klang aus ?w3= (gespielt); falsch, wenn gerade nichts klingt. */
+  _zaehle(name) {
+    if (!this.ctx || this.muted) return false;
+    this.gespielt[name] = (this.gespielt[name] ?? 0) + 1;
+    return true;
+  },
+
+  /** Einen Klang aus KLAENGE bauen, ohne nach dem Schalter zu fragen (das tut stoffklang; so auch Hörseite und Messung). */
+  klang(name, { when = 0, out = null } = {}) {
+    if (this._zaehle(name)) this._schichten(name, { when, out });
+  },
+  _schichten(name, { when, out }) {
+    const { hall, schichten } = KLAENGE[name];
+    for (const s of schichten) this[s.filter ? '_rausch' : '_sinus']({ ...s, gain: s.pegel, when, wet: hall, out });
+  },
+  /** Die Lichtwelle klingt nach dem Stoff der Welt (himmel: skyTheme.current), wenn ?w3= ihren Klang nennt. */
+  stoffklang(himmel, when, out) {
+    const name = STOFF_JE_HIMMEL[himmel];
+    if (name && welle3(name)) this.klang(name, { when, out });
+  },
+
+  /** Zwei oder drei absteigende Töne: Das alte Brett versinkt. */
+  abbautoene(tief, { when = 0, out = null } = {}) {
+    if (!this._zaehle(tief ? 'abbautoene-tief' : 'abbautoene')) return;
+    const { hoch, glocke } = WECHSELTON.abbau;
+    for (const [zeit, hz] of tief ? WECHSELTON.abbau.tief : hoch) this._bell(hz, { ...glocke, when: when + zeit, out });
+  },
+  /** Ein Tick je Art von Stein im Aufbau plan (tickzeiten); ab: s, die der Aufbau schon läuft; trocken: ohne Tonhöhe. */
+  ticks(plan, { ab = 0, trocken = false, out = null } = {}) {
+    const { glocke, trocken: klick } = WECHSELTON.ticks;
+    for (const { zeit, hz, pegel } of tickzeiten(plan)) {
+      if (zeit < ab) continue; // schon vorbei (aufbau: das nächste Bild kam sehr spät)
+      if (!this._zaehle(trocken ? 'ticks-trocken' : 'ticks')) return;
+      if (trocken) this._rausch({ ...klick, gain: klick.pegel, when: zeit - ab, out });
+      else this._bell(hz, { ...glocke, gain: pegel, when: zeit - ab, out });
+    }
+  },
+  /** Ein Brett versinkt: Die Töne des vorigen Wechsels verstummen. abschied: «Weiter» oder die nächste Übung (?w3=abbautoene) */
+  abbau(abschied) {
+    this._wechsel?.fadeOut();
+    this._wechsel = null;
+    if (!abschied || !this.ctx || this.muted) return;
+    if (welle3('abbautoene-tief')) this.abbautoene(true, { out: this._wechsel = this.bus() });
+    else if (welle3('abbautoene')) this.abbautoene(false, { out: this._wechsel = this.bus() });
+  },
+  /**
+   * Das neue Brett wächst nach plan, seit ab s (?w3=ticks). Die Ticks entstehen erst im nächsten Bild: In diesem stellt
+   * enterLevel das ganze Brett auf, und der erste klingt frühestens nach 0,23 s. Ihre Zeiten zählen auf der Uhr des
+   * Kontexts ab diesem Aufruf. Kommt vorher der nächste Wechsel, entstehen sie nicht.
+   */
+  aufbau(plan, ab) {
+    const trocken = welle3('ticks-trocken');
+    if (!this.ctx || this.muted || !(trocken || welle3('ticks'))) return;
+    const out = this._wechsel ??= this.bus(), von = this.ctx.currentTime - ab;
+    requestAnimationFrame(() => { if (this._wechsel === out) this.ticks(plan, { ab: this.ctx.currentTime - von, trocken, out }); });
   },
 
   /** Drehen: kurzer, glasiger Klang (unharmonische Teiltöne wie bei angeschlagenem Glas). */
