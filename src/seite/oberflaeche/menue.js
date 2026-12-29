@@ -2,7 +2,6 @@
 import { createSprachliste } from './sprachliste.js';
 import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
 import { etikettAbstand, ringRadius } from '../../oberflaechenplan.js';
-import { welle3 } from '../welle3.js';
 
 /* =====================================================================
    MENÜ DER GESCHICHTE (Ticket 05; seit Ticket 08 von .scratch/kleiner-wagen/ «Sternkarte mit Reitern», Variante F des
@@ -390,7 +389,7 @@ const createMenu = (() => {
       const warVorher = (k) => (k === polar ? ab > WELTEN.length : k <= ab);
 
       const kern = clamp(0.45 * s, 1.4, 2.7), ring = ringRadius(s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
-      const abstand = etikettAbstand(s, welle3('menuekarte'));
+      const abstand = etikettAbstand(s);
       // Netz der Sternkarte: Kreise um den Pol, Stundenlinien, in der Karte
       const [px, py] = P(polar), weit = Math.hypot(W, H) + Math.hypot(px, py);
       let netz = '';

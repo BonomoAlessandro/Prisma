@@ -2,7 +2,6 @@
 // Spiel und ohne Texte aus den Sprachdateien (die Texte für den Bildschirmleser kommen als Parameter); der Import von
 // knopf.js gibt nur die Reihenfolge beim Laden (jeder Teil importiert zuerst den vorherigen, menue.js diesen).
 import './knopf.js';
-import { welle3 } from '../welle3.js';
 
 /* =====================================================================
    SPRACHLISTE: Der Schalter der Sprache wird zum «Menu Button» nach WAI-ARIA APG. Antippen öffnet eine kleine Liste
@@ -59,7 +58,7 @@ const zeichen = (id, cls) => `<svg class="menue-ico ${cls}" viewBox="0 0 24 24" 
 /** Das ▾ (der Baustein hängt es selbst an den Schalter, solange es mehr als eine Sprache gibt). */
 const PFEIL = zeichen('pfeil', `${SL}-pfeil`);
 const AUS_MS = 300;  // Ausblenden (Transition in sprachliste.css), wie die Rückfrage
-const RAND = welle3('sprachliste') ? 16 : 8; // Abstand zum Rand des Bilds (px der Oberfläche), zusätzlich zu den sicheren Rändern
+const RAND = 16;     // Abstand zum Rand des Bilds (px der Oberfläche), zusätzlich zu den sicheren Rändern
 const ABSTAND = 6;   // zwischen Schalter und Liste
 let zaehler = 0;
 
