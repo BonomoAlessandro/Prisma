@@ -1,7 +1,7 @@
-# 23: Welle 3 nach der Wahl: das gewählte Sichtbare wird Standard, das Verworfene fällt weg, die Töne bleiben hinter `?w3=`
+# 23: Welle 3 nach der Wahl: das Gewählte wird Standard, das Verworfene fällt weg, der Schalter `?w3=` fällt weg
 
 **Spec:** ../spec.md (Welle 3) · Wahl: ../welle-3-wahl.md (wörtlich, mit den Listen «wird Standard», «fällt weg»,
-«bleibt hinter `?w3=`») · Nahtstellen der Schalter: 15-welle-3-nahtstellen.md · Pakete: 16 bis 22 · Vorbild für Ablauf
+«bleibt hinter `?w3=`») · **Töne: ../welle-3-toene-wahl.md (Nachtrag vom 29.12., siehe unten)** · Nahtstellen der Schalter: 15-welle-3-nahtstellen.md · Pakete: 16 bis 22 · Vorbild für Ablauf
 und Beleg: 12-welle-2-wahl-fest.md und 14-nacharbeit-welle-2-fest.md · Übergabe: ../STAND.md, Abschnitt «Stand
 29.12.2026»
 
@@ -15,9 +15,11 @@ Ohne jeden Schalter verhält und zeigt sich das Spiel genau so wie heute (Stand 
 
 `?w3=startbild,tippantwort,ein-titel,prologrein,einladung-frueh,sicht,raste,schwung,aufsetzring,nein-doppelt,jetztnicht,nein-voll,weiterruf,fein,filterband,kern,funken,naht,nachgluehen,steinstoff,menuekarte,abschluss-takt,abschluss-luft,abschluss-klein,pille,sprachliste,datenschutz-leise,tafelzeile,uebergabe,wuermchen,waldsatz,bandzeile,nachwackeln,reisetext,landung,kicker,scheiben,schleier`
 
-(im Folgenden «die Wahl», 38 Namen). Mit `?w3=toene` (oder einzelnen Ton-Namen) verhält und klingt es danach genau so
-wie heute mit der Wahl plus denselben Ton-Namen. Das ist ein reiner Umbau: Am gewählten Aussehen und Verhalten ändert
-sich nichts, auch nichts «zum Besseren».
+(im Folgenden «die Wahl», 38 Namen) plus der Tonwahl
+`klang-wald,klang-meer,klang-wueste,klang-vulkan,klang-planeten,klang-sterne,klang-dorf,ticks,abbautoene,nein-schlag,landeton`
+(11 Namen, Nachtrag vom 29.12.). Den Schalter `?w3=` und `src/seite/welle3.js` gibt es danach nicht mehr. Das ist ein
+reiner Umbau: Am gewählten Aussehen und Verhalten ändert sich nichts, auch nichts «zum Besseren»; einzige Ausnahme sind
+die zwei Änderungen am Klang in einem eigenen letzten Commit (Umfang, Punkt 3).
 
 ## Umfang
 
@@ -37,12 +39,19 @@ sich nichts, auch nichts «zum Besseren».
    `waldhand` gegen `waldsatz`), bleibt genau das Verhalten der Wahl. Die drei Entwürfe für ein neues App-Zeichen
    (P7b) kommen nicht ins Spiel: Falls davon etwas unter `src/` oder `public/` liegt, löschen; das heutige Zeichen
    bleibt unverändert.
-3. **Töne bleiben Schalter** (13 Namen, siehe Wahl): `src/seite/welle3.js` bleibt bestehen, kennt aber nur noch diese
-   13 Namen und den Kurznamen `toene` (die übrigen Listen, `neu`, die Paket-Kurznamen und `NUR_GENANNT` fallen weg;
-   Kopfkommentar anpassen). Die Abfragen der Ton-Namen in `ton.js`, `levelfluss.js`, `eingabe.js`,
-   `geschichte.js` usw. bleiben, wie sie sind; wo ein Ton heute an einem gewählten sichtbaren Namen hängt (`landeton`
-   an `landung`, `nein-schlag` an `nein-voll`, `ticks` an `naht`), hängt er danach nur noch an seinem eigenen Namen.
-   Was in `src/stil/w3-p8.css` zu den Tönen gehört, bleibt hinter seiner Klasse.
+3. **Töne (Nachtrag vom 29.12.2026, ersetzt die erste Fassung dieses Punkts):** Der Nutzer hat die Wahl der Töne der
+   Leitung übergeben (`../welle-3-toene-wahl.md`). Standard werden `klang-wald`, `klang-meer`, `klang-wueste`,
+   `klang-vulkan`, `klang-planeten`, `klang-sterne`, `klang-dorf`, `ticks`, `abbautoene`, `nein-schlag`, `landeton`
+   (im Folgenden «die Tonwahl», 11 Namen); `ticks-trocken` und `abbautoene-tief` fallen weg samt allem, was nur sie
+   brauchen (Werte in `klangwerte.js`, Zweige in `ton.js`, Tests). Damit gibt es keinen Namen mehr:
+   `src/seite/welle3.js`, sein Import, alle `welle3(…)` und alle `html.w3-…` fallen ganz weg, auch `w3-p8.css`.
+   Das Vorwärmen in `prepare` (`_vorwaermen`, Rauschpuffer) läuft dann immer. **Reihenfolge:** zuerst der reine
+   Umbau (nachher ohne Schalter = vorher mit der Wahl plus der Tonwahl), **danach in einem eigenen letzten Commit**
+   die zwei Änderungen am Klang aus der Tonwahl: `klang-sterne` 6 dB lauter (Pegel der drei Stimmen des Sternenstaubs
+   0,008 → 0,016) und `landeton` in der Tonhöhe des Sterns (`audio.stern(n, 0, { gain: 0.04 })`; die Wahl `oktave`
+   in `audio.stern` fällt weg, wenn sie sonst niemand braucht). Tests `klangwerte` und `reise` dazu anpassen,
+   `uebergabe/werkzeug/p8-klangmessung.mjs` neu laufen lassen und die zwei Klänge im Bericht mit den neuen Zahlen
+   nennen (Pegel gegen den Akkord, Anteil über 400 Hz, Pumpen).
 4. **Namen:** Wo ein Name nur wegen des Schalters «neu», «W3», «w3» o. ä. heisst (Funktionen, Konstanten, Keyframes,
    Textschlüssel), bekommt er den schlichten Namen des ersetzten Teils, sofern das ohne Verwechslung geht.
 5. **CSS:** Die Regeln aus `src/stil/w3-p9a.css`, `w3-p7c.css`, `w3-p10.css`, `w3-p7b.css`, `w3-p9b.css`,
@@ -59,7 +68,7 @@ sich nichts, auch nichts «zum Besseren».
    `uebergabe` über `PRISMA_SCHALTER`: an den Standard anpassen), `ruhetakt-probe`, `start-probe`, `app-probe`,
    `brett-probe`. `PRISMA_SCHALTER` als Mechanik der Werkzeuge bleibt.
 7. **Kommentare und Doku:** Verweise auf `?w3=…` und auf Tickets als Begründung in Kommentaren berichtigen (der
-   Kommentar beschreibt, was der Code tut, nicht seine Geschichte); für die Töne bleibt der Verweis auf `?w3=`.
+   Kommentar beschreibt, was der Code tut, nicht seine Geschichte); das gilt auch für die Töne.
    `README.md` (Aufbau, Tests, Adress-Schalter) und `CONTEXT.md` nachführen, soweit sie Ersetztes beschreiben oder
    Neues fehlt (z. B. Sicht zurück, Raste, Schwung, Aufsetzring, Schleier, Übergabe). `CLAUDE.md` und
    `.scratch/aussehen/STAND.md` fasst der Auftraggeber selbst an.
@@ -73,8 +82,8 @@ sich nichts, auch nichts «zum Besseren».
 - Arbeitskopie `../prisma.worktrees/fest3` (Branch `feature/aussehen-w3-fest`, im Code gleich wie f6a0a05). «Vorher» ist
   `../prisma.worktrees/w3-vorher` (im Code gleich wie f6a0a05, losgelöst; dort nichts ändern, nur bauen und aufnehmen).
 - In Schritten nach Paket vorgehen (P7b, P9a, P10, P11, P7c, P9b), je Schritt ein Commit mit grünem Bau und den
-  Node-Tests des Teils; so lässt sich eine Abweichung einem Schritt zuordnen. Zuletzt `welle3.js` kürzen, CSS-Dateien
-  entfernen, Doku.
+  Node-Tests des Teils; so lässt sich eine Abweichung einem Schritt zuordnen. Dann die Töne (P8), `welle3.js` und die
+  CSS-Dateien entfernen, Doku; ganz zuletzt der Commit mit den zwei Änderungen am Klang.
 - Nur das Handy: keine Aufnahmen und Tests im Desktopformat, Bildvergleich gegen Referenzen gar nicht, Englisch nur
   über `texte`. Schwere Läufe über `tools/leise.sh` mit Zeitgrenze (Regeln in `CLAUDE.md`, Abschnitt Prüfläufe).
 - Wer pausieren muss: Stand committen, `uebergabe/welle-3/fest3/pause.md` mit Befehlen und offenem Rest schreiben.
@@ -99,9 +108,11 @@ sich nichts, auch nichts «zum Besseren».
   des Levels (`naht`: kein leeres Brett, Zeiten von Abbau und Aufbau), Abschluss (Takt), Dorf (Satz nach dem Wackeln,
   Hand), Übergabe (ein Tipp, Dauer), Reise (Satz geht mit dem Tipp, Landung, Schleier ein und aus). Die Messwerkzeuge
   der Pakete liegen unter `uebergabe/werkzeug/` und `uebergabe/welle-3/<paket>/`.
-- **Töne unverändert:** mit `w3=toene` nachher gegen «die Wahl plus `toene`» vorher: Zahl der Knoten und Aufrufe der
-  Tonkette je Ablauf (Werkzeuge `uebergabe/werkzeug/p8-*.mjs`, Vergleichswerte in `uebergabe/welle-3/p8/`), dazu ohne
-  Schalter nachher gegen die Wahl vorher (kein neuer Ton ohne Schalter).
+- **Töne unverändert (Stand vor dem letzten Commit):** nachher ohne Schalter gegen vorher mit der Wahl plus der
+  Tonwahl: Zahl und Folge der Knoten und Aufrufe der Tonkette je Ablauf (Lösen in jeder Welt und im Dorf, «Weiter»,
+  Neustart, Übung 1 mit festem Spiegel, Landung; Werkzeuge `uebergabe/werkzeug/p8-*.mjs`, Vergleichswerte in
+  `uebergabe/welle-3/p8/`), stumm entsteht kein Knoten, im Würfel und in der Geschichte kein Ton des Wechsels. Nach
+  dem letzten Commit: nur `klang-sterne` und `landeton` weichen ab, und nur in Pegel bzw. Tonhöhe.
 - **Kontaktbogen** der «nachher»-Bilder (je Bereich einer: Start, Dorf und Übergabe, Welten und Licht, Oberfläche,
   Reise) unter `uebergabe/welle-3/fest3/`.
 - **Tests:** alle Node-Tests der betroffenen Teile (`logic`, `testschnittstelle`, `texte`, `app`, `geschichte`,
@@ -109,7 +120,7 @@ sich nichts, auch nichts «zum Besseren».
   `loesungsplan`, `rezept`, `drehkurve`, `speicher`, `typecheck`); Bau ohne neue Warnung; Proben im Handyformat:
   `geschichte-probe --handy --dorf`, `--grad leicht`, `--fall`, `--menue`, `--uebersicht`, `app-probe`,
   `sprachwechsel-probe`. Die Proben mit Bildtakt (`ruhetakt-probe`, `start-probe`) lässt der Reviewer laufen.
-- `grep -rn "welle3\|w3-\|w3=" src tests tools README.md CONTEXT.md docs` findet nur noch, was die Töne meint.
+- `grep -rn "welle3\|w3-\|w3=" src tests tools README.md CONTEXT.md docs` findet nichts mehr, was den Schalter meint.
 
 ## Bericht
 
