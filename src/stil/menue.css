@@ -27,6 +27,8 @@
 }
 .menue[hidden] { display: none; }
 .menue.menue-aus { opacity: 0; pointer-events: none; }
+/* vor dem Prolog (story.menueRein): Der Inhalt geht vor der ersten Zeile, der Schleier wie immer */
+.menue.menue-aus.menue-rein .menue-inhalt { opacity: 0; transition: opacity 0.3s ease; }
 /* einmal unsichtbar zeichnen (createMenu vorwaermen): fast durchsichtig, aber gezeichnet */
 .menue.menue-aus.menue-vorwaermen { opacity: 0.002; transition: none; }
 .menue *, .menue *::before, .menue *::after { box-sizing: border-box; }

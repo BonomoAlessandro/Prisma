@@ -764,7 +764,7 @@ const story = {
     const angebot = !this.inDorf && this.angebotSteht();
     if (this.seen('prolog') && !angebot) this.buehneFrei(); // kein Prolog: die gehaltene Bühne ruht
     if (!this.seen('prolog') || angebot) {
-      if (welle3('prologrein')) this.menueRein();
+      this.menueRein();
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
       // vor dem Angebot schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
@@ -782,7 +782,7 @@ const story = {
     this.done();
   },
   /**
-   * Vom Menü auf die Bühne (prologrein): Der Inhalt des Menüs geht in 300 ms aus (CSS), sein Schleier wie immer in 800 ms;
+   * Vom Menü auf die Bühne: Der Inhalt des Menüs geht in 300 ms aus (CSS), sein Schleier wie immer in 800 ms;
    * die erste Zeile der Bühne kommt nach 500 ms. Nur für dieses Ausblenden: Menü → Level und Übersicht bleiben.
    */
   menueRein() {

@@ -1,7 +1,5 @@
 /* Noas Geschichte: Untertitel, Bühne für Prolog und Epilog, «Überspringen», Ladezeichen (Ticket 04 von .scratch/umbau/: aus index.html) */
 /* ---------- Noas Geschichte: Untertitel, Bühne für Prolog und Epilog (das Menü folgt weiter unten) ---------- */
-/* Startbildschirm deckend: die Welt, in der es weitergeht, lädt dahinter und zeigt sich erst nach dem Start */
-#intro { background: radial-gradient(ellipse at 50% 55%, #0e0c1e, #030308 70%); }
 #story {
   position: fixed; inset: 0; z-index: 7;
   display: flex; flex-direction: column; align-items: center; justify-content: center;

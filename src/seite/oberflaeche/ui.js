@@ -38,25 +38,25 @@ let markSeitenstart;
 const seitenstartAngestossen = new Promise((resolve) => { markSeitenstart = resolve; });
 
 /**
- * Intro ruhig: Strahl, Schriftzug, Farbfächer und Texte sind eingeblendet (CSS #intro: „Klicken zum Starten“ endet
- * 2,9 + 1,2 s nach Beginn der Enthüllung, danach pulsiert es nur noch langsam). Bis dahin ist keine Stelle ruhig (ruhe):
+ * Intro ruhig: Strahl, Polarstern und Hinweis stehen, vom Sternbild fehlen höchstens noch die letzten Linien (CSS #intro,
+ * Zeiten ab Beginn der Enthüllung), danach kommt nur noch der Untertitel. Bis dahin ist keine Stelle ruhig (ruhe):
  * Eine Skybox wartet mit dem Übersetzen, Hochladen und ersten Zeichnen (siehe createPanoramaSky), ebenso das Vorwärmen
  * von Menü und Bühne und der Ton: Schon ein einzelnes ausgelassenes Bild sah man als Ruck in der langsamen Enthüllung.
  * Vorher laufen Dekodieren (Worker), Netz und Ebenen in Häppchen. Ohne Intro (?nointro) sofort.
  */
 const INTRO_REVEAL_MS = 4200;
 /**
- * Ab wann ein Tipp startet (ms ab .go): heute am Ende der Enthüllung; mit dem Startbild der Welle 3 (startbild), sobald
- * der Polarstern steht: Der Rest des Sternbilds und der Hinweis kommen noch, niemand muss auf sie warten.
+ * Ab wann ein Tipp startet (ms ab .go): sobald der Polarstern steht. Der Rest des Sternbilds kommt noch, niemand muss auf
+ * ihn warten; der Hinweis erscheint in diesem Augenblick.
  */
-const BEREIT_MS = 2900, BEREIT_STARTBILD_MS = 2600;
-/** einladung-frueh: Etwas vorher macht der volle Strahl dem Hinweis Platz (ms ab .go) */
+const BEREIT_MS = 2600;
+/** Etwas vorher macht der volle Strahl dem Hinweis Platz (ms ab .go) */
 const BALD_MS = 2300;
-/** Dann ist die Enthüllung des Startbilds ganz vorbei (ms ab .go, der Hinweis ist da): Das Sternbild gibt seine Ebenen ab */
+/** Dann ist die Enthüllung ganz vorbei (ms ab .go): Das Sternbild gibt seine Ebenen ab */
 const RUHT_MS = 5800;
-/** Beim Start gehen einzelne Teile vor dem Grund (gehtVoraus): der Polarstern samt Strahl (startbild), die Schrift (ein-titel) */
+/** Beim Start gehen einzelne Teile vor dem Grund (gehtVoraus): der Polarstern samt Strahl, die Schrift */
 const VORAUS_MS = 250;
-/** Vom Start zum Menü ohne zwei Schriftzüge (ein-titel), in ms: Der Kopf des Menüs kommt nach kopf (dann ist der
+/** Vom Start zum Menü ohne zwei Schriftzüge, in ms: Der Kopf des Menüs kommt nach kopf (dann ist der
  * Startbildschirm unter 10 Prozent) in ein. */
 const EIN_TITEL = { kopf: 800, ein: 300 };
 let markIntroCalm;
@@ -86,7 +86,7 @@ const ui = {
   solved: $('solved'), solvedWagen: $('solved-wagen'), solvedSatz: $('solved-satz'), solvedMsg: $('solved-msg'), solvedBest: $('solved-best'), solvedStats: $('solved-stats'),
   next: $('btn-next'), overview: $('btn-overview'),
   intro: $('intro'),
-  canStart: false, // „Klicken zum Starten“ ist da (siehe init)
+  canStart: false, // «Tippen zum Starten» ist da (siehe init)
   hudIndex: null,  // die Kopfzeile zeigt dieses Level (showHud); ein Wechsel der Sprache schreibt sie neu
   ziel: [0, 0],    // so viele Ziele leuchten, von so vielen (showGoal)
   geloest: null,   // «Gelöst» zeigt(e) { index, stats } (showSolved)
@@ -101,7 +101,7 @@ const ui = {
     this.overview.addEventListener('click', () => story.toOverview());
     this.next.addEventListener('click', () => this.advance());
     this.intro.addEventListener('click', () => this.start());
-    if (welle3('tippantwort')) this.intro.addEventListener('pointerdown', (e) => this.tippAntwort(e), { passive: true });
+    this.intro.addEventListener('pointerdown', (e) => this.tippAntwort(e), { passive: true });
     this.intro.querySelector('.start span').textContent = t('start.tippen', { touch: IS_TOUCH });
     this.updateSound();
     beiSprachwechsel(() => this.sprachwechsel());
@@ -120,20 +120,18 @@ const ui = {
       this.intro.classList.add('go');
       // reduzierte Bewegung: die Animationen sind gleich fertig (CSS), also nicht warten
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (welle3('startbild')) {
-        const steht = still || FIXED_TIME !== null; // alles gleich im Endzustand (CSS)
-        this.intro.classList.toggle('steht', steht);
-        setTimeout(() => this.intro.classList.add('ruht'), steht ? 0 : RUHT_MS);
-      }
-      if (welle3('einladung-frueh')) setTimeout(() => this.intro.classList.add('bald'), BALD_MS);
+      const steht = still || FIXED_TIME !== null; // alles gleich im Endzustand (CSS)
+      this.intro.classList.toggle('steht', steht);
+      setTimeout(() => this.intro.classList.add('ruht'), steht ? 0 : RUHT_MS);
+      setTimeout(() => this.intro.classList.add('bald'), BALD_MS);
       setTimeout(markIntroCalm, still ? 0 : INTRO_REVEAL_MS);
       introCalm.then(() => { sceneLoop.calm = ruhe.calm = true; sceneLoop.wake(); }); // was liegen blieb, jetzt
-      // „Klicken zum Starten“ am Ende der Enthüllung (2,9 s: der Strahl ist verglüht), ohne auf den Himmel dahinter zu
-      // warten: Er ist hinter dem deckenden Startbildschirm nicht zu sehen und lädt an ruhigen Stellen fertig (ruhe)
+      // «Tippen zum Starten», ohne auf den Himmel dahinter zu warten: Er ist hinter dem deckenden Startbildschirm nicht
+      // zu sehen und lädt an ruhigen Stellen fertig (ruhe)
       setTimeout(() => {
         this.canStart = true;
         this.intro.classList.add('ready');
-      }, still ? 0 : welle3('startbild') ? BEREIT_STARTBILD_MS : BEREIT_MS);
+      }, still ? 0 : BEREIT_MS);
     });
     // Ton freischalten, sobald der Spieler irgendwo interagiert (Autoplay-Regeln der Browser)
     const unlock = (e) => { if (e.isTrusted) audio.unlock(); }; // synthetische Ereignisse (Tests) zählen nicht als Geste
@@ -444,8 +442,8 @@ const ui = {
   },
 
   /**
-   * Antwort auf das Aufsetzen des Fingers am Start (tippantwort), noch im selben Bild: Der Hinweis springt auf volle
-   * Helligkeit (steht er noch nicht, bleibt er weg), der Polarstern des Startbilds blitzt (bei weniger Bewegung nur in der
+   * Antwort auf das Aufsetzen des Fingers am Start, noch im selben Bild: Der Hinweis springt auf volle
+   * Helligkeit (steht er noch nicht, bleibt er weg), der Polarstern blitzt (bei weniger Bewegung nur in der
    * Deckkraft, ohne zu wachsen), am Finger erscheint der Ring. Gestartet wird beim Loslassen (click): Der Ton braucht die
    * ganze Geste. Bevor ein Tipp gilt, antwortet nichts.
    */
@@ -464,20 +462,22 @@ const ui = {
       el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: VORAUS_MS, easing: 'ease', fill: 'forwards' });
     }
   },
-  /** Nie zwei Schriftzüge zugleich (ein-titel): Die Schrift des Starts geht vor seinem Grund, der Kopf des Menüs kommt danach. */
+  /** Nie zwei Schriftzüge zugleich: Die Schrift des Starts geht vor seinem Grund, der Kopf des Menüs kommt danach. */
   einTitel() {
-    this.gehtVoraus('.stage, .wort, .sub, .start');
+    this.gehtVoraus('.wort, .sub, .start');
     $('menue').querySelector('.menue-kopf').animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: EIN_TITEL.kopf, duration: EIN_TITEL.ein, easing: 'ease', fill: 'backwards' });
   },
 
   /** Startbildschirm verlassen: Ton freischalten, dann das Menü (story.start); die Knöpfe kommen mit dem Level. */
   start(gesture = true) {
-    if (flow.state !== 'intro' || !this.canStart) return; // erst, wenn „Klicken zum Starten“ da ist
+    if (flow.state !== 'intro' || !this.canStart) return; // erst, wenn «Tippen zum Starten» da ist
     if (gesture) audio.unlock(); // ohne Geste verweigert der Browser den Ton – dann beim ersten Klick
     setShown(this.intro, false);
-    if (gesture && welle3('startbild')) this.gehtVoraus('.polar, .strahl, .strahlrest, .dorf'); // sonst stünden sie über Reitern und Karte
-    if (gesture && welle3('ein-titel')) this.einTitel(); // mit ?nointro steht der Kopf gleich
+    if (gesture) { // mit ?nointro steht der Kopf des Menüs gleich
+      this.gehtVoraus('.polar, .strahl, .strahlrest, .dorf'); // sonst stünden sie über Reitern und Karte
+      this.einTitel();
+    }
     // nach dem Ausblenden ganz entfernen (die Puls-Animation liefe sonst endlos weiter)
     setTimeout(() => { this.intro.style.display = 'none'; }, 1200);
     story.start();
