@@ -2987,17 +2987,27 @@ async function himmelBild(name, tag) {
  * Erwachen und Vorbeiflug aufzeichnen (Ticket 05 von .scratch/kleiner-wagen/): In der Seite schreibt ein eigener
  * requestAnimationFrame je Bild auf, was der Wagen am Himmel zeigt (wache Sterne, Stern dieser Welt), wie hell jeder
  * Stern gerade aufleuchtet (glanz) und wie weit jede Linie gezogen ist (anteil), dazu den Winkel (Grad) vom Blick der
- * Kamera und vom Lichtpunkt zu jedem Stern; dazu jeden Glockenton eines Sterns (audio.stern). Seit Ticket 06 auch, wo
+ * Kamera und vom Lichtpunkt zu jedem Stern; dazu jeden Glockenton eines Sterns (audio.stern; toene), den Landeton des
+ * Falls (story.aufgluehen, derselbe Glockenton leiser) für sich (landetoene). Seit Ticket 06 auch, wo
  * jeder Stern im Bild steht (bild: x, y von −1 bis 1, y nach oben), der Modus der Geschichte, ob ein Satz auf Tippen
  * wartet, und die Oberkante des Untertitels (unten: Anteil der Bildhöhe). Gelesen über das Objekt der Geschichte
  * (story.himmel) wie pruefeHimmel, keine eigene Schnittstelle; himmelAuswerten beendet die Aufzeichnung.
  */
 async function himmelAufzeichnen() {
   await ev(`(() => { const s = ${D}.story, H = s.himmel, cam = ${D}.camera, a = window.__himmel = { an: true, log: [],
-      toene: [] };
+      toene: [], landetoene: [] };
     if (!audio.__stern) {
       audio.__stern = audio.stern;
-      audio.stern = function (k, ...rest) { window.__himmel?.toene.push(k); return audio.__stern.call(this, k, ...rest); };
+      const gluehen = s.aufgluehen;
+      let landet = false;
+      s.aufgluehen = function (...x) {
+        landet = true;
+        try { return gluehen.apply(this, x); } finally { landet = false; }
+      };
+      audio.stern = function (k, ...rest) {
+        window.__himmel?.[landet ? 'landetoene' : 'toene'].push(k);
+        return audio.__stern.call(this, k, ...rest);
+      };
     }
     const sterne = [1, 2, 3, 4, 5, 6, 7].map((k) => H.richtung(k)), grad = (v, d) => +(v.angleTo(d) * 180 / Math.PI)
       .toFixed(1);
@@ -3132,11 +3142,17 @@ async function pruefeWagenEinmal(was, { aus = true } = {}) {
 /** Linien (Platz in wagen.linien), die sich ziehen, wenn Stern k erwacht: von k − 1 zu ihm, mit Stern 4 dazu 4 → 1. */
 const neueLinien = (k) => WAGEN_LINIEN.map((l, i) => i).filter((i) => WAGEN_LINIEN[i][1] === k
   && WAGEN_LINIEN[i][0] === k - 1 || k === 4 && WAGEN_LINIEN[i].join() === '4,1');
+/** Das Licht landet auf dem Brett der Welt k: einmal ihr Landeton. */
+function pruefeLandeton(a, k, was) {
+  pruefe(JSON.stringify(a.landetoene) === JSON.stringify([k]),
+    `${was}: Landeton ${JSON.stringify(a.landetoene)} statt [${k}]`);
+}
 /**
  * Ende der Welt k (Aufzeichnung a vom Klick auf «Weiter» bis zum nächsten Level): Vor dem Erwachen schläft Stern k noch
  * (k − 1 wach); beim Erwachen schaut die Kamera zu ihm und das Licht steht dort, er blitzt auf, seine Linien ziehen sich
  * von 0 bis ganz, sein Glockenton klingt, einmal; Stern dieser Welt bleibt er, bis das Licht am nächsten (k + 1)
- * vorbeizieht: Dann steht es nah bei ihm, er zuckt auf und wird wieder blass. Am Ende ruht alles.
+ * vorbeizieht: Dann steht es nah bei ihm, er zuckt auf und wird wieder blass. Am Ende des Falls klingt einmal der
+ * Landeton der neuen Welt (k + 1), und alles ruht.
  */
 function pruefeErwachen(a, k, was) {
   const { log } = a, i0 = log.findIndex((e) => e.wach === k), i1 = log.findIndex((e) => e.welt === k + 1);
@@ -3170,6 +3186,7 @@ function pruefeErwachen(a, k, was) {
       `${was}: Linie ${WAGEN_LINIEN[i].join(' → ')} zieht sich nicht (${Math.min(...anteile)} … ${anteile.at(-1)})`);
   }
   pruefe(JSON.stringify(a.toene) === JSON.stringify([k]), `${was}: Glockentöne ${JSON.stringify(a.toene)} statt [${k}]`);
+  pruefeLandeton(a, k + 1, was);
   pruefe(i1 > i0, `${was}: Stern ${k + 1} wird nicht Stern dieser Welt (Vorbeiflug)`);
   if (i1 <= i0) return;
   const naechst = Math.min(...log.slice(i1 - 30, i1 + 30).map((e) => e.licht?.[k] ?? 99));
@@ -3182,13 +3199,15 @@ function pruefeErwachen(a, k, was) {
 }
 /**
  * Einstieg in die Welt k (Aufzeichnung a bis zum ersten Level): Der Wagen bleibt im Stand (wach Sterne wach, Stern k
- * dieser Welt), kein Glockenton; das Licht zieht nah an Stern k vorbei, und er zuckt auf; am Ende ruht er wieder.
+ * dieser Welt), kein Glockenton ausser dem Landeton am Ende des Falls; das Licht zieht nah an Stern k vorbei, und er
+ * zuckt auf; am Ende ruht er wieder.
  */
 function pruefeEinstieg(a, k, wach, was) {
   const { log } = a;
   pruefe(log.every((e) => e.wach === wach && e.welt === k), `${was}: der Wagen ändert sich `
     + JSON.stringify(log.find((e) => e.wach !== wach || e.welt !== k)));
   pruefe(a.toene.length === 0, `${was}: Glockentöne ${JSON.stringify(a.toene)}`);
+  pruefeLandeton(a, k, was);
   const naechst = Math.min(...log.map((e) => e.licht?.[k - 1] ?? 99));
   pruefe(naechst < 2.5, `${was}: Das Licht zieht nicht am Stern ${k} vorbei (am nächsten ${naechst}°)`);
   pruefe(Math.max(...log.map((e) => e.glanz[k - 1])) >= 0.5, `${was}: Stern ${k} zuckt nicht auf`);
