@@ -14,7 +14,8 @@ import { CUBE } from './brett/feld.js';
 import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
-import { rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
+import { KAMERAWERTE, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
+import { nachlese3 } from './nachlese3.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -40,6 +41,7 @@ const cameraRig = {
   // Zoom von Hand (Mausrad, zwei Finger): Faktor auf radius, nur ein wenig näher heran oder weiter weg
   userZoom: 1, goalZoom: 1,
   zoomMin: 0.8, zoomMax: 1.25,
+  passt: 1,               // ?n3=sicht-passt: Faktor auf radius, damit das Brett auch schräg gedreht ins Hochformat passt
   homing: null,           // Rückflug zur Ausgangsansicht beim Levelwechsel (cameraGoHome)
   cube: 0,                // Kantenlänge der Grundfläche im Würfel-Level, sonst 0 (loadLevel)
   cubeHeight: 0,          // seine Zahl der Ebenen
@@ -133,9 +135,35 @@ function cameraGoHome() {
 let schwung = null;
 sceneLoop.weckstelle('Schwung', () => schwung !== null);
 const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+const RASTE_IMMER = nachlese3('raste-immer'), SICHT_PASST = nachlese3('sicht-passt');
+/** ?n3=raste-immer: So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
+let nachlauf = 0;
+/** Wo die Kamera zur Ruhe käme, liesse der Finger jetzt los: danach richtet sich «Sicht zurück». */
+const ruhelage = () => (RASTE_IMMER ? { ...lage(), theta: schwung?.ziel ?? rasteZiel(cameraRig.goalTheta, true) } : lage());
+/**
+ * ?n3=raste-immer: Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten
+ * Vierteldrehung, auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das
+ * Bild kommt weich nach: So zählt ein Tippen im Gleiten. Mit «weniger Bewegung» steht sie sofort gerade.
+ */
+function kameraRuht() {
+  if (!RASTE_IMMER || schwung || cameraRig.homing) return;
+  const ziel = rasteZiel(cameraRig.goalTheta, true), weg = cameraRig.goalTheta - ziel;
+  if (!weg) return;
+  cameraRig.goalTheta = ziel;
+  if (wenigerBewegung()) cameraRig.userTheta = ziel;
+  else nachlauf += weg;
+  sceneLoop.wake();
+  sicht.pruefe();
+}
+/** Der Finger zieht wieder, bevor sie gerade steht: Sie bleibt, wo das Bild ist, und folgt ihm von dort. */
+function haltGleiten() {
+  if (!nachlauf) return;
+  nachlauf = 0;
+  cameraRig.goalTheta = cameraRig.userTheta;
+}
 /** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
-  if (!wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
+  if (!wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt), RASTE_IMMER);
   if (!schwung) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
   sicht.pruefe();
 }
@@ -176,7 +204,8 @@ function updateCamera(t, dt) {
     if (h.t >= 1) { cameraRig.homing = null; sicht.pruefe(); }
   }
   const k = 1 - Math.pow(0.00002, dt); // Zeitkonstante ≈ 0.09 s: weich, aber nicht träge
-  cameraRig.userTheta += (cameraRig.goalTheta - cameraRig.userTheta) * k;
+  if (nachlauf) nachlauf = Math.abs(nachlauf) < 1e-4 ? 0 : nachlauf * Math.exp(-dt / KAMERAWERTE.gleitZeit);
+  cameraRig.userTheta += (cameraRig.goalTheta + nachlauf - cameraRig.userTheta) * k;
   cameraRig.userPhi += (cameraRig.goalPhi - cameraRig.userPhi) * k;
   cameraRig.userZoom += (cameraRig.goalZoom - cameraRig.userZoom) * k;
 
@@ -194,10 +223,15 @@ function updateCamera(t, dt) {
   const c = cameraRig;
   c.settling = Math.abs(c.goalTheta - c.userTheta) + Math.abs(c.goalPhi - c.userPhi) + Math.abs(c.goalZoom - c.userZoom)
     + Math.abs(lift - c.lift) + Math.abs(zoom - c.zoom) + Math.abs(tilt - c.tilt) + Math.abs(turn - c.turn);
+  if (SICHT_PASST) { // nur im Hochformat: Dort begrenzt die Breite. Im Würfel bleibt der Abstand, wie er ist
+    const passt = camera.aspect < 1 && !cube ? passtAbstand(c.userTheta) : 1;
+    c.passt += (passt - c.passt) * (1 - Math.exp(-dt / KAMERAWERTE.passt.zeit));
+    c.settling += Math.abs(passt - c.passt);
+  }
 
   const theta = cameraRig.baseTheta + cameraRig.turn + cameraRig.userTheta + Math.sin(t * 0.13) * 0.035;
   const phi = cameraRig.basePhi + cameraRig.tilt + cameraRig.userPhi + Math.sin(t * 0.21 + 1.3) * 0.018;
-  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
+  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * cameraRig.passt * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
 
   cameraRig.target.set(cameraRig.lead * Math.sin(theta), cameraRig.lift, cameraRig.lead * Math.cos(theta));
   _stopDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));
@@ -244,5 +278,6 @@ alsGlobal({
 });
 
 export {
-  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, haltSchwung, kameraLos, updateCamera, wickleTheta, Y_AXIS,
+  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage,
+  updateCamera, wickleTheta, Y_AXIS,
 };

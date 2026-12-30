@@ -1,7 +1,7 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
+import { cameraGoHome, cameraRig, drag, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -364,7 +364,7 @@ const sicht = {
   },
   /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
   pruefe() {
-    const an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+    const an = !cameraRig.homing && verdreht(ruhelage());
     if (an === this.an) return;
     this.an = an;
     this.knopf.classList.toggle('an', an);
@@ -569,6 +569,7 @@ sceneLoop.weckstelle('Einrasten', () => {
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
+  haltGleiten();
   cameraRig.goalTheta -= dx * s;
   wickleTheta();
   const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
@@ -600,6 +601,7 @@ function endPointer() {
   if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
+  kameraRuht();
   halten.platziere(); // der Füllring hält sofort an, nicht erst im nächsten Bild
   input.pinch = null;
   if (drag.active) {
