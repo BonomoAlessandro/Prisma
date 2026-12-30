@@ -70,6 +70,8 @@
 .n3-reise-schnitt #story .caption.hell :is(.kicker, .text) { font-weight: var(--reise-schnitt); }
 .n3-reise-schatten #story .caption.hell :is(.kicker, .text) { text-shadow: var(--reise-schatten); }
 #story .caption .path { margin-top: 18px; }
+/* ?n3=umbruch: kein Wort allein in der letzten Zeile (Untertitel, Tafeln des Prologs; das Band in oberflaeche.css) */
+.n3-umbruch #story :is(.caption .text, .scene .line) { text-wrap: balance; }
 #story .tap:empty { display: none; } /* Reise: Untertitel ohne Aufforderung zum Tippen */
 #story .caption.warte .tap { visibility: hidden; } /* Finale: Der Satz wartet erst nach dem Puls auf Tippen */
 /* Ankunft in einer Welt (mit Leiste; Wahl des Nutzers, Ticket 02 von .scratch/kleiner-wagen/): Kicker und Text
