@@ -367,7 +367,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/drehkurve.test.mjs` prüft «Drehen mit Gewicht» (`src/drehkurve.js`, `src/drehwerte.js`; unter 1 s): die
     Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
-    langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle).
+    langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle), dazu den Aufsetzring auf hellem Grund
+    (`?n3=ring-hell`: Kontrast gegen Sand aus den Werten im Stil).
   - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
     zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
     und den Fang der Raste um die Vierteldrehungen. Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Ein

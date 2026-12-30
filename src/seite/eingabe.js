@@ -2,6 +2,7 @@
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { cameraGoHome, cameraRig, drag, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage, wickleTheta } from './kamera.js';
+import { nachlese3 } from './nachlese3.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -270,8 +271,9 @@ function geloestRing(el) {
  * weit er war.
  */
 const halten = {
-  svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
+  svg: null, kreis: null, ring: null, // Ebene, Gruppe mit dem Ring, er selbst
   bahn: null, // der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
+  begleit: null, // ?n3=ring-hell: derselbe Kreis dunkel und breiter darunter, nur auf hellem Grund (.hellgrund, im Stil)
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
@@ -282,14 +284,16 @@ const halten = {
     this.blende?.cancel();
     this.lauf?.cancel();
     this.ein?.cancel();
-    const ab = DREHWERTE.fuellringAb * 1000, ring = this.kreis.firstElementChild;
+    const ab = DREHWERTE.fuellringAb * 1000, { ring } = this;
     this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
       { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
-    const bahnEin = this.bahn.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' });
+    this.svg.classList.toggle('hellgrund', !!this.begleit && hellerGrund());
+    const kreise = this.begleit ? [this.bahn, this.begleit] : [this.bahn];
+    const bahnEin = kreise.map((k) => k.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' }));
     // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
-    for (const a of [this.lauf, this.ein, bahnEin]) a.startTime = performance.now();
+    for (const a of [this.lauf, this.ein, ...bahnEin]) a.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
@@ -320,9 +324,15 @@ const halten = {
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
     this.svg = tmp.firstElementChild;
     this.kreis = this.svg.firstElementChild;
-    this.bahn = this.kreis.firstElementChild.cloneNode();
+    this.ring = this.kreis.firstElementChild;
+    this.bahn = this.ring.cloneNode();
     this.bahn.setAttribute('class', 'bahn');
     this.kreis.append(this.bahn);
+    if (nachlese3('ring-hell')) {
+      this.begleit = this.bahn.cloneNode();
+      this.begleit.setAttribute('class', 'begleit');
+      this.kreis.prepend(this.begleit);
+    }
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
