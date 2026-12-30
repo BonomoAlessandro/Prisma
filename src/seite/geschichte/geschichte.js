@@ -5,7 +5,7 @@ import { BOARD, FIXED_TIME, LOOK, PLATE, wenigerBewegung } from '../konfiguratio
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
-import { shockUniforms, urlSky, weltwerte, wuermchen } from '../brett/brett.js';
+import { hellerHimmel, shockUniforms, urlSky, weltwerte, wuermchen } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
 import { BEAM_Y, COLOR_RGB, faerbeLampe, gridToWorld } from '../brett/elemente.js';
@@ -26,6 +26,7 @@ import {
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
+import { nachlese3 } from '../nachlese3.js';
 import { mulberry32 } from '../../zufall.js';
 import { abflug } from '../../wuermchen.js';
 import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
@@ -2166,6 +2167,8 @@ const story = {
     el.classList.toggle('mitte', path !== undefined);
     el.parentElement?.classList.toggle('mitte', path !== undefined); // nur der echte hängt schon in #story
     el.parentElement?.classList.remove('getippt');
+    // Ankunft unter hellem Himmel (Meer, Wüste): .hell, daran hängen Schnitt und Schatten der Schrift (CSS)
+    if (nachlese3('reise-schnitt') || nachlese3('reise-schatten')) el.classList.toggle('hell', path > 0 && hellerHimmel(STORY_CHAPTERS[path - 1].sky));
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());

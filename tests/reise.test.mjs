@@ -233,7 +233,7 @@ await test('Scheiben der Leiste: durchscheinend mit einem Rand von 1 px auf jede
   assert.match(eigene[0][1], /fill: rgba\(8, 8, 16, 0\.55\); stroke: rgba\(232, 230, 240, 0\.2\); stroke-width: 1px; vector-effect: non-scaling-stroke/);
 });
 await test('#story behält .mitte (Ausblenden) und .getippt, bis der nächste Untertitel kommt; die Kopie zum Messen ändert daran nichts', () => {
-  const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);
+  const story = mitNamen({ ui: { sternGezeigt: () => false }, nachlese3: () => false }, `return { ${methode('fillCaption')} };`);
   const { story: el, cap, kopie } = untertitel(), mitte = () => [el, cap].map((e) => e.classList.contains('mitte'));
   Object.assign(story, { el, fillPath() {} });
   story.fillCaption(cap, { kicker: 'Kapitel 1', text: 'Ankunft', path: 1 });
