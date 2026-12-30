@@ -5,7 +5,8 @@
 und Beleg: 12-welle-2-wahl-fest.md und 14-nacharbeit-welle-2-fest.md · Übergabe: ../STAND.md, Abschnitt «Stand
 29.12.2026»
 
-**Status:** ready-for-agent
+**Status:** erledigt (30.12.2026: gemergt als 843f7ac, bis 26d8c2c; Review «mergen», kein Muss; Ergebnis in ../STAND.md,
+Abschnitt «Stand 30.12.2026»)
 
 **Blocked by:** nichts (16 bis 22 sind gemergt)
 

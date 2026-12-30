@@ -32,16 +32,16 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Wellen 1 und 2 sind gebaut, vom Nutzer an
-Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
-zwölf Punkten Nacharbeit am 26.12.2026; es gibt keinen Schalter `?w2=` oder `?nach=` mehr). Noch nicht in `main`,
-die Abnahme am Poco steht aus. Massgeblich ist das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die
-Referenzen des Bildvergleichs sind veraltet und werden auf Wunsch des Nutzers erst nach Welle 3 neu geschrieben** (bis
-dahin ist der Bildvergleich kein Massstab; Umbauten mit einem Pixelvergleich vorher gegen nachher belegen, Abläufe mit
-Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen nicht, wann eine Animation beginnt).
-Welle 3 (sieben Pakete, Tickets 15 bis 22) ist seit 28.12.2026 im Bau: alles Neue hinter dem Schalter `?w3=<liste>`
-(`src/seite/welle3.js`), alt bleibt Standard, bis der Nutzer an der Vorschau wählt. **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide,
-nächste Schritte, Aufräumliste); das Konzept ist `.scratch/aussehen/spec.md`.
+**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Alle drei Wellen sind gebaut, vom Nutzer
+an Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
+zwölf Punkten Nacharbeit am 26.12.2026; Welle 3 am 30.12.2026, die Töne hat der Nutzer der Leitung überlassen; es gibt
+keinen Schalter `?w2=`, `?nach=` oder `?w3=` mehr). Noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist
+das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die Referenzen des Bildvergleichs sind veraltet und
+werden als Nächstes neu geschrieben** (bis dahin ist der Bildvergleich kein Massstab; Umbauten mit einem Pixelvergleich
+vorher gegen nachher belegen, Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen
+nicht, wann eine Animation beginnt). Offen: Neubenotung, Referenzen neu, ganzer Testsatz fürs Handy, Aufräumen.
+**Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide, nächste Schritte, Aufräumliste); das Konzept ist
+`.scratch/aussehen/spec.md`.
 
 Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
 Sprache ohne Neuladen, Liste beim Antippen, Kürzel DE/EN auf dem Smartphone; `.scratch/sprachwahl/`, zwei kleine
