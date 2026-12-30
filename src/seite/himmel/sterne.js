@@ -172,8 +172,8 @@ const background = new THREE.Mesh(
         for (int k = 0; k < 9; k++) col += uRings[k] * max(0.0, 1.0 - abs(x - float(k)));
         // Vorschau: eine kleine Stufe des ganzen Bilds, sobald es dekodiert ist, bis das Netz davor eingeblendet ist. Wie
         // auf dem Netz abgetastet: Dessen Ferne und Himmel liegen auf einer Kugel um den Mittelpunkt des Panoramas
-        // (skyLogDepth, PANO.dMax), nicht um die Kamera, die im Hochformat bis gut 40 daneben steht. Ohne diese Parallaxe
-        // stünden die Berge des Dorfs hinter dem Menü rund 20 Grad zu hoch im Bild.
+        // (skyLogDepth, PANO.dMax), nicht um die Kamera, die im Hochformat rund 26 daneben steht. Ohne diese Parallaxe
+        // stünde der Horizont dort 12 Grad zu hoch im Bild, die Berge des Dorfs also hinter dem Menü.
         if (uPreviewOn > 0.0) {
           vec3 a = cameraPosition - uPreviewKugel.xyz;
           float q = dot(a, d);
