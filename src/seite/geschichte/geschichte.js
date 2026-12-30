@@ -520,6 +520,7 @@ const story = {
     this.paused = this.outside || this.grade === null ? null : { grade: this.grade, at: performance.now() };
     this.openMenu();
     if (FIXED_TIME !== null) return;
+    if (nachlese3('menue-grund')) { menu.decke(); return; }
     // sein Kopf kommt erst, wenn die Kopfzeile des Levels weg ist (wie bei der Übersicht, ueb-kopf-wartet); alles andere gleich
     document.querySelector('#menue .menue-kopf').animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, {}], 400);
   },

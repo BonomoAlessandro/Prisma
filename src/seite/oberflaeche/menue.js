@@ -82,6 +82,14 @@ const createMenu = (() => {
   const wenigBewegung = () => matchMedia(STILL).matches;
   const AUS_MS = 800, FRAGE_MS = 300; // Ausblenden des Menüs bzw. der Rückfrage (Transition im CSS des Menüs)
   /**
+   * Öffnen aus einem Level mit ?n3=menue-grund (decke), je [von, bis] in ms ab dem Öffnen: Zuerst deckt ein dunkler Grund
+   * (so dicht wie deckt) das Brett und die Kopfzeile des Levels, die in 300 ms geht. Erst darauf kommt der Inhalt von oben
+   * nach unten. Der Grund lichtet sich, sobald der Blick im Himmel ist (story.lift: in 1,8 s).
+   */
+  const GRUND = { deckt: 0.9, zu: [0, 240], auf: [900, 1500],
+    inhalt: [['.menue-kopf, .menue-sprache, .menue-datenschutz', 300, 640], ['.menue-grade', 360, 720],
+      ['.menue-karte', 430, 820], ['.menue-info, .menue-knoepfe', 500, 900]] };
+  /**
    * Sternkarte: echte Helligkeit (mag) der Sterne 1 … 7 (Kochab, Pherkad, η, ζ, ε, δ UMi, Polaris) für die Grösse der
    * Punkte, wohin ihre Namen stehen (vom Stern nach aussen; hoch steht der von Stern 1 darüber, rechts fehlt der Platz).
    * rand: Platz (px) um den Wagen für die Namen, je Seite; gross: höchstens so viele px je Einheit der Form; kreis:
@@ -243,6 +251,7 @@ const createMenu = (() => {
     let wahlId = null;      // Grad des gewählten Reiters: seine Karte und sein Knopf
     let warm = false;       // vorwaermen zeichnet gerade unsichtbar
     let zeitAus = 0, zeitFrage = 0, plan = 0;
+    let grund = [];         // Bewegungen des Öffnens mit dem Grund zuerst (decke)
     const gezeigt = new Map(); // je Grad: so viele Sterne waren beim letzten Zeigen wach (der Moment des Erwachens)
     let gezeichnet = '';    // was die Karte zeigt (Grösse, Grad, Stand): dasselbe nicht neu zeichnen
     let momentBis = 0;      // bis dahin läuft der Moment (performance.now); danach einmal ohne ihn neu zeichnen
@@ -740,6 +749,27 @@ const createMenu = (() => {
           zeichne();
           fokussiere(startFokus());
         } else if (key) fokussiere(key) || fokussiere(startFokus());
+      },
+      /**
+       * Gleich nach show() aus einem Level (?n3=menue-grund): Grund vor Inhalt (GRUND), statt alles zusammen einzublenden.
+       * Das Menü selbst steht sofort ganz da, nur seine Teile kommen; so schliesst es auch mittendrin wie immer. Blendete
+       * es noch aus (gleich wieder geöffnet), geht der alte Inhalt zuerst.
+       */
+      decke() {
+        const rest = +getComputedStyle(root).opacity; // so weit war es noch da
+        for (const a of grund) a.cancel();
+        root.style.transition = 'none';
+        void root.offsetWidth;
+        root.style.transition = '';
+        const ende = GRUND.auf[1], bei = (ms) => ms / ende;
+        const bewege = (el, bilder, pseudoElement) => el.animate(bilder, { duration: ende, pseudoElement });
+        grund = [
+          bewege(root, [{ opacity: rest, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) }, { opacity: 1 }], '::before'),
+          bewege(root, [{ opacity: 0, easing: 'ease-out' }, { opacity: GRUND.deckt, offset: bei(GRUND.zu[1]) },
+            { opacity: GRUND.deckt, offset: bei(GRUND.auf[0]), easing: 'ease-in-out' }, { opacity: 0 }], '::after'),
+          ...GRUND.inhalt.flatMap(([wahl, von, bis]) => [...inhalt.querySelectorAll(wahl)].map((el) => bewege(el, [{ opacity: rest },
+            { opacity: 0, offset: bei(Math.min(120, von)) }, { opacity: 0, offset: bei(von), easing: 'ease-out' }, { opacity: 1, offset: bei(bis) }, { opacity: 1 }]))),
+        ];
       },
       /**
        * Einmal unsichtbar zeichnen (fast durchsichtig, nicht bedienbar, ohne Fokus), solange es zu ist: Das erste
