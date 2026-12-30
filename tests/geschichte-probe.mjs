@@ -250,16 +250,17 @@ async function halt(was, { station = null, warten = 0, name = null } = {}) {
     await until(`${D}.story.halt === false`, `${was}: weiter nach dem Tippen`, 5);
   } finally { tippeHalt = false; }
 }
-// Ende des Dorfs: Die Glühwürmchen tragen das Licht unter dem Satz «ende» hinüber. Er wartet nicht auf Tippen und wechselt
-// von selbst in den Untertitel des Bergwalds; erst dort hält das Licht an (halt), und ein einziger Tipp führt ins Level.
+// Ende des Dorfs: Die Glühwürmchen tragen das Licht unter dem Satz «ende» (übersprungen: «endeUebersprungen») hinüber. Er
+// wartet nicht auf Tippen und wechselt von selbst in den Untertitel des Bergwalds; erst dort hält das Licht an (halt), und
+// ein einziger Tipp führt ins Level.
 /** Bis der Satz zum Ende des Dorfs steht. Ab hier zählt die Seite, worunter das Spiel auf Tippen wartet (einTipp). */
 async function dorfEnde(was, sekunden = 20) {
   await ev(`(() => { const liste = window.__wartet = []; let an = false; (function schau() { if (window.__wartet !== liste) return;
     const s = ${D}.story, w = s.waitTap !== null;
     if (w && !an) liste.push(document.querySelector('#story .caption .kicker').textContent);
     an = w; requestAnimationFrame(schau); })(); return true; })()`);
-  await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .text').textContent === `
-    + JSON.stringify(T('geschichte.dorf.ende')), was, sekunden);
+  await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .text').textContent === (${D}.story.stand.dorf.ende === 'uebersprungen'
+    ? ${JSON.stringify(T('geschichte.dorf.endeUebersprungen'))} : ${JSON.stringify(T('geschichte.dorf.ende'))})`, was, sekunden);
   const tap = await ev(`(() => { const t = document.querySelector('#story .caption .tap');
     return { wartet: ${D}.story.waitTap !== null, sichtbar: !!t.textContent && getComputedStyle(t).visibility === 'visible' }; })()`);
   pruefe(!tap.wartet && !tap.sichtbar, `${was}: Der Satz zum Ende wartet auf Tippen ${JSON.stringify(tap)}`);
@@ -2569,7 +2570,7 @@ async function dorfAblauf() {
   await dorfEnde('Leicht: Ende des Dorfs');
   const ende1 = await ev("document.querySelector('#story .caption .text').textContent");
   s = await stand('leicht');
-  pruefe(await kicker() === T('geschichte.dorf.titel') && ende1 === T('geschichte.dorf.ende') && s.dorf?.ende === 'uebersprungen'
+  pruefe(await kicker() === T('geschichte.dorf.titel') && ende1 === T('geschichte.dorf.endeUebersprungen') && s.dorf?.ende === 'uebersprungen'
     && !(await skipSichtbar()), `Leicht: Ende des Dorfs «${ende1}», ${JSON.stringify(s.dorf)}`);
   await sleep(900);
   await bild('dorf-ende');

@@ -297,7 +297,7 @@ test('index.html: Seitentitel und Beschreibung wie in de.json; sonst kein Elemen
 
 console.log('Englisch und Ton (Ticket 08)');
 /** Texte, die sich vorlesen: die Geschichte (ohne Knöpfe und Titel) und die Führung. */
-const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende)$'
+const ERZAEHLT = new RegExp('^(geschichte\\.(prolog|finale|epilog)\\.|geschichte\\.dorf\\.(angebot|einstieg|ende|endeUebersprungen)$'
   + '|geschichte\\.kapitel\\.\\w+\\.reise$|fuehrung\\.(schritt|nebenbei|wald)\\.)');
 test('Geschichte und Führung ohne Gedankenstrich, Doppelpunkt und Strichpunkt (PLAN 1a.2), je Sprache', () => {
   for (const [k, texte] of Object.entries(SPRACHEN)) {
