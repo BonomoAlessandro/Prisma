@@ -147,7 +147,7 @@ function spiel({ dorf = false } = {}) {
   const grad = () => s.cameraRig.userTheta * 180 / Math.PI, da = () => teile['btn-sicht'].classList.contains('an');
   teile['btn-skip'].classList.toggle('hidden', !dorf);
   laufe(1);
-  return { ...s, log, uhren, teile, story, finger, ziehe, laufe, grad, da };
+  return { ...s, camera, log, uhren, teile, story, finger, ziehe, laufe, grad, da };
 }
 
 test('Finger: Ein Tipp auf den Stein dreht ihn; hält er einen laufenden Schwung an, geschieht sonst nichts, auch nicht beim langen Drücken', () => {
@@ -169,6 +169,43 @@ test('Finger: Ein Tipp auf den Stein dreht ihn; hält er einen laufenden Schwung
   s.finger('pointerdown', 0);
   s.finger('pointerup', 0);
   assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht'], 'der nächste Tipp zählt');
+});
+test('Finger im auslaufenden Schwung: Dreht das Bild noch schnell, hält er nur an; ist es fast ausgelaufen, gilt der Tipp', () => {
+  for (const [bis, soll] of [[W.tippBis * 1.4, []], [W.tippBis, ['Füllring', 'Tipp', 'dreht']]]) {
+    const s = spiel();
+    let v = Infinity;
+    s.ziehe(30, { schnell: true });
+    while (v > bis) { // rad/s im Bild
+      const vor = s.grad();
+      s.laufe(1 / 60);
+      v = Math.abs(s.grad() - vor) * GRAD * 60;
+    }
+    assert.ok(s.laeuft(), 'er läuft noch');
+    s.log.length = 0;
+    const bei = s.grad();
+    s.finger('pointerdown', 0);
+    assert.ok(!s.laeuft(), 'angehalten');
+    s.laufe(0.1);
+    nah(s.grad(), bei, 'das Bild steht, wo es war', 1e-3);
+    s.finger('pointerup', 0);
+    assert.deepEqual(s.log, soll, `bei ${v.toFixed(3)} rad/s`);
+  }
+});
+test('Ein Tipp im auslaufenden Schwung trifft den gemeinten Stein: Keiner ist in den 150 ms zuvor um ein Viertel Feld gewandert', () => {
+  const s = spiel(), FELDER = [...Array(49)].map((_, i) => new THREE.Vector3((i % 7 - 3) * 1.2, 0, (Math.floor(i / 7) - 3) * 1.2));
+  const orte = () => FELDER.map((f) => { const p = f.clone().project(s.camera); return [p.x * 393 / 2, p.y * 873 / 2]; });
+  const abstand = ([a, b], [c, d]) => Math.hypot(a - c, b - d), bilder = [];
+  s.ziehe(170, { schnell: true });
+  for (let v = Infinity; v > W.tippBis;) {
+    const vor = s.grad();
+    s.laufe(1 / 60);
+    v = Math.abs(s.grad() - vor) * GRAD * 60;
+    bilder.push(orte());
+  }
+  assert.ok(s.laeuft() && bilder.length > 20, `schon nach ${bilder.length} Bildern`);
+  const jetzt = bilder.at(-1), vorher = bilder.at(-10), feld = abstand(jetzt[24], jetzt[25]);
+  const weg = Math.max(...jetzt.map((p, i) => abstand(p, vorher[i]))) / feld;
+  assert.ok(weg > 0.15 && weg < 0.25, `${weg.toFixed(2)} Feld`);
 });
 test('Finger: Nach dem Anhalten kann man weiterziehen, und beim Loslassen rastet die Sicht ein', () => {
   const s = spiel();
