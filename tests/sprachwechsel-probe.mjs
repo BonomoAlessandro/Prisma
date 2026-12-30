@@ -207,8 +207,9 @@ async function waehle(k) {
   await tippe(EINTRAG(k));
 }
 /**
- * Lage der offenen Liste (Pixel des Layouts, ohne Massstab): ganz im Bild mit 8 px Rand, unter dem Schalter, rechts an
- * seiner Kante; auf dem Handy Einträge von mindestens 44 px Höhe; was sie vom Menü verdeckt (nur gemeldet).
+ * Lage der offenen Liste (Pixel des Layouts, ohne Massstab): ganz im Bild mit 16 px Rand (RAND in
+ * sprachliste.js), unter dem Schalter, rechts an seiner Kante; auf dem Handy Einträge von mindestens 44 px Höhe; was
+ * sie vom Menü verdeckt (nur gemeldet).
  */
 async function liegtRichtig(was) {
   const m = await s.ev(`(() => { ${HOLE}
@@ -217,8 +218,8 @@ async function liegtRichtig(was) {
     const teile = ['.menue-titel', '.menue-unter', '.menue-grad', '.menue-weiter', '.menue-vonvorn:not([hidden])'];
     const deckt = teile.filter((sel) => [...document.querySelectorAll('#menue ' + sel)].some((el) => ueber(r(el))));
     return { W: innerWidth, H: innerHeight, k: r(k), l: L, e: [...l.children].map((e) => r(e).u - r(e).o), deckt }; })()`);
-  const eps = 0.6, rechts = Math.min(m.k.r, m.W - 8);
-  pruefe(m.l.l >= 8 - eps && m.l.r <= m.W - 8 + eps && m.l.o >= 8 - eps && m.l.u <= m.H - 8 + eps,
+  const eps = 0.6, rand = 16, rechts = Math.min(m.k.r, m.W - rand);
+  pruefe(m.l.l >= rand - eps && m.l.r <= m.W - rand + eps && m.l.o >= rand - eps && m.l.u <= m.H - rand + eps,
     `${was}: Liste nicht ganz im Bild (${JSON.stringify(m.l)}, Bild ${m.W} × ${m.H})`);
   pruefe(m.l.o >= m.k.u - eps, `${was}: Liste nicht unter dem Schalter (${m.l.o.toFixed(1)} < ${m.k.u.toFixed(1)})`);
   pruefe(Math.abs(m.l.r - rechts) < 1, `${was}: rechte Kante der Liste ${m.l.r.toFixed(1)} statt ${rechts.toFixed(1)}`);

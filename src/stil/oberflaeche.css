@@ -82,6 +82,8 @@
 #band .band-zeile { display: flex; align-items: center; gap: 14px; min-height: 34px; transition: opacity 0.13s ease; }
 #band .band-zeile.wechsel { opacity: 0; transition-duration: 0.1s; }
 #band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: rgba(242, 240, 248, 0.96); }
+/* neben «Weiter» (fuehrung.zeichneBand): kein Wort allein auf der letzten Zeile */
+#band.mit-weiter .band-satz { text-wrap: balance; }
 #band .fuehrung-weiter {
   pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em);
   font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #17130a;
@@ -97,6 +99,10 @@
 }
 @keyframes band-neben { from { opacity: 0; } }
 #band .band-neben[hidden] { display: none; }
+/* Satz im Bergwald (fuehrung.zeichneWaldsatz), ohne Punkte; oben: unter der Kopfzeile, wo es unten die Platte deckte und
+   oben Platz ist */
+#band.wald .band-punkte { display: none; }
+#band.oben { bottom: auto; top: var(--band-oben); }
 @media (max-width: 520px) {
   #band .band-kasten { padding: 9px 10px 10px 14px; }
   #band .band-satz { font-size: 14px; }
@@ -115,6 +121,8 @@
   #band .band-zeile { flex: 1 1 auto; min-width: 0; min-height: 30px; }
   #band .band-satz { font-size: 13.5px; line-height: 1.4; }
   #band .band-neben { font-size: 11px; padding: 3px 10px; }
+  /* im Bergwald nur so breit wie der Satz: In Level 2 stehen vorn rechts Steine */
+  #band.wald .band-kasten { width: fit-content; max-width: 100%; margin-right: auto; padding-right: 14px; }
 }
 /* Abdunkeln, Lichtkegel und Hand über dem Brett (fuehrung.zeichneBild): an der Bildschirmlage der Elemente
    (fuehrung.platziere), unter Kopfzeile und Band (im Dokument davor). Nur sichtbar, solange die Führung etwas zeigt;
@@ -148,9 +156,9 @@
 #fuehrung .fz-falte { fill: none; stroke: #b8b2a6; stroke-width: 1.2; stroke-linecap: round; }
 #fuehrung .fz-tippen .fz-finger { animation: fz-tipp 1.3s ease-in-out infinite; }
 @keyframes fz-tipp { 0%, 100% { transform: translate(6px, 9px); } 40%, 55% { transform: scale(0.95); } }
-/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s): Der Finger setzt auf, der Ring füllt sich in 450 ms
-   (INPUT.longPressMs) gegen den Uhrzeigersinn und so gross wie der Füllring (#halten, Halbmesser 36), der Finger hebt ab,
-   Pause. Die Bewegung hängt an .schleife (fuehrung.zeichneBild), nicht an der Form: In der verborgenen Hand liefe sie
+/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s, aufgesetzt bei 35 %): Mit dem Finger steht in 60 ms die feine
+   Bahn, darauf füllt sich der Ring nach 180 ms in 220 ms gegen den Uhrzeigersinn, so gross wie der Füllring (#halten,
+   Halbmesser 36), steht 50 ms geschlossen, dann (450 ms, INPUT.longPressMs) dreht der Stein, beide gehen in 120 ms, Pause. Die Bewegung hängt an .schleife (fuehrung.zeichneBild), nicht an der Form: In der verborgenen Hand liefe sie
    schon seit Beginn der Übung, und der Ring wäre halb voll, wenn sie zum ersten Mal kommt */
 #fuehrung .schleife .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; }
 @keyframes fz-halt { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
@@ -158,8 +166,14 @@
 @keyframes fz-welle { 40% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.4); } }
 #fuehrung .fz-ring { r: 36px; transform: scale(-1, 1) rotate(-90deg); fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100; }
 @media (max-width: 520px) { #fuehrung .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
+#fuehrung .fz-bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
 #fuehrung .schleife .fz-ring { animation: fz-halten 1.8s linear infinite; transition: visibility 0s 0.2s; }
-@keyframes fz-halten { 0%, 34.9% { stroke-dashoffset: 100; opacity: 0; } 35% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 67%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+#fuehrung .schleife .fz-bahn { animation-name: fz-bahn; }
+@keyframes fz-halten {
+  0%, 45% { stroke-dashoffset: 100; opacity: 0; } 48.3% { opacity: 1; } 57.2% { stroke-dashoffset: 0; }
+  60% { stroke-dashoffset: 0; opacity: 1; } 66.7%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes fz-bahn { 0%, 35% { opacity: 0; } 38.3%, 60% { opacity: 0.4; } 66.7%, 100% { opacity: 0; } }
 /* Drückt der Spieler selbst, zählt nur sein Ring; ihrer kommt erst danach wieder, wenn sie nicht ohnehin geht
    (FUEHRUNG.handAus). Mit «weniger Bewegung» steht er still und geht mit der Hand. Füllt sich der echte nur zum Vorzeigen
    (halten.zeige), fehlt ihrer solange */
@@ -175,6 +189,7 @@
 /* Füllring beim langen Drücken (eingabe.js, halten: Füllen, Ausblenden, Lage), Form und Schatten wie der Ring der Zeigehand */
 #halten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; }
 #halten circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100 200; }
+#halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; } /* derselbe Kreis, ganz und fein, ab dem Aufsetzen */
 #halten g { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
@@ -269,6 +284,13 @@
   transition: opacity 0.6s ease;
 }
 #btn-restart { margin-right: 8px; } /* weg von «Ton»: ein Fehltipp löschte den Stand */
+/* «Sicht zurück» (eingabe.js, sicht): links neben der Kapsel, auf dem Handy quer über ihr (dort steht sie als Spalte) */
+#btn-sicht {
+  position: absolute; top: 4px; right: calc(100% + 8px);
+  background-color: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-rand), 0 4px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0; transition: opacity 0.2s ease;
+}
+#btn-sicht.an { opacity: 1; }
 #controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #btn-sound .off { display: none; }
 #btn-sound.muted .on { display: none; }
@@ -320,9 +342,8 @@
     color: #fff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.75), 0 0 12px rgba(3, 3, 8, 0.9); animation: solved-best 1.8s ease-out;
   }
   #solved > .best {
-    grid-area: best; justify-self: start; height: 20px; margin-top: 5px; padding: 0 10px 0 8px; border-radius: 10px;
+    grid-area: best; justify-self: start; height: 20px; margin-top: 5px;
     font-size: 11px; line-height: 20px; letter-spacing: 0.14em; white-space: nowrap;
-    background-color: rgba(170, 180, 255, 0.17); box-shadow: inset 0 0 0 1px rgba(170, 180, 255, 0.4);
   }
   #btn-next { grid-area: knopf; width: 100%; margin-top: 14px; }
 
@@ -333,7 +354,7 @@
     grid-area: satz; position: relative; margin-bottom: 4px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
     letter-spacing: 0.24em; text-align: center; white-space: nowrap;
   }
-  #solved-wagen { grid-area: wagen; justify-self: center; margin-bottom: 4px; }
+  #solved-wagen { grid-area: wagen; justify-self: center; margin-bottom: 8px; } /* der Hof des neuen Sterns frei vom Satz */
   #solved-wagen svg { display: block; overflow: visible; }
   #solved-wagen circle { fill: var(--ink); opacity: 0.45; transform-box: fill-box; transform-origin: center; }
   #solved-wagen .wach { opacity: 1; }
@@ -346,7 +367,7 @@
   }
   #solved[data-stufe="abschluss"] .stats { grid-column: 1 / -1; justify-self: center; height: 20px; line-height: 20px; }
   #solved[data-stufe="abschluss"] .num.best::before { width: 9px; height: 9px; margin-right: 4px; vertical-align: 0.18em; }
-  #solved[data-stufe="abschluss"] #btn-next { margin-top: 12px; }
+  #solved[data-stufe="abschluss"] #btn-next { margin-top: 8px; }
 
   /* ---------- Dorf: ein Satz über die ganze Breite statt Meldung und Zahlen ---------- */
   #solved[data-stufe="dorf"] .msg {
@@ -356,16 +377,22 @@
   /* ---------- Auftritt (ui.karteZeigen): nur aus der Feier; beim Abgang bleibt der Weg stehen, wo er ist ---------- */
   #solved.auftritt:not(.hidden) { animation: karte-auf 420ms cubic-bezier(0.16, 1, 0.3, 1); }
   #solved.auftritt .stats { animation: karte-da 200ms ease-out 120ms backwards; }
-  /* Takte des Abschlusses (KARTE.aufbau): Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist */
+  /* die Bestmarke erst, wenn die Drehungen gezählt sind; ihr Stern blitzt dabei */
+  #solved.auftritt:not([data-stufe="abschluss"]) > .best { animation: best-da 240ms ease-out 450ms backwards; }
+  #solved.auftritt:not([data-stufe="abschluss"]) > .best::before { animation: best-stern 240ms ease-out 450ms backwards; }
+  /* Abschluss: Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist; dann die Zahlen, der Wagen
+     Stern für Stern, zuletzt der neue Stern: Er kommt wie ein schlafender, seine Linie zieht sich, er blitzt einmal, und
+     sein Hof leuchtet auf. Die Zeiten sind ABSCHLUSS in src/oberflaechenplan.js (der Test vergleicht sie), --d je Stern
+     und Linie setzt wagenBild */
   #solved[data-stufe="abschluss"] { --karte-ab: 0.6; }
-  #solved.auftritt[data-stufe="abschluss"] .stats { animation-delay: 160ms; }
-  #solved.auftritt #solved-wagen { animation: karte-da 200ms ease-out 80ms backwards; }
-  /* der neue Stern, sobald der Wagen steht: Seine Linie zieht sich, er blitzt einmal, und sein Hof leuchtet auf */
-  #solved.auftritt.blitz line.neu { animation: karte-linie 400ms ease 280ms backwards; }
-  #solved.auftritt.blitz circle.neu { animation: karte-stern 700ms ease-in-out 280ms backwards; }
-  #solved.auftritt.blitz .hof { animation: karte-hof 1100ms ease-out 280ms backwards; }
+  #solved.auftritt #solved-wagen :is(circle, line) { animation: karte-da 120ms ease-out var(--d) backwards; }
+  #solved.auftritt.blitz #solved-wagen line.neu { animation: karte-linie 400ms ease 900ms backwards; }
+  #solved.auftritt.blitz #solved-wagen circle.neu {
+    animation: karte-schlaf calc(900ms - var(--d)) linear var(--d) backwards, karte-stern 700ms ease-in-out 900ms;
+  }
+  #solved.auftritt.blitz #solved-wagen .hof { animation: karte-hof 1100ms ease-out 900ms backwards; }
   /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
-  body.is-solved :is(#controls, #btn-skip) { opacity: 0.55; }
+  body.is-solved :is(#controls, #btn-skip:not(.weicht)) { opacity: 0.55; }
 }
 /* Unter 860 px Höhe (auch das Handy mit Adressleiste) läge die Karte mit dem ganzen Wagen weiter über der vorderen
    Brettkante: Er wird dort nur so gross, dass sie höchstens 166 px hoch ist */
@@ -373,17 +400,33 @@
   #solved-wagen svg { width: auto; height: 34px; }
   #solved-wagen circle:not(.wach, .hof) { r: 2px; } /* schlafende Sterne auch hier ab 3 px */
 }
+/* Abschluss auf niedrigen Handys: der Wagen links neben dem Satz, in derselben Zeile. Die Zahlen stehen unter dem Satz,
+   nicht unter dem Wagen: Sein Kasten stiesse sonst an die erste Ziffer. Neben dem Wagen passt bei 360 px Breite auch der
+   längste Satz («The planets are gleaming») nur kleiner und enger */
+@media (min-height: 501px) and (max-height: 699.98px) {
+  #solved[data-stufe="abschluss"] {
+    grid-template: ". wagen satz ." auto "msg stats stats stats" 20px "best best best best" auto "knopf knopf knopf knopf" auto / 1fr auto auto 1fr;
+  }
+  #solved[data-stufe="abschluss"] .stats { grid-column: satz; }
+  #solved-wagen { align-self: center; margin: 0 10px 0 0; }
+  #solved-wagen svg { width: auto; height: 24px; }
+  #solved-satz { padding-left: 0.12em; font-size: 14px; letter-spacing: 0.12em; }
+}
 @keyframes karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
 @keyframes karte-da { from { opacity: 0; } }
 @keyframes karte-linie { from { stroke-dashoffset: var(--len); } }
 @keyframes karte-stern { from { opacity: 0.45; } 34% { opacity: 1; scale: 1.9; } }
-@keyframes karte-hof { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.9; } }
+@keyframes karte-schlaf { from { opacity: 0; } 30%, to { opacity: 0.45; } }
+@keyframes karte-hof { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.2; } } /* auch am Scheitel frei von den Buchstaben */
+@keyframes best-da { from { opacity: 0; translate: 0 6px; } }
+@keyframes best-stern { from { scale: 1.6; } }
 @keyframes solved-best { from { color: #fff; text-shadow: 0 0 14px #fff, 0 0 30px rgba(170, 180, 255, 0.95); } }
 @media (prefers-reduced-motion: reduce) { #solved .stats .num.best { animation: none; } }
 
 @media (max-height: 500px) { /* Handy quer: Schaltflächen und Meldung an den Rand (nach den Grundregeln) */
   #controls { flex-direction: column; bottom: auto; top: 50%; transform: translateY(-50%); } /* die Kapsel als Spalte */
   #btn-restart { margin: 0 0 8px; }
+  #btn-sicht { top: auto; right: 4px; bottom: calc(100% + 8px); }
   /* Meldung ersetzt oben die Kopfzeile, in einer Zeile ohne Glas – dort ist der Platz ohnehin frei */
   #solved {
     top: max(4px, env(safe-area-inset-top)); display: flex; justify-content: center; align-items: center; gap: 18px;

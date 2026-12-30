@@ -1,5 +1,5 @@
-// Reise und Schrift der Welle 3 (Ticket 20 von .scratch/aussehen/, Schalter ?w3=p9b): was mit dem Tippen am Untertitel der
-// Ankunft geschieht und welche Regeln ihn einfärben. Die Methoden kommen aus dem Quelltext der Geschichte (wie hudText in
+// Reise und Schrift (Ticket 20 von .scratch/aussehen/): was mit dem Tippen am Untertitel der Ankunft geschieht, wie das
+// Licht landet und welche Regeln den Untertitel einfärben. Die Methoden kommen aus dem Quelltext der Geschichte (wie hudText in
 // logic.test.mjs) und laufen hier mit Attrappen, der Stil wird gelesen. Läuft in Node ohne Browser:
 // node tests/reise.test.mjs
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import { easeOutBack, vonDerMitte } from '../src/wechselplan.js';
 
 const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
 const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const geschichte = lies('src/seite/geschichte/geschichte.js'), levelfluss = lies('src/seite/levelfluss.js'), stil = lies('src/stil/w3-p9b.css').replace(/\/\*[\s\S]*?\*\//g, '');
+const geschichte = lies('src/seite/geschichte/geschichte.js'), levelfluss = lies('src/seite/levelfluss.js'), stil = lies('src/stil/geschichte.css').replace(/\/\*[\s\S]*?\*\//g, '');
 /** Eine Methode von story (samt async) als Text, bis zu ihrer schliessenden Klammer auf derselben Einrückung */
 const methode = (name) => geschichte.match(new RegExp(`^  (?:async )?${name}\\([^\\n]*\\) \\{\\n[\\s\\S]*?^  \\},`, 'm'))?.[0]
   ?? assert.fail(`${name} nicht gefunden`);
@@ -55,10 +55,10 @@ const gewicht = (selektor) => {
 const schwerer = (a, b) => { const x = gewicht(a), y = gewicht(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return true; };
 
 /** story.anhalten und story.tap mit einer Uhr zum Stellen: was wann am Untertitel geschah */
-function halt(namen) {
+function halt() {
   const { story: el, cap } = untertitel(), lauf = { uhr: 0 };
   cap.querySelector('.tap').textContent = 'Tippen';
-  const story = mitNamen({ performance: { now: () => lauf.uhr }, camera: { position: 0 }, STORY_FLUG: { halt: 0.6 }, welle3: (n) => namen.includes(n), audio: { rotate() {} } },
+  const story = mitNamen({ performance: { now: () => lauf.uhr }, camera: { position: 0 }, STORY_FLUG: { halt: 0.6 }, audio: { rotate() {} } },
     `return { ${methode('anhalten')} ${methode('tap')} };`);
   Object.assign(story, { el, flare: { position: { clone: () => ({ sub: () => 'Ort' }) } },
     untilTap() { return new Promise((weiter) => { this.waitTap = weiter; }); }, close() { el.classList.add('hidden'); } });
@@ -68,15 +68,15 @@ function halt(namen) {
 }
 
 /**
- * story.fall mit diesen Schaltern in Schritten von 1/280 (10 ms) durchrechnen, Kamera und Vektoren echt. Zurück: je
+ * story.fall in Schritten von 1/280 (10 ms) durchrechnen, Kamera und Vektoren echt. Zurück: je
  * Schritt Ort, Grösse und Deckkraft des Lichts, dazu Beginn des Aufbaus und des Lichtkreises (Anteil der Zeit) und des
  * Lichtkreises Form.
  */
-async function falle(namen, { ruhig = false, fest = null, hell = 0, inDorf = false } = {}) {
+async function falle({ ruhig = false, fest = null, hell = 0, inDorf = false } = {}) {
   const camera = new THREE.PerspectiveCamera(44, 393 / 873, 0.1, 200);
   camera.position.set(0, 14, 9);
   const lauf = { bild: [], aufbau: null, ringe: [], toene: [], t: 0 };
-  const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig, welle3: (n) => namen.includes(n),
+  const story = mitNamen({ THREE, camera, BEAM_Y: 0.42, FIXED_TIME: fest, wenigerBewegung: () => ruhig,
     STORY_FLUG: { anlauf: 0.1, fall: { dauer: 2.8, kamera: [0.15, 0.35] } }, storyLinear: (k) => k, STORY_SKIP_RUHE: 2000,
     cameraRig: { target: new THREE.Vector3(0, 0.3, 0) }, _gazeLook: new THREE.Vector3(), storyChapterId: () => 'welt', ui: {},
     setShown() {}, weltwerte: { uWeltHell: { value: hell } }, audio: { stern: (...wie) => lauf.toene.push(wie) },
@@ -111,7 +111,7 @@ function welle(state, wie = [], size = 7) {
   const flow = { state: 'story', t: 9, plan: null, mitte: !wie[2], waechst: false, dauer: 9, zeiten: { spielbar: null } }, board = { size, elements: elemente };
   let strahlen = null;
   const { updateFlow: lauf, enterLevel, waveLength } = mitNamen({ flow, game: { objects, board }, FLOW: { wave: 0.035, outDuration: 0.45, inDuration: 0.6 }, vonDerMitte,
-    LEVELS: { 5: board }, loadLevel: (index, je) => { strahlen = je(board); }, mitPlan: () => false, NACHLESE: { naht: true }, wenigerBewegung: () => false,
+    LEVELS: { 5: board }, loadLevel: (index, je) => { strahlen = je(board); }, mitPlan: () => false, wenigerBewegung: () => false,
     sceneLoop: { wake() {} }, ui: { showHud() {} },
     easeOutBack, easeInCubic: (k) => k ** 3, auslaufen: () => 1, markShadowsDirty() {}, performance, story: { holdEnter: true, sunk() { flow.state = 'story'; } },
     warmupShaders() {}, fuehrung: { start() {}, neu() {} } }, `${oben(levelfluss, 'const waveDelay =')}\n${oben(levelfluss, 'const aufbauVerzug =')}
@@ -127,16 +127,9 @@ function welle(state, wie = [], size = 7) {
 }
 const smoothstep = THREE.MathUtils.smoothstep, weg = (t) => (t < 0.1 ? t * t / 0.2 : t - 0.05) / 0.95;
 
-console.log('Reise und Schrift (geschichte.js, levelfluss.js, w3-p9b.css)');
-await test('Jede Regel hängt an html.w3-<name>, ohne :has() und ohne Geschwister', () => {
-  assert.ok(regeln.length >= 1);
-  for (const [s] of regeln) {
-    for (const teil of s.split(/,(?![^(]*\))/)) assert.match(teil.trim(), /^html(?:\.w3-[a-z0-9-]+|:is\(\.w3-[a-z0-9-]+(?:, \.w3-[a-z0-9-]+)*\))+ /);
-    assert.ok(!/:has\(|[+~]/.test(s), s);
-  }
-});
-await test('reisetext: Der Untertitel geht mit dem Tippen, das den Halt beendet, nicht vorher und nicht erst im Fall', async () => {
-  const { story, cap, klassen, tippe } = halt(['reisetext']);
+console.log('Reise und Schrift (geschichte.js, levelfluss.js, geschichte.css)');
+await test('Der Untertitel geht mit dem Tippen, das den Halt beendet, nicht vorher und nicht erst im Fall', async () => {
+  const { story, cap, klassen, tippe } = halt();
   let fertig = false;
   const ende = story.anhalten().then(() => { fertig = true; });
   assert.equal(story.halt, true);
@@ -147,66 +140,52 @@ await test('reisetext: Der Untertitel geht mit dem Tippen, das den Halt beendet,
   assert.deepEqual([klassen(), story.halt], [['getippt'], false], 'nach dem Tippen geht er, bevor die Reise weiterwartet');
   assert.equal(cap.querySelector('.tap').textContent, 'Tippen', 'die Aufforderung verschwände vor dem Satz');
 });
-await test('Im Schweben nach dem Tippen fängt #story weiter die Finger: Ein zweites Tippen macht es schneller, mit und ohne reisetext', async () => {
-  for (const namen of [[], ['reisetext'], ['reisetext', 'schleier']]) {
-    const { story, klassen, tippe } = halt(namen), ende = story.anhalten();
-    await tippe(700);
-    await ende;
-    assert.deepEqual([story.fast, klassen().includes('hidden')], [1, false], 'geschlossen wird erst im Fall');
-    await tippe(1200);
-    assert.equal(story.fast, 3, namen.join() || 'ohne Schalter');
-  }
-  assert.match(lies('src/stil/grund.css'), /^\.hidden \{[^}]*pointer-events: none/m);
-  for (const [s, a] of regeln) assert.ok(!/pointer-events|visibility|display/.test(a), `${s}: unsichtbar, aber zu treffen`);
-});
-await test('Ohne reisetext wie bisher: nur die Aufforderung geht, der Untertitel bleibt bis zum Fall', async () => {
-  const { story, cap, klassen, tippe } = halt(['landung', 'schleier']), ende = story.anhalten();
+await test('Im Schweben nach dem Tippen fängt #story weiter die Finger: Ein zweites Tippen macht es schneller', async () => {
+  const { story, klassen, tippe } = halt(), ende = story.anhalten();
   await tippe(700);
   await ende;
-  assert.deepEqual([klassen(), cap.querySelector('.tap').textContent], [[], '']);
+  assert.deepEqual([story.fast, klassen().includes('hidden')], [1, false], 'geschlossen wird erst im Fall');
+  await tippe(1200);
+  assert.equal(story.fast, 3);
+  assert.match(lies('src/stil/grund.css'), /^\.hidden \{[^}]*pointer-events: none/m);
+  const getippt = regeln.filter(([s]) => s.includes('.getippt'));
+  assert.ok(getippt.length >= 4);
+  for (const [s, a] of getippt) assert.ok(!/pointer-events|visibility|display/.test(a), `${s}: unsichtbar, aber zu treffen`);
 });
-await test('Fall ohne Schalter wie bisher: Licht weg bei 0,95, Aufbau ab 0,6 als Diagonale, kein Lichtkreis', async () => {
-  const { bild, aufbau, ringe } = await falle(['reisetext', 'schleier']);
-  for (const [i, b] of bild.entries()) assert.ok(Math.abs(b[4] - (1 - smoothstep(weg(i / 280), 0.72, 0.95))) < 1e-9, `Deckkraft bei ${i / 280}`);
-  assert.ok(weg(aufbau.t) > 0.6 && weg(aufbau.t - 1 / 280) <= 0.6);
-  assert.deepEqual([aufbau.wie, ringe], [[7, false, false], []]);
+await test('Das Licht bleibt bis zum Brett', async () => {
+  for (const [i, b] of (await falle()).bild.entries()) assert.ok(Math.abs(b[4] - (1 - smoothstep(weg(i / 280), 0.85, 1))) < 1e-9, `Deckkraft bei ${i / 280}`);
 });
-await test('landung: dieselbe Bahn und Grösse, das Licht bleibt bis zum Brett', async () => {
-  const alt = await falle([]), neu = await falle(['landung']);
-  assert.deepEqual(neu.bild.map((b) => b.slice(0, 4)), alt.bild.map((b) => b.slice(0, 4)));
-  for (const [i, b] of neu.bild.entries()) assert.ok(Math.abs(b[4] - (1 - smoothstep(weg(i / 280), 0.85, 1))) < 1e-9, `Deckkraft bei ${i / 280}`);
-});
-await test('landung: ein Lichtkreis, während das Licht ankommt, auf hellem Grund deckend', async () => {
+await test('Landung: ein Lichtkreis, während das Licht ankommt, auf hellem Grund deckend', async () => {
   for (const hell of [0, 1]) {
-    const { ringe } = await falle(['landung'], { hell }), [[t, ort, form, farbe]] = ringe;
+    const { ringe } = await falle({ hell }), [[t, ort, form, farbe]] = ringe;
     assert.equal(ringe.length, 1);
     assert.ok(weg(t) >= 0.85 && t < 1, `bei ${t}`);
     assert.deepEqual([ort.position.x, ort.position.z, form.von, form.bis, form.dauer, !!form.deckt], [0, 0, 0.6, 2.4, 0.3, !!hell]);
     assert.ok(farbe.b > farbe.r && (hell ? farbe.r > 1 : farbe.b < 0.7), 'auf hellem Grund überstrahltes Weiss, sonst ein bläuliches Licht');
   }
 });
-await test('landung: Das Level wächst aus der Mitte, ist nicht später spielbar, und seine Strahlen beginnen nach dem Aufglühen', async () => {
-  const alt = await falle([]), neu = await falle(['landung']);
+await test('Landung: Das Level wächst aus der Mitte, ist nicht später spielbar als mit der Diagonale, und seine Strahlen beginnen nach dem Aufglühen', async () => {
+  const alt = await falle({ ruhig: true }), neu = await falle();
   assert.deepEqual(neu.aufbau.wie, [7, false, true]);
   const spielbar = neu.aufbau.t * 2.8 + 0.6 + vonDerMitte({ x: 0, z: 0 }), vorher = alt.aufbau.t * 2.8 + 0.6 + 12 * 0.035;
   assert.ok(spielbar <= vorher, `${spielbar.toFixed(3)} s statt ${vorher.toFixed(3)} s`);
   assert.ok(spielbar > neu.ringe[0][0] * 2.8);
 });
-await test('landung mit «weniger Bewegung» und mit ?t=: kein Lichtkreis, Aufbau wie bisher', async () => {
+await test('Landung mit «weniger Bewegung» und mit ?t=: kein Lichtkreis, der Aufbau als Diagonale ab 0,6', async () => {
   for (const wie of [{ ruhig: true }, { fest: 12 }]) {
-    const { aufbau, ringe } = await falle(['landung'], wie);
-    assert.deepEqual([aufbau.wie, ringe, weg(aufbau.t - 1 / 280) <= 0.6], [[7, false, false], [], true]);
+    const { aufbau, ringe } = await falle(wie);
+    assert.deepEqual([aufbau.wie, ringe, weg(aufbau.t) > 0.6 && weg(aufbau.t - 1 / 280) <= 0.6], [[7, false, false], [], true]);
   }
 });
-await test('landeton: beim Aufglühen einmal der Stern dieser Welt, eine Oktave tiefer; nur mit landung, im Dorf keiner', async () => {
-  const toene = async (...wie) => (await falle(...wie)).toene;
-  assert.deepEqual(await toene(['landung', 'landeton']), [[2, 0, { gain: 0.04, oktave: 0.5 }]]);
-  assert.deepEqual([await toene(['landung']), await toene(['landeton']), await toene(['landung', 'landeton'], { inDorf: true })], [[], [], []]);
+await test('Landeton: beim Aufglühen einmal der Stern dieser Welt, leiser als beim Erwachen; ohne Lichtkreis und im Dorf keiner', async () => {
+  const toene = async (wie) => (await falle(wie)).toene;
+  assert.deepEqual(await toene(), [[2, 0, { gain: 0.04 }]]);
+  assert.deepEqual([await toene({ ruhig: true }), await toene({ fest: 12 }), await toene({ inDorf: true })], [[], [], []]);
   const ton = mitNamen({ wagen: { polarstern: 7 }, POLAR_HZ: [[880, 1]], STERN_HZ },
     `return { ${lies('src/seite/ton.js').match(/^  stern\([\s\S]*?^  \},/m)[0]} };`), glocken = [];
   ton._bell = (hz, { gain }) => glocken.push([hz, gain]);
-  ton.stern(1, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(6, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(1);
-  assert.deepEqual(glocken, [[220, 0.04], [440, 0.04], [440, 0.05]]);
+  ton.stern(1, 0, { gain: 0.04 }); ton.stern(6, 0, { gain: 0.04 }); ton.stern(1);
+  assert.deepEqual(glocken, [[440, 0.04], [880, 0.04], [440, 0.05]]);
 });
 await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Dauer und Startpuls), jeder andere und der Abbau als Diagonale', () => {
   const landung = [false, true];
@@ -219,51 +198,39 @@ await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Dauer und St
   const aufrufe = [...(geschichte + levelfluss).matchAll(/(?<!function )\benterLevel\(([^;]*)\);/g)].map((m) => m[1]);
   assert.deepEqual(aufrufe.filter((a) => /mitte|true/.test(a)), ['index, false, mitte']);
 });
-await test('reisetext: 400 ms, auch wenn das Licht gleich fällt (im-fall kürzt sonst auf 0,3 s)', () => {
-  const [selektor, angaben] = regeln.find(([s]) => s.startsWith('html.w3-reisetext #story'));
-  assert.match(angaben, /^opacity: 0; transition-duration: 0\.4s/);
-  assert.ok(schwerer(selektor, 'html.im-fall #story.hidden'), selektor);
-  assert.match(selektor, /\.mitte\[data-mode="caption"\]\.getippt$/, 'nur der Untertitel der Ankunft, nicht die Bühne');
-});
-await test('schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunft, geht in 0,6 s, der Untertitel vorher', () => {
-  const von = (re) => regeln.filter(([s]) => re.test(s));
-  const gruende = regeln.filter(([, a]) => a.includes('background-color: rgba'));
-  assert.deepEqual(gruende.map(([s, a]) => [s.includes('.w3-schleier,'), a.match(/background-color: ([^;]+);/)[1]]), [[true, 'rgba(3, 3, 8, 0.22)'], [false, 'rgba(3, 3, 8, 0.32)']]);
+/** Die Regeln zu genau diesem Selektor, in ihrer Reihenfolge: ihre Angaben */
+const zu = (selektor) => regeln.filter(([s]) => s === selektor).map(([, a]) => a);
+const ANKUNFT = '#story.mitte[data-mode="caption"]';
+await test('Schleier: gleichmässig über dem ganzen Bild, nur hinter der Ankunft; mit dem Tippen und dem Fall geht er in 0,6 s', () => {
   // die Bühne ([data-mode="scene"], deckend) und die Untertitel des Finales (ohne .mitte) bekommen ihn nie, ein geschlossener auch nicht
-  for (const [s] of gruende) assert.match(s, /#story\.mitte\[data-mode="caption"\]:not\(\.hidden, \.getippt\)$/);
-  const story = von(/schleier-dicht\) #story\S*:is\(\.hidden, \.getippt\)$/).at(-1), cap = von(/\.(?:hidden, \.)?getippt\)? \.caption$/);
-  assert.match(story[1], /transition: opacity 0\.6s ease, background-color 0s 0\.6s/);
-  assert.ok(regeln.indexOf(story) > regeln.findIndex(([s]) => s.startsWith('html.w3-reisetext #story')), 'gleich schwer wie reisetext, also danach');
-  assert.ok(schwerer(story[0], 'html.im-fall #story.hidden'));
-  assert.deepEqual(cap.map(([s, a]) => [s.includes('w3-reisetext'), a.match(/transition-duration: ([\d.]+)s/)[1]]), [[false, '0.4'], [true, '0.6']]);
-  const tippen = von(/\.caption\.mitte \.tap$/);
-  assert.ok(tippen.length === 1 && /color: var\(--ink\); text-shadow: /.test(tippen[0][1]), '«Tippen» braucht ohne das Oval einen Schatten');
-  const oval = von(/\.caption\.mitte::before$/);
-  assert.ok(oval.length === 1 && !/radial/.test(oval[0][1]) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval[0][1]));
+  const gruende = regeln.filter(([s, a]) => /^#story(?:[^ (]|\([^)]*\))*$/.test(s) && a.includes('background-color: rgba'));
+  assert.deepEqual(gruende.map(([s, a]) => [s, a.match(/background-color: ([^;]+);/)[1]]), [[`${ANKUNFT}:not(.hidden, .getippt)`, 'rgba(3, 3, 8, 0.22)']]);
+  const weg = `${ANKUNFT}:is(.hidden, .getippt)`;
+  assert.deepEqual(zu(weg), ['transition: opacity 0.6s ease, background-color 0s 0.6s;']);
+  assert.deepEqual(zu(`${ANKUNFT}.getippt`), ['opacity: 0;'], 'getippt geht er, bevor das Licht fällt');
+  assert.ok(schwerer(weg, 'html.im-fall #story.hidden'), 'im-fall kürzt ihn nicht');
+  const [oval, ...mehr] = zu('#story .caption.mitte::before');
+  assert.ok(!mehr.length && !/radial/.test(oval) && /linear-gradient\(to top, rgba\(3, 3, 8, 0\.6\)/.test(oval));
 });
-await test('kicker: 11 px, 0,3 em, nur über dem Untertitel, nicht auf der Bühne', () => {
-  const [[selektor, angaben], ...mehr] = regeln.filter(([s]) => s.includes('.kicker'));
-  assert.equal(mehr.length, 0);
-  assert.match(selektor, / \.caption \.kicker$/, 'schwerer als #story .scene .kicker, darum nur im Untertitel');
-  assert.match(angaben, /font-size: 11px; letter-spacing: 0\.3em; padding-left: 0\.3em; font-weight: 300; color: rgba\(232, 230, 240, 0\.86\)/);
+await test('Der Untertitel geht auf dem Schleier vor ihm: getippt zusammen in 0,4 s, sonst in 0,3 s', () => {
+  const fall = `${ANKUNFT}:is(.hidden, .getippt) .caption`, getippt = `${ANKUNFT}.getippt .caption`, wo = (s) => regeln.findIndex(([r]) => r === s);
+  assert.deepEqual([zu(fall), zu(getippt)], [['opacity: 0; transition-duration: 0.4s;'], ['transition-duration: 0.6s;']]);
+  assert.ok(schwerer(getippt, fall) && wo(getippt) > wo(fall), 'gleich schwer, also danach');
+  assert.ok(schwerer(fall, '#story .caption') && schwerer(fall, '#story[data-mode="caption"] .caption'));
 });
-await test('scheiben: durchscheinend mit einem Rand von 1 px auf jeder Grösse der Leiste', () => {
-  const [[selektor, angaben], ...mehr] = regeln.filter(([s]) => s.includes('.scheibe'));
-  assert.equal(mehr.length, 0);
-  assert.ok(schwerer(selektor, '#story .path .scheibe') && selektor.startsWith('html.w3-scheiben '));
-  assert.match(angaben, /fill: rgba\(8, 8, 16, 0\.55\); stroke: rgba\(232, 230, 240, 0\.2\); stroke-width: 1px; vector-effect: non-scaling-stroke/);
+await test('«Tippen» bei der Ankunft: so hell wie der Satz und mit Schatten (kein Oval dahinter)', () => {
+  const [tippen, ...mehr] = zu('#story .caption.mitte .tap');
+  assert.ok(!mehr.length && /color: var\(--ink\);\s+text-shadow: /.test(tippen));
 });
-await test('vignette: nur in den hellen Welten leichter, dazwischen gleitend; ohne Schalter fasst sie niemand an', () => {
-  const schritte = lies('src/seite/bildschritte.js'), setzt = schritte.match(/^    if \(VIGNETTE_HELL !== null\) \{\n[\s\S]*?^    \}/m)[0];
-  const staerke = (namen, uWeltHell) => mitNamen({ welle3: (n) => namen.includes(n), LOOK: { vignette: 0.55 }, weltwerte: { uWeltHell: { value: uWeltHell } } },
-    `${oben(schritte, 'const VIGNETTE_HELL =')}\nconst finalPass = { uniforms: { uVignette: { value: 'unberührt' } } };\n${setzt}\nreturn finalPass.uniforms.uVignette.value;`);
-  assert.deepEqual([staerke([], 1), staerke(['schleier'], 0)], ['unberührt', 'unberührt']);
-  for (const [namen, hell] of [[['vignette'], 0.35], [['vignette-leicht'], 0.2], [['vignette', 'vignette-leicht'], 0.2]]) {
-    assert.equal(staerke(namen, 0), 0.55, 'Bergwald, Vulkan, Planeten, Sterne und Dorf bleiben bis aufs Bit');
-    assert.ok(Math.abs(staerke(namen, 1) - hell) < 1e-12);
-    assert.ok(Math.abs(staerke(namen, 0.5) - (0.55 + hell) / 2) < 1e-12);
-  }
-  assert.equal(schritte.split('uVignette.value').length, 2, 'sonst setzt sie niemand');
+await test('Kicker über dem Untertitel: 11 px, 0,3 em, nicht auf der Bühne', () => {
+  const eigene = regeln.filter(([s, a]) => s.includes('.kicker') && a.includes('font-size: 11px'));
+  assert.deepEqual(eigene.map(([s]) => s), ['#story .caption .kicker'], 'nur im Untertitel, nicht .scene');
+  assert.match(eigene[0][1], /font-size: 11px; letter-spacing: 0\.3em; padding-left: 0\.3em; font-weight: 300; color: rgba\(232, 230, 240, 0\.86\)/);
+});
+await test('Scheiben der Leiste: durchscheinend mit einem Rand von 1 px auf jeder Grösse', () => {
+  const eigene = regeln.filter(([s]) => /\.scheibe$/.test(s));
+  assert.deepEqual(eigene.map(([s]) => s), ['#story .path .scheibe']);
+  assert.match(eigene[0][1], /fill: rgba\(8, 8, 16, 0\.55\); stroke: rgba\(232, 230, 240, 0\.2\); stroke-width: 1px; vector-effect: non-scaling-stroke/);
 });
 await test('#story behält .mitte (Ausblenden) und .getippt, bis der nächste Untertitel kommt; die Kopie zum Messen ändert daran nichts', () => {
   const story = mitNamen({ ui: { sternGezeigt: () => false } }, `return { ${methode('fillCaption')} };`);

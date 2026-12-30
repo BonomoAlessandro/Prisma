@@ -9,7 +9,7 @@ import { isRotatable } from './logik.js';
  */
 const WECHSEL = { abbau: 0.25, wachsen: 0.45, diagonale: 0.018, gruppe: 0.06, anlauf: 0.16, anlaufGroesse: 1.04 };
 /**
- * Naht zwischen zwei Brettern (?w3=naht): In keinem Bild ist das Brett leer. Der Abbau endet, sobald das letzte Element kleiner
+ * Naht zwischen zwei Brettern: In keinem Bild ist das Brett leer. Der Abbau endet, sobald das letzte Element kleiner
  * als klein ist, und der Aufbau, der im selben Bild folgt, beginnt mit vorsprung s: Die erste Lampe steht schon bei gut
  * einem Viertel.
  */
@@ -34,10 +34,10 @@ function plan(elemente, dauerJe, platz = () => 0) {
   return { je: dauerJe, verzug, steht, dauer, spielbar: drehbar.length ? ende(drehbar) : dauer,
     erstes: elemente.length ? dauerJe : 0 };
 }
-/** naht: { anlauf } endet schon mit dem letzten Rest (NAHT.klein; anlauf wie bei versinken), sonst mit dem letzten Element. */
-function abbauplan(elemente, naht = null) {
+/** Endet schon mit dem letzten Rest (NAHT.klein); anlauf wie bei versinken. */
+function abbauplan(elemente, anlauf = true) {
   const p = plan(elemente, WECHSEL.abbau);
-  if (naht && elemente.length) p.dauer -= (1 - versunkenAb(NAHT.klein, naht.anlauf)) * p.je;
+  if (elemente.length) p.dauer -= (1 - versunkenAb(NAHT.klein, anlauf)) * p.je;
   return p;
 }
 function aufbauplan(elemente) {
@@ -47,7 +47,7 @@ function aufbauplan(elemente) {
 }
 
 /**
- * Verzug eines Elements im Aufbau, wenn das Licht auf dem Brett landet (?w3=landung): von der Mitte nach aussen, je
+ * Verzug eines Elements im Aufbau, wenn das Licht auf dem Brett landet: von der Mitte nach aussen, je
  * Zelle Abstand 0,05 s, in den Ecken 0,21 s (sonst dort höchstens 0,42 s, als Diagonale). size: Zellen je Seite.
  */
 const vonDerMitte = (el, size = 7) => Math.hypot(el.x - (size - 1) / 2, el.z - (size - 1) / 2) * 0.05;

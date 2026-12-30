@@ -57,7 +57,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Prolog, Grade, Welten …) holen Getter erst beim Lesen. Szene, Himmel und Brett bleiben, wie sie sind.
     Werkzeuge lesen und schreiben die Dateien über `tools/texte.mjs` (feste Form);
   - `seite/` die Teile des Spiels, in der Reihenfolge, in der sie laden: `konfiguration.ts` (Fassung, Gerät,
-    Schalter der Adresse, Qualität, Masse), `welle3.js` (Schalter `?w3=<liste>` der Welle 3 des Aussehens: je Name eine Klasse `w3-<name>` auf `<html>`, abgefragt mit `welle3(name)`; fällt weg, sobald gewählt ist), `szene.js` (Renderer, Szene, Hauptschleife `sceneLoop`, Ruhe,
+    Schalter der Adresse, Qualität, Masse), `szene.js` (Renderer, Szene, Hauptschleife `sceneLoop`, Ruhe,
     Übersetzen der Programme), `texturen.js`, `himmel/` (`sterne.js` Umgebung und Sternenhimmel, `sonnensystem.js`,
     `skybox.js` Skyboxen aus Blender und `skyTheme`), `brett/brett.js` (Bretter je Himmel, Spiegelung),
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
@@ -75,11 +75,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
     Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
-    den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Werte der Nachlese an Brett und Licht je Name aus
-    `?w3=`, Paket P10; fällt weg, sobald gewählt ist), `waldhilfe.js` (Satz und Hand in den ersten Leveln des Bergwalds,
-    `?w3=waldsatz,waldhand`), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug, `?w3=wuermchen,uebergabe`) und
-    `klangwerte.js` (Rezepte der Klänge aus `?w3=toene`: Stoffklang der Lichtwelle je Welt, Töne des Levelwechsels, Zeiten
-    der Ticks; die Knoten baut `ton.js`).
+    den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
+    des Lichts am Brett), `waldhilfe.js` (je ein Satz in den ersten zwei Leveln des Bergwalds und wann der nächste Satz im
+    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug) und `klangwerte.js` (Rezepte der Klänge:
+    Stoffklang der Lichtwelle je Welt, Töne des Levelwechsels, Zeiten der Ticks; die Knoten baut `ton.js`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -372,8 +371,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
     zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
     und den Fang der Raste um die Vierteldrehungen. Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Ein
-    Tipp, der den Schwung anhält, dreht nichts; ein neues Brett beendet ihn; wann der Knopf und wann die Zeile
-    (`?w3=sicht,sicht-band`) steht.
+    Tipp, der den Schwung anhält, dreht nichts; ein neues Brett beendet ihn; wann der Knopf steht.
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
@@ -384,30 +382,30 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau, bei der Landung des Lichts
-    (`?w3=landung`) von der Mitte nach aussen.
-  - `node tests/klangwerte.test.mjs` prüft die Klänge der Welle 3 (`src/klangwerte.js`, `?w3=toene`; rund 1 s): Dauer der
-    Stoffklänge 1,2 bis 2,0 s, kein Band und kein Ton unter 400 Hz, A-Dur, der Ausgleich des Rauschens; Ticks in jedem
-    flachen Level steigend und mindestens 40 ms auseinander; ohne Schalter kein neuer Knoten, mit Schalter höchstens zwölf je
-    Klang und alles über den Ausgang der Feier. Wie etwas klingt, prüft kein Test.
-  - `node tests/nachlesewerte.test.mjs` prüft die Werte der Nachlese an Brett und Licht (`src/nachlesewerte.js`; unter
-    1 s): ohne `?w3=` genau die heutigen, je Name nur seine eigenen, von zwei Stufen gewinnt die zweite, die Namen
-    decken sich mit `src/seite/welle3.js`, keine feine Linie unter 0,03.
+    von der Mitte nach aussen.
+  - `node tests/klangwerte.test.mjs` prüft die Klänge der Lichtwelle und des Levelwechsels (`src/klangwerte.js`; rund 1 s):
+    Dauer der Stoffklänge 1,2 bis 2,0 s, kein Band und kein Ton unter 400 Hz, A-Dur, der Ausgleich des Rauschens; Ticks in jedem
+    flachen Level steigend und mindestens 40 ms auseinander; höchstens zwölf Knoten je Klang, alles über den Ausgang der
+    Feier bzw. des Wechsels, stumm keiner, im Würfel und in der Geschichte keine Töne des Wechsels. Wie etwas
+    klingt, prüft kein Test.
+  - `node tests/nachlesewerte.test.mjs` prüft die Masse feiner Teile und die Werte des Lichts am Brett
+    (`src/nachlesewerte.js`; unter 1 s): die Werte stehen fest, keine Linie unter 0,03, auch der Pfeil des Kombinators, und
+    die Welle des Steinbretts ist vor den Sternen fertig.
   - `node tests/uebergabe.test.mjs` prüft den Weg vom Dorf in den Bergwald (`story.dorfEnde` bis zum Brett, mit eigener
-    Uhr und Attrappen für die übrige Seite; rund 2 s): ohne Schalter zwei Tipps, mit `?w3=uebergabe` einer; wie lange der
-    Satz steht, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett, «weniger Bewegung»; kein Punkt des
+    Uhr und Attrappen für die übrige Seite; rund 2 s): genau ein Tipp; wie lange der Satz zum Ende
+    steht, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett, «weniger Bewegung»; kein Punkt des
     Schwarms springt.
-  - `node tests/startbild.test.mjs` prüft das Startbild der Welle 3 (`?w3=startbild`) am gebauten Spiel (baut in einen
-    Ordner im Temp, rund 15 s): Sein festes Markup in `index.html` liegt ganz in `.nacht`, die ohne den Schalter
-    verborgen ist, der übrige Startbildschirm hat die Elemente von vor der Welle 3; das Skript im Kopf
-    setzt `w3-startbild` genau dann, wenn `src/seite/welle3.js` es tut, höchstens 14 Elemente laufen endlos.
+  - `node tests/startbild.test.mjs` prüft das Startbild (Sternbild über Noas Dorf) am gebauten Spiel (baut in einen Ordner
+    im Temp, rund 1 s): Sein Markup steht fest in `index.html`, der Hinweis «Tippen zum Starten» hängt daran, dass ein
+    Tipp gilt, und nach der Enthüllung laufen höchstens 14 Elemente endlos.
   - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
     1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
     einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
-  - `node tests/reise.test.mjs` prüft Reise und Schrift der Welle 3 (`?w3=p9b`; unter 1 s) an den Methoden aus dem
-    Quelltext der Geschichte und an `src/stil/w3-p9b.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
-    beendet, und fängt bis zum Fall weiter die Finger, das Licht fällt auf derselben Bahn, bleibt mit `landung` bis zum
-    Brett und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist, ohne die Schalter läuft alles wie
-    bisher, jede Regel hängt an ihrer Klasse.
+  - `node tests/reise.test.mjs` prüft Reise und Schrift (unter 1 s) an den Methoden aus dem Quelltext der Geschichte und
+    an `src/stil/geschichte.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
+    beendet, und fängt bis zum Fall weiter die Finger, das Licht bleibt bis zum Brett, landet
+    mit einem Lichtkreis und einem Ton und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist;
+    Schleier, Kicker und Scheiben tragen ihre Werte.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -671,8 +669,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     tests/screenshot.mjs interaction 393 852 800 …` (Finger statt Maus, langes Drücken statt Rechtsklick, ohne Hover).
   - `node tests/screenshot.mjs wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"` prüft die Weigerung: Ein festes
     Element wackelt, nur sein Rand blitzt, Züge, Strahlen und Speicherstand bleiben; ein drehbares daneben dreht
-    weiterhin, ein Levelwechsel mitten im Wackeln räumt auf. Als Handy (`MOBILE=1 DPR=3`, `393 852`) dazu die rote
-    Welle unter dem Finger und die Toleranz beim Tippen.
+    weiterhin, ein Levelwechsel mitten im Wackeln räumt auf. Als Handy (`MOBILE=1 DPR=3`, `393 852`) dazu die roten
+    Wellen unter dem Finger und die Toleranz beim Tippen.
   - `node tests/screenshot.mjs cube-click 1440 900 500 "$(cat tests/cube-click-probe.js)"` klickt im Würfel-Level
     „Zahnbürste“ jedes drehbare Element an und meldet, welches sich gedreht hat. `tests/cube-probe.js` stellt ein
     Würfel-Level für Screenshots ein (Aufruf im Kopf der Datei und in [3D-WUERFEL.md](3D-WUERFEL.md)). Seit Ticket 04
@@ -680,7 +678,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Testschnittstelle (`__prismaDebug.zeige(index)`, ausserhalb der Geschichte), die Probe der Bedienung das erste
     Tutorial-Level.
 - **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
-  sich dabei ein Ring um das Element), Ziehen dreht die Kamera rund ums Feld.
+  sich dabei ein Ring um das Element), Ziehen dreht die Kamera rund ums Feld. Beim Loslassen
+  läuft sie mit etwas Schwung aus und rastet nahe an einer Vierteldrehung gerade ein (`src/kamerawerte.js`); ist sie
+  deutlich verdreht, steht neben der Kapsel «Sicht zurück».
   Schaltflächen unten rechts in einer Kapsel aus Glas: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der
   Geschichte), Menü. Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in
   der Übersicht schliesst L sie wieder), Enter oder Leertaste weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab,
@@ -731,7 +731,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nach 0,4 s der
   Kleine Wagen Stern für Stern, etwas über der Mitte, über der Bühne oben im Himmel (auf dem Handy rund 135 px breit, auf grossen Bildschirmen bis
   2,2-mal so gross, `?wagen=<faktor>` setzt die Grösse fest zum Ausprobieren); steht der Himmel, blendet er aus. Unter Menü und Übersicht nicht,
-  und nicht, solange ein Satz auf Tippen wartet (am Ende des Dorfs lädt der Wald schon, während man liest).
+  und nicht, solange ein Satz auf Tippen wartet (der Wald lädt schon ab der Karte der letzten Übung).
   Nur Deckkraft und Transform in CSS, damit er auch läuft, während das Laden den Hauptthread anhält. Gewählt aus dem
   Prototyp mit sechs Varianten (Branch `prototyp/ladeindikator`, `.scratch/ladeindikator/prototyp.html`).
   Kopfzeile in zwei Stufen vor einem dunklen Schleier: klein der Kicker, die Welt («Das Meer»), darunter der Titel des

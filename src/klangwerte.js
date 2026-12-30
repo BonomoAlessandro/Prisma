@@ -1,7 +1,7 @@
-// Klänge der Welle 3 als reine Werte (Ticket 22 von .scratch/aussehen/, Schalter ?w3=toene): der Stoffklang der Lichtwelle
-// je Welt und die Töne des Levelwechsels. Ohne Dokument und ohne AudioContext (tests/klangwerte.test.mjs); die Knoten
-// baut src/seite/ton.js. Alle tragenden Anteile liegen über 400 Hz (der Lautsprecher eines Handys gibt darunter kaum
-// etwas wieder), alles Gestimmte in A-Dur wie die Töne der Ziele.
+// Klänge als reine Werte (Ticket 22 von .scratch/aussehen/): der Stoffklang der Lichtwelle je Welt und die Töne des
+// Levelwechsels. Ohne Dokument und ohne AudioContext (tests/klangwerte.test.mjs); die Knoten baut src/seite/ton.js. Alle
+// tragenden Anteile liegen über 400 Hz (der Lautsprecher eines Handys gibt darunter kaum etwas wieder), alles Gestimmte in
+// A-Dur wie die Töne der Ziele.
 import { mulberry32 } from './zufall.js';
 import { ROLLEN, SCHEITEL } from './wechselplan.js';
 
@@ -54,7 +54,7 @@ const GLUT = klicks(10, 1.25, [1800, 3500], 4);
 const STAUB = [5, 3, 4, 2, 3, 1, 0].map((i, k) => ({ t: k * 0.1, hz: STERN_HZ[i] * 4 }));
 const staubStimme = (s) => {
   const toene = STAUB.filter((_, k) => k % 3 === s);
-  return { hz: toene.map(({ t, hz }) => [t, hz]), stufen: true, pegel: 0.008,
+  return { hz: toene.map(({ t, hz }) => [t, hz]), stufen: true, pegel: 0.016,
     verlauf: toene.flatMap(({ t }) => [[t, 0], [t + 0.004, 1], [t === STAUB.at(-1).t ? 1.5 : t + 0.29, 0]]) };
 };
 
@@ -99,15 +99,14 @@ const KLAENGE = {
 const STOFF_JE_HIMMEL = Object.fromEntries(Object.entries(KLAENGE).map(([name, k]) => [k.himmel, name]));
 
 /**
- * Töne des Levelwechsels. abbau: absteigend nach dem Tipp auf «Weiter», [Zeit s, Hz]; hoch eine Oktave über dem
- * Tastenton (E5), der bei 0 s bleibt, tief in seiner Lage und darum ohne den ersten Ton. ticks: je Rolle im Aufbau einer.
+ * Töne des Levelwechsels. abbau: absteigend nach dem Tipp auf «Weiter», [Zeit s, Hz], eine Oktave über dem Tastenton (E5),
+ * der bei 0 s bleibt. ticks: je Rolle im Aufbau einer.
  */
 const WECHSELTON = {
-  abbau: { hoch: [[0.06, STERN_HZ[3] * 2], [0.16, STERN_HZ[2] * 2], [0.26, STERN_HZ[0] * 2]], tief: [[0.12, STERN_HZ[2]], [0.24, STERN_HZ[0]]],
+  abbau: { toene: [[0.06, STERN_HZ[3] * 2], [0.16, STERN_HZ[2] * 2], [0.26, STERN_HZ[0] * 2]],
     glocke: { gain: 0.012, attack: 0.002, decay: 0.14, wet: 0.4 } },
   ticks: { hz: STERN_HZ.map((hz) => hz * 2), pegel: 0.012, kristall: 0.016, abstand: 0.04,
-    glocke: { attack: 0.002, decay: 0.09, wet: 0.3 },
-    trocken: { pegel: 0.014, filter: [{ art: 'bandpass', hz: [[0, 3000]], guete: 4 }], verlauf: [[0, 0], [0.001, 1], [0.006, 0]] } },
+    glocke: { attack: 0.002, decay: 0.09, wet: 0.3 } },
 };
 const KRISTALL = ROLLEN.length - 1;
 
@@ -132,12 +131,6 @@ function tickzeiten(plan) {
   });
 }
 
-/** Die Namen in ?w3=, deren Klang aus diesen Werten entsteht (nein-schlag und landeton sind Töne von audio) */
-const KLANGNAMEN = [...Object.keys(KLAENGE), 'ticks', 'ticks-trocken', 'abbautoene', 'abbautoene-tief'];
-/** Braucht der Klang name (wie in ?w3=) den Puffer mit Rauschen? */
-const brauchtRauschen = (name) => name === 'ticks-trocken' || !!KLAENGE[name]?.schichten.some((s) => s.filter);
-
 export {
-  brauchtRauschen, durchlass, KLAENGE, KLANGNAMEN, LEISE, RAUSCHEN, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL,
-  tickzeiten, WECHSELTON,
+  durchlass, KLAENGE, LEISE, RAUSCHEN, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL, tickzeiten, WECHSELTON,
 };

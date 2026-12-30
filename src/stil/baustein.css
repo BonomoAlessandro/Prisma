@@ -1,5 +1,5 @@
 /* Bausteine der Oberfläche (Tickets 06 und 07 von .scratch/aussehen/): Glas, die Knöpfe in vier Formen, der gedrückte
-   Zustand, das Aufleuchten und der Ring am Tipp-Punkt (src/seite/oberflaeche/knopf.js, knopfwerk). Die übrigen Dateien
+   Zustand und der Ring am Tipp-Punkt (src/seite/oberflaeche/knopf.js, knopfwerk). Die übrigen Dateien
    setzen an einem Knopf mit einer Form nur, was dort anders ist. Gold bleibt der Führung, Noa und dem Angebot. Wer einem
    Knopf eine eigene Fläche gibt, setzt background-color, nicht background: Das Weiss beim Drücken liegt darüber im Bild
    (background-image). */
@@ -39,13 +39,13 @@
 }
 :is(.k-haupt, .k-neben, .k-leise, .k-rund, .fuehrung-weiter):focus-visible, #story .scene button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
-/* ---------- Drücken und Aufleuchten (knopfwerk) ----------
+/* ---------- Drücken (knopfwerk) ----------
    --druck: so viel Weiss liegt über der Fläche. knopfwerk setzt .druck beim ersten Drücken (runde Knöpfe dazu
    .druck-rund) und .gedrueckt, solange der Finger aufliegt; den Weg hin und zurück rechnet es als Animation */
 @property --druck { syntax: "<number>"; inherits: false; initial-value: 0; }
 /* mit der Leertaste gedrückt (nach einem Finger gilt :focus-visible nicht: dort setzt knopfwerk .gedrueckt) */
 :is(button, a[href]):active:focus-visible { --druck: 0.1; }
-:is(.druck, .leuchtet), :is(button, a[href]):active:focus-visible {
+.druck, :is(button, a[href]):active:focus-visible {
   background-image: linear-gradient(rgba(255, 255, 255, var(--druck)), rgba(255, 255, 255, var(--druck)));
 }
 .gedrueckt { --druck: 0.1; }
@@ -54,8 +54,6 @@
   .gedrueckt:not([aria-haspopup="menu"]) { scale: 0.96; } /* der Schalter der Sprache nicht: An ihm richtet sich seine Liste aus */
   .gedrueckt.druck-rund:not([aria-haspopup="menu"]) { scale: 0.9; }
 }
-.leuchtet { animation: knopf-leuchten var(--leuchten, 300ms) ease-out; }
-@keyframes knopf-leuchten { 0%, 100% { --druck: 0; } 35% { --druck: 0.3; } }
 
 /* Ring am Tipp-Punkt: das Echo neben dem Daumen, der den Knopf verdeckt. Über allen Flächen; Lage (Mitte in left, top),
    Erscheinen und Vergehen setzt knopfwerk */

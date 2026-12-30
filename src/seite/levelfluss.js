@@ -23,10 +23,7 @@ import { abbauplan, aufbauplan, easeOutBack, fallhoehe, NAHT, strecken, versinke
 import { LEVELS, LEVELS_3D } from '../logik.js';
 import { t } from '../texte/sprache.js';
 import { alsGlobal } from './testschnittstelle.ts';
-import { welle3 } from './welle3.js';
-import { nachlesewerte } from '../nachlesewerte.js';
-
-const NACHLESE = nachlesewerte(welle3); // ?w3=, Paket P10
+import { NACHLESE } from '../nachlesewerte.js';
 
 /* =====================================================================
    LÖSUNGSMOMENT — er beginnt, sobald der letzte Strahl ankommt (T): Strahlen und
@@ -381,7 +378,7 @@ const celebration = {
     else if (this.plan.tempo) this.plan.antworten.forEach((a, i) => { if (a.ton !== null) ton(this.colors[i], a.ton); });
     else for (const color of new Set(this.colors)) ton(color, LOESUNG.einatmen); // alle zugleich: jede Farbe einmal
     audio.chord(this.colors, this.chordAt, out);
-    if (this.plan) audio.stoffklang(skyTheme.current, this.chordAt, out); // ?w3=klang-…: mit dem Lichtring
+    if (this.plan) audio.stoffklang(skyTheme.current, this.chordAt, out); // mit dem Lichtring
     adaptiveResolution.hold(this.chordAt + 3); // Funken und Bloom-Puls nicht als Leistungsproblem werten
   },
 
@@ -414,8 +411,7 @@ const celebration = {
   vorspiel() {
     const L = LOESUNG, ein = THREE.MathUtils.smoothstep(this.t, 0, L.einatmen);
     if (this.zeiten.stoss === null) {
-      const strahlen = NACHLESE.atem && weltwerte.uWeltHell.value > 0.5 ? NACHLESE.atem : L.strahlen;
-      beamView.atem(1 - (1 - strahlen) * ein);
+      beamView.atem(1 - (1 - L.strahlen) * ein);
       if (this.t >= L.einatmen) {
         this.zeiten.stoss = performance.now();
         if (this.plan.tempo) beamView.puls(0, this.plan.tempo); // endet von selbst und stellt dabei den Atem auf 1
@@ -585,7 +581,7 @@ const flow = {
   ruhig: false,   // «weniger Bewegung» beim Beginn des Übergangs: ohne Anlauf, Strecken und Fall
   dauer: 0,       // des laufenden Übergangs (s)
   waechst: false, // ein Aufbau mit Zeitplan läuft
-  mitte: false,   // der Aufbau (ohne Zeitplan) kommt aus der Mitte des Bretts: Das Licht landet (story.fall, ?w3=landung)
+  mitte: false,   // der Aufbau (ohne Zeitplan) kommt aus der Mitte des Bretts: Das Licht landet (story.fall)
   reste: new Map(), // Objekt → { hoch, fall }: Strecken und Fall, mitten in denen der Abbau begann (auslaufen)
   zeiten: { weiter: null, spielbar: null, steht: null }, // Messpunkte des letzten Wechsels (performance.now)
   /**
@@ -623,8 +619,8 @@ function changeLevel(index) {
   // in der Geschichte (sinkTo: Reise, Einstieg) versinkt das Feld in der ruhigeren Welle, ohne Zeitplan
   flow.ruhig = wenigerBewegung();
   flow.plan = !story.holdEnter && mitPlan(game.board) && mitPlan(LEVELS[index])
-    ? abbauplan(game.board.elements, NACHLESE.naht && { anlauf: !flow.ruhig }) : null;
-  audio.abbau(flow.plan && index !== game.levelIndex); // ?w3=abbautoene: nicht beim Neustart
+    ? abbauplan(game.board.elements, !flow.ruhig) : null;
+  audio.abbau(flow.plan && index !== game.levelIndex); // Abbautöne nicht beim Neustart
   flow.waechst = false;
   flow.dauer = flow.plan?.dauer ?? FLOW.outDuration + waveLength();
   flow.zeiten = { weiter: performance.now(), spielbar: null, steht: null };
@@ -678,14 +674,14 @@ function enterLevel(index, rollen = false, mitte = false) {
     if (rollen && mitPlan(board)) flow.plan = aufbauplan(board.elements);
     flow.dauer = flow.plan?.dauer ?? FLOW.inDuration + (mitte ? vonDerMitte({ x: 0, z: 0 }, board.size)
       : waveLength(LEVELS[index]));
-    if (NACHLESE.naht && flow.plan) flow.t = NAHT.vorsprung;
+    if (flow.plan) flow.t = NAHT.vorsprung;
     return flow.dauer - flow.t;
   });
   flow.waechst = !!flow.plan;
   flow.ruhig = wenigerBewegung();
   for (const obj of game.objects.values()) obj.scale.setScalar(1e-3);
   if (flow.t) wechselBild(false); // die erste Lampe steht schon in diesem Bild
-  if (flow.plan) audio.aufbau(flow.plan, flow.t); // ?w3=ticks: je Art von Stein einer
+  if (flow.plan) audio.aufbau(flow.plan, flow.t); // Ticks: je Art von Stein einer
   fuehrung.neu(index); // beim ersten Schritt (auch nach Neustart und Neuladen)
   ui.showHud(index);
 }

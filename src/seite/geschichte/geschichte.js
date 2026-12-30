@@ -2,7 +2,6 @@
 // dahin in index.html).
 import { createStoryScene } from './buehne.js';
 import { BOARD, FIXED_TIME, LOOK, PLATE, wenigerBewegung } from '../konfiguration.ts';
-import { welle3 } from '../welle3.js';
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
@@ -54,7 +53,7 @@ const storyRampe = (a, b = 0) => (k) => {
  * gleichmässig. */
 const storyFall = (k) => storyRampe(STORY_FLUG.anlauf)(k);
 /**
- * Schlusspunkt des Falls (?w3=landung): Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
+ * Schlusspunkt des Falls: Das Licht verblasst erst von licht[0] bis licht[1] (Anteil des Wegs), ab glut
  * läuft um seinen Aufprall ein Lichtkreis übers Brett (Form wie die Ringe der Eingabe, auf hellem Grund als deckende
  * Farbe), und das Level wächst aus der Mitte des Bretts: ab waechst, so steht es nicht später als sonst.
  */
@@ -764,7 +763,7 @@ const story = {
     const angebot = !this.inDorf && this.angebotSteht();
     if (this.seen('prolog') && !angebot) this.buehneFrei(); // kein Prolog: die gehaltene Bühne ruht
     if (!this.seen('prolog') || angebot) {
-      if (welle3('prologrein')) this.menueRein();
+      this.menueRein();
       // lädt hinter der Bühne, aber nur beim Warten auf Tippen und beim Angebot, nie während einer Fahrt (ruhe; das
       // Hochladen von scharfem Bild und Streifen hielt sie bis 110 ms an, Review Ticket 07)
       // vor dem Angebot schon das Dorf: Die meisten üben, und nach der Wahl ist es da (neue Spieler: seit init)
@@ -782,7 +781,7 @@ const story = {
     this.done();
   },
   /**
-   * Vom Menü auf die Bühne (prologrein): Der Inhalt des Menüs geht in 300 ms aus (CSS), sein Schleier wie immer in 800 ms;
+   * Vom Menü auf die Bühne: Der Inhalt des Menüs geht in 300 ms aus (CSS), sein Schleier wie immer in 800 ms;
    * die erste Zeile der Bühne kommt nach 500 ms. Nur für dieses Ausblenden: Menü → Level und Übersicht bleiben.
    */
   menueRein() {
@@ -803,12 +802,12 @@ const story = {
   },
   /**
    * «Gelöst» steht, und «Weiter» führt in eine andere Welt (Reise, beim Wiederholen die Weltgrenze): deren Himmel
-   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s. Mit
-   * ?w3=uebergabe ebenso nach der letzten Übung den Bergwald: Sonst wartet der Abschied vom Dorf auf ihn.
+   * gleich schon laden (skyTheme.preload; die Feier ist dann vorbei), nicht erst im Flug. Er braucht gut 2 s.
+   * Ebenso nach der letzten Übung den Bergwald: Sonst wartete der Abschied vom Dorf auf ihn.
    */
   preloadNext() {
-    const cur = !this.inDorf && this.steps[this.step], wald = this.inDorf && this.uebung === TUTORIAL_COUNT - 1
-      && (welle3('uebergabe') || welle3('uebergabe-ruhig')), next = this.steps[cur ? this.step + 1 : this.step];
+    const cur = !this.inDorf && this.steps[this.step], wald = this.inDorf && this.uebung === TUTORIAL_COUNT - 1;
+    const next = this.steps[cur ? this.step + 1 : this.step];
     if (cur ? !next || next.c === cur.c : !wald) return;
     const sky = STORY_CHAPTERS[next.c].sky, index = game.levelIndex;
     setTimeout(() => {
@@ -903,8 +902,7 @@ const story = {
     // schaut in den Himmel, die Vorschau steht schon, das Netz und das scharfe Bild blenden weich darüber ein. Solange
     // der Himmel fehlt, zeichnet sich der Kleine Wagen (ladeZeichen; unter Menü und Übersicht nicht)
     const warte = async () => {
-      // nicht, solange ein Satz auf Tippen wartet (Ende des Dorfs: Der Wald lädt schon, während man liest) oder das
-      // Licht über ihm steht (uebergabe)
+      // nicht, solange ein Satz auf Tippen wartet oder das Licht über ihm steht (uebergabe: Der Wald lädt, während man liest)
       for (let t = 0; !skyTheme.ready && t < 8 && performance.now() < this.himmelBis; t += 0.1) { ladeZeichen.warte(!this.choosing && !this.waitTap && !this.entering?.traegt); await this.wait(0.1); }
       ladeZeichen.warte(false);
     };
@@ -970,8 +968,7 @@ const story = {
   },
   /**
    * Ende des Kapitels «Im Dorf» (art: 'gespielt' nach der letzten Übung, 'uebersprungen'): «Gelöst», Kopfzeile und
-   * Knöpfe gehen weg, der Blick hebt sich, darunter versinkt die Übung; der Satz zum Ende wartet auf Tippen, dann
-   * tragen die Glühwürmchen das Licht in den Bergwald (Einstieg wie nach dem Prolog). Während einer Zwischenszene
+   * Knöpfe gehen weg, dann tragen die Glühwürmchen das Licht in den Bergwald (uebergabe). Während einer Zwischenszene
    * wartet ein «Überspringen», bis sie fertig ist (done).
    */
   async dorfEnde(art) {
@@ -990,41 +987,13 @@ const story = {
     this.inDorf = false;
     this.replay = false;
     this.save();
-    if (welle3('uebergabe') || welle3('uebergabe-ruhig')) {
-      await leistung.waehrend('einstieg', this.uebergabe());
-      this.done();
-      return;
-    }
-    if (this.gaze === 0) this.aimGaze(STORY_UP);
-    const hoch = this.gazeTo(1, 1.8);
-    await this.wait(0.6);
-    this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el,
-      () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, tap: t('geschichte.tippen') })));
-    await hoch;
-    const { index } = this.steps[this.step], sunk = this.sinkTo(index); // erst im Himmel: kein leeres Brett
-    // der Himmel des Bergwalds kommt schon, während der Satz steht («Am Waldrand blinken schon …»): Nach dem Tippen
-    // wartet der Einstieg dann nicht mehr auf ihn (Review Ticket 07)
-    const wald = this.skyOf(STORY_CHAPTERS[0]);
-    await this.untilTap();
-    this.tippWeg();
-    await wald;
-    await leistung.waehrend('einstieg', this.enter(index, STORY_CHAPTERS[0], sunk));
+    await leistung.waehrend('einstieg', this.uebergabe());
     this.done();
   },
   /**
-   * Ende des Dorfs, getippt: Die Aufforderung blendet in 150 ms aus, von der Helligkeit aus, die sie im Puls gerade hat;
-   * ihr Platz bleibt (warte; geleert fiele ihre Zeile weg, und der Satz rückte hinab).
-   */
-  tippWeg() {
-    const cap = this.el.querySelector('.caption'), tap = cap.querySelector('.tap'), { opacity } = getComputedStyle(tap);
-    cap.classList.add('warte');
-    tap.animate([{ opacity, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 150);
-  },
-  /**
-   * Vom Dorf in den Bergwald mit einem einzigen Tipp (?w3=uebergabe; STORY_UEBERGABE), statt Satz mit Tippen und Einstieg
-   * mit Tippen: Die Glühwürmchen heben von den Kräutern am Rand des Bretts ab und sammeln sich über den Kristallen (ist
-   * die Übung nicht gelöst, übersprungen, über der Mitte); dort entsteht der Lichtpunkt und steigt mit dem Blick in den
-   * Himmel, bis er über dem Satz steht: im Bild gerade, sein Abstand geht dabei von dem des Bretts zu dem des Einstiegs
+   * Vom Dorf in den Bergwald mit einem einzigen Tipp (STORY_UEBERGABE): Die Glühwürmchen heben von den Kräutern am Rand
+   * des Bretts ab und sammeln sich über den Kristallen (ist die Übung nicht gelöst, übersprungen, über der Mitte); dort
+   * entsteht der Lichtpunkt und steigt mit dem Blick in den Himmel, bis er über dem Satz steht: im Bild gerade, sein Abstand geht dabei von dem des Bretts zu dem des Einstiegs
    * (im Kehrwert gleichmässig, wie in fall), im Bild ist er immer so gross wie dort. Danach versinkt das Brett, und der
    * Himmel des Bergwalds kommt. Der Satz bleibt, bis man ihn gelesen hat (ein Tipp kürzt das ab) und der Himmel da ist;
    * dann wechselt er in den Untertitel der Ankunft (enter mit wie.licht), wo das Licht auf den Tipp wartet.
@@ -1033,7 +1002,7 @@ const story = {
   async uebergabe() {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
-    const inhalt = () => ({ kicker: STORY_DORF.title, text: t('geschichte.dorf.endeLicht'), path: 0 });
+    const inhalt = () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, path: 0 });
     // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
     const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
     this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
@@ -1052,9 +1021,9 @@ const story = {
       carrier.orb.copy(fl.position);
       carrier.massstab = r / dist;
     };
-    const sitzende = wuermchen?.da ? wuermchen.jetzt() : [];
+    const sitzende = wuermchen.da ? wuermchen.jetzt() : [];
     carrier.start('glow', von, still ? null : abflug(STORY_CARRIERS.glow.count, (BOARD + PLATE) / 4, sitzende, U.verzug));
-    wuermchen?.sitzen(false);
+    wuermchen.sitzen(false);
     stelle(0);
     fl.material.opacity = 0;
     fl.visible = true;
@@ -1078,7 +1047,7 @@ const story = {
       }
     })();
     const wald = this.skyOf(ch);
-    const bis = await steht + (welle3('uebergabe-ruhig') ? U.ruhig : U.lesen) * 1000;
+    const bis = await steht + U.lesen * 1000;
     this.fast = 1; // Tippen beim Aufsteigen macht nur dieses schneller; ab jetzt heisst es: gelesen
     while (!e.skip && this.fast === 1 && performance.now() < bis) await this.wait(0.05);
     this.fast = 1;
@@ -1967,7 +1936,7 @@ const story = {
    * der Kamera durch seinen Punkt im Bild, im Abstand, der von dem am Halt zu dem des Bretts geht (im Kehrwert
    * gleichmässig, wie die Tiefe im Bild). Bis Ticket 11 fiel es in der Welt gleichmässig und die Kamera folgte ihm:
    * Im Bild beschleunigte es, bremste und beschleunigte wieder (gemessen in der Probe, pruefeFallImBild).
-   * Mit ?w3=landung hat er einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
+   * Er hat einen Schlusspunkt (LANDUNG), mit «weniger Bewegung» und ?t= davon nur das spätere Verblassen.
    */
   async fall(index, from, moment = storyChapterId(this.chapter()), e = null) {
     const fl = this.flare, carrier = this.carrier, to = new THREE.Vector3(0, BEAM_Y, 0), size = fl.scale.x;
@@ -1984,8 +1953,7 @@ const story = {
     const brett = new THREE.Vector3(), dreh = new THREE.Quaternion(), q = new THREE.Quaternion(), keine = q.clone();
     // der Untertitel der Reise oder des Einstiegs geht schon jetzt, die Kopfzeile kommt erst, wenn das Brett steht (imFall)
     let entered = false, gelandet = false;
-    const [vonK, bisK] = welle3('landung') ? LANDUNG.licht : [0.72, 0.95];
-    const mitte = welle3('landung') && FIXED_TIME === null && !wenigerBewegung();
+    const [vonK, bisK] = LANDUNG.licht, mitte = FIXED_TIME === null && !wenigerBewegung();
     this.imFall(true);
     this.close();
     await this.tween(F.dauer, (t) => {
@@ -2023,13 +1991,13 @@ const story = {
     carrier.stop();
   },
   /**
-   * Das Brett glüht auf, wo das Licht ankommt (fall, ?w3=landung): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Mit
-   * ?w3=landeton klingt dazu leise der Ton des Sterns dieser Welt, eine Oktave tiefer; das Dorf hat keinen Stern.
+   * Das Brett glüht auf, wo das Licht ankommt (fall): Ein kühler Lichtkreis läuft aus seiner Mitte aus. Dazu
+   * klingt leise der Ton des Sterns dieser Welt; das Dorf hat keinen Stern.
    */
   aufgluehen() {
     const hell = weltwerte.uWeltHell.value > 0.5, L = LANDUNG;
     starteRing({ position: new THREE.Vector3() }, hell ? { ...L.ring, deckt: L.deckt } : L.ring, hell ? L.farbeHell : L.farbe, 1);
-    if (welle3('landeton') && !this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04, oktave: 0.5 });
+    if (!this.inDorf) audio.stern(this.steps[this.step].c + 1, 0, { gain: 0.04 });
   },
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
@@ -2186,7 +2154,7 @@ const story = {
    * warte: die Aufforderung bleibt verborgen (ihr Platz bleibt), bis das, worauf der Satz wartet, fertig ist (Finale)
    * bzw. das Licht über ihm anhält (anhalten). inhalt: { kicker, text, path, tap, neu, warte } oder eine Funktion, die
    * ihn gibt; der Untertitel merkt sie sich (captionInhalt): Ein Wechsel der Sprache schreibt seine Texte daraus neu
-   * (sprachwechsel). Auch #story trägt .mitte, bis der nächste kommt (w3-p9b.css: Grund und Ausblenden hängen daran);
+   * (sprachwechsel). Auch #story trägt .mitte, bis der nächste kommt (CSS: Schleier und Ausblenden hängen daran);
    * .getippt (anhalten) endet hier.
    */
   fillCaption(el, inhalt) {
@@ -2230,10 +2198,9 @@ const story = {
    * erscheint, und es geht erst weiter, wenn der Spieler tippt, klickt oder Enter bzw. die Leertaste drückt; kein
    * Zeitablauf. Ein Tippen in den ersten STORY_FLUG.halt s galt noch dem Flug (es machte ihn schneller) und zählt
    * nicht. Das Licht bleibt dabei still im Bild (haltAuf, update). e: Zustand des Einstiegs (enter): Esc beendet den
-   * Halt ebenso (skip, e.skip). Mit ?w3=reisetext geht der Untertitel mit dem Tipp (.getippt an #story, 400 ms,
-   * w3-p9b.css), auch wenn das Licht danach noch schwebt, weil die Welt erst einblendet; sonst geht er erst mit dem Fall.
-   * Geschlossen wird #story in beiden Fällen erst dort (fall, land): Bis dahin fängt es die Finger, ein Tippen macht das
-   * Schweben schneller, und ein Wisch dreht nicht die Kamera.
+   * Halt ebenso (skip, e.skip). Der Untertitel geht mit dem Tipp (.getippt an #story, 400 ms, CSS), auch wenn
+   * das Licht danach noch schwebt, weil die Welt erst einblendet. Geschlossen wird #story erst mit dem Fall (fall, land):
+   * Bis dahin fängt es die Finger, ein Tippen macht das Schweben schneller, und ein Wisch dreht nicht die Kamera.
    */
   async anhalten(e = null) {
     const cap = this.el.querySelector('.caption'), ab = performance.now();
@@ -2250,8 +2217,7 @@ const story = {
     this.waitTap = null;
     this.halt = false;
     this.haltAuf = null;
-    if (welle3('reisetext')) this.el.classList.add('getippt'); // die Aufforderung blendet mit aus
-    else cap.querySelector('.tap').textContent = ''; // getippt: die Aufforderung geht sofort (ohne Höhe, nichts rückt)
+    this.el.classList.add('getippt'); // die Aufforderung blendet mit aus
   },
   /**
    * So weit über der Mitte des Bilds steht das Licht, solange der Untertitel steht (Anteil der halben Bildhöhe, wie

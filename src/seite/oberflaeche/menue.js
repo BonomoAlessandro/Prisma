@@ -2,7 +2,6 @@
 import { createSprachliste } from './sprachliste.js';
 import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
 import { etikettAbstand, ringRadius } from '../../oberflaechenplan.js';
-import { welle3 } from '../welle3.js';
 
 /* =====================================================================
    MENÜ DER GESCHICHTE (Ticket 05; seit Ticket 08 von .scratch/kleiner-wagen/ «Sternkarte mit Reitern», Variante F des
@@ -120,17 +119,6 @@ const createMenu = (() => {
   };
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-  /**
-   * «PRISMA» als Sternbild für den Kopf (kopfmarke): dieselben Strecken und Sterne wie im Startbild (index.html, #intro
-   * .wort), hier in zwei Pfaden und ohne Hof. Der Text des Titels bleibt daneben für Vorleser (Stil).
-   */
-  function marke() {
-    const wort = document.querySelector('#intro .wort');
-    const pfad = (art) => [...wort.querySelectorAll(`.${art}`)].map((p) => p.getAttribute('d')).join('');
-    return `<svg class="menue-marke" viewBox="${wort.getAttribute('viewBox')}" aria-hidden="true" focusable="false">`
-      + `<path class="linien" d="${pfad('zug')}"/><path class="punkte" d="${pfad('pkt')}"/></svg>`;
-  }
-
   /* ---------- Stand lesen ---------- */
 
   /** Stand des Spiels in die Daten des Menüs; Fehlendes gilt als «neu», Zahlen werden begrenzt. */
@@ -223,7 +211,6 @@ const createMenu = (() => {
       </div>
       <p class="menue-sr" aria-live="polite"></p>`;
     const $ = (sel) => root.querySelector(sel);
-    if (welle3('kopfmarke')) $('.menue-kopf').insertAdjacentHTML('afterbegin', marke());
     // Fokusrahmen erst nach einer Taste: Chrome zeigt ihn sonst auch, wenn das Menü nach einem Klick ins Leere (etwa auf
     // den Startbildschirm) den Fokus setzt; mit Zeiger oder Finger bedient, bleibt er weg (CSS .menue-zeiger)
     addEventListener('pointerdown', () => root.classList.add('menue-zeiger'), true);
@@ -402,7 +389,7 @@ const createMenu = (() => {
       const warVorher = (k) => (k === polar ? ab > WELTEN.length : k <= ab);
 
       const kern = clamp(0.45 * s, 1.4, 2.7), ring = ringRadius(s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
-      const abstand = etikettAbstand(s, welle3('menuekarte'));
+      const abstand = etikettAbstand(s);
       // Netz der Sternkarte: Kreise um den Pol, Stundenlinien, in der Karte
       const [px, py] = P(polar), weit = Math.hypot(W, H) + Math.hypot(px, py);
       let netz = '';

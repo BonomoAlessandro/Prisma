@@ -1,5 +1,5 @@
-// Knopfwerk (Ticket 07 von .scratch/aussehen/, P6a): was alle Knöpfe gemeinsam haben. Drücken, Ring am Tipp-Punkt und
-// Aufleuchten, dazu der Pfeil von «Neustart» und der Tastenton. Die Formen stehen in src/stil/baustein.css.
+// Knopfwerk (Ticket 07 von .scratch/aussehen/, P6a): was alle Knöpfe gemeinsam haben. Drücken und Ring am Tipp-Punkt,
+// dazu der Pfeil von «Neustart» und der Tastenton. Die Formen stehen in src/stil/baustein.css.
 import { ui } from './ui.js';
 import { wenigerBewegung } from '../konfiguration.ts';
 import { audio } from '../ton.js';
@@ -105,15 +105,6 @@ const knopfwerk = {
     el.classList.toggle('gedrueckt', an);
     return el.animate([von], { id: 'druck', duration: an ? KNOPFWERTE.hin : KNOPFWERTE.zurueck,
       easing: an ? 'ease-out' : KNOPFWERTE.federn });
-  },
-  /** Den Knopf el einmal aufleuchten lassen (ms). */
-  leuchte(el, ms = 300) {
-    el.classList.remove('leuchtet');
-    void el.offsetWidth; // läuft es noch: von vorn
-    el.style.setProperty('--leuchten', `${ms}ms`);
-    el.classList.add('leuchtet');
-    clearTimeout(el.leuchtUhr);
-    el.leuchtUhr = setTimeout(() => { el.classList.remove('leuchtet'); el.style.removeProperty('--leuchten'); }, ms);
   },
 
   /* ---------- Ring am Tipp-Punkt ---------- */

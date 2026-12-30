@@ -1,11 +1,10 @@
 // Beleuchtung und Bildschritte (Bloom, Pinsel, letzter Schritt) (Ticket 04 von .scratch/umbau/, bis dahin in
 // index.html).
-import { weltwerte } from './brett/brett.js';
+import './brett/brett.js';
 import { IS_MOBILE, LOOK, PLATE, QUALITY } from './konfiguration.ts';
 import { camera, discardDepth, HDR_SUPPORTED, HDR_TYPE, renderer, scene, SCENE_PREPASSES } from './szene.js';
-import { glf, glm3, glv, skyTheme } from './himmel/skybox.js';
+import { glf, glm3, glv } from './himmel/skybox.js';
 import { alsGlobal } from './testschnittstelle.ts';
-import { welle3 } from './welle3.js';
 
 /* =====================================================================
    BELEUCHTUNG — Museumsspot als Hauptlicht
@@ -32,18 +31,6 @@ scene.add(keyLight, keyLight.target);
    POST-PROCESSING
    ===================================================================== */
 
-/**
- * So viel dunkler wird das Bild hinter der Kopfzeile (hochkant, das oberste Zehntel, darunter läuft es über ein Zehntel
- * aus) am Vulkan und bei den Planeten: Dort laufen helle Adern bzw. ein Planet durch die Schrift, ihr Schleier allein
- * reicht nicht. 0: aus, der Schritt (nach der Vignette, uKopf) steht dann nicht im Shader.
- */
-const KOPFGRUND = welle3('kopfgrund-stark') ? 0.55 : welle3('kopfgrund') ? 0.35 : 0;
-/**
- * Vignette in den Welten bei Tag (Meer, Wüste: Weltwert uWeltHell) statt LOOK.vignette, null: überall dieselbe. Auf hellem
- * Himmel und Sand lag sie als dunkler Rahmen; mit dem Weltwert gleitet sie von einer Welt zur anderen.
- */
-const VIGNETTE_HELL = welle3('vignette-leicht') ? 0.2 : welle3('vignette') ? 0.35 : null;
-
 const FinalShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -53,13 +40,12 @@ const FinalShader = {
     uVignette: { value: LOOK.vignette },
     uAberration: { value: LOOK.aberration },
     uGrain: { value: LOOK.grain },
-    ...(KOPFGRUND ? { uKopf: { value: 0 } } : {}),
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform vec2 uResolution;
-    uniform float uTime, uExposure, uVignette, uAberration, uGrain;${KOPFGRUND ? '\n    uniform float uKopf;' : ''}
+    uniform float uTime, uExposure, uVignette, uAberration, uGrain;
     varying vec2 vUv;
 
     // ACES Filmic (identisch zu three.js ACESFilmicToneMapping)
@@ -103,8 +89,7 @@ const FinalShader = {
 
       // Vignette
       float vig = smoothstep(1.05, 0.25, length(ca));
-      col *= mix(1.0 - uVignette, 1.0, vig);${KOPFGRUND ? `
-      col *= 1.0 - uKopf * smoothstep(0.80, 0.90, vUv.y);` : ''}
+      col *= mix(1.0 - uVignette, 1.0, vig);
 
       col = acesFilmic(col);
       col = linearToSRGB(col);
@@ -846,13 +831,6 @@ function createComposer() {
   finalPass.render = function (...args) {
     bloomUniforms.uBloom.value = bloom.applied ? bloom.copyUniforms.opacity.value : 0;
     bloom.applied = false;
-    if (VIGNETTE_HELL !== null) {
-      finalPass.uniforms.uVignette.value = LOOK.vignette + (VIGNETTE_HELL - LOOK.vignette) * weltwerte.uWeltHell.value;
-    }
-    if (KOPFGRUND) {
-      const u = finalPass.uniforms, hoch = u.uResolution.value.x < u.uResolution.value.y;
-      u.uKopf.value = hoch ? KOPFGRUND * ((skyTheme.weight.volcano ?? 0) + (skyTheme.weight.solar ?? 0)) : 0;
-    }
     return renderFinal.apply(this, args);
   };
   // Rendert direkt auf den Bildschirm: ohne Swap wird der zweite Composer-Puffer nie gebunden

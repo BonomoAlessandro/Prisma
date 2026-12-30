@@ -1,4 +1,4 @@
-// Vom Dorf in den Bergwald (story.dorfEnde, uebergabe, enter, fall, land; Welle 3, Ticket 17): der Ablauf der Geschichte
+// Vom Dorf in den Bergwald (story.dorfEnde, uebergabe, enter, fall, land): der Ablauf der Geschichte
 // (src/seite/geschichte/geschichte.js) mit einer eigenen Uhr, rund 60 Bilder je Sekunde, und Attrappen für die übrige Seite;
 // three rechnet echt. Ein Spieler tippt 0,4 s nach jeder Aufforderung. Läuft in Node ohne Browser:
 // node tests/uebergabe.test.mjs
@@ -22,7 +22,7 @@ const stuecke = (p, muster) => { const t = text(p); return muster.map((re) => t.
 const DATEN = stuecke('src/seite/geschichte/daten.js', [/^const STORY_UP = [\d.]+;/m, /^const STORY_CARRIERS = \{[\s\S]*?^\};/m,
   /^const STORY_FLUG = \{[\s\S]*?^\};/m, /^const STORY_UEBERGABE = \{[\s\S]*?^\};/m, /^const STORY_SKIP_RUHE = .*$/m]);
 const ABLAUF = stuecke('src/seite/geschichte/geschichte.js', [/^const storyEase = .*$/m, /^const storyLinear = .*$/m,
-  /^const storyRampe = [\s\S]*?^\};/m, /^const storyFall = .*$/m, /^const DORF_SEITE = .*$/m, /^const storySleep = .*$/m,
+  /^const storyRampe = [\s\S]*?^\};/m, /^const storyFall = .*$/m, /^const LANDUNG = \{[\s\S]*?^\};/m, /^const DORF_SEITE = .*$/m, /^const storySleep = .*$/m,
   /^const story = \{[\s\S]*?^\};/m, /^const _storyDir = .*$/m]);
 const UEBERGABE = new Function(`${DATEN}\nreturn STORY_UEBERGABE;`)();
 
@@ -32,40 +32,41 @@ const klassen = (...k) => {
   return { contains: (x) => s.has(x), add: (...x) => x.forEach((y) => s.add(y)), remove: (...x) => x.forEach((y) => s.delete(y)),
     toggle: (x, an = !s.has(x)) => { if (an) s.add(x); else s.delete(x); } };
 };
-const SATZ = { alt: 'geschichte.dorf.ende', neu: 'geschichte.dorf.endeLicht', wald: 'Ankunft im Bergwald' };
-const HOCH = { [SATZ.neu]: 0.44, [SATZ.wald]: 0.38 };
+const SATZ = { dorf: 'geschichte.dorf.ende', wald: 'Ankunft im Bergwald' };
+const HOCH = { [SATZ.dorf]: 0.44, [SATZ.wald]: 0.38 };
 
 /**
  * Das Ende des Dorfs von «In den Bergwald» bzw. «Dorf überspringen» an. himmel: s, bis der Himmel des Bergwalds da ist;
  * sinkt: s, bis das alte Brett versunken ist; theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
  */
-async function abschied(schalter, { geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5 } = {}) {
+async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5 } = {}) {
   let jetzt = 0, nummer = 0, bereitAb = 0, versunken = Infinity;
   const uhren = new Map(), log = [], bilder = [], zeit = () => jetzt / 1000, melde = (was, mehr = {}) => log.push({ t: zeit(), was, ...mehr });
   const board = L.createBoard(L.LEVELS[L.TUTORIAL_COUNT - 1]), camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 200);
   const cameraRig = { target: new THREE.Vector3(), userTheta: theta, goalTheta: theta, homing: null };
-  const flow = { state: 'play', solved: geloest }, zeilen = {}, teil = (s) => (zeilen[s] ??= { textContent: '', classList: klassen(), animate: (bilder, ms) => melde('blendet aus', { teil: s, ms, von: bilder[0].opacity }), replaceChildren: nichts });
+  const flow = { state: 'play', solved: geloest }, zeilen = {}, teil = (s) => (zeilen[s] ??= { textContent: '', classList: klassen(), replaceChildren: nichts });
   const cap = { classList: klassen(), offsetWidth: 0, querySelector: teil };
   const el = { classList: klassen('hidden'), dataset: {}, contains: () => false, querySelector: () => cap };
   const skyTheme = { current: 'village', fadeTime: 1, byId: new Map(['village', 'forest'].map((id) => [id, { sky: {} }])),
     set(id) { if (id !== this.current) { this.current = id; bereitAb = jetzt + himmel * 1000; melde('Himmel'); } }, get ready() { return jetzt >= bereitAb; } };
   const wald = L.LEVELS.findIndex((l) => l.name === 'Wasserfarbe');
-  const wuermchen = sitzen ? { da: true, plaetze: wuermchenPlaetze(4.585), jetzt() { return this.plaetze.map((p) => wuermchenBild(p, 3)); }, sitzen(da) { this.da = da; } } : null;
+  const wuermchen = { da: sitzen, plaetze: wuermchenPlaetze(4.585), jetzt() { return this.plaetze.map((p) => wuermchenBild(p, 3)); }, sitzen(da) { this.da = da; } };
   const umwelt = { THREE, camera, cameraRig, flow, skyTheme, wuermchen, abflug, mulberry32, Y_AXIS: new THREE.Vector3(0, 1, 0), _gazeLook: new THREE.Vector3(),
     FIXED_TIME: null, BOARD: 8.4, PLATE: 9.8, LAYER_NO_REFLECT: 1, BEAM_Y: 0.42, innerHeight: 873, urlSky: null,
-    wenigerBewegung: () => ruhig, welle3: (n) => schalter.includes(n), $: () => el, t: (k) => k, gridToWorld: (x, z, y, v) => v.set((x - 3) * 1.2, y, (z - 3) * 1.2),
+    wenigerBewegung: () => ruhig, $: () => el, t: (k) => k, gridToWorld: (x, z, y, v) => v.set((x - 3) * 1.2, y, (z - 3) * 1.2),
     renderer: { getPixelRatio: () => 1 }, ruhe: { lade: (p) => p }, scene: { add: nichts }, sceneLoop: { wake: nichts }, game: { board },
-    prepareLevel: nichts, setHovered: nichts, audio: { rotate: nichts }, celebration: { active: false }, leistung: { waehrend: (n, p) => p },
+    prepareLevel: nichts, setHovered: nichts, audio: { rotate: nichts, stern: nichts }, celebration: { active: false }, leistung: { waehrend: (n, p) => p },
     himmelsWagen: { richtung: (k, z) => z.set((k - 4) * 0.08, 0.75 + 0.03 * (k % 2), -1).normalize() }, wagen: { form: Array(7) }, progress: { save: nichts }, LEVELS: L.LEVELS, STORY_LEVELS: L.STORY_LEVELS, TUTORIAL_COUNT: L.TUTORIAL_COUNT, IS_TOUCH: true,
     ui: { hideSolved: nichts, hideHud: nichts, sternGezeigt: () => false }, document: { activeElement: null }, getComputedStyle: () => ({ opacity: '1' }),
     setShown: (e, an) => e?.classList?.toggle('hidden', !an), ladeZeichen: { warte: (an) => { if (an && !(log.at(-1)?.was === 'Ladezeichen')) melde('Ladezeichen'); } },
     STORY_CHAPTERS: [{ station: 1, sky: 'forest', title: 'Bergwald', travel: SATZ.wald, carrier: 'glow' }], storyChapterId: () => 'wald',
-    STORY_DORF: { station: 0, title: 'Im Dorf', sky: 'village', get ende() { return SATZ.alt; } },
+    STORY_DORF: { station: 0, title: 'Im Dorf', sky: 'village', ende: SATZ.dorf },
     changeLevel(i) { // das Brett versinkt, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
       melde('versinkt');
       versunken = jetzt + sinkt * 1000;
       if (cameraRig.goalTheta) cameraRig.homing = { theta: cameraRig.goalTheta, t: 0, duration: 0.8 + 0.25 * Math.abs(cameraRig.goalTheta) };
     },
+    weltwerte: { uWeltHell: { value: 0 } }, starteRing: () => melde('Lichtkreis'),
     enterLevel(i) { melde('Brett', { index: i }); flow.state = 'in'; flow.solved = false; },
     performance: { now: () => jetzt }, setTimeout: (tun, ms = 0) => { uhren.set(++nummer, { wann: jetzt + ms, tun }); return nummer; }, clearTimeout: (id) => uhren.delete(id) };
   const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));
@@ -123,41 +124,24 @@ const ankunft = (r, was = '') => {
   assert.ok(r.stand.gesehen.includes('wald') && !r.story.entering && !r.story.haltAuf && r.story.gaze === 0 && !r.story.flare.visible, `${was}: Einstieg gesehen, nichts bleibt`);
 };
 
-await test('ohne Schalter wie bisher: Satz mit Tippen, dann der Einstieg mit Tippen (zwei Tipps)', async () => {
-  const r = await abschied([]);
-  assert.deepEqual([r.tipps, r.stand.dorf.ende, saetze(r).map((s) => s.satz)], [2, 'gespielt', [SATZ.alt, SATZ.wald]]);
-  assert.deepEqual(r.log.filter((x) => x.was === 'Leiste').map((x) => x.now), [undefined, 1]);
-  assert.equal(r.story.carrier.von, null, 'der Träger kommt von der Seite, nicht vom Brett');
-  // die Aufforderung am Abschied geht mit dem Tipp, in 150 ms (F2; die am Einstieg mit anhalten)
-  const weg = r.log.filter((x) => x.was === 'blendet aus');
-  assert.deepEqual(weg.map(({ teil, ms, von }) => [teil, ms, von]), [['.tap', 150, '1']]);
-  assert.ok(weg[0].t - r.erst('Tipp') < 0.04);
+await test('genau ein Tipp, zwei Sätze mit Leiste, der erste steht 2,6 s ganz da', async () => {
+  const r = await abschied({ himmel: 1.5 }), lesen = 2.6, [dorf, wald, ...mehr] = saetze(r);
+  assert.deepEqual([r.tipps, r.stand.dorf.ende, dorf.satz, wald.satz, mehr.length], [1, 'gespielt', SATZ.dorf, SATZ.wald, 0]);
+  assert.deepEqual(r.log.filter((x) => x.was === 'Leiste').map((x) => x.now), [0, 1], 'beide in der Gestalt der Ankunft');
+  assert.deepEqual(r.log.filter((x) => x.was === 'zuckt').map((x) => x.k), [1]);
+  assert.ok(Math.abs(dorf.von - UEBERGABE.satz) < 0.05, `der Satz kommt nach ${dorf.von} s`);
+  const voll = dorf.von + 0.8;
+  assert.ok(dorf.bis - voll >= lesen - 0.05 && dorf.bis - voll < lesen + 0.4, `${(dorf.bis - voll).toFixed(2)} s ganz da`);
+  assert.ok(r.erst('versinkt') >= UEBERGABE.steigen - 0.02, 'das Brett versinkt erst, wenn der Blick oben ist');
+  assert.equal(r.erst('Ladezeichen'), undefined);
+  // vom ersten Licht an ist immer etwas da: der Lichtpunkt oder ein Satz, höchstens 0,1 s nicht
+  let leer = 0, laengste = 0;
+  for (const b of r.bilder.filter((q) => q.t > UEBERGABE.licht[0] + 0.1 && q.t < r.erst('Brett'))) { leer = b.licht > 0.05 || b.satz ? 0 : leer + 1 / 60; laengste = Math.max(laengste, leer); }
+  assert.ok(laengste <= 0.1, `${laengste} s leerer Himmel`);
   ankunft(r);
 });
-for (const [name, lesen] of [['uebergabe', 2.6], ['uebergabe-ruhig', 3.4]]) {
-  await test(`${name}: genau ein Tipp, zwei Sätze mit Leiste, der erste steht ${lesen} s ganz da`, async () => {
-    const r = await abschied([name], { himmel: 1.5 }), [dorf, wald, ...mehr] = saetze(r);
-    assert.deepEqual([r.tipps, r.stand.dorf.ende, dorf.satz, wald.satz, mehr.length], [1, 'gespielt', SATZ.neu, SATZ.wald, 0]);
-    assert.deepEqual(r.log.filter((x) => x.was === 'Leiste').map((x) => x.now), [0, 1], 'beide in der Gestalt der Ankunft');
-    assert.deepEqual(r.log.filter((x) => x.was === 'zuckt').map((x) => x.k), [1]);
-    assert.ok(Math.abs(dorf.von - UEBERGABE.satz) < 0.05, `der Satz kommt nach ${dorf.von} s`);
-    const voll = dorf.von + 0.8;
-    assert.ok(dorf.bis - voll >= lesen - 0.05 && dorf.bis - voll < lesen + 0.4, `${(dorf.bis - voll).toFixed(2)} s ganz da`);
-    assert.ok(r.erst('versinkt') >= UEBERGABE.steigen - 0.02, 'das Brett versinkt erst, wenn der Blick oben ist');
-    assert.equal(r.erst('Ladezeichen'), undefined);
-    // vom ersten Licht an ist immer etwas da: der Lichtpunkt oder ein Satz, höchstens 0,1 s nicht
-    let leer = 0, laengste = 0;
-    for (const b of r.bilder.filter((q) => q.t > UEBERGABE.licht[0] + 0.1 && q.t < r.erst('Brett'))) { leer = b.licht > 0.05 || b.satz ? 0 : leer + 1 / 60; laengste = Math.max(laengste, leer); }
-    assert.ok(laengste <= 0.1, `${laengste} s leerer Himmel`);
-    ankunft(r);
-  });
-}
-await test('uebergabe-ruhig gewinnt über uebergabe', async () => {
-  const [a, b] = [await abschied(['uebergabe-ruhig']), await abschied(['uebergabe', 'uebergabe-ruhig'])];
-  assert.equal(a.erst('Brett'), b.erst('Brett'));
-});
 await test('ein Tipp beim Lesen kürzt die Mindestzeit, aber nicht den Himmel; danach wartet das Licht trotzdem auf den Tipp', async () => {
-  const mitTipp = (himmel) => { let getippt = false; return abschied(['uebergabe'], { himmel, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }); };
+  const mitTipp = (himmel) => { let getippt = false; return abschied({ himmel, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }); };
   const kurz = await mitTipp(0.3), lang = await mitTipp(5), wechsel = (r) => saetze(r)[0].bis;
   assert.deepEqual([kurz.tipps, lang.tipps], [2, 2], 'einer zum Kürzen, einer zum Fallen');
   assert.ok(wechsel(kurz) < 2.2, `nach ${wechsel(kurz)} s`);
@@ -166,18 +150,18 @@ await test('ein Tipp beim Lesen kürzt die Mindestzeit, aber nicht den Himmel; d
   ankunft(kurz);
   ankunft(lang);
 });
-await test('der Himmel kommt nicht: nach 8 s geht es weiter wie bisher, mit dem Ladezeichen', async () => {
-  const r = await abschied(['uebergabe'], { himmel: 12 });
+await test('der Himmel kommt nicht: nach 8 s geht es weiter, mit dem Ladezeichen', async () => {
+  const r = await abschied({ himmel: 12 });
   assert.ok(r.erst('Ladezeichen') > 9 && r.erst('Ladezeichen') < 12, `${r.erst('Ladezeichen')} s`);
   assert.equal(r.tipps, 1);
   ankunft(r);
 });
 await test('das Licht entsteht über den Kristallen, steigt im Bild gerade auf und ist dort immer gleich gross; kein Punkt springt', async () => {
   for (const sitzen of [false, true]) {
-    const r = await abschied(['uebergabe'], { sitzen }), auf = r.bilder.filter((b) => b.t <= UEBERGABE.steigen + 0.02), oben = r.bilder.filter((b) => b.t > UEBERGABE.steigen + 0.1 && b.satz === SATZ.neu);
+    const r = await abschied({ sitzen }), auf = r.bilder.filter((b) => b.t <= UEBERGABE.steigen + 0.02), oben = r.bilder.filter((b) => b.t > UEBERGABE.steigen + 0.1 && b.satz === SATZ.dorf);
     assert.ok(auf[0].r < 30 && Math.abs(oben[0].r - 60) < 0.01);
     for (const b of auf) assert.ok(Math.abs(b.gross / b.r - 5 / 60) < 1e-3, 'scheinbar so gross wie im Einstieg');
-    for (const b of oben) assert.ok(Math.abs(b.x) < 0.02 && Math.abs(b.y - HOCH[SATZ.neu]) < 0.02, `steht nicht über dem Satz: ${b.x}, ${b.y}`);
+    for (const b of oben) assert.ok(Math.abs(b.x) < 0.02 && Math.abs(b.y - HOCH[SATZ.dorf]) < 0.02, `steht nicht über dem Satz: ${b.x}, ${b.y}`);
     const [a, z] = [auf[0], auf.at(-1)];
     for (const b of auf) assert.ok(Math.abs((b.x - a.x) * (z.y - a.y) - (b.y - a.y) * (z.x - a.x)) < 0.02, 'gerade');
     // Sprung: So weit liegt ein Punkt neben der Fortsetzung seiner Bewegung (Welt, auf den Abstand des Bretts umgerechnet)
@@ -200,7 +184,7 @@ await test('das Licht entsteht über den Kristallen, steigt im Bild gerade auf u
   }
 });
 await test('«Dorf überspringen» in Übung 4 nimmt denselben Weg, von der Mitte des Bretts aus', async () => {
-  const r = await abschied(['uebergabe'], { geloest: false }), a = r.bilder[0];
+  const r = await abschied({ geloest: false }), a = r.bilder[0];
   assert.deepEqual([r.tipps, r.stand.dorf.ende], [1, 'uebersprungen']);
   assert.ok(Math.abs(a.x) < 0.02 && Math.abs(a.y) < 0.12, `${a.x}, ${a.y}`);
   ankunft(r);
@@ -208,7 +192,7 @@ await test('«Dorf überspringen» in Übung 4 nimmt denselben Weg, von der Mitt
 await test('Esc: landet weich im selben Level, wann immer es kommt, ohne Tipp', async () => {
   for (const wann of [0.2, 1.2, 2.5, 4.3, 5.2]) {
     let weg = false;
-    const r = await abschied(['uebergabe'], { tippt: false, tun: ({ zeit, story }) => { if (!weg && zeit() > wann) { weg = true; story.skip(true); } } });
+    const r = await abschied({ tippt: false, tun: ({ zeit, story }) => { if (!weg && zeit() > wann) { weg = true; story.skip(true); } } });
     assert.equal(r.tipps, 0);
     ankunft(r, `nach ${wann} s`);
   }
@@ -217,37 +201,35 @@ await test('gedrehtes Brett: Die Kamera fliegt heim, das Licht bleibt vor ihr, u
   // eilig: Der Himmel ist gleich da, und ein Tipp kürzt das Lesen, bevor die Kamera daheim ist
   for (const [theta, eilig] of [[1.2, false], [-2.6, false], [-2.6, true]]) {
     let getippt = !eilig;
-    const r = await abschied(['uebergabe'], { theta, himmel: eilig ? 0.1 : 2.6, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }), stehend = r.bilder.filter((b) => b.t > 1.9 && b.t < r.log.findLast((x) => x.was === 'Tipp').t);
+    const r = await abschied({ theta, himmel: eilig ? 0.1 : 2.6, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }), stehend = r.bilder.filter((b) => b.t > 1.9 && b.t < r.log.findLast((x) => x.was === 'Tipp').t);
     for (const b of stehend) assert.ok(Math.abs(b.x) < 0.02 && b.y > 0.3 && b.y < 0.5, `${theta}: ${b.x.toFixed(3)}, ${b.y.toFixed(3)} nach ${b.t.toFixed(2)} s`);
     const winkel = r.story.gazeDir.x / Math.hypot(r.story.gazeDir.x, r.story.gazeDir.z);
     assert.ok(Math.abs(winkel) < 0.1, `Blick ${winkel}`);
     ankunft(r);
   }
 });
-await test('Das Licht fällt erst, wenn das alte Brett versunken ist, auch wenn längst getippt ist, mit und ohne uebergabe', async () => {
-  for (const schalter of [[], ['uebergabe']]) {
-    const sinkt = 16, r = await abschied(schalter, { sinkt }), frei = r.erst('versinkt') + sinkt, getippt = r.log.findLast((x) => x.was === 'Tipp').t;
-    assert.ok(getippt < frei - 3, `${schalter}: der letzte Tipp kommt vorher (${getippt}, versunken nach ${frei} s)`);
-    const oben = r.bilder.filter((b) => b.t > getippt && b.t < frei - 0.02);
-    assert.ok(oben.length > 100 && oben.every((b) => b.gaze === 1), `${schalter}: der Blick senkt sich vor dem Versinken`);
-    assert.ok(r.erst('Brett') > frei, `${schalter}: das neue Brett wächst nach ${r.erst('Brett')} s, das alte versinkt bis ${frei} s`);
-    ankunft(r);
-  }
+await test('Das Licht fällt erst, wenn das alte Brett versunken ist, auch wenn längst getippt ist', async () => {
+  const sinkt = 16, r = await abschied({ sinkt }), frei = r.erst('versinkt') + sinkt, getippt = r.log.findLast((x) => x.was === 'Tipp').t;
+  assert.ok(getippt < frei - 3, `der letzte Tipp kommt vorher (${getippt}, versunken nach ${frei} s)`);
+  const oben = r.bilder.filter((b) => b.t > getippt && b.t < frei - 0.02);
+  assert.ok(oben.length > 100 && oben.every((b) => b.gaze === 1), 'der Blick senkt sich vor dem Versinken');
+  assert.ok(r.erst('Brett') > frei, `das neue Brett wächst nach ${r.erst('Brett')} s, das alte versinkt bis ${frei} s`);
+  ankunft(r);
 });
 await test('«weniger Bewegung»: nichts fliegt, Licht und Träger blenden an ihrem Platz mit dem Satz ein', async () => {
-  const r = await abschied(['uebergabe'], { ruhig: true });
+  const r = await abschied({ ruhig: true });
   assert.equal(r.story.carrier.von, null);
   for (const b of r.bilder.filter((q) => q.t < 4)) {
-    assert.ok(Math.abs(b.x) < 0.03 && Math.abs(b.y - HOCH[SATZ.neu]) < 0.03, `${b.x}, ${b.y}`);
+    assert.ok(Math.abs(b.x) < 0.03 && Math.abs(b.y - HOCH[SATZ.dorf]) < 0.03, `${b.x}, ${b.y}`);
     if (b.t < UEBERGABE.satz) assert.ok(b.licht === 0 && (b.punkte ?? []).every((p) => p[3] === 0), 'noch nichts');
   }
   assert.equal(r.tipps, 1);
   ankunft(r);
 });
-await test('Nach der letzten gelösten Übung gibt es nichts mehr zu überspringen (F3), davor schon', async () => {
+await test('Nach der letzten gelösten Übung gibt es nichts mehr zu überspringen, davor schon', async () => {
   for (const [uebung, solved, darf] of [[0, false, true], [0, true, true], [3, false, true], [3, true, false]]) {
     let gesehen = null;
-    await abschied([], { tun: ({ story, flow, stand }) => {
+    await abschied({ tun: ({ story, flow, stand }) => {
       if (gesehen !== null) return;
       const alt = { inDorf: story.inDorf, uebung: story.uebung, solved: flow.solved, ende: stand.dorf.ende, entering: story.entering, running: story.running };
       Object.assign(story, { inDorf: true, uebung, entering: null, running: false });
@@ -267,19 +249,18 @@ await test('Nach der letzten gelösten Übung gibt es nichts mehr zu überspring
     assert.equal(gesehen, darf, `Übung ${uebung + 1}, gelöst ${solved}`);
   }
 });
-await test('Karte der letzten Übung: mit uebergabe lädt der Bergwald schon, ohne Schalter und davor nicht; an der Weltgrenze wie bisher', () => {
-  const laedt = (schalter, { inDorf = true, uebung = L.TUTORIAL_COUNT - 1, step = 0, weg = false } = {}) => {
-    const geladen = [], umwelt = { THREE, $: () => null, himmelsWagen: {}, welle3: (n) => schalter.includes(n), TUTORIAL_COUNT: L.TUTORIAL_COUNT, game: { levelIndex: 3 }, setTimeout: (tun) => tun(),
+await test('Karte der letzten Übung: Der Bergwald lädt schon, davor nicht; ebenso an der Weltgrenze die nächste Welt', () => {
+  const laedt = ({ inDorf = true, uebung = L.TUTORIAL_COUNT - 1, step = 0, weg = false } = {}) => {
+    const geladen = [], umwelt = { THREE, $: () => null, himmelsWagen: {}, TUTORIAL_COUNT: L.TUTORIAL_COUNT, game: { levelIndex: 3 }, setTimeout: (tun) => tun(),
       STORY_CHAPTERS: [{ sky: 'forest' }, { sky: 'beach' }], ui: { solvedVisible: () => !weg }, skyTheme: { preload: (id) => geladen.push(id) } };
     const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));
     Object.assign(story, { inDorf, uebung, step, steps: [{ c: 0 }, { c: 0 }, { c: 1 }], choosing: false, running: false }).preloadNext();
     return geladen.join();
   };
-  for (const schalter of [['uebergabe'], ['uebergabe-ruhig']]) assert.deepEqual([laedt(schalter), laedt(schalter, { uebung: 2 }), laedt(schalter, { weg: true })], ['forest', '', '']);
-  for (const schalter of [[], ['uebergabe']]) assert.deepEqual([0, 1, 2].map((step) => laedt(schalter, { inDorf: false, step })), ['', 'beach', '']);
-  assert.equal(laedt([]), '');
+  assert.deepEqual([laedt(), laedt({ uebung: 2 }), laedt({ weg: true })], ['forest', '', '']);
+  assert.deepEqual([0, 1, 2].map((step) => laedt({ inDorf: false, step })), ['', 'beach', '']);
 });
-await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die Vorschau auf der Kugel aus, sonst blendet sie wie bisher', async () => {
+await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die Vorschau auf der Kugel aus, sonst blendet sie', async () => {
   const vorschau = async (entering) => {
     const himmel = (hell) => ({ sky: { rings: Array.from({ length: 9 }, () => [hell, hell, hell]), stars: 1, starsAboveHorizon: true } }), werte = [], uniform = (value) => ({ value });
     const skyTheme = { current: 'village', fadeTime: 1, byId: new Map([['village', himmel(0)], ['forest', himmel(1)]]), weight: { village: 1, forest: 0 }, set(id) { this.current = id; }, get ready() { return this.weight.forest === 1; } };
@@ -300,9 +281,9 @@ await test('Himmelswechsel: Steht der Horizont im Bild (uebergabe), bleibt die V
     return werte.map(([an]) => an);
   };
   assert.deepEqual([...new Set(await vorschau({ skip: false, traegt: true }))], [0]);
-  for (const entering of [null, { skip: false }]) assert.ok(Math.max(...await vorschau(entering)) === 1, 'ohne uebergabe wie bisher');
+  for (const entering of [null, { skip: false }]) assert.ok(Math.max(...await vorschau(entering)) === 1, 'sonst');
 });
-// Die Bühne geht zweimal aus (F5): vor dem Ladezeichen ohne die Glühwürmchen, vor der Blende in den Einstieg alles
+// Die Bühne geht zweimal aus: vor dem Ladezeichen ohne die Glühwürmchen, vor der Blende in den Einstieg alles
 await test('Bühne: Der zweite Aufruf von himmelWeg lässt den Stern aus und nimmt nur noch die Glühwürmchen, der dritte nichts', () => {
   const [glatt, dauer, noch, weg] = [/^  const smooth01 = .*$/m, /^  const HIMMEL_AUS_MS = \d+;/m, /^ +const noch = \(seit\) => .*?;/m, /^    himmelWeg\(wuermer = true\) \{[\s\S]*?^    \},/m]
     .map((re) => stuecke('src/seite/geschichte/buehne.js', [re]));
@@ -319,7 +300,7 @@ await test('Bühne: Der zweite Aufruf von himmelWeg lässt den Stern aus und nim
   scene.himmelWeg();
   assert.deepEqual([hell(5000), hell(5075)], [[0, 0], [0, 0]], 'was aus ist, bleibt aus');
 });
-// Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn (F5)
+// Das Angebot nach dem Prolog (story.offer): Der Himmel der gewählten Welt fehlt noch, die Bühne wartet auf ihn
 await test('Warten auf den Wald: Polarstern und Wagen der Bühne gehen einmal, bevor das Ladezeichen da ist, die Glühwürmchen bleiben', async () => {
   const warte = async (fehlt, ueben = false) => {
     let jetzt = 0;

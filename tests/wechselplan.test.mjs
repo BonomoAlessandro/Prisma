@@ -27,18 +27,18 @@ test('Jedes flache Level: «Weiter» bis spielbar höchstens 1,4 s, auch vom ung
     for (const e of elemente.filter(isRotatable)) assert.ok(p.steht.get(e) <= p.spielbar, name);
   }
 });
-test('Jedes Brett: Die Antwort beginnt sofort, und alles ist versunken, wenn der Abbau endet', () => {
+test('Jedes Brett: Die Antwort beginnt sofort, und beim Aufbau steht alles, wenn er endet', () => {
   for (const [name, elemente] of BRETTER) {
-    for (const p of [abbauplan(elemente), aufbauplan(elemente)]) {
-      assert.equal(Math.min(...p.verzug.values()), 0, name);
-      assert.equal(Math.max(...p.steht.values()), p.dauer, name);
-    }
+    for (const p of [abbauplan(elemente), aufbauplan(elemente)]) assert.equal(Math.min(...p.verzug.values()), 0, name);
+    const auf = aufbauplan(elemente);
+    assert.equal(Math.max(...auf.steht.values()), auf.dauer, name);
   }
 });
-test('Ungünstigstes Brett (alle Rollen, volle Diagonale): 0,466 s, spielbar 0,906 s, ganz 0,966 s', () => {
+test('Ungünstigstes Brett (alle Rollen, volle Diagonale): 0,456 s, spielbar 0,906 s, ganz 0,966 s', () => {
   const voll = [el('source', 0, 0), el('mirror', 6, 6), el('prism', 6, 6), el('filter', 6, 6), el('combiner', 6, 6),
     el('target', 6, 6)];
-  nahe(abbauplan(voll).dauer, 0.466, 'Abbau');
+  nahe(Math.max(...abbauplan(voll).steht.values()), 0.466, 'versunken');
+  assert.equal(abbauplan(voll).dauer.toFixed(3), '0.456', 'Abbau');
   nahe(aufbauplan(voll).spielbar, 0.906, 'spielbar');
   nahe(aufbauplan(voll).dauer, 0.966, 'ganz');
 });
@@ -55,25 +55,21 @@ test('Rollen: Lampen und Blocker, Spiegel, Prismen, Filter, Kombinatoren, Krista
 test('Naht: vom letzten Bild des Abbaus zum ersten des Aufbaus ist nie alles unter 10 Prozent, bei keinem Bildtakt', () => {
   const groesste = (p, t, kurve) => Math.max(...[...p.verzug.values()].map((v) => kurve(Math.min(1, Math.max(0, (t - v) / p.je)))));
   for (const anlauf of [true, false]) for (const [name, elemente] of BRETTER) {
-    const alt = abbauplan(elemente, { anlauf }), neu = aufbauplan(elemente);
+    const alt = abbauplan(elemente, anlauf), neu = aufbauplan(elemente);
     // Jedes Bild vor alt.dauer zeigt das alte Brett; das erste ab alt.dauer zeigt schon das neue mit Vorsprung (enterLevel)
     for (let t = 0; t < alt.dauer; t += 0.001) assert.ok(groesste(alt, t, (k) => versinken(k, anlauf)) >= NAHT.klein - 1e-9, `${name}, Abbau ${t}`);
     assert.ok(groesste(alt, alt.dauer + 1e-6, (k) => versinken(k, anlauf)) < NAHT.klein + 1e-3, `${name}: Der Abbau endet zu früh`);
     for (let t = NAHT.vorsprung; t < neu.dauer; t += 0.001) assert.ok(groesste(neu, t, easeOutBack) >= NAHT.klein, `${name}, Aufbau ${t}`);
     assert.ok(groesste(neu, NAHT.vorsprung, easeOutBack) >= 0.25, `${name}: erstes Bild ${groesste(neu, NAHT.vorsprung, easeOutBack)}`);
-    // «Weiter» bis spielbar: höchstens 0,04 s anders (im ruhigen Ablauf 0,05)
-    const frueher = abbauplan(elemente).dauer - alt.dauer + NAHT.vorsprung;
+    // höchstens 0,04 s früher, als wenn das eine Brett ganz versänke und das andere bei 0 begänne (im ruhigen Ablauf 0,05)
+    const frueher = Math.max(...alt.steht.values()) - alt.dauer + NAHT.vorsprung;
     assert.ok(frueher > 0 && frueher <= (anlauf ? 0.0405 : 0.05), `${name}: ${frueher} s früher`);
   }
 });
-test('Ohne naht: Pläne wie immer; versunkenAb ist die Umkehrung von versinken', () => {
-  for (const [name, elemente] of BRETTER.slice(0, 40)) {
-    assert.equal(abbauplan(elemente, false).dauer, Math.max(...abbauplan(elemente).steht.values()), name);
-  }
-  assert.equal(abbauplan([], { anlauf: true }).dauer, 0);
+test('versunkenAb ist die Umkehrung von versinken', () => {
   for (const anlauf of [true, false]) for (const rest of [0.05, 0.1, 0.5]) nahe(versinken(versunkenAb(rest, anlauf), anlauf), rest, `Rest ${rest}`);
 });
-test('Landung (?w3=landung): von der Mitte nach aussen, alle Ecken zugleich nach 0,212 s, früher als die Diagonale (0,42 s)', () => {
+test('Landung: von der Mitte nach aussen, alle Ecken zugleich nach 0,212 s, früher als die Diagonale (0,42 s)', () => {
   assert.equal(vonDerMitte({ x: 3, z: 3 }), 0);
   const ecken = [[0, 0], [6, 0], [0, 6], [6, 6]].map(([x, z]) => vonDerMitte({ x, z }));
   assert.deepEqual(new Set(ecken).size, 1);

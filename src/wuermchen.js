@@ -1,5 +1,5 @@
-// Glühwürmchen, die im Dorf nach der ersten gelösten Übung auf dem Hochbeet sitzen bleiben (Welle 3, Ticket 17,
-// ?w3=wuermchen): wo sie sitzen und wie sie dort schweben und glimmen. Reine Rechnung (tests/logic.test.mjs); gezeichnet
+// Glühwürmchen, die im Dorf nach der ersten gelösten Übung auf dem Hochbeet sitzen bleiben:
+// wo sie sitzen und wie sie dort schweben und glimmen. Reine Rechnung (tests/logic.test.mjs); gezeichnet
 // werden sie in src/seite/brett/brett.js (raisedBed), auf der Reise in den Bergwald fliegen sie dort los
 // (src/seite/geschichte/geschichte.js).
 import { mulberry32 } from './zufall.js';
@@ -34,7 +34,7 @@ export function wuermchenBild(p, t) {
 }
 
 /**
- * Abschied vom Dorf (?w3=uebergabe): von wo und ab wann (s) die n Punkte des Trägers losfliegen, { x, y, z, hell,
+ * Abschied vom Dorf (story.uebergabe): von wo und ab wann (s) die n Punkte des Trägers losfliegen, { x, y, z, hell,
  * groesse, ab }. Zuerst die, die auf dem Hochbeet sitzen (sitzende: wuermchenBild, mit seed), genau wo sie sind; die
  * übrigen tauchen aus den Kräutern auf, rings um das Brett.
  */

@@ -270,7 +270,8 @@
   .ueb[data-modus="seiten"] .ueb-legende { justify-content: center; margin-top: 8px; font-size: 10.5px; gap: 4px 14px; }
   .ueb[data-modus="seiten"] .ueb-fuss { position: absolute; right: 0; top: max(16px, env(safe-area-inset-top)); }
   .ueb[data-modus="seiten"] .ueb-stationen { min-height: 0; }
-  .ueb-h-name { font-size: 10px; letter-spacing: 0.12em; }
+  .ueb-h-name { font-size: 11px; letter-spacing: 0.12em; }
+  .ueb-h-name .ueb-h-zahl { font-size: 11px; }
   .ueb-seitenname { font-size: 17px; }
   .ueb-seitenname .ueb-welt-name { font-size: 13px; }
   .ueb[data-modus="seiten"] .ueb-kacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); }

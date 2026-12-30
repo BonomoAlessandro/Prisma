@@ -20,12 +20,9 @@ const DREHWERTE = {
   einrasten: 0.07, scheitel: 0.09, ueberschwingen: 5, ruhe: 0.34,
   // Ring, der am Boden ausläuft (W19, W20): Halbmesser von, bis; W21: Blitz und Ring je Element höchstens so oft
   ringMaus: { von: 0.5, bis: 0.8, dauer: 0.2 }, ringFinger: { von: 0.5, bis: 1.1, dauer: 0.35 },
-  // Ringe der Weigerung auf hellem Grund und des Tippens am gelösten Brett; mit deckt liegen sie als Farbe auf dem Grund
-  // (Deckkraft, mal 0,55 der Textur; voll: s in ganzer Stärke)
-  ringWeigernHell: { von: 0.7, bis: 1.1, dauer: 0.55, voll: 0.15, deckt: 1.6 },
-  // Der rote Ring endet mit seinem Schein an der Kante des Bretts (?w3=wellenrand, ringBisKante)
-  ringRand: 0.74, ringMindest: 0.15,
-  // «Nein» als Doppelschlag (?w3=nein-doppelt) im Takt des Wackelns (WEIGERN: zwei Schwingungen in 0,42 s); ab: s Verzug
+  // «Nein» als Doppelschlag im Takt des Wackelns (WEIGERN: zwei Schwingungen in 0,42 s); ab: s Verzug. Hell: auf hellem
+  // Grund, wie der Ring des Tippens am gelösten Brett; mit deckt liegen sie als Farbe auf dem Grund (Deckkraft, mal 0,55
+  // der Textur; voll: s in ganzer Stärke)
   ringeNein: [{ von: 0.5, bis: 0.85, dauer: 0.21, ab: 0 }, { von: 0.5, bis: 1.1, dauer: 0.3, ab: 0.21 }],
   ringeNeinHell: [{ von: 0.5, bis: 0.85, dauer: 0.21, ab: 0, voll: 0.08, deckt: 1.6 },
     { von: 0.5, bis: 1.1, dauer: 0.3, ab: 0.21, voll: 0.08, deckt: 1.6 }],

@@ -4,8 +4,7 @@ import { camera, sceneLoop } from './szene.js';
 import { FIXED_TIME, PLATE, PLATE_THICK, wenigerBewegung } from './konfiguration.ts';
 import { game } from './brett/feld.js';
 import { wuermchen } from './brett/brett.js';
-import { canvasEl, halten, sicht } from './eingabe.js';
-import { cameraRig } from './kamera.js';
+import { canvasEl, halten } from './eingabe.js';
 import { audio } from './ton.js';
 import { flow } from './levelfluss.js';
 import { story } from './geschichte/geschichte.js';
@@ -15,9 +14,7 @@ import {
   schrittZellen, schrittZiele, zelleVon,
 } from '../logik.js';
 import { huelle, stuetzpunkte } from '../umriss.js';
-import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
-import { satzLage, satzNach, waldhand, waldsatz } from '../waldhilfe.js';
-import { welle3 } from './welle3.js';
+import { satzLage, satzNach, waldsatz } from '../waldhilfe.js';
 import { alsGlobal } from './testschnittstelle.ts';
 import { beiSprachwechsel, t } from '../texte/sprache.js';
 
@@ -48,30 +45,27 @@ const FUEHRUNG = {
   kuppe: 0.42,                         // Höhe über dem Brett, wo die Fingerkuppe aufsetzt (Welt)
   wechsel: 0.6,                        // s nach einem geschafften Schritt, bis der nächste weich einblendet
   satz: 120,                           // ms: So bald steht der nächste Satz im Band, vor den Lichtkegeln
-  wackeln: 480,                        // ms: ebenso nach dem Antippen eines festen Steins (?w3=nachwackeln), WEIGERN.dauer + 60
-  // Im Bergwald (waldhilfe): ms, nachdem das Brett steht, bis der Satz bzw. die Hand kommt; ms: so lange zeigt sie dort das
-  // lange Drücken (eine Runde der Schleife); px, die der Satz mindestens von der Platte weg ist
-  wald: { satz: 600, hand: 1000, halten: 1800, abstand: 8 },
+  wackeln: 480,                        // ms: ebenso nach dem Antippen eines festen Steins, WEIGERN.dauer + 60
+  // Im Bergwald (waldhilfe): ms, nachdem das Brett steht, bis der Satz kommt; px, die er mindestens von der Platte weg ist
+  wald: { satz: 600, abstand: 8 },
   // Lichtkegel: Halbmesser um das Element (Welt; die Zelle misst CELL) in der Höhe hoehe über dem Brett; bis innen
   // (Anteil des Halbmessers) ganz hell, dann weich ins Abdunkeln (dunkel: Deckkraft über der übrigen Szene)
   kegel: { radius: 0.78, hoehe: 0.3, innen: 0.55, dunkel: 0.52 }, // dunkel 0,46 → 0,52 nach dem Poco-Test
   kegelAus: { dauer: 200, klein: 0.6 }, // ms: so geht ein alter Kegel, dabei schrumpft er auf klein
   // Hand am Handy hochkant (80 Prozent, CSS .fz-hand): ihr Kreis neben der Fingerspitze (naechsteHand); aus: ms
   handKlein: { x: 18, y: 26, r: 27 }, handAus: 160,
-  wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang), ebenso ein ganzer Satz (zeigeWisch)
-  wisch: { dauer: 1300, weit: 64 },    // ms, px: So weit links und rechts der Mitte des Bretts zieht die Hand (zeigeWisch)
+  wort: { gold: 400, zurueck: 300 },   // ms: das Wort der Geste im Band nach blossem Tippen (zeigeLang)
   // Das lange Drücken zeigt die Hand in Schleife (Bewegung und Takt im CSS, .schleife). Nach einem Tipp steigt sie dort
   // ein, kurz bevor der Finger aufsetzt (ms)
   schleifeAb: 380,
-  // ms: Der Kegel gibt den roten Rand des festen Spiegels frei (dauerVoll: die ganze rote Welle über, ?w3=nein-voll)
-  schein: { weg: 80, dauer: 500, dauerVoll: 600, wieder: 200 },
+  schein: { weg: 80, dauer: 600, wieder: 200 }, // ms: Der Kegel gibt den roten Rand des festen Spiegels frei, die roten Wellen über
   // Um einen Stein, der nicht dran ist, gibt das Abdunkeln sein Weigern frei (nichtDran; Halbmesser radius in der Welt,
   // so weit läuft sein roter Ring; ms, zusammen etwas länger als WEIGERN.dauer), der Kegel des richtigen pulst (puls)
   nein: { radius: 1.15, auf: 70, dauer: 380, zu: 250 }, puls: { dauer: 620, gross: 1.22 },
   // «Weiter» nach einem Tipp aufs Brett in einer Erklärung: Der Knopf wächst um gross und leuchtet, mit
   // einem Schein um sich, damit es vom Brett aus auffällt; dauer: ms
   weiter: { dauer: 680, gross: 1.06, flaeche: '#fff6e2', schein: '0 0 0 4px rgba(255, 217, 138, 0.35), 0 0 30px 8px rgba(255, 217, 138, 0.6)' },
-  // ebenso auf der Karte «Gelöst», in Weiss: Gold bleibt der Führung (?w3=weiterruf)
+  // ebenso auf der Karte «Gelöst», in Weiss: Gold bleibt der Führung
   weiterKarte: { flaeche: 'rgba(255, 255, 255, 0.3)', schein: '0 0 0 4px rgba(255, 255, 255, 0.28), 0 0 30px 8px rgba(255, 255, 255, 0.45)' },
 };
 
@@ -81,17 +75,15 @@ const kleineHand = () => matchMedia(seiteMedia('(max-width: 520px)')).matches;
 const fuehrung = {
   level: null,        // die geführte Übung (LEVELS[i]) oder null: keine Führung
   board: null,        // ihr Brett; ein neues (enterLevel) beginnt beim ersten Schritt
-  schritte: [],       // ihre Schritte (mitVorab)
-  schritt: 0,         // Platz in schritte; der letzte bleibt bis zum Lösen
+  schritt: 0,         // Platz in level.schritte; der letzte bleibt bis zum Lösen
   los: false,         // das Brett steht (flow play): Lichtkegel und Hand dürfen erscheinen
   fertig: false,      // gelöst: nichts mehr bis zum nächsten Brett
   wechselt: false,    // ein Schritt ist geschafft, der nächste blendet nach FUEHRUNG.wechsel ein
   satzWechselt: false, // im Band: so lange fehlt der Satz (FUEHRUNG.satz, kürzer als wechselt)
-  satzHaelt: false,   // dabei steht noch der alte, bis der feste Stein ausgewackelt hat (?w3=nachwackeln)
+  satzHaelt: false,   // dabei steht noch der alte, bis der feste Stein ausgewackelt hat
   satzUhr: 0,         // setTimeout dazu
   vorige: [],         // Zellen des geschafften Schritts: ihr Lichtkegel bleibt, solange es wechselt
   vorigeZiele: [],    // ebenso seine Ziele (zeigeZiele)
-  vorigeArt: null,    // und was ihn weitergeschaltet hat (weiter)
   hand: false,        // die Hand zeigt die Geste des Schritts vor (einmal je Schritt)
   vorzeigen: false,   // die Hand hat die Geste des Schritts noch nicht vorgezeigt (unter Menü und Übersicht wartet sie)
   nebenbei: [],       // offene Hinweise nebenbei (Schlüssel in NEBENBEI)
@@ -112,15 +104,14 @@ const fuehrung = {
   vergeblich: 0,      // blosse Tipps in diesem Schritt, wo nur langes Drücken dreht (schrittHandBleibt)
   handWeg: null,      // die Animation, mit der die Hand gerade geht
   weiterRuf: null,    // die Animation, mit der «Weiter» auf sich aufmerksam macht
-  wisch: null,        // die Hand, die das Ziehen vorzeigt (zeigeWisch)
-  wald: null,         // Hilfe im Bergwald { satz, steht: Er ist im Band zu sehen, hand: Zelle } (waldhilfe); null: keine oder vorbei
+  wald: null,         // Hilfe im Bergwald { satz, steht: Er ist im Band zu sehen } (waldhilfe); null: keine oder vorbei
   bild: null, handEl: null, // Ebene über dem Brett (#fuehrung): Abdunkeln, Lichtkegel, Hand
 
   /** Läuft die Führung für LEVELS[index] auf dem Brett? */
   fuehrt(index) { return !!this.level && this.level === LEVELS[index] && this.board === game.board; },
   aktiv() { return !!this.level && !this.fertig; },
   /** Der laufende Schritt (null: keiner mehr oder keine Führung). */
-  aktuell() { return this.aktiv() ? this.schritte[this.schritt] ?? null : null; },
+  aktuell() { return this.aktiv() ? this.level.schritte[this.schritt] ?? null : null; },
   /** Sperre: Darf el reagieren (drehen, als festes angetippt werden)? Ohne laufende Führung immer. */
   darf(el) { return !this.aktiv() || this.board !== game.board || schrittErlaubt(this.aktuell(), el); },
   /** Für die Auswahl beim Antippen (pickTapped): die Elemente des Schritts gewinnen; ohne Führung null. */
@@ -139,10 +130,9 @@ const fuehrung = {
     if (index !== this.benutztIn || !this.neustarten) { this.benutzt.clear(); this.benutztIn = index; }
     if (index === 0 && !this.neustarten) this.kameraBenutzt = false; // das Dorf beginnt von vorn
     if (this.kameraBenutzt) this.benutzt.add('kamera');
-    wuermchen?.sitzen(gefuehrt && (index > 0 || this.neustarten && wuermchen.da)); // bis das Dorf von vorn beginnt
+    wuermchen.sitzen(gefuehrt && (index > 0 || this.neustarten && wuermchen.da)); // bis das Dorf von vorn beginnt
     this.neustarten = false;
     this.level = gefuehrt ? lvl : null;
-    this.schritte = gefuehrt ? this.mitVorab(lvl) : [];
     this.board = game.board;
     this.wald = gefuehrt ? null : this.waldhilfe(index);
     this.schritt = 0;
@@ -150,15 +140,10 @@ const fuehrung = {
     this.vorige = [];
     this.vorigeZiele = [];
     this.vergeblich = 0;
-    this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n) && !this.schritte.some((s) => s.weiter === n)) : [];
+    this.nebenbei = gefuehrt ? (lvl.nebenbei ?? []).filter((n) => !this.benutzt.has(n)) : [];
     this.stoppeUhren();
     this.zeichneBild(true); // das vorige Brett: nichts mehr darüber
     this.zeichneBand();
-  },
-  /** Die Schritte der Übung lvl; nur mit «Sicht zurück» gibt es den Vergleich, in dem die Kamera ein eigener ist. */
-  mitVorab(lvl) {
-    if (!welle3('sicht')) return lvl.schritte;
-    return welle3('kameraschritt') ? [...lvl.vorab ?? [], ...lvl.schritte] : lvl.schritte;
   },
   /** Das Brett steht (updateFlow): Abdunkeln, Lichtkegel, die Hand zeigt den laufenden Schritt vor. */
   start() {
@@ -168,50 +153,20 @@ const fuehrung = {
     this.beginneSchritt();
   },
   /**
-   * Nach dem Dorf, in den ersten Leveln des Bergwalds, hilft die Führung noch einmal, ohne Schritte (aktiv bleibt false):
-   * nichts ist gesperrt oder abgedunkelt. ?w3=waldsatz: ein Satz im Band; ?w3=waldhand: Wer das Dorf nicht gespielt hat,
-   * sieht einmal die Hand am ersten Stein der Lösung. Beides geht mit der ersten Drehung (waldEnde).
+   * Nach dem Dorf, in den ersten Leveln des Bergwalds, hilft die Führung noch einmal mit einem Satz im Band, ohne Schritte
+   * (aktiv bleibt false): nichts ist gesperrt oder abgedunkelt. Er geht mit der ersten Drehung (waldEnde).
    */
   waldhilfe(index) {
     if (!story.drives(index) || story.inDorf) return null;
     const { grade, steps, step, stand, replay } = story, { c } = steps[step];
-    const lage = { grad: grade, c, platz: step - steps.findIndex((s) => s.c === c), replay, geloest: stand.geloest.includes(LEVELS[index].name) };
-    const satz = welle3('waldsatz') ? waldsatz(lage) : null;
-    const hand = welle3('waldhand') && waldhand(stand, lage) ? Object.keys(LEVELS[index].solution)[0] : null;
-    return satz || hand ? { satz, steht: false, hand } : null;
+    const satz = waldsatz({ grad: grade, c, platz: step - steps.findIndex((s) => s.c === c), replay, geloest: stand.geloest.includes(LEVELS[index].name) });
+    return satz && { satz, steht: false };
   },
   /** Das Brett steht, oder es ist nach Menü und Übersicht wieder zu sehen (zeigen). */
   waldStart() {
-    if (!this.wald || flow.state !== 'play' || story.choosing || this.board !== game.board) return;
+    if (!this.wald || this.wald.steht || flow.state !== 'play' || story.choosing || this.board !== game.board) return;
     clearTimeout(this.satzUhr);
-    clearTimeout(this.handUhr);
-    const { satz, steht, hand } = this.wald, zeit = FUEHRUNG.wald;
-    if (satz && !steht) this.satzUhr = setTimeout(() => { this.wald.steht = true; this.zeichneBand(); }, zeit.satz);
-    if (hand) this.handUhr = setTimeout(() => this.zeigeWaldhand(), zeit.hand);
-  },
-  /** Die Hand zeigt einmal Tippen, dann langes Drücken vor, allein über dem hellen Brett; einmal je Durchgang (Moment). */
-  zeigeWaldhand() {
-    const el = this.board.elements.find((e) => zelleVon(e) === this.wald.hand);
-    story.see('waldhand');
-    if (!this.bild) this.baueBild();
-    clearTimeout(this.ausUhr);
-    this.bild.style.display = '';
-    this.hand = this.sichtbar = true;
-    this.handEl.classList.remove('schleife');
-    this.wechsleHand(el, 'tippen');
-    this.platziere();
-    this.handUhr = setTimeout(() => {
-      this.handEl.classList.toggle('schleife', IS_TOUCH && !wenigerBewegung());
-      this.wechsleHand(el, IS_TOUCH ? 'halten' : 'rechtsklick');
-      this.handUhr = setTimeout(() => this.waldhandEnde(), FUEHRUNG.wald.halten);
-    }, FUEHRUNG.hand.tippen * 1000);
-  },
-  waldhandEnde() {
-    clearTimeout(this.handUhr);
-    if (this.wald) this.wald.hand = null;
-    if (!this.hand) return;
-    this.hand = false;
-    this.zeichneBild();
+    this.satzUhr = setTimeout(() => { this.wald.steht = true; this.zeichneBand(); }, FUEHRUNG.wald.satz);
   },
   /** Der Spieler spielt: keine Hilfe mehr auf diesem Brett. */
   waldEnde() {
@@ -219,7 +174,6 @@ const fuehrung = {
     this.wald = null;
     clearTimeout(this.satzUhr);
     this.zeichneBand();
-    this.waldhandEnde();
   },
   /**
    * Schritt beginnen (auch nach dem Weiterschalten, weich: nach FUEHRUNG.wechsel). Trifft der Strahl schon: gleich
@@ -227,7 +181,7 @@ const fuehrung = {
    * bis kurz davor der alte stehen.
    */
   beginneSchritt(weich = false, satz = FUEHRUNG.satz) {
-    const letzter = this.schritte.length - 1;
+    const letzter = this.level.schritte.length - 1;
     let s = this.aktuell();
     while (s?.weiter === 'strahl' && this.schritt < letzter
       && schrittErfuellt(s, { art: 'strahl', board: this.board, result: game.result })) {
@@ -289,17 +243,16 @@ const fuehrung = {
   ereignis(e) {
     const s = this.aktuell();
     if (!s || this.board !== game.board || !schrittErfuellt(s, e)) return false;
-    if (this.schritt >= this.schritte.length - 1) return false;
+    if (this.schritt >= this.level.schritte.length - 1) return false;
     this.geschafft(s, e.tonAb);
     this.schritt++;
-    this.beginneSchritt(true, welle3('nachwackeln') ? satzNach(e, FUEHRUNG) : undefined);
+    this.beginneSchritt(true, satzNach(e, FUEHRUNG));
     return true;
   },
   /** Rückmeldung zum geschafften Schritt s: Ton (nach tonAb s); den Punkt füllt zeichne. Kein Funkeln (Wunsch des Nutzers nach Ticket 01). */
   geschafft(s, tonAb = 0) {
     this.vorige = schrittZellen(s);
     this.vorigeZiele = schrittZiele(s);
-    this.vorigeArt = s.weiter;
     if (tonAb) setTimeout(() => audio.schritt(), tonAb * 1000);
     else audio.schritt();
   },
@@ -328,11 +281,14 @@ const fuehrung = {
     this.zeigeSofort();
     if (!this.schleift()) halten.zeige(el);
     const wort = this.bandTeile().geste;
-    if (wort) this.leuchte(wort);
+    if (!wort) return;
+    const { gold, zurueck } = FUEHRUNG.wort;
+    for (const a of wort.getAnimations()) a.cancel();
+    wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
   },
   /** Ein Element weigert sich (weigern): der Anschluss für einen Schritt «antippen» eines festen Elements; tonAb: geschafft. */
   angetippt(el, tonAb = 0) {
-    if (this.wald?.satz?.kristall && el.type === 'target') this.waldEnde();
+    if (this.wald?.satz.kristall && el.type === 'target') this.waldEnde();
     if (!this.aktiv()) return;
     if (el.fixed) this.nimmSchein(el);
     this.ereignis({ art: 'angetippt', el, tonAb });
@@ -377,7 +333,7 @@ const fuehrung = {
   },
   /** Der warme Schein im Lichtkegel auf el geht kurz weg und kommt wieder: Sein roter Rand beim Weigern ist so zu sehen. */
   nimmSchein(el) {
-    const { weg, wieder } = FUEHRUNG.schein, dauer = FUEHRUNG.schein[welle3('nein-voll') ? 'dauerVoll' : 'dauer'], ganz = weg + dauer + wieder;
+    const { weg, dauer, wieder } = FUEHRUNG.schein, ganz = weg + dauer + wieder;
     this.kegel.find((k) => k.el === el)?.schein.animate([{ opacity: 1 }, { opacity: 0, offset: weg / ganz },
       { opacity: 0, offset: (weg + dauer) / ganz }, { opacity: 1 }], ganz);
   },
@@ -392,10 +348,6 @@ const fuehrung = {
     if (!s || !this.los || this.board !== game.board) return false;
     if (s.weiter === 'erklaerung') { // hier geht es nur mit «Weiter»
       if (!this.satzWechselt) this.zeigeWeiter();
-      return true;
-    }
-    if (s.weiter === 'kamera') { // hier geht es nur mit Ziehen
-      if (!this.satzWechselt) this.zeigeWisch();
       return true;
     }
     if (this.nurLang() && el && schrittErlaubt(s, el) && !schrittRichtungErlaubt(s, delta)) { // hier dreht nur langes Drücken
@@ -438,39 +390,9 @@ const fuehrung = {
   schleift() {
     return this.hand && IS_TOUCH && !wenigerBewegung() && schrittGeste(this.aktuell()) === 'zurueck';
   },
-  /**
-   * Antwort auf einen Tipp aufs Brett im Schritt «Sicht drehen» (ohne eigenen Satz): Die Hand zieht einmal waagrecht über
-   * das Brett (FUEHRUNG.wisch), und der Satz leuchtet; mit «weniger Bewegung» leuchtet nur er. Zieht der Spieler, geht sie.
-   */
-  zeigeWisch() {
-    this.leuchte(this.bandTeile().satz);
-    this.wisch?.remove();
-    if (wenigerBewegung()) return;
-    const hand = this.handEl.querySelector('.fz-tippen').cloneNode(true);
-    hand.querySelector('.fz-welle').remove();
-    hand.setAttribute('class', 'fz-wischen');
-    const p = _fzMitte.set(0, 0, 0).project(camera), w = canvasEl.clientWidth, h = canvasEl.clientHeight;
-    this.wisch = this.handEl.cloneNode();
-    this.wisch.style.display = '';
-    this.wisch.setAttribute('transform', `translate(${((p.x + 1) / 2 * w).toFixed(1)} ${((1 - p.y) / 2 * h).toFixed(1)})`);
-    this.wisch.append(hand);
-    this.bild.append(this.wisch);
-    const { dauer, weit } = FUEHRUNG.wisch, wisch = this.wisch;
-    hand.animate([{ opacity: 0, translate: `${-weit}px` }, { opacity: 1, translate: `${-weit}px`, offset: 0.16, easing: 'ease-in-out' },
-      { opacity: 1, translate: `${weit}px`, offset: 0.8 }, { opacity: 0, translate: `${weit}px` }], dauer).onfinish = () => wisch.remove();
-  },
-  /** Ein Stück des Satzes im Band leuchtet kurz. */
-  leuchte(wort) {
-    const { gold, zurueck } = FUEHRUNG.wort;
-    for (const a of wort.getAnimations()) a.cancel();
-    wort.animate([{ color: '#ffd98a' }, { color: '#ffd98a', offset: gold / (gold + zurueck) }, {}], gold + zurueck);
-  },
-  /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera, weit genug gedreht den Schritt dazu. */
+  /** Eine Geste der Kamera (Ziehen, Zoomen): beendet den Hinweis nebenbei zur Kamera. */
   kamera() {
-    this.wisch?.remove();
     if (this.nebenbei.includes('kamera')) this.nutze('kamera');
-    if (this.aktuell()?.weiter !== 'kamera' || !this.los) return;
-    if (verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi }, KAMERAWERTE.schritt) && this.ereignis({ art: 'kamera' })) sicht.rufe();
   },
   /** Neustart der Übung (restartLevel), vor dem neuen Brett. */
   neustart() {
@@ -486,7 +408,7 @@ const fuehrung = {
   /** Gelöst: Schritte und Hinweise nebenbei entfallen, Band, Abdunkeln und Hand gehen weich. */
   beenden() {
     this.fertig = true;
-    wuermchen?.sitzen(true, true);
+    wuermchen.sitzen(true, true);
     this.wechselt = this.satzWechselt = this.satzHaelt = this.hand = false;
     this.nebenbei = [];
     this.stoppeUhren();
@@ -541,7 +463,7 @@ const fuehrung = {
    */
   zeichneBand() {
     if (this.wald?.steht) { this.zeichneWaldsatz(this.wald.satz); return; }
-    const b = this.bandTeile(), schritte = this.schritte;
+    const b = this.bandTeile(), schritte = this.level?.schritte ?? [];
     const an = this.aktiv() && this.board === game.board;
     b.el.classList.toggle('aus', !an);
     if (b.punkte.childElementCount !== schritte.length && (an || !schritte.length)) {
@@ -552,13 +474,13 @@ const fuehrung = {
       p.classList.toggle('jetzt', an && !this.satzWechselt && i === this.schritt);
     });
     if (!an) return;
-    if (welle3('waldsatz')) b.el.classList.remove('wald', 'oben');
+    b.el.classList.remove('wald', 'oben');
     b.zeile.classList.toggle('wechsel', this.satzWechselt && !this.satzHaelt);
     if (!this.satzWechselt) {
       const s = this.aktuell();
       b.satzSchluessel = s.text;
       b.knopf.hidden = s.weiter !== 'erklaerung';
-      if (welle3('bandzeile') || welle3('weiter-unten')) b.el.classList.toggle('mit-weiter', !b.knopf.hidden); // CSS
+      b.el.classList.toggle('mit-weiter', !b.knopf.hidden); // CSS
       b.schritt = this.schritt;
     } else if (b.knopf.contains(document.activeElement)) b.knopf.blur();
     // ab: erst, wenn so viele Schritte der Übung geschafft sind, zusammen mit dem Satz des nächsten
@@ -634,10 +556,7 @@ const fuehrung = {
       // ein Ziel, auf das als Nächstes der Lichtkegel geht, bleibt dazu ausgespart: Sonst würde es dazwischen dunkler
       this.zeigeZiele((this.wechselt ? this.vorigeZiele : [...schrittZiele(s),
         ...this.vorigeZiele.filter((z) => schrittZellen(s).includes(z))]).map(am).filter(Boolean));
-      // ?w3=rezept-bleibt: Das Antippen in Schritt 1 hat es geöffnet; bis zu seiner Erklärung geht es nicht mehr zu
-      const bleibt = welle3('rezept-bleibt') && (s.rezeptBleibt || (s.rezept && this.schritte[this.schritt - 1]?.rezeptBleibt));
-      if (bleibt) this.rezeptFuer = am(bleibt) ?? null;
-      else if (s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
+      if (s.rezept && !this.wechselt) this.rezeptFuer = am(schrittZellen(s)[0]) ?? null;
     } else if (aus) this.zeigeKegel([], true);
     if (!this.rezeptFuer) rezept.halte(null); // offen hält es platziere
     const geste = zeigt && !this.wechselt ? schrittGeste(s) : null;
@@ -645,9 +564,8 @@ const fuehrung = {
     const art = !hand ? '' : geste === 'tippen' ? 'tippen' : IS_TOUCH ? 'halten' : 'rechtsklick';
     if (hand) this.handEl.classList.toggle('schleife', this.schleift()); // beginnt sie damit, läuft sie von vorn (CSS)
     this.wechsleHand(hand, art, aus);
-    const dunkel = zeigt && (this.wechselt ? this.vorigeArt : s.weiter) !== 'kamera'; // die Sicht: alles hell
-    this.bild.classList.toggle('dunkel', dunkel);
-    wuermchen?.hinter(dunkel ? FUEHRUNG.kegel.dunkel : 0);
+    this.bild.classList.toggle('dunkel', zeigt);
+    wuermchen.hinter(zeigt ? FUEHRUNG.kegel.dunkel : 0);
     this.sichtbar = zeigt;
     if (zeigt) {
       this.bild.style.display = '';
@@ -817,11 +735,10 @@ const fuehrung = {
     this.bild = tmp.firstElementChild;
     this.handEl = this.bild.querySelector('.fz-hand');
     this.handEl.style.display = 'none';
-    if (welle3('aufsetzring')) { // auch ihr Ring füllt sich auf seiner Bahn, im Takt des echten (w3-p9a.css)
-      const ring = this.bild.querySelector('.fz-ring'), bahn = ring.cloneNode();
-      bahn.setAttribute('class', 'fz-ring fz-bahn');
-      ring.after(bahn);
-    }
+    // auch ihr Ring füllt sich auf seiner Bahn, im Takt des echten (oberflaeche.css)
+    const ring = this.bild.querySelector('.fz-ring'), bahn = ring.cloneNode();
+    bahn.setAttribute('class', 'fz-ring fz-bahn');
+    ring.after(bahn);
     this.bild.classList.add(...halten.svg.classList);
     document.body.insertBefore(this.bild, halten.svg); // über der Szene, unter dem Füllring (sonst dunkelte sie ihn ab)
   },
@@ -830,7 +747,7 @@ const fuehrung = {
    * einen Kristall an, schaltet das den Schritt weiter, und sein Rezept (rezept.js) lässt ihr den Platz frei.
    */
   naechsteHand() {
-    const s = this.aktiv() ? this.schritte[this.schritt + 1] : null;
+    const s = this.aktiv() ? this.level.schritte[this.schritt + 1] : null;
     const el = s && schrittGeste(s) && this.board.elements.find((q) => zelleVon(q) === schrittZellen(s)[0]);
     if (!el) return null;
     const p = this.bildpunkt(game.objects.get(el.id), FUEHRUNG.kuppe);

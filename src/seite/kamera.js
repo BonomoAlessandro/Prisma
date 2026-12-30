@@ -14,8 +14,7 @@ import { CUBE } from './brett/feld.js';
 import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
-import { welle3 } from './welle3.js';
-import { KAMERAWERTE, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
+import { rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -130,16 +129,14 @@ function cameraGoHome() {
   sicht.pruefe();
 }
 
-/** Nach dem Ziehen (Welle 3, ?w3=schwung, raste): Schwung, der gerade ausläuft (src/kamerawerte.js), sonst null. */
+/** Nach dem Ziehen: der Schwung, der gerade ausläuft (src/kamerawerte.js), sonst null. */
 let schwung = null;
 sceneLoop.weckstelle('Schwung', () => schwung !== null);
 const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-/** So nah an einer Vierteldrehung rastet die Drehung ein (Grad, 0: nie). */
-const fang = welle3('raste-weit') ? KAMERAWERTE.rasteWeit : welle3('raste') ? KAMERAWERTE.raste : 0;
 /** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
-  if (welle3('schwung') && !wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt), fang);
-  if (!schwung) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta, fang) ?? cameraRig.goalTheta;
+  if (!wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
+  if (!schwung) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
   sicht.pruefe();
 }
 /** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: Lief einer? */
@@ -197,7 +194,6 @@ function updateCamera(t, dt) {
   const c = cameraRig;
   c.settling = Math.abs(c.goalTheta - c.userTheta) + Math.abs(c.goalPhi - c.userPhi) + Math.abs(c.goalZoom - c.userZoom)
     + Math.abs(lift - c.lift) + Math.abs(zoom - c.zoom) + Math.abs(tilt - c.tilt) + Math.abs(turn - c.turn);
-  sicht.waehle(!drag.active && c.settling < 0.01);
 
   const theta = cameraRig.baseTheta + cameraRig.turn + cameraRig.userTheta + Math.sin(t * 0.13) * 0.035;
   const phi = cameraRig.basePhi + cameraRig.tilt + cameraRig.userPhi + Math.sin(t * 0.21 + 1.3) * 0.018;

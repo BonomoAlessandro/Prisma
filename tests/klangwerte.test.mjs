@@ -1,7 +1,7 @@
-// Klänge der Welle 3 (Ticket 22 von .scratch/aussehen/, Schalter ?w3=toene): die Rezepte in src/klangwerte.js (Dauer, Bänder,
-// Stimmung, Pegel, Ausgleich des Rauschens), die Zeiten der Ticks über alle Level, und was src/seite/ton.js daraus an
-// Knoten baut (mit einem Kontext, der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft kein
-// Test. Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
+// Klänge der Lichtwelle und des Levelwechsels (Ticket 22 von .scratch/aussehen/): die Rezepte in src/klangwerte.js (Dauer,
+// Bänder, Stimmung, Pegel, Ausgleich des Rauschens), die Zeiten der Ticks über alle Level, und was src/seite/ton.js daraus
+// an Knoten baut (mit einem Kontext, der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft
+// kein Test. Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HALL_SECONDS, hallImpulse } from '../src/hall.js';
@@ -47,12 +47,9 @@ const el = (type, x, z) => ({ type, x, z });
 const FLACH = LEVELS.filter((l) => l.dim !== 3).map((l) => [l.name, createBoard(l).elements]);
 
 console.log('Rezepte');
-test('Jede Welt und das Dorf haben genau ein Rezept; die Namen decken sich mit welle3.js', () => {
+test('Jede Welt und das Dorf haben genau ein Rezept', () => {
   assert.deepEqual(Object.fromEntries(Object.entries(KLAENGE).map(([n, k]) => [n, k.himmel])), HIMMEL);
   assert.deepEqual(W.STOFF_JE_HIMMEL, Object.fromEntries(Object.entries(HIMMEL).map(([n, h]) => [h, n])));
-  const toene = lies('src/seite/welle3.js').match(/const TOENE = \[([^\]]*)\]/)[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
-  assert.deepEqual([...NAMEN, 'ticks', 'ticks-trocken', 'abbautoene', 'abbautoene-tief', 'nein-schlag', 'landeton'].sort(), toene.sort());
-  assert.deepEqual([...W.KLANGNAMEN, 'nein-schlag', 'landeton'].sort(), toene.sort());
 });
 test('Stoffklänge dauern 1,2 bis 2,0 s (bis 40 dB unter der Spitze), und danach läuft keine Quelle weiter', () => {
   for (const [name, k] of Object.entries(KLAENGE)) {
@@ -62,19 +59,18 @@ test('Stoffklänge dauern 1,2 bis 2,0 s (bis 40 dB unter der Spitze), und danach
   }
 });
 test('Kein Band und kein Ton unter 400 Hz; alles Gestimmte liegt in A-Dur', () => {
-  const baender = [...Object.values(KLAENGE).flatMap((k) => k.schichten), TICKS.trocken];
-  for (const s of baender) for (const f of s.filter ?? []) {
+  for (const s of Object.values(KLAENGE).flatMap((k) => k.schichten)) for (const f of s.filter ?? []) {
     assert.ok(['bandpass', 'highpass'].includes(f.art), f.art);
     for (const [, hz] of f.hz) assert.ok(hz >= 400, `Band ${hz} Hz`);
   }
   const toene = [...Object.values(KLAENGE).flatMap((k) => k.schichten.filter((s) => !s.filter)).flatMap((s) => s.hz.map(([, hz]) => hz)),
-    ...TICKS.hz, ...[...WECHSELTON.abbau.hoch, ...WECHSELTON.abbau.tief].map(([, hz]) => hz)];
+    ...TICKS.hz, ...WECHSELTON.abbau.toene.map(([, hz]) => hz)];
   assert.ok(toene.length >= 20);
   for (const hz of toene) assert.ok(hz >= 400 && inADur(hz), `Ton ${hz} Hz`);
   assert.ok(!inADur(466.16) && !inADur(450), 'Gegenprobe: B und ein verstimmtes A');
 });
 test('Pegel: jede Schicht höchstens 0,035, die Zeiten jeder Hüllkurve steigen', () => {
-  for (const [name, k] of Object.entries({ ...KLAENGE, trocken: { schichten: [TICKS.trocken] } })) {
+  for (const [name, k] of Object.entries(KLAENGE)) {
     for (const s of k.schichten) {
       assert.ok(s.pegel > 0 && s.pegel <= 0.035 && s.verlauf.every(([, a]) => a >= 0 && a <= 1), `${name}: ${s.pegel}`);
       assert.ok(s.verlauf.every(([t], i) => !i || t > s.verlauf[i - 1][0]), `${name}: Zeiten`);
@@ -82,6 +78,7 @@ test('Pegel: jede Schicht höchstens 0,035, die Zeiten jeder Hüllkurve steigen'
       assert.ok(stufen.every(([t], i) => !i || t > stufen[i - 1][0]), `${name}: Frequenzen`);
     }
   }
+  assert.deepEqual(KLAENGE['klang-sterne'].schichten.map((s) => s.pegel), [0.016, 0.016, 0.016], 'Sternenstaub');
   assert.ok([TICKS.pegel, TICKS.kristall, WECHSELTON.abbau.glocke.gain].every((g) => g > 0 && g <= 0.016));
 });
 test('Das Band der Lichtwelle wandert, solange der Ring auf dem Brett ist: im Wald hinauf, am Meer hinunter', () => {
@@ -91,7 +88,6 @@ test('Das Band der Lichtwelle wandert, solange der Ring auf dem Brett ist: im Wa
 test('Güte der Bänder und Abklingen von Tick und Abbauton wie im Ticket', () => {
   assert.deepEqual(['klang-wald', 'klang-meer'].map((n) => KLAENGE[n].schichten[0].filter[0].guete), [1.2, 0.8]);
   assert.deepEqual([TICKS.glocke, WECHSELTON.abbau.glocke], [{ attack: 0.002, decay: 0.09, wet: 0.3 }, { gain: 0.012, attack: 0.002, decay: 0.14, wet: 0.4 }]);
-  assert.deepEqual([TICKS.trocken.verlauf.at(-1)[0], TICKS.trocken.filter[0].guete], [0.006, 4]);
 });
 
 console.log('Rauschen');
@@ -108,7 +104,7 @@ function effektivwert(filter, rate) {
   return Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length);
 }
 test('Ausgleich: gefiltertes Rauschen ist so stark wie ein Sinus derselben Amplitude, bei 44,1 und 48 kHz', () => {
-  const faelle = [...Object.values(KLAENGE).flatMap((k) => k.schichten), TICKS.trocken].filter((s) => s.filter?.length === 1).map((s) => s.filter[0])
+  const faelle = Object.values(KLAENGE).flatMap((k) => k.schichten).filter((s) => s.filter?.length === 1).map((s) => s.filter[0])
     .flatMap((f) => [...new Set([f.hz[0][1], f.hz.at(-1)[1]])].map((hz) => [{ ...f, hz: [[0, hz]] }]));
   for (const rate of [44100, 48000]) for (const filter of faelle) {
     const db = 20 * Math.log10(effektivwert(filter, rate) * W.rauschAusgleich(filter, rate) / Math.SQRT1_2);
@@ -154,15 +150,13 @@ test('Alle flachen Level: höchstens sechs, steigend, mindestens 0,04 s auseinan
   }
   assert.ok(weit < 0.08, `verschoben um ${weit.toFixed(3)} s`);
 });
-test('Der letzte Abbauton beginnt in jedem Level vor dem ersten Tick, auch mit der Naht', () => {
-  const letzter = Math.max(...[...WECHSELTON.abbau.hoch, ...WECHSELTON.abbau.tief].map(([t]) => t));
+test('Der letzte Abbauton beginnt in jedem Level vor dem ersten Tick', () => {
+  const { toene } = WECHSELTON.abbau, letzter = Math.max(...toene.map(([t]) => t));
   assert.equal(letzter, 0.26);
-  const abbau = Math.min(...FLACH.flatMap(([, e]) => [abbauplan(e).dauer, ...[true, false].map((anlauf) => abbauplan(e, { anlauf }).dauer - NAHT.vorsprung)]));
+  const abbau = Math.min(...FLACH.flatMap(([, e]) => [abbauplan(e, true).dauer, abbauplan(e, false).dauer]).map((dauer) => dauer - NAHT.vorsprung));
   const tick = Math.min(...FLACH.map(([, e]) => W.tickzeiten(aufbauplan(e))[0].zeit));
   assert.ok(abbau + tick > letzter + 0.1, `${(abbau + tick).toFixed(3)} s`);
-  for (const [liste, erster] of [[WECHSELTON.abbau.hoch, 0.06], [WECHSELTON.abbau.tief, 0.12]]) {
-    assert.ok(liste[0][0] === erster && liste.every(([t, hz], i) => !i || (t > liste[i - 1][0] && hz < liste[i - 1][1])), 'absteigend');
-  }
+  assert.ok(toene[0][0] === 0.06 && toene.every(([t, hz], i) => !i || (t > toene[i - 1][0] && hz < toene[i - 1][1])), 'absteigend');
 });
 
 console.log('Knoten (src/seite/ton.js)');
@@ -183,14 +177,13 @@ function kontext(rate = 48000) {
     createDynamicsCompressor: neu('DynamicsCompressor', { threshold: -24, ratio: 12 }),
     createBuffer: (n, laenge) => { const d = Array.from({ length: n }, () => new Float32Array(laenge)); return { getChannelData: (i) => d[i] }; } };
 }
-/** audio aus dem Quelltext von ton.js, mit Attrappen für das Spiel und diesen Schaltern; geweckt, sein Kontext in ctx. */
-function ton(schalter = [], { stumm = false } = {}) {
+/** audio aus dem Quelltext von ton.js, mit Attrappen für das Spiel; geweckt, sein Kontext in ctx. */
+function ton({ stumm = false } = {}) {
   const ctx = kontext(), uhren = [], bilder = [];
   const code = lies('src/seite/ton.js').replace(/^import [^;]*;.*$/gm, '').replace(/^export .*$/m, '').replaceAll('import.meta.url', "'file:///'");
   assert.ok(!/^import/m.test(code));
   const umwelt = { ...W, HALL_SECONDS, hallImpulse, ruhe: {}, flow: { state: 'intro' }, ui: { intro: { classList: { contains: () => false } } },
     wagen: { polarstern: 7 }, einstellungen: { stumm: () => stumm, setStumm() {} }, alsGlobal() {}, navigator: {},
-    welle3: (n) => schalter.includes(n),
     window: { AudioContext: function () { return ctx; }, requestIdleCallback() {} }, requestIdleCallback() {}, Worker: class { postMessage() {} },
     document: { hidden: false, addEventListener() {} }, requestAnimationFrame: (f) => bilder.push(f), setTimeout: (f, ms) => { uhren.push([f, ms]); return uhren.length; }, clearTimeout() {} };
   const audio = new Function(...Object.keys(umwelt), `${code}\nreturn audio;`)(...Object.values(umwelt));
@@ -206,33 +199,21 @@ const arten = (l) => l.map((k) => k.art);
 const KETTE = ['DynamicsCompressor', 'Gain', 'Gain', 'Convolver', 'Gain'];
 const BRETT = aufbauplan(ROLLEN.map(([type], i) => el(type, i, 1)));
 
-test('Ohne Schalter: nur die Kette, kein Rauschen, und Lösen, «Weiter» und Neustart bauen keinen Knoten', () => {
-  const { audio, ctx, baut, bilder } = ton();
-  assert.deepEqual(arten(ctx.knoten), KETTE);
-  assert.equal(audio._rauschen, null);
-  const neu = baut(() => {
-    for (const h of Object.values(HIMMEL)) audio.stoffklang(h, 0.7, audio);
-    for (const weiter of [true, false]) { audio.abbau(weiter); audio.aufbau(BRETT, 0); }
-  });
-  assert.deepEqual([neu, bilder, audio.gespielt], [[], [], {}]);
-});
-test('Vorwärmen: mit einem genannten Klang entsteht beim Vorbereiten jede Bauform einmal, stumm und ungezählt', () => {
-  const sinus = ['Oscillator', 'Gain', 'Gain'], rauschen = ['BufferSource', 'BiquadFilter', 'Gain', 'Gain'];
-  for (const [namen, soll] of [[['klang-meer'], [...rauschen, ...sinus]], [['ticks-trocken'], [...rauschen, ...sinus]], [['klang-sterne'], sinus], [['abbautoene'], sinus],
-    [['nein-schlag', 'landeton', 'naht'], null]]) for (const stumm of [false, true]) {
-    const { audio, ctx } = ton(namen, { stumm }), [leiser, ...neu] = ctx.knoten.slice(KETTE.length);
+test('Vorbereiten: die Kette, das Rauschen und jede Bauform einmal, stumm und ungezählt, auch mit «Ton aus»', () => {
+  for (const stumm of [false, true]) {
+    const { audio, ctx } = ton({ stumm }), [leiser, ...neu] = ctx.knoten.slice(KETTE.length);
     assert.deepEqual(arten(ctx.knoten.slice(0, KETTE.length)), KETTE);
-    if (!soll) { assert.equal(leiser, undefined, namen.join()); continue; }
-    assert.deepEqual([leiser.art, leiser.gain.value, leiser.gain.verlauf, leiser.nach], ['Gain', 0, [], [audio.dry]], namen.join());
-    assert.deepEqual(arten(neu), soll, namen.join());
+    assert.ok(audio._rauschen);
+    assert.deepEqual([leiser.art, leiser.gain.value, leiser.gain.verlauf, leiser.nach], ['Gain', 0, [], [audio.dry]]);
+    assert.deepEqual(arten(neu), ['BufferSource', 'BiquadFilter', 'Gain', 'Gain', 'Oscillator', 'Gain', 'Gain']);
     assert.deepEqual(new Set(neu.flatMap((k) => k.nach).filter((z) => 'art' in z && !neu.includes(z))), new Set([leiser]), 'nur über den stummen Ausgang');
     assert.deepEqual([audio.gespielt, audio.muted], [{}, stumm]);
   }
 });
-test('Mit einem Schalter: nur sein Klang, höchstens 12 Knoten, alles über den Ausgang der Feier', () => {
+test('Stoffklang: je Himmel nur der eigene, höchstens 12 Knoten, alles über den Ausgang der Feier', () => {
   for (const name of NAMEN) {
-    const { audio, baut } = ton([name]), aus = audio.bus();
-    const neu = baut(() => { for (const h of Object.values(HIMMEL)) audio.stoffklang(h, 0.5, aus); });
+    const { audio, baut } = ton(), aus = audio.bus();
+    const neu = baut(() => { audio.stoffklang('ohne Klang', 0.5, aus); audio.stoffklang(HIMMEL[name], 0.5, aus); });
     assert.deepEqual(audio.gespielt, { [name]: 1 }, name);
     assert.ok(neu.length >= 3 && neu.length <= 12, `${name}: ${neu.length} Knoten`);
     const ziele = new Set(neu.flatMap((k) => k.nach).filter((z) => !neu.includes(z)));
@@ -248,13 +229,8 @@ test('Mit einem Schalter: nur sein Klang, höchstens 12 Knoten, alles über den 
     });
   }
 });
-test('Das Rauschen entsteht beim Vorbereiten, nur wenn ein genannter Klang es braucht', () => {
-  for (const [namen, da] of [[['klang-meer'], true], [['ticks-trocken'], true], [['klang-sterne'], false], [['ticks', 'abbautoene'], false], [['naht'], false]]) {
-    assert.equal(!!ton(namen).audio._rauschen, da, namen.join());
-  }
-});
 test('Stumm: kein Knoten, kein Zähler; «Ton aus» blendet den Ausgang für alle aus', () => {
-  const alle = [...NAMEN, 'ticks-trocken', 'abbautoene-tief'], { audio, baut, bild } = ton(alle, { stumm: true });
+  const { audio, baut, bild } = ton({ stumm: true });
   const tun = () => { for (const h of Object.values(HIMMEL)) audio.stoffklang(h, 0, null); audio.abbau(true); audio.aufbau(BRETT, 0); bild(); };
   assert.deepEqual([baut(tun), audio.gespielt], [[], {}]);
   audio.setMuted(false);
@@ -280,7 +256,7 @@ const ziel = (color) => ({ userData: { element: { ...el('target', 3, 3), color }
 
 test('Feier (celebration): der Stoffklang der Welt einmal, mit dem Akkord, über ihren Ausgang; im Würfel keiner', () => {
   for (const wuerfel of [0, 3]) {
-    const { audio, ctx, baut } = ton(['klang-meer']), rufe = [], echt = audio.stoffklang, plan = { antworten: [{ kristall: 0, zeit: 0.4, ton: 0.4, funken: 0 }], akkord: 0.52, tafel: 1.42, tempo: 9 };
+    const { audio, ctx, baut } = ton(), rufe = [], echt = audio.stoffklang, plan = { antworten: [{ kristall: 0, zeit: 0.4, ton: 0.4, funken: 0 }], akkord: 0.52, tafel: 1.42, tempo: 9 };
     audio.stoffklang = function (...x) { rufe.push(x); echt.apply(this, x); };
     const feier = mit({ audio, cubeView: { size: wuerfel }, loesungsplan: () => plan, skyTheme: { current: 'beach' }, game: {}, CELEBRATE: { step: 0.2, chordPause: 0.12, panelDelay: 1.2 }, LOESUNG: { einatmen: 0.25 } },
       `return { rain: egal, ende() { this.active = false; }, ${stueck('start(targets) {')}, ${stueck('cancel() {')} };`.replace('egal', '{ stop() {} }'));
@@ -300,44 +276,38 @@ test('Feier (celebration): der Stoffklang der Welt einmal, mit dem Akkord, über
   }
 });
 test('Levelwechsel: Abschied bei «Weiter», keiner beim Neustart; Ticks nach dem Zeitplan; in der Geschichte und im Würfel nichts', () => {
-  const lauf = ({ index = 4, holdEnter = false, dim, rollen = true, vorsprung = 0 }) => {
+  const lauf = ({ index = 4, holdEnter = false, dim, rollen = true, }) => {
     const rufe = [], brett = { elements: ROLLEN.map(([type], i) => el(type, i, 1)), dim }, flow = { state: 'play', t: 0, reste: new Map(), plan: null };
     const namen = { audio: { abbau: (x) => rufe.push(['abbau', !!x]), aufbau: (...x) => rufe.push(['aufbau', ...x]) }, flow, LEVELS: Array(9).fill({ dim }), story: { holdEnter },
-      game: { board: brett, levelIndex: 3, objects: new Map() }, abbauplan, aufbauplan, mitPlan: (b) => b.dim !== 3, NACHLESE: { naht: !!vorsprung }, NAHT: { ...NAHT, vorsprung },
+      game: { board: brett, levelIndex: 3, objects: new Map() }, abbauplan, aufbauplan, mitPlan: (b) => b.dim !== 3, NAHT,
       loadLevel: (_, tun) => tun(brett), wenigerBewegung: () => false };
     mit(namen, `${stueck('function changeLevel(index) {')}\nchangeLevel(${index});`);
     const plan = flow.plan;
     mit(namen, `${stueck('function enterLevel(')}\nenterLevel(${index}, ${rollen && !!plan});`);
     return { rufe, flow };
   };
-  for (const vorsprung of [0, 0.03]) {
-    const { rufe, flow } = lauf({ vorsprung });
-    assert.deepEqual(rufe, [['abbau', true], ['aufbau', flow.plan, vorsprung]], '«Weiter»');
-    assert.ok(flow.plan.steht.size === 6);
-  }
+  const { rufe, flow } = lauf({});
+  assert.deepEqual(rufe, [['abbau', true], ['aufbau', flow.plan, NAHT.vorsprung]], '«Weiter»');
+  assert.ok(flow.plan.steht.size === 6);
   assert.deepEqual(lauf({ index: 3 }).rufe.map(([was, x]) => [was, was === 'abbau' ? x : !!x]), [['abbau', false], ['aufbau', true]], 'Neustart');
   assert.deepEqual(lauf({ holdEnter: true }).rufe, [['abbau', false]], 'Geschichte');
   assert.deepEqual(lauf({ dim: 3 }).rufe, [['abbau', false]], 'Würfel');
 });
-test('Wechsel: Abschied nur bei «Weiter», je Rolle ein Tick, zweite Stufen gewinnen, der nächste Wechsel blendet aus', () => {
-  const lauf = (namen, weiter) => { const t = ton(namen); t.neu = t.baut(() => { t.audio.abbau(weiter); t.audio.aufbau(BRETT, 0.03); t.bild(); }); return t; };
-  assert.deepEqual(lauf(['ticks', 'abbautoene'], true).audio.gespielt, { abbautoene: 1, ticks: 6 });
-  assert.deepEqual(lauf(['ticks', 'abbautoene'], false).audio.gespielt, { ticks: 6 });
-  assert.deepEqual(lauf(['ticks', 'ticks-trocken', 'abbautoene', 'abbautoene-tief'], true).audio.gespielt, { 'abbautoene-tief': 1, 'ticks-trocken': 6 });
-  const { audio, neu, baut } = lauf(['ticks', 'abbautoene'], true), hz = neu.filter((k) => k.art === 'Oscillator');
+test('Wechsel: Abschied nur bei «Weiter», je Rolle ein Tick, zur rechten Zeit', () => {
+  const lauf = (weiter) => { const t = ton(); t.neu = t.baut(() => { t.audio.abbau(weiter); t.audio.aufbau(BRETT, 0.03); t.bild(); }); return t; };
+  assert.deepEqual(lauf(true).audio.gespielt, { abbautoene: 1, ticks: 6 });
+  assert.deepEqual(lauf(false).audio.gespielt, { ticks: 6 });
+  const { audio, neu, baut } = lauf(true), hz = neu.filter((k) => k.art === 'Oscillator');
   assert.deepEqual(hz.map((o) => +o.frequency.value.toFixed(1)), [1318.5, 1108.7, 880, ...STERN_HZ.map((f) => +(f * 2).toFixed(1))]);
   assert.deepEqual(hz.slice(3).map((o) => +o.von.toFixed(4)), W.tickzeiten(BRETT).map((t) => +(t.zeit - 0.03).toFixed(4)), 'Vorsprung des Aufbaus abgezogen');
   assert.deepEqual(baut(() => audio.abbau(false)), [], 'Neustart ohne neue Töne');
-  for (const o of lauf(['ticks-trocken'], false).neu.filter((k) => k.art === 'BufferSource')) assert.ok(Math.abs(o.bis - o.von - 0.006) < 1e-9);
 });
-test('Töne des Wechsels: alle über einen gemeinsamen Ausgang, den der nächste Wechsel ausblendet; auch trocken und tief', () => {
-  for (const ticks of ['ticks', 'ticks-trocken', null]) for (const abbau of ['abbautoene', 'abbautoene-tief', null]) for (const weiter of [true, false]) {
-    const { audio, baut, bild } = ton([ticks, abbau].filter(Boolean)), fall = `${ticks}, ${abbau}, ${weiter ? '«Weiter»' : 'Neustart'}`;
+test('Töne des Wechsels: alle über einen gemeinsamen Ausgang, den der nächste Wechsel ausblendet', () => {
+  for (const weiter of [true, false]) {
+    const { audio, baut, bild } = ton(), fall = weiter ? '«Weiter»' : 'Neustart';
     const neu = baut(() => { audio.abbau(weiter); audio.aufbau(BRETT, 0); bild(); }), bus = audio._wechsel;
-    if (!ticks && !(abbau && weiter)) { assert.deepEqual([neu, bus], [[], null], fall); continue; }
     assert.deepEqual(neu.filter((k) => k.nach.includes(audio.dry) || k.nach.includes(audio.wet)), [bus.dry, bus.wet], `${fall}: ein Ausgang`);
-    // trockene Ticks gehen nicht in den Hall
-    assert.deepEqual(neu.some((k) => k.nach.includes(bus.wet)), ticks === 'ticks' || !!(abbau && weiter), `${fall}: Hall`);
+    assert.ok(neu.some((k) => k.nach.includes(bus.wet)), `${fall}: Hall`);
     audio.abbau(false);
     assert.deepEqual([bus.dry, bus.wet].map((g) => g.gain.verlauf.at(-1).slice(0, 2)), [['hin', 0], ['hin', 0]], `${fall}: blendet aus`);
     assert.equal(audio._wechsel, null);
@@ -345,19 +315,17 @@ test('Töne des Wechsels: alle über einen gemeinsamen Ausgang, den der nächste
 });
 test('Ticks: gebaut im nächsten Bild, zur selben Zeit wie ohne den Aufschub; nach einem neuen Wechsel nicht mehr', () => {
   const soll = W.tickzeiten(BRETT).map((t) => t.zeit), rund = (l) => l.map((x) => +x.toFixed(6));
-  for (const name of ['ticks', 'ticks-trocken']) {
-    const quellen = (l) => l.filter((k) => 'von' in k).map((k) => k.von), start = () => { const t = ton([name]); t.ctx.currentTime = 3; t.sofort = t.baut(() => t.audio.aufbau(BRETT, 0.03)); return t; };
-    const a = start();
-    assert.deepEqual([arten(a.sofort), a.bilder.length], [['Gain', 'Gain'], 1], 'im Bild von enterLevel nur der Ausgang');
-    a.ctx.currentTime = 3.05;
-    assert.deepEqual(rund(quellen(a.baut(a.bild))), rund(soll.map((z) => 3 - 0.03 + z)), name);
-    const spaet = start(); // das nächste Bild kommt erst nach dem dritten Tick: der Rest an seinem Platz, nichts gedrängt
-    spaet.ctx.currentTime = 3 - 0.03 + soll[2] + 0.01;
-    assert.deepEqual(rund(quellen(spaet.baut(spaet.bild))), rund(soll.slice(3).map((z) => 3 - 0.03 + z)), `${name}, spätes Bild`);
-    for (const dazwischen of [(x) => x.abbau(false), (x) => x.setMuted(true)]) {
-      const b = start();
-      dazwischen(b.audio);
-      assert.deepEqual([b.baut(b.bild), b.audio.gespielt], [[], {}], name);
-    }
+  const quellen = (l) => l.filter((k) => 'von' in k).map((k) => k.von), start = () => { const t = ton(); t.ctx.currentTime = 3; t.sofort = t.baut(() => t.audio.aufbau(BRETT, 0.03)); return t; };
+  const a = start();
+  assert.deepEqual([arten(a.sofort), a.bilder.length], [['Gain', 'Gain'], 1], 'im Bild von enterLevel nur der Ausgang');
+  a.ctx.currentTime = 3.05;
+  assert.deepEqual(rund(quellen(a.baut(a.bild))), rund(soll.map((z) => 3 - 0.03 + z)));
+  const spaet = start(); // das nächste Bild kommt erst nach dem dritten Tick: der Rest an seinem Platz, nichts gedrängt
+  spaet.ctx.currentTime = 3 - 0.03 + soll[2] + 0.01;
+  assert.deepEqual(rund(quellen(spaet.baut(spaet.bild))), rund(soll.slice(3).map((z) => 3 - 0.03 + z)), 'spätes Bild');
+  for (const dazwischen of [(x) => x.abbau(false), (x) => x.setMuted(true)]) {
+    const b = start();
+    dazwischen(b.audio);
+    assert.deepEqual([b.baut(b.bild), b.audio.gespielt], [[], {}]);
   }
 });

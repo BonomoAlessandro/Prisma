@@ -78,10 +78,6 @@ if (SEITE !== 1) {
   };
   for (const blatt of document.styleSheets) umrechnen(blatt.cssRules);
 }
-// Startbild der Welle 3 (P7b): schon vor dem ersten Bild an; src/seite/welle3.js setzt die Klassen erst danach
-if ((new URLSearchParams(location.search).get('w3') ?? '').split(',').some((n) => ['neu', 'p7b', 'startbild'].includes(n))) {
-  document.documentElement.classList.add('w3-startbild');
-}
 </script>
 </head>
 <body>
@@ -146,10 +142,9 @@ if ((new URLSearchParams(location.search).get('w3') ?? '').split(',').some((n) =
 <div id="uebersicht"></div> <!-- Übersicht des Grads (createUebersicht füllt sie) -->
 
 <div id="intro">
-  <!-- Startbild «Sternbild über Noas Dorf» (Welle 3, P7b, w3=startbild; Stil: src/stil/w3-p7b.css): fest im Markup, damit es ab
-       dem ersten Bild steht; ohne den Schalter display: none. Erzeugt aus dem Prototyp (.scratch/startbildschirm/) mit
-       p7b-markup.mjs: Sterne und Punkte sind Strecken der Länge 0 mit runden Enden, je Strecke des Sternbilds ein Pfad,
-       der von seinem Anfang aus wächst (--a: Beginn ab .go, --d: Dauer) -->
+  <!-- Startbild «Sternbild über Noas Dorf» (Stil: src/stil/start.css): fest im Markup, damit es ab dem ersten Bild steht.
+       Erzeugt aus dem Prototyp (.scratch/startbildschirm/): Sterne und Punkte sind Strecken der Länge 0 mit runden Enden,
+       je Strecke des Sternbilds ein Pfad, der von seinem Anfang aus wächst (--a: Beginn ab .go, --d: Dauer) -->
   <div class="nacht">
     <svg class="sterne" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
       <path stroke-width="2" opacity=".25" d="M685 445h0M708 489h0M689 451h0M333 372h0M505 482h0M251 411h0M2 432h0M894 83h0M969 396h0M209 395h0M714 349h0M131 482h0M248 509h0M918 140h0M299 379h0M236 462h0M9 424h0M202 472h0M423 472h0M926 356h0M4 4h0M407 348h0M665 443h0M988 307h0M738 669h0M711 375h0M188 412h0M338 478h0M812 414h0M702 514h0M620 441h0M53 483h0M949 668h0M30 329h0M629 328h0M962 498h0M65 509h0M387 346h0M23 404h0M386 377h0M255 430h0M316 420h0M875 451h0M91 444h0M840 192h0M785 345h0M624 515h0M291 696h0"/>
@@ -229,28 +224,6 @@ if ((new URLSearchParams(location.search).get('w3') ?? '').split(',').some((n) =
     </svg>
   </div>
   <!-- /Startbild -->
-  <div class="stage">
-    <div class="beam"></div>
-    <div class="word">
-      <h1 class="title">PRISMA</h1>
-      <svg class="spectrum" viewBox="0 -32 240 64" aria-hidden="true">
-        <defs>
-          <linearGradient id="fan-r" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#ff5a50" stop-opacity="0.95"/><stop offset="1" stop-color="#ff5a50" stop-opacity="0"/></linearGradient>
-          <linearGradient id="fan-g" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#6eff8c" stop-opacity="0.95"/><stop offset="1" stop-color="#6eff8c" stop-opacity="0"/></linearGradient>
-          <linearGradient id="fan-b" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#6e96ff" stop-opacity="0.95"/><stop offset="1" stop-color="#6e96ff" stop-opacity="0"/></linearGradient>
-          <filter id="fan-glow" x="-10%" y="-200%" width="120%" height="500%">
-            <feGaussianBlur stdDeviation="1.6" result="blur"/>
-            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <g filter="url(#fan-glow)">
-          <line x1="0" y1="0" x2="240" y2="-29.5" stroke="url(#fan-r)"/>
-          <line x1="0" y1="0" x2="240" y2="0" stroke="url(#fan-g)"/>
-          <line x1="0" y1="0" x2="240" y2="29.5" stroke="url(#fan-b)"/>
-        </g>
-      </svg>
-    </div>
-  </div>
   <div class="sub" data-t="start.untertitel"></div>
   <button class="start"><span data-t="start.tippen" data-zustand="text"></span></button>
 </div>

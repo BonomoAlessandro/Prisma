@@ -1,6 +1,6 @@
 // Masse und Takte der Oberfläche als reine Rechnung ohne Szene und Dokument (tests/oberflaechenplan.test.mjs): der Name
 // am Stern der laufenden Welt in der Sternkarte des Menüs, die Takte am Abschluss einer Welt. Was davon im Stil steht
-// (src/stil/w3-p11.css), vergleicht der Test mit diesen Werten.
+// (src/stil/menue.css, oberflaeche.css), vergleicht der Test mit diesen Werten.
 
 /**
  * Sternkarte des Menüs (karteBild), in px der Oberfläche; s: px je Einheit der Form des Wagens. Der Ring um den Stern der
@@ -10,11 +10,8 @@
  */
 const STERNKARTE = { ringMin: 7, ring: 2.2, atmen: 1.12, luft: 8.5 };
 const ringRadius = (s) => Math.max(STERNKARTE.ringMin, STERNKARTE.ring * s);
-/** Abstand der Namen von ihren Sternen; frei: mit Rücksicht auf den Ring (Schalter menuekarte). */
-function etikettAbstand(s, frei = true) {
-  const abstand = Math.min(20, Math.max(11, 2 * s + 8));
-  return frei ? Math.max(abstand, ringRadius(s) * STERNKARTE.atmen + STERNKARTE.luft) : abstand;
-}
+/** Abstand der Namen von ihren Sternen, frei vom Ring. */
+const etikettAbstand = (s) => Math.max(Math.min(20, 2 * s + 8), ringRadius(s) * STERNKARTE.atmen + STERNKARTE.luft);
 
 /**
  * Abschluss einer Welt, gestaffelt (ms ab dem ersten Bild der Karte): Die Zahlen blenden ab zahlen ein und zählen
