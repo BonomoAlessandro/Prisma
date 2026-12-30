@@ -403,10 +403,10 @@ const STORY_FLUG = {
  * kommt nach satz (s) und steht ganz da mindestens lesen (s). Der Lichtpunkt entsteht
  * ueber dem Brett (Einheiten) und blendet ab licht[0] in licht[1] s ein; jeder Punkt des Trägers fliegt flug (s) vom
  * Brettrand zu ihm, verzug (s) verteilt den Abflug. blick (s): So lange gleitet er zur Höhe über dem Untertitel des
- * Walds.
+ * Walds. satzSpaet (s): mit ?n3=satz-spaet statt satz, erst über Dach und Schneebergen.
  */
 const STORY_UEBERGABE = {
-  steigen: 1.8, satz: 0.6, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
+  steigen: 1.8, satz: 0.6, satzSpaet: 1.4, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
 };
 /**
  * Finale (Spec .scratch/kleiner-wagen/, Ablauf 6; Ticket 06): Die Strahlen steigen zum sechsten Stern, er erwacht

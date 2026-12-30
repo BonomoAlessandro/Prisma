@@ -37,9 +37,10 @@ const HOCH = { [SATZ.dorf]: 0.44, [SATZ.wald]: 0.38 };
 
 /**
  * Das Ende des Dorfs von «In den Bergwald» bzw. «Dorf überspringen» an. himmel: s, bis der Himmel des Bergwalds da ist;
- * sinkt: s, bis das alte Brett versunken ist; theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s). Zurück, was geschah.
+ * sinkt: s, bis das alte Brett versunken ist; theta: So weit ist das Brett von Hand gedreht; tun(bild): je Bild, vor dem Spieler (t in s);
+ * n3: Namen des Schalters ?n3=. Zurück, was geschah.
  */
-async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5 } = {}) {
+async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0, tippt = true, tun = nichts, sitzen = false, sinkt = 0.5, n3 = [] } = {}) {
   let jetzt = 0, nummer = 0, bereitAb = 0, versunken = Infinity;
   const uhren = new Map(), log = [], bilder = [], zeit = () => jetzt / 1000, melde = (was, mehr = {}) => log.push({ t: zeit(), was, ...mehr });
   const board = L.createBoard(L.LEVELS[L.TUTORIAL_COUNT - 1]), camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 200);
@@ -51,7 +52,7 @@ async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0
     set(id) { if (id !== this.current) { this.current = id; bereitAb = jetzt + himmel * 1000; melde('Himmel'); } }, get ready() { return jetzt >= bereitAb; } };
   const wald = L.LEVELS.findIndex((l) => l.name === 'Wasserfarbe');
   const wuermchen = { da: sitzen, plaetze: wuermchenPlaetze(4.585), jetzt() { return this.plaetze.map((p) => wuermchenBild(p, 3)); }, sitzen(da) { this.da = da; } };
-  const umwelt = { THREE, camera, cameraRig, flow, skyTheme, wuermchen, abflug, mulberry32, Y_AXIS: new THREE.Vector3(0, 1, 0), _gazeLook: new THREE.Vector3(),
+  const umwelt = { THREE, camera, cameraRig, flow, skyTheme, wuermchen, nachlese3: (name) => n3.includes(name), abflug, mulberry32, Y_AXIS: new THREE.Vector3(0, 1, 0), _gazeLook: new THREE.Vector3(),
     FIXED_TIME: null, BOARD: 8.4, PLATE: 9.8, LAYER_NO_REFLECT: 1, BEAM_Y: 0.42, innerHeight: 873, urlSky: null,
     wenigerBewegung: () => ruhig, $: () => el, t: (k) => k, gridToWorld: (x, z, y, v) => v.set((x - 3) * 1.2, y, (z - 3) * 1.2),
     renderer: { getPixelRatio: () => 1 }, ruhe: { lade: (p) => p }, scene: { add: nichts }, sceneLoop: { wake: nichts }, game: { board },
@@ -139,6 +140,22 @@ await test('genau ein Tipp, zwei Sätze mit Leiste, der erste steht 2,6 s ganz d
   for (const b of r.bilder.filter((q) => q.t > UEBERGABE.licht[0] + 0.1 && q.t < r.erst('Brett'))) { leer = b.licht > 0.05 || b.satz ? 0 : leer + 1 / 60; laengste = Math.max(laengste, leer); }
   assert.ok(laengste <= 0.1, `${laengste} s leerer Himmel`);
   ankunft(r);
+});
+await test('?n3=satz-spaet: Der Satz beginnt erst über Dach und Schneebergen, steht gleich lang ganz da, und mit einem Tipp wächst Level 1 höchstens 0,3 s später', async () => {
+  const spaet = UEBERGABE.satzSpaet;
+  assert.ok(spaet > UEBERGABE.satz && spaet < UEBERGABE.steigen, `${spaet} s`);
+  for (const himmel of [3.1, 4.5]) { // schneller als 3,1 s blendet er auch schon geladen nicht über; auf dem Laptop 3,2 (gespielt) und 4,5 (übersprungen)
+    const [alt, neu] = [await abschied({ himmel }), await abschied({ himmel, n3: ['satz-spaet'] })], [a, b] = [alt, neu].map((r) => saetze(r)[0]);
+    assert.ok(Math.abs(a.von - UEBERGABE.satz) < 0.05 && Math.abs(b.von - spaet) < 0.05, `${a.von} s, ${b.von} s`);
+    assert.ok(b.bis - b.von - 0.8 >= UEBERGABE.lesen - 0.05, `${(b.bis - b.von - 0.8).toFixed(2)} s ganz da`);
+    assert.deepEqual([neu.tipps, neu.log.filter((x) => x.was === 'Leiste').length], [1, 2]);
+    const mehr = neu.erst('Brett') - alt.erst('Brett');
+    assert.ok(mehr < 0.3, `Himmel nach ${himmel} s: ${mehr.toFixed(2)} s später`);
+    console.log(`    Himmel nach ${himmel} s: Satz ab ${a.von.toFixed(2)} → ${b.von.toFixed(2)} s, Level 1 wächst nach ${alt.erst('Brett').toFixed(2)} → ${neu.erst('Brett').toFixed(2)} s`);
+    ankunft(neu);
+  }
+  const ruhig = await abschied({ ruhig: true, n3: ['satz-spaet'] });
+  for (const b of ruhig.bilder.filter((q) => q.t < spaet)) assert.ok(b.licht === 0 && !b.satz, 'mit «weniger Bewegung» kommen Licht und Satz weiter zusammen');
 });
 await test('ein Tipp beim Lesen kürzt die Mindestzeit, aber nicht den Himmel; danach wartet das Licht trotzdem auf den Tipp', async () => {
   const mitTipp = (himmel) => { let getippt = false; return abschied({ himmel, tun: ({ zeit, tippe }) => { if (!getippt && zeit() > 2) { getippt = true; tippe(); } } }); };
