@@ -78,6 +78,7 @@ test('Pegel: jede Schicht höchstens 0,035, die Zeiten jeder Hüllkurve steigen'
       assert.ok(stufen.every(([t], i) => !i || t > stufen[i - 1][0]), `${name}: Frequenzen`);
     }
   }
+  assert.deepEqual(KLAENGE['klang-sterne'].schichten.map((s) => s.pegel), [0.016, 0.016, 0.016], 'Sternenstaub');
   assert.ok([TICKS.pegel, TICKS.kristall, WECHSELTON.abbau.glocke.gain].every((g) => g > 0 && g <= 0.016));
 });
 test('Das Band der Lichtwelle wandert, solange der Ring auf dem Brett ist: im Wald hinauf, am Meer hinunter', () => {

@@ -54,7 +54,7 @@ const GLUT = klicks(10, 1.25, [1800, 3500], 4);
 const STAUB = [5, 3, 4, 2, 3, 1, 0].map((i, k) => ({ t: k * 0.1, hz: STERN_HZ[i] * 4 }));
 const staubStimme = (s) => {
   const toene = STAUB.filter((_, k) => k % 3 === s);
-  return { hz: toene.map(({ t, hz }) => [t, hz]), stufen: true, pegel: 0.008,
+  return { hz: toene.map(({ t, hz }) => [t, hz]), stufen: true, pegel: 0.016,
     verlauf: toene.flatMap(({ t }) => [[t, 0], [t + 0.004, 1], [t === STAUB.at(-1).t ? 1.5 : t + 0.29, 0]]) };
 };
 

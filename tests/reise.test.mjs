@@ -177,15 +177,15 @@ await test('Landung mit «weniger Bewegung» und mit ?t=: kein Lichtkreis, der A
     assert.deepEqual([aufbau.wie, ringe, weg(aufbau.t) > 0.6 && weg(aufbau.t - 1 / 280) <= 0.6], [[7, false, false], [], true]);
   }
 });
-await test('Landeton: beim Aufglühen einmal der Stern dieser Welt, eine Oktave tiefer; ohne Lichtkreis und im Dorf keiner', async () => {
+await test('Landeton: beim Aufglühen einmal der Stern dieser Welt, leiser als beim Erwachen; ohne Lichtkreis und im Dorf keiner', async () => {
   const toene = async (wie) => (await falle(wie)).toene;
-  assert.deepEqual(await toene(), [[2, 0, { gain: 0.04, oktave: 0.5 }]]);
+  assert.deepEqual(await toene(), [[2, 0, { gain: 0.04 }]]);
   assert.deepEqual([await toene({ ruhig: true }), await toene({ fest: 12 }), await toene({ inDorf: true })], [[], [], []]);
   const ton = mitNamen({ wagen: { polarstern: 7 }, POLAR_HZ: [[880, 1]], STERN_HZ },
     `return { ${lies('src/seite/ton.js').match(/^  stern\([\s\S]*?^  \},/m)[0]} };`), glocken = [];
   ton._bell = (hz, { gain }) => glocken.push([hz, gain]);
-  ton.stern(1, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(6, 0, { gain: 0.04, oktave: 0.5 }); ton.stern(1);
-  assert.deepEqual(glocken, [[220, 0.04], [440, 0.04], [440, 0.05]]);
+  ton.stern(1, 0, { gain: 0.04 }); ton.stern(6, 0, { gain: 0.04 }); ton.stern(1);
+  assert.deepEqual(glocken, [[440, 0.04], [880, 0.04], [440, 0.05]]);
 });
 await test('Nur der Aufbau aus dem Fall wächst aus der Mitte (samt Dauer und Startpuls), jeder andere und der Abbau als Diagonale', () => {
   const landung = [false, true];
