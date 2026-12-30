@@ -1186,8 +1186,8 @@ const story = {
    * Himmelskugel (skyTheme zeigt immer nur eines zugleich). Dazwischen zeigte die Kugel den leeren Weltraum; hier zeigt
    * sie stattdessen den Farbverlauf beider Welten (sky.rings), der während des ganzen Überblendens von der alten zur
    * neuen gleitet. Die Vorschau eines Panoramas auf der Kugel (uPreview) blendet mit ihm aus und ein, die Sterne gehen
-   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Sie liegt ohne Parallaxe auf der
-   * Kugel, das Netz davor mit: Steht der Horizont im Bild, sähe man die Berge beim Überblenden zweimal übereinander.
+   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Auf der Kugel liegt alles so fern wie
+   * der Himmel (panoSky), auf dem Netz davor auch Nahes: Steht der Horizont im Bild, sähe man das beim Überblenden zweimal.
    */
   blendSky() {
     const { from, to, nurFarben } = this.blend, a = skyTheme.byId.get(from).sky, b = skyTheme.byId.get(to).sky;

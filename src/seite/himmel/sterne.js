@@ -145,6 +145,7 @@ const background = new THREE.Mesh(
       uPano: { value: 0 }, // 0 … 1: Platzhalter einer Skybox aus Blender statt Weltraum (skyTheme)
       uRings: { value: Array.from({ length: 9 }, () => new THREE.Vector3()) }, // dazu: Farbe nach Höhe (sky.rings)
       uPreview: { value: null }, uPreviewOn: { value: 0 }, // statt der Ringe: Vorschau des Panoramas (skyTheme.update)
+      uPreviewKugel: { value: new THREE.Vector4(0, 0, 0, 1) }, // dazu: Mittelpunkt des Panoramas, Abstand seiner Ferne
       // Magellansche Wolken: Welt → Tangentialebene um die Mitte, in Halbachsen (updateSky)
       uLmc: { value: new THREE.Matrix3() },
       uSmc: { value: new THREE.Matrix3() },
@@ -160,6 +161,7 @@ const background = new THREE.Mesh(
       uniform mat3 uSkyRot, uCloudRot, uLmc, uSmc;
       uniform vec3 uCore, uRings[9];
       uniform sampler2D uPreview;
+      uniform vec4 uPreviewKugel;
       varying vec3 vDir;
       ${GLSL_NOISE}
       // Platzhalter einer Skybox aus Blender: Farbverlauf nach Höhe, im Panorama gemessen (9 Ringe von −90° bis 90°). Man
@@ -168,10 +170,15 @@ const background = new THREE.Mesh(
         float x = (asin(clamp(d.y, -1.0, 1.0)) / 3.141592653589793 + 0.5) * 8.0;
         vec3 col = vec3(0.0);
         for (int k = 0; k < 9; k++) col += uRings[k] * max(0.0, 1.0 - abs(x - float(k)));
-        // Vorschau: eine kleine Stufe des ganzen Bilds, sobald es dekodiert ist – wie das Panorama abgetastet, nur ohne
-        // Parallaxe (unendlich weit weg), bis das Netz davor eingeblendet ist
+        // Vorschau: eine kleine Stufe des ganzen Bilds, sobald es dekodiert ist, bis das Netz davor eingeblendet ist. Wie
+        // auf dem Netz abgetastet: Dessen Ferne und Himmel liegen auf einer Kugel um den Mittelpunkt des Panoramas
+        // (skyLogDepth, PANO.dMax), nicht um die Kamera, die im Hochformat bis gut 40 daneben steht. Ohne diese Parallaxe
+        // stünden die Berge des Dorfs hinter dem Menü rund 20 Grad zu hoch im Bild.
         if (uPreviewOn > 0.0) {
-          vec3 b = vec3(d.x, -d.z, d.y); // Spiel -> Blender
+          vec3 a = cameraPosition - uPreviewKugel.xyz;
+          float q = dot(a, d);
+          vec3 g = normalize(a + d * (sqrt(max(q * q - dot(a, a) + uPreviewKugel.w * uPreviewKugel.w, 0.0)) - q));
+          vec3 b = vec3(g.x, -g.z, g.y); // Spiel -> Blender
           vec2 uv = vec2(0.5 + atan(b.x, b.y) / 6.283185307179586, 1.0 - acos(clamp(b.z, -1.0, 1.0)) / 3.141592653589793);
           col = mix(col, texture2D(uPreview, uv).rgb, uPreviewOn);
         }
