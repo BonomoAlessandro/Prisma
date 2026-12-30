@@ -125,7 +125,7 @@ const ankunft = (r, was = '') => {
 };
 
 await test('genau ein Tipp, zwei Sätze mit Leiste, der erste steht 2,6 s ganz da', async () => {
-  const r = await abschied({ himmel: 1.5 }), lesen = UEBERGABE.lesen, [dorf, wald, ...mehr] = saetze(r);
+  const r = await abschied({ himmel: 1.5 }), lesen = 2.6, [dorf, wald, ...mehr] = saetze(r);
   assert.deepEqual([r.tipps, r.stand.dorf.ende, dorf.satz, wald.satz, mehr.length], [1, 'gespielt', SATZ.dorf, SATZ.wald, 0]);
   assert.deepEqual(r.log.filter((x) => x.was === 'Leiste').map((x) => x.now), [0, 1], 'beide in der Gestalt der Ankunft');
   assert.deepEqual(r.log.filter((x) => x.was === 'zuckt').map((x) => x.k), [1]);

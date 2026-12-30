@@ -130,6 +130,7 @@ const RIM_FRAGMENT = `
     gl_FragColor = vec4(uColor * f * uIntensity, 1.0);
   }`;
 
+const RING_HELL = 0.74; // hellster Kreis der Ringtextur, als Anteil ihres Halbmessers
 function createHoverRingTexture(size) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -138,7 +139,7 @@ function createHoverRingTexture(size) {
   const g = ctx.createRadialGradient(h, h, 0, h, h, h);
   g.addColorStop(0.0, 'rgba(255,255,255,0)');
   g.addColorStop(0.55, 'rgba(255,255,255,0.02)');
-  g.addColorStop(0.74, 'rgba(255,255,255,0.55)');
+  g.addColorStop(RING_HELL, 'rgba(255,255,255,0.55)');
   g.addColorStop(0.8, 'rgba(255,255,255,0.18)');
   g.addColorStop(1.0, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
@@ -191,7 +192,7 @@ function mergeGeometries(parts) {
  * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
  * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
  */
-const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: 0.74 * 1.15 / 2 }; // radius: sein hellster Kreis
+const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: RING_HELL * 1.15 / 2 }; // radius: sein hellster Kreis
 const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei, negativ: wartet
 function neuerRing() {
   const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({

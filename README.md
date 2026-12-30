@@ -388,8 +388,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     flachen Level steigend und mindestens 40 ms auseinander; höchstens zwölf Knoten je Klang, alles über den Ausgang der
     Feier bzw. des Wechsels, stumm keiner, im Würfel und in der Geschichte keine Töne des Wechsels. Wie etwas
     klingt, prüft kein Test.
-  - `node tests/nachlesewerte.test.mjs` prüft die Masse feiner Teile (`src/nachlesewerte.js`; unter 1 s): keine Linie unter
-    0,03, auch der Pfeil des Kombinators.
+  - `node tests/nachlesewerte.test.mjs` prüft die Masse feiner Teile und die Werte des Lichts am Brett
+    (`src/nachlesewerte.js`; unter 1 s): die Werte stehen fest, keine Linie unter 0,03, auch der Pfeil des Kombinators, und
+    die Welle des Steinbretts ist vor den Sternen fertig.
   - `node tests/uebergabe.test.mjs` prüft den Weg vom Dorf in den Bergwald (`story.dorfEnde` bis zum Brett, mit eigener
     Uhr und Attrappen für die übrige Seite; rund 2 s): genau ein Tipp; wie lange der Satz zum Ende
     steht, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett, «weniger Bewegung»; kein Punkt des

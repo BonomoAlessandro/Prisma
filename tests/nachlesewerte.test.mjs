@@ -12,6 +12,12 @@ function test(name, fn) {
 process.on('exit', () => console.log(`\n${passed} Tests bestanden.`));
 const lies = (datei) => readFileSync(new URL(`../src/seite/${datei}`, import.meta.url), 'utf8');
 
+test('Die Werte stehen fest (Wahl des Nutzers, 29.12.2026)', () => {
+  assert.deepEqual(W, {
+    kardan: 0.02, fuss: [0.015, 0.018], pfeil: { gross: 1.5, bei: 0.2175, grossFest: 1.1, beiFest: 0.2435 }, filterband: 0.03,
+    kern: { 1: 0.6, 4: 0.65 }, funken: 0.5, band: 0.95, verglimmen: 0.25, staub: 1, sterne: { dauer: 1.2, leer: 0.3 },
+  });
+});
 test('Feine Teile: keine sichtbare Breite unter 0,03, die Pfeilspitze innerhalb des Strichrings', () => {
   assert.ok(2 * W.kardan >= 0.03 && 2 * Math.min(...W.fuss) >= 0.03 && W.filterband >= 0.03);
   // Spitze der Form 0,075 vor ihrem Ort (prismMarkGeometries); Teller 0,38, Strichring ab 0,333
