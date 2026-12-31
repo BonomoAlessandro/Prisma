@@ -134,20 +134,27 @@ function spiel({ dorf = false } = {}) {
   s.fitCameraDistance();
   const bild = () => { zeit += 1 / 60; s.updateCamera(0, 1 / 60); camera.updateMatrixWorld(); };
   const laufe = (sek) => { for (let i = 0; i < Math.round(sek * 60); i++) bild(); };
-  const finger = (art, x) => hoerer[art]({ pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: 0, timeStamp: zeit * 1000 });
-  /** Finger auf, in 12 Schritten um grad weiter, wieder ab (los); er steht vor dem Loslassen still, ausser schnell. */
-  const ziehe = (grad, { schnell = false, los = true, jeBild = nichts } = {}) => {
+  const finger = (art, x, y = 0) => hoerer[art]({ pointerId: 1, pointerType: 'touch', button: 0, clientX: x, clientY: y, timeStamp: zeit * 1000 });
+  /** Finger auf, in 12 Schritten um grad weiter (neigen: hinauf statt zur Seite), wieder ab (los); er steht vor dem Loslassen still, ausser schnell. */
+  const ziehe = (grad, { schnell = false, los = true, neigen = false, jeBild = nichts } = {}) => {
+    const setze = (art, w) => (neigen ? finger(art, 0, w) : finger(art, w));
     const weg = -grad * Math.PI / 180 / (2.4 / Math.max(breite, 600)), ab = Math.sign(weg) * 11; // die ersten 10 px zählen als Tipp
-    finger('pointerdown', 0);
+    setze('pointerdown', 0);
     if (Math.abs(weg) < 10) throw new Error('zu kurz');
-    for (let i = 1; i <= 12; i++) { bild(); finger('pointermove', i === 1 && Math.abs(weg / 12) < 11 ? ab : Math.abs(weg * i / 12) > 11 ? weg * i / 12 : ab); jeBild(); }
+    for (let i = 1; i <= 12; i++) { bild(); setze('pointermove', i === 1 && Math.abs(weg / 12) < 11 ? ab : Math.abs(weg * i / 12) > 11 ? weg * i / 12 : ab); jeBild(); }
     if (!schnell) laufe(0.5);
-    if (los) finger('pointerup', weg);
+    if (los) setze('pointerup', weg);
+  };
+  /** Ein Bild weiter; zurück: wie schnell es dabei drehte und neigte (rad/s). */
+  const tempo = () => {
+    const { userTheta: a, userPhi: b } = s.cameraRig;
+    bild();
+    return Math.hypot(s.cameraRig.userTheta - a, s.cameraRig.userPhi - b) * 60;
   };
   const grad = () => s.cameraRig.userTheta * 180 / Math.PI, da = () => teile['btn-sicht'].classList.contains('an');
   teile['btn-skip'].classList.toggle('hidden', !dorf);
   laufe(1);
-  return { ...s, camera, log, uhren, teile, story, finger, ziehe, laufe, grad, da };
+  return { ...s, camera, log, uhren, teile, story, finger, ziehe, laufe, tempo, grad, da };
 }
 
 test('Finger: Ein Tipp auf den Stein dreht ihn; hält er einen laufenden Schwung an, geschieht sonst nichts, auch nicht beim langen Drücken', () => {
@@ -170,26 +177,32 @@ test('Finger: Ein Tipp auf den Stein dreht ihn; hält er einen laufenden Schwung
   s.finger('pointerup', 0);
   assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht'], 'der nächste Tipp zählt');
 });
-test('Finger im auslaufenden Schwung: Dreht das Bild noch schnell, hält er nur an; ist es fast ausgelaufen, gilt der Tipp', () => {
-  for (const [bis, soll] of [[W.tippBis * 1.4, []], [W.tippBis, ['Füllring', 'Tipp', 'dreht']]]) {
-    const s = spiel();
+test('Finger im auslaufenden Schwung, beim Drehen wie beim Neigen: Läuft das Bild noch schnell, hält er nur an; ist es fast ausgelaufen, gilt der Tipp', () => {
+  for (const neigen of [false, true]) for (const [bis, soll] of [[W.tippBis * 1.4, []], [W.tippBis, ['Füllring', 'Tipp', 'dreht']]]) {
+    const s = spiel(), was = neigen ? 'Neigen' : 'Drehen';
     let v = Infinity;
-    s.ziehe(30, { schnell: true });
-    while (v > bis) { // rad/s im Bild
-      const vor = s.grad();
-      s.laufe(1 / 60);
-      v = Math.abs(s.grad() - vor) * GRAD * 60;
-    }
-    assert.ok(s.laeuft(), 'er läuft noch');
+    s.ziehe(neigen ? 10 : 30, { schnell: true, neigen });
+    while (v > bis) v = s.tempo();
+    assert.ok(s.laeuft() && v > bis * 0.7, `${was}: er läuft noch, ${v.toFixed(3)} rad/s`);
     s.log.length = 0;
-    const bei = s.grad();
     s.finger('pointerdown', 0);
     assert.ok(!s.laeuft(), 'angehalten');
-    s.laufe(0.1);
-    nah(s.grad(), bei, 'das Bild steht, wo es war', 1e-3);
+    nah(s.tempo(), 0, `${was}: das Bild steht`, 1e-6);
     s.finger('pointerup', 0);
-    assert.deepEqual(s.log, soll, `bei ${v.toFixed(3)} rad/s`);
+    assert.deepEqual(s.log, soll, `${was} bei ${v.toFixed(3)} rad/s`);
   }
+});
+test('Ein Tipp, der im fast ausgelaufenen Schwung gilt, hält ihn vor der Vierteldrehung an: Beim Loslassen rastet die Sicht trotzdem ein', () => {
+  const s = spiel();
+  s.ziehe(47, { schnell: true }); // läuft auf 90 Grad zu
+  while (s.tempo() > W.tippBis);
+  assert.ok(s.laeuft() && s.grad() > 80 && s.grad() < 89, `noch schief, ${s.grad().toFixed(1)} Grad`);
+  s.log.length = 0;
+  s.finger('pointerdown', 0);
+  s.finger('pointerup', 0);
+  assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht']);
+  s.laufe(1);
+  nah(s.grad(), 90, 'eingerastet', 0.1);
 });
 test('Ein Tipp im auslaufenden Schwung trifft den gemeinten Stein: Keiner ist in den 150 ms zuvor um ein Viertel Feld gewandert', () => {
   const s = spiel(), FELDER = [...Array(49)].map((_, i) => new THREE.Vector3((i % 7 - 3) * 1.2, 0, (Math.floor(i / 7) - 3) * 1.2));
@@ -197,9 +210,7 @@ test('Ein Tipp im auslaufenden Schwung trifft den gemeinten Stein: Keiner ist in
   const abstand = ([a, b], [c, d]) => Math.hypot(a - c, b - d), bilder = [];
   s.ziehe(170, { schnell: true });
   for (let v = Infinity; v > W.tippBis;) {
-    const vor = s.grad();
-    s.laufe(1 / 60);
-    v = Math.abs(s.grad() - vor) * GRAD * 60;
+    v = s.tempo();
     bilder.push(orte());
   }
   assert.ok(s.laeuft() && bilder.length > 20, `schon nach ${bilder.length} Bildern`);

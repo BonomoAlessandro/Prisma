@@ -219,7 +219,7 @@ await test('Der Untertitel geht auf dem Schleier vor ihm: getippt zusammen in 0,
   assert.ok(schwerer(fall, '#story .caption') && schwerer(fall, '#story[data-mode="caption"] .caption'));
 });
 await test('Kopfzeile: Beim Fall aufs Brett und auf der Rückfahrt aus Menü und Übersicht geht und kommt ihr Schleier mit den Zeilen, nie allein', () => {
-  const zeilen = '#hud > :not(#band, #rezept-vorlesen)', aus = ([s, a]) => /(^|[\s;])opacity: 0\b/.test(a) && s.startsWith('html');
+  const zeilen = '#hud > :not(#band, #rezept-vorlesen)', aus = ([s, a]) => /(^|[\s;])opacity: 0\s*(;|!|$)/.test(a) && s.startsWith('html');
   for (const klasse of ['im-fall', 'rueckfahrt']) {
     const weg = regeln.filter(aus).map(([s]) => s).filter((s) => new RegExp(`^html(?:\\.${klasse}|:is\\([^)]*\\.${klasse}\\b[^)]*\\)) `).test(s));
     assert.deepEqual([weg.some((s) => s.includes(zeilen)), weg.some((s) => s.endsWith(' #hud::before'))], [true, true], `${klasse}: unsichtbar`);
