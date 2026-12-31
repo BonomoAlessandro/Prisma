@@ -1002,7 +1002,7 @@ const story = {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
     const inhalt = () => ({ kicker: STORY_DORF.title, path: 0,
-      text: this.stand.dorf.ende === 'uebersprungen' ? STORY_DORF.endeUebersprungen : STORY_DORF.ende });
+      text: this.stand.dorf?.ende === 'uebersprungen' ? STORY_DORF.endeUebersprungen : STORY_DORF.ende });
     // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
     const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
     this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
