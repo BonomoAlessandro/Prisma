@@ -37,9 +37,6 @@
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 50%, rgba(3, 3, 8, 0.12), rgba(3, 3, 8, 0.66) 92%);
 }
-/* Grund unter allem, nur während des Öffnens aus einem Level (createMenu decke, ?n3=menue-grund): deckt das Brett in den
-   Farben des Himmels (--grund), bis der Blick dort ist */
-.n3-menue-grund .menue::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--grund); opacity: 0; }
 :where(.menue) button { /* schwach (:where), damit die Klassen der Knöpfe gelten */
   font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer;
   text-align: inherit; -webkit-tap-highlight-color: transparent;

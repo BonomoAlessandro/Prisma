@@ -26,7 +26,6 @@ import {
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
-import { nachlese3 } from '../nachlese3.js';
 import { mulberry32 } from '../../zufall.js';
 import { abflug } from '../../wuermchen.js';
 import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
@@ -520,7 +519,6 @@ const story = {
     this.paused = this.outside || this.grade === null ? null : { grade: this.grade, at: performance.now() };
     this.openMenu();
     if (FIXED_TIME !== null) return;
-    if (nachlese3('menue-grund')) { menu.decke(skyTheme.current); return; }
     // sein Kopf kommt erst, wenn die Kopfzeile des Levels weg ist (wie bei der Übersicht, ueb-kopf-wartet); alles andere gleich
     document.querySelector('#menue .menue-kopf').animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, {}], 400);
   },

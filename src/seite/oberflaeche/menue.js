@@ -82,25 +82,6 @@ const createMenu = (() => {
   const wenigBewegung = () => matchMedia(STILL).matches;
   const AUS_MS = 800, FRAGE_MS = 300; // Ausblenden des Menüs bzw. der Rückfrage (Transition im CSS des Menüs)
   /**
-   * Öffnen aus einem Level mit ?n3=menue-grund (decke), je [von, bis] in ms ab dem Öffnen: Zuerst deckt ein Grund in den
-   * Farben des Himmels, der gleich hinter dem Menü steht, das Brett und die Kopfzeile des Levels, die in 300 ms geht (ein
-   * dunkler Grund wirkte über Sand wie eine Schwarzblende). Erst darauf kommt der Inhalt von oben nach unten. Der Grund
-   * löst sich im Himmel auf, sobald der Blick dort ist (story.lift: in 1,8 s).
-   * farben: Himmel hinter dem stehenden Menü von oben nach unten, gemessen bei 0, 25, 50, 75 und 100 % der Höhe.
-   */
-  const GRUND = { zu: [0, 240], auf: [1000, 1500],
-    inhalt: [['.menue-kopf, .menue-sprache, .menue-datenschutz', 300, 640], ['.menue-grade', 360, 720],
-      ['.menue-karte', 430, 820], ['.menue-info, .menue-knoepfe', 500, 900]],
-    farben: {
-      village: '#040510, #060714, #060717, #090a1c, #0b0c20',
-      forest: '#080f2c, #0b1436, #0d1840, #14224e, #192b5a',
-      beach: '#3457aa, #4367b7, #5176bb, #6e8fb9, #958f8e',
-      desert: '#3e78b9, #538bc3, #6699c4, #86adc3, #a5bdbc',
-      volcano: '#000717, #01091a, #02091a, #020919, #030a17',
-      solar: '#000002, #010003, #010003, #000002, #000002',
-      milky: '#000002, #010003, #010003, #000002, #000002',
-    } };
-  /**
    * Sternkarte: echte Helligkeit (mag) der Sterne 1 … 7 (Kochab, Pherkad, η, ζ, ε, δ UMi, Polaris) für die Grösse der
    * Punkte, wohin ihre Namen stehen (vom Stern nach aussen; hoch steht der von Stern 1 darüber, rechts fehlt der Platz).
    * rand: Platz (px) um den Wagen für die Namen, je Seite; gross: höchstens so viele px je Einheit der Form; kreis:
@@ -262,7 +243,6 @@ const createMenu = (() => {
     let wahlId = null;      // Grad des gewählten Reiters: seine Karte und sein Knopf
     let warm = false;       // vorwaermen zeichnet gerade unsichtbar
     let zeitAus = 0, zeitFrage = 0, plan = 0;
-    let grund = [];         // Bewegungen des Öffnens mit dem Grund zuerst (decke) bzw. seines Abbruchs (brichAb)
     const gezeigt = new Map(); // je Grad: so viele Sterne waren beim letzten Zeigen wach (der Moment des Erwachens)
     let gezeichnet = '';    // was die Karte zeigt (Grösse, Grad, Stand): dasselbe nicht neu zeichnen
     let momentBis = 0;      // bis dahin läuft der Moment (performance.now); danach einmal ohne ihn neu zeichnen
@@ -735,21 +715,6 @@ const createMenu = (() => {
 
     /* ---------- Öffnen und Schliessen ---------- */
 
-    /** Was decke bewegt, in ihrer Reihenfolge: [Element, Pseudoelement, Deckkraft im stehenden Menü] */
-    const schichten = () => [[root, '::before', 1], [root, '::after', 0],
-      ...GRUND.inhalt.flatMap(([wahl]) => [...inhalt.querySelectorAll(wahl)].map((el) => [el, undefined, 1]))];
-    const deckkraft = (el, pseudo) => +getComputedStyle(el, pseudo).opacity;
-    /**
-     * Das Öffnen mit dem Grund (decke) abbrechen: Jede Schicht bleibt AUS_MS lang so, wie sie gerade ist, oder geht in
-     * dieser Zeit ins stehende Menü (stehend). Halten statt anhalten: So endet es auch ohne weiteres Zutun.
-     */
-    const brichAb = (stehend) => {
-      const jetzt = schichten().map(([el, pseudo, ziel]) => [el, pseudo, deckkraft(el, pseudo), ziel]); // erst alle lesen
-      for (const a of grund) a.cancel();
-      grund = jetzt.map(([el, pseudoElement, von, ziel]) =>
-        el.animate([{ opacity: von }, { opacity: stehend ? ziel : von }], { duration: AUS_MS, pseudoElement }));
-    };
-
     return {
       get offen() { return offen; },
       /** Einblenden mit dem Stand des Spiels; ist das Menü schon offen, neu aufbauen (Fokus und Reiter bleiben). */
@@ -769,39 +734,12 @@ const createMenu = (() => {
           root.hidden = false;
           root.inert = false;
           void root.offsetWidth; // erst sichtbar setzen, dann einblenden
-          if (grund.length) { // nach decke geschlossen und noch nicht weg: von dort ins stehende Menü (oder gleich decke)
-            brichAb(true);
-            root.style.transitionDuration = '';
-          }
           root.classList.remove('menue-aus');
           knopf.classList.toggle('menue-auf', !matchMedia(STILL).matches);
           beobachter?.observe(karte);
           zeichne();
           fokussiere(startFokus());
         } else if (key) fokussiere(key) || fokussiere(startFokus());
-      },
-      /**
-       * Gleich nach show() aus einem Level (?n3=menue-grund): Grund vor Inhalt (GRUND), statt alles zusammen einzublenden.
-       * Das Menü selbst steht sofort ganz da, nur seine Teile kommen. Blendete es noch aus (gleich wieder geöffnet),
-       * beginnt jeder dort, wo er zu sehen war, und der alte Inhalt geht zuerst. himmel: Kennung des Himmels dahinter.
-       */
-      decke(himmel) {
-        const menue = deckkraft(root); // so weit war es noch da
-        const [rand, deckt, ...teile] = schichten().map(([el, pseudo]) => menue * deckkraft(el, pseudo));
-        for (const a of grund) a.cancel();
-        root.style.setProperty('--grund', `linear-gradient(${GRUND.farben[himmel]})`);
-        root.style.transition = 'none';
-        void root.offsetWidth;
-        root.style.transition = '';
-        const ende = GRUND.auf[1], bei = (ms) => ms / ende;
-        const bewege = (el, bilder, pseudoElement) => el.animate(bilder, { duration: ende, pseudoElement });
-        grund = [
-          bewege(root, [{ opacity: rand, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) }, { opacity: 1 }], '::before'),
-          bewege(root, [{ opacity: deckt, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) },
-            { opacity: 1, offset: bei(GRUND.auf[0]), easing: 'ease-in-out' }, { opacity: 0 }], '::after'),
-          ...GRUND.inhalt.flatMap(([wahl, von, bis]) => [...inhalt.querySelectorAll(wahl)].map((el) => bewege(el, [{ opacity: teile.shift() },
-            { opacity: 0, offset: bei(Math.min(120, von)) }, { opacity: 0, offset: bei(von), easing: 'ease-out' }, { opacity: 1, offset: bei(bis) }, { opacity: 1 }]))),
-        ];
       },
       /**
        * Einmal unsichtbar zeichnen (fast durchsichtig, nicht bedienbar, ohne Fokus), solange es zu ist: Das erste
@@ -833,27 +771,13 @@ const createMenu = (() => {
         beendeFahrt();
         if (root.contains(document.activeElement)) document.activeElement.blur();
         root.inert = true;
-        let dauer = AUS_MS;
-        if (!sofort && grund.some((a) => a.playState !== 'finished')) { // mitten im Öffnen mit dem Grund (decke)
-          dauer = Math.min(AUS_MS, +grund[0].currentTime); // Es geht so schnell, wie es kam, und nichts blendet mehr ein
-          brichAb(false);
-          root.style.transitionDuration = `${dauer}ms`;
-        }
         root.classList.add('menue-aus');
         beobachter?.disconnect();
         cancelAnimationFrame(plan);
         plan = 0;
         clearTimeout(zeitAus);
         return new Promise((resolve) => {
-          zeitAus = setTimeout(() => {
-            if (!offen) {
-              root.hidden = true;
-              for (const a of grund) a.cancel();
-              if (grund.length) root.style.transitionDuration = '';
-              grund = [];
-            }
-            resolve();
-          }, sofort ? 0 : dauer);
+          zeitAus = setTimeout(() => { if (!offen) root.hidden = true; resolve(); }, sofort ? 0 : AUS_MS);
           if (sofort) root.hidden = true;
         });
       },
