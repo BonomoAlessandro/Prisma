@@ -723,7 +723,11 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
   - **Danach:** je ein Review (Fable, gestaffelt; Proben mit Bildtakt), Merge in der Reihenfolge `nach3`, `n3a`, `n3b` (Überschneidungen: `eingabe.js` Anfang von `pointerdown`, `geschichte.js` um Zeile 1005, `kamerawerte.js`; nach jedem Merge Bau prüfen), Vorschauseite aus dem Baukasten `uebergabe/vorschau-w3/` als Artifact (Adresse nur in den Merkzettel), Wahl des Nutzers, Festschreiben (`?n3=` weg), dann erst Referenzen, Testsatz, Aufräumen, Abnahme.
 - **Danach:** (1) Referenzen des Bildvergleichs neu schreiben (zuerst SwiftShader, dann `--gpu --write`; nur Deutsch); (2) ganzer Testsatz fürs Handy; dabei `brett-probe --nur mechanik` anpassen (erwartet Wald, bekommt Dorf), `position: relative` an `#solved-satz` kann weg, `HIMMEL.schrift` quer; (3) Aufräumen (neu dazu: Arbeitskopien `fest3`, `w3-vorher`, `review-fest3`, `nach3` samt Junctions, Branches `feature/aussehen-w3-fest`, `feature/aussehen-nach3`, `uebergabe/welle-3/fest3/` gut 4 GB, `uebergabe/neu4-verworfen/`, `neu4-kontrolle/`, `…\scratchpad\leitung\review-fest3\`, `…\scratchpad\gutachten-w3\`); (4) Abnahme am Poco durch den Nutzer. Push nur auf sein Ja; die Testadresse auf onrender zeigt bis dahin den Stand f6a0a05 mit Schalter.
 
-### Pause 30.12.2026, Abend (hier weitermachen)
+### Stand 31.12.2026, Morgen (hier weitermachen)
+
+- Importkette gerichtet (d33f33f: `import './nachlese3.js'` ist die erste Importzeile von `szene.js`; `logic` und `typecheck` grün). Die drei Umsetzer laufen wieder (mit SendMessage fortgesetzt): Fehlerbehebung `nach3` (Punkt D, Prüfung von B und C im Spiel, Tests, Bericht), Paket A `n3-a` und Paket B `n3-b` (holen d33f33f mit `cherry-pick`; Beleg, Material für die Vorschauseite, Bericht). Danach wie unten unter «Weiter so».
+
+### Pause 30.12.2026, Abend (erledigt, siehe oben; die Stände je Auftrag gelten weiter)
 
 Der Nutzer hat pausiert («pausiere hier alles. wir werden morgen weitermachen»). Es läuft kein Agent und kein eigener Prozess (geprüft: kein Node, Chrome oder Shell mit «prisma» in der Befehlszeile; die Marken in `/tmp/prisma-leise.warte` sind tote, harmlos). `feature/aussehen` steht auf dem Commit dieser Notiz (gepusht bis f6a0a05, alles danach nur lokal), Arbeitsbaum sauber bis auf `bilder/`. **Die Branches heissen `feature/aussehen-n3-a` und `feature/aussehen-n3-b`** (mit Bindestrich; im Ticket und oben steht fälschlich `-n3a`/`-n3b`).
 
