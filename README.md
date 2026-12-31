@@ -406,6 +406,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     beendet, und fängt bis zum Fall weiter die Finger, das Licht bleibt bis zum Brett, landet
     mit einem Lichtkreis und einem Ton und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist;
     Schleier, Kicker und Scheiben tragen ihre Werte.
+  - `node tests/nachlese3-oberflaeche.test.mjs` prüft die Vorschläge der Nachlese an der Oberfläche hinter `?n3=` (Ticket 25;
+    unter 1 s), je Name mit der Gegenprobe ohne ihn; den Satz der Übergabe (`satz-spaet`) prüft `uebergabe.test`.
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
