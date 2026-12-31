@@ -323,8 +323,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Chrome, wenn der Vergleich davon rot wird, und dann begründet). `--diag` gibt
     je Bild den Zustand aus (Kamera, Uhren, Ziele), wenn zwei Läufe voneinander abweichen. Das Spiel kommt seit den Tickets
     03 und 13 des Umbaus aus `dist/` über http (`tools/spielserver.mjs`, wie die Proben); die Referenzen sind von
-    diesem Weg aufgenommen. Vorerst wird nur fürs Handy geprüft (Entscheid des Nutzers vom 23.12.2026): Die Referenzen der Grösse
-    `desktop` und die englischen sind nicht nachgeführt, sie zeigen noch das Aussehen vor Welle 1 von `.scratch/aussehen/`.
+    diesem Weg aufgenommen. Vorerst wird nur fürs Handy geprüft (Entscheid des Nutzers vom 23.12.2026): Die deutschen
+    Referenzen der Grössen `handy`, `quer` und `poco` zeigen das Aussehen nach Welle 3 samt Nachlese (31.12.2026,
+    `.scratch/aussehen/`), die der Grösse `desktop` und die englischen sind nicht nachgeführt und zeigen noch das vor
+    Welle 1. Geprüft wird darum mit `--sprache de --groesse handy,quer,poco`.
   - `node tests/hall.test.mjs` prüft die Impulsantwort des Halls (`hallImpulse` im Modul `src/hall.js`; Ticket 05 von
     `.scratch/leistung/`): Für 44,1, 48 und 96 kHz ist sie bitgleich mit der alten Berechnung beim ersten Klick
     (Prüfsumme und Stichproben aus dem Stand `963177d`; das Rauschen kommt aus `mulberry32` mit festem Samen),
