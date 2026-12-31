@@ -23,7 +23,7 @@ const handy = args.includes('--handy'), fenster = args.includes('--fenster');
 const drossel = Number(wert('--drossel') ?? 1), laeufe = Number(wert('--laeufe') ?? 1), nur = wert('--nur');
 const spiel = await spielServer(wert('--seite') ? seiteAus(wert('--seite')) : {}); // endet mit process.exit
 const PAGE = spiel.seite('perf'), GRUND = spiel.seite('t=5&noadapt');
-const GRUND_MAX = 3; // grund: mittlerer Abstand der beiden Bilder je Farbkanal (0 … 255) im unteren Drittel, höchstens
+const GRUND_MAX = 0.5; // grund: mittlerer Abstand der beiden Bilder je Farbkanal (0 … 255) im unteren Drittel, höchstens (es sind 0,00)
 const view = handy ? { width: 393, height: 873, dpr: 2.75, phone: true } : { width: 1440, height: 900, dpr: 1, phone: false };
 const name = `start-${fenster ? 'fenster' : 'headless'}-${handy ? 'handy' : 'desktop'}${drossel > 1 ? `-drossel${drossel}` : ''}`;
 const fehler = [];
