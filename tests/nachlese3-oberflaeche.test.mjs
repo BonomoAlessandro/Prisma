@@ -54,14 +54,24 @@ await test('menue-grund: Der Inhalt beginnt erst, wenn der Grund deckt und die K
   assert.ok(teile.every(([von]) => von >= GRUND.zu[1] && von >= kopfzeileWeg), `${teile[0][0]} ms`);
   assert.ok(teile.every(([von, bis], i) => bis > von && (!i || von >= teile[i - 1][0])));
   assert.ok(Math.max(...teile.map(([, bis]) => bis)) <= bisher + 150);
-  assert.ok(GRUND.deckt >= 0.85 && GRUND.auf[0] >= teile.at(-1)[1] && GRUND.auf[1] <= 1800, 'er lichtet sich danach, bis der Blick oben ist (lift: 1,8 s)');
+  assert.ok(GRUND.auf[0] >= teile.at(-1)[1] && GRUND.auf[1] <= 1800, 'er löst sich danach auf, bis der Blick oben ist (lift: 1,8 s)');
   const alle = GRUND.inhalt.map(([wahl]) => wahl).join(), geruest = menue.match(/<div class="menue-inhalt">[\s\S]*?\n      <\/div>\n      <div class="menue-frage/)[0];
   for (const [, teil] of geruest.matchAll(/^        <\w+ (?:type="button" )?class="([\w-]+)"/gm)) assert.ok(alle.includes(`.${teil}`), `${teil} käme sofort`);
+});
+await test('menue-grund: Der Grund hat die Farben des Himmels jeder Welt, über Meer und Wüste ist er also hell (keine Schwarzblende)', () => {
+  const welten = ['village', ...[...lies('src/seite/geschichte/daten.js').matchAll(/ sky: '(\w+)'/g)].map((m) => m[1])];
+  assert.ok(HIMMEL.every((id) => welten.includes(id)));
+  for (const id of welten) {
+    const f = GRUND.farben[id]?.split(', ') ?? assert.fail(`${id} fehlt`);
+    assert.ok(f.length === 5 && f.every((c) => /^#[\da-f]{6}$/.test(c)), id);
+    const hell = f.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))).map(([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b);
+    assert.equal(Math.min(...hell) > 60, HELL.includes(id), `${id}: ${hell.map(Math.round)}`);
+  }
 });
 /** Ein Element, dessen Animationen sich abfragen lassen: wert(ms) ist die Deckkraft daraus (nur die Eckwerte, geradlinig dazwischen) */
 function bewegt() {
   const an = [];
-  return { an, style: {}, offsetWidth: 0, animate(bilder, zeit) {
+  return { an, style: { setProperty(name, wert) { this[name] = wert; } }, offsetWidth: 0, animate(bilder, zeit) {
     const a = { ...zeit, weg: false, cancel() { this.weg = true; }, wert(ms) {
       const B = bilder.map((b, i) => ({ o: b.opacity, t: (b.offset ?? (i ? 1 : 0)) * zeit.duration })), i = B.findIndex((b) => b.t >= ms);
       return i <= 0 ? B[0].o : B[i - 1].o + (B[i].o - B[i - 1].o) * (ms - B[i - 1].t) / (B[i].t - B[i - 1].t);
@@ -78,17 +88,18 @@ await test('menue-grund: nie Text, solange der Grund nicht deckt; auch gleich na
   for (const rest of [0, 0.6]) {
     deckkraft = rest;
     const alte = [root, ...Object.values(teile)].flatMap((e) => e.an);
-    m.decke();
+    m.decke('desert');
+    assert.equal(root.style['--grund'], `linear-gradient(${GRUND.farben.desert})`);
     assert.ok(alte.every((a) => a.weg), 'die Bewegungen des letzten Öffnens enden');
     const deckt = root.an.findLast((a) => a.pseudoElement === '::after'), text = Object.values(teile).map((e) => e.an.at(-1));
-    for (let ms = rest ? 120 : 0; ms <= GRUND.auf[0]; ms += 10) if (deckt.wert(ms) < GRUND.deckt - 0.01) assert.ok(text.every((a) => a.wert(ms) === 0), `Text nach ${ms} ms`);
+    for (let ms = rest ? 120 : 0; ms <= GRUND.auf[0]; ms += 10) if (deckt.wert(ms) < 0.99) assert.ok(text.every((a) => a.wert(ms) === 0), `Text nach ${ms} ms`);
     assert.ok(text.every((a) => a.wert(0) === rest && a.wert(950) === 1));
     assert.deepEqual([deckt.wert(deckt.duration), root.style.transition], [0, '']);
   }
 });
 await test('menue-grund: nur «Menü» im Spiel ruft ihn und nur mit dem Schalter, sonst wartet wie bisher der Kopf 0,2 s', () => {
-  for (const [n3, fest, erwartet] of [[true, null, ['decke']], [false, null, ['Kopf 400']], [true, 3, []], [false, 3, []]]) {
-    const tat = [], story = mitNamen({ FIXED_TIME: fest, performance, nachlese3: (n) => n3 && n === 'menue-grund', menu: { decke: () => tat.push('decke') },
+  for (const [n3, fest, erwartet] of [[true, null, ['decke desert']], [false, null, ['Kopf 400']], [true, 3, []], [false, 3, []]]) {
+    const tat = [], story = mitNamen({ FIXED_TIME: fest, performance, nachlese3: (n) => n3 && n === 'menue-grund', skyTheme: { current: 'desert' }, menu: { decke: (id) => tat.push(`decke ${id}`) },
       document: { querySelector: () => ({ animate: (b, ms) => tat.push(`Kopf ${ms}`) }) } }, `return { ${methode(geschichte, 'toMenu', '  ')} };`);
     Object.assign(story, { darfHoch: () => true, openMenu() {}, grade: 'leicht' }).toMenu();
     assert.deepEqual(tat, erwartet);

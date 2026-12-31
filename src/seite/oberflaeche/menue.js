@@ -82,13 +82,24 @@ const createMenu = (() => {
   const wenigBewegung = () => matchMedia(STILL).matches;
   const AUS_MS = 800, FRAGE_MS = 300; // Ausblenden des Menüs bzw. der Rückfrage (Transition im CSS des Menüs)
   /**
-   * Öffnen aus einem Level mit ?n3=menue-grund (decke), je [von, bis] in ms ab dem Öffnen: Zuerst deckt ein dunkler Grund
-   * (so dicht wie deckt) das Brett und die Kopfzeile des Levels, die in 300 ms geht. Erst darauf kommt der Inhalt von oben
-   * nach unten. Der Grund lichtet sich, sobald der Blick im Himmel ist (story.lift: in 1,8 s).
+   * Öffnen aus einem Level mit ?n3=menue-grund (decke), je [von, bis] in ms ab dem Öffnen: Zuerst deckt ein Grund in den
+   * Farben des Himmels, der gleich hinter dem Menü steht, das Brett und die Kopfzeile des Levels, die in 300 ms geht (ein
+   * dunkler Grund wirkte über Sand wie eine Schwarzblende). Erst darauf kommt der Inhalt von oben nach unten. Der Grund
+   * löst sich im Himmel auf, sobald der Blick dort ist (story.lift: in 1,8 s).
+   * farben: Himmel hinter dem stehenden Menü von oben nach unten, gemessen bei 0, 25, 50, 75 und 100 % der Höhe.
    */
-  const GRUND = { deckt: 0.9, zu: [0, 240], auf: [900, 1500],
+  const GRUND = { zu: [0, 240], auf: [1000, 1500],
     inhalt: [['.menue-kopf, .menue-sprache, .menue-datenschutz', 300, 640], ['.menue-grade', 360, 720],
-      ['.menue-karte', 430, 820], ['.menue-info, .menue-knoepfe', 500, 900]] };
+      ['.menue-karte', 430, 820], ['.menue-info, .menue-knoepfe', 500, 900]],
+    farben: {
+      village: '#040510, #060714, #060717, #090a1c, #0b0c20',
+      forest: '#080f2c, #0b1436, #0d1840, #14224e, #192b5a',
+      beach: '#3457aa, #4367b7, #5176bb, #6e8fb9, #958f8e',
+      desert: '#3e78b9, #538bc3, #6699c4, #86adc3, #a5bdbc',
+      volcano: '#000717, #01091a, #02091a, #020919, #030a17',
+      solar: '#000002, #010003, #010003, #000002, #000002',
+      milky: '#000002, #010003, #010003, #000002, #000002',
+    } };
   /**
    * Sternkarte: echte Helligkeit (mag) der Sterne 1 … 7 (Kochab, Pherkad, η, ζ, ε, δ UMi, Polaris) für die Grösse der
    * Punkte, wohin ihre Namen stehen (vom Stern nach aussen; hoch steht der von Stern 1 darüber, rechts fehlt der Platz).
@@ -753,11 +764,12 @@ const createMenu = (() => {
       /**
        * Gleich nach show() aus einem Level (?n3=menue-grund): Grund vor Inhalt (GRUND), statt alles zusammen einzublenden.
        * Das Menü selbst steht sofort ganz da, nur seine Teile kommen; so schliesst es auch mittendrin wie immer. Blendete
-       * es noch aus (gleich wieder geöffnet), geht der alte Inhalt zuerst.
+       * es noch aus (gleich wieder geöffnet), geht der alte Inhalt zuerst. himmel: Kennung des Himmels dahinter.
        */
-      decke() {
+      decke(himmel) {
         const rest = +getComputedStyle(root).opacity; // so weit war es noch da
         for (const a of grund) a.cancel();
+        root.style.setProperty('--grund', `linear-gradient(${GRUND.farben[himmel]})`);
         root.style.transition = 'none';
         void root.offsetWidth;
         root.style.transition = '';
@@ -765,8 +777,8 @@ const createMenu = (() => {
         const bewege = (el, bilder, pseudoElement) => el.animate(bilder, { duration: ende, pseudoElement });
         grund = [
           bewege(root, [{ opacity: rest, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) }, { opacity: 1 }], '::before'),
-          bewege(root, [{ opacity: 0, easing: 'ease-out' }, { opacity: GRUND.deckt, offset: bei(GRUND.zu[1]) },
-            { opacity: GRUND.deckt, offset: bei(GRUND.auf[0]), easing: 'ease-in-out' }, { opacity: 0 }], '::after'),
+          bewege(root, [{ opacity: 0, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) },
+            { opacity: 1, offset: bei(GRUND.auf[0]), easing: 'ease-in-out' }, { opacity: 0 }], '::after'),
           ...GRUND.inhalt.flatMap(([wahl, von, bis]) => [...inhalt.querySelectorAll(wahl)].map((el) => bewege(el, [{ opacity: rest },
             { opacity: 0, offset: bei(Math.min(120, von)) }, { opacity: 0, offset: bei(von), easing: 'ease-out' }, { opacity: 1, offset: bei(bis) }, { opacity: 1 }]))),
         ];
