@@ -171,8 +171,9 @@ function haltGleiten() {
 function kameraLos(spur, jetzt) {
   const still = wenigerBewegung();
   if (!still) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
-  // Schon fast gerade: Das Bild folgt der Vierteldrehung gleich, ohne weichen Anlauf. Alles andere, auch nach einem
-  // angehaltenen Schwung und mit «weniger Bewegung», macht kameraRuht
+  // Schon fast gerade: Das Bild folgt der Vierteldrehung gleich, ohne weichen Anlauf (mit ihm stände es aus 3 bis 11 Grad
+  // erst 0,1 s später gerade), und ein Tipp gilt sofort. Alles andere, auch nach einem angehaltenen Schwung und mit
+  // «weniger Bewegung», macht kameraRuht
   if (!schwung && gehalten === null && !still && nahAmViertel(cameraRig.goalTheta)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta);
   sicht.pruefe();
 }

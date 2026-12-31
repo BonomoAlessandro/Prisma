@@ -298,7 +298,7 @@ test('Gleiten: Nach jedem Loslassen steht die Sicht gerade, vorher rastet nichts
     assert.ok(s.cameraRig.settling < 1e-3, 'die Schleife darf ruhen');
   }
 });
-test('Gleiten: Sie läuft weich an (kein Bild springt); schon innerhalb von 12 Grad losgelassen, folgt das Bild der Vierteldrehung gleich', () => {
+test('Gleiten: Sie läuft weich an (kein Bild springt)', () => {
   const s = spiel();
   s.ziehe(44);
   let vor = s.grad(), schnell = 0;
@@ -306,9 +306,20 @@ test('Gleiten: Sie läuft weich an (kein Bild springt); schon innerhalb von 12 G
   assert.ok(vor - s.grad() < 2, `erstes Bild ${vor - s.grad()} Grad`);
   for (let i = 0; i < 60; i++) { vor = s.grad(); s.laufe(1 / 60); schnell = Math.max(schnell, vor - s.grad()); assert.ok(vor - s.grad() > -1e-9, 'schwingt über'); }
   assert.ok(schnell < 5, `schnellstes Bild ${schnell} Grad`);
-  const fast = spiel();
-  fast.ziehe(80);
-  for (let i = 0, g = fast.grad(); i < 40; i++) { g += (90 - g) * (1 - 0.00002 ** (1 / 60)); fast.laufe(1 / 60); nah(fast.grad(), g, `aus 80 Grad, Bild ${i}`); }
+});
+test('Raste: Innerhalb von 12 Grad losgelassen, folgt das Bild der Vierteldrehung vom ersten Bild an, ohne den weichen Anlauf des Gleitens', () => {
+  for (const [ab, ziel] of [[3, 0], [8, 0], [11, 0], [-11, 0], [80, 90]]) {
+    const s = spiel();
+    s.ziehe(ab);
+    let g = s.grad();
+    nah(g, ab, 'losgelassen', 0.2);
+    for (let i = 1; i <= 40; i++) { g += (ziel - g) * (1 - 0.00002 ** (1 / 60)); s.laufe(1 / 60); nah(s.grad(), g, `aus ${ab} Grad, Bild ${i}`); }
+  }
+  const s = spiel(); // knapp ausserhalb gleitet sie: weicher Anlauf, das erste Bild macht weniger als ein Viertel des Wegs der Raste
+  s.ziehe(13);
+  const g = s.grad();
+  s.laufe(1 / 60);
+  assert.ok(g - s.grad() > 0 && g - s.grad() < g * (1 - 0.00002 ** (1 / 60)) / 4, `${(g - s.grad()).toFixed(2)} Grad`);
 });
 const TIPP = ['Füllring', 'Tipp', 'dreht'];
 /** Kurz tippen; zurück, was er tut. */
