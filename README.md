@@ -588,10 +588,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     entstehen Messwerte, ungedrosselt und mit `--handy --drossel 4` (393 × 873, Pixeldichte 2,75, Touch, CPU 4×
     langsamer) wie in der Spec verlangt.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/start-probe.mjs [--fenster] [--handy]
-    [--drossel 4] [--laeufe 2] [--nur neu|weiter] [--seite datei]` misst den Start (Ticket 03 der Leistung), je Lauf
+    [--drossel 4] [--laeufe 2] [--nur neu|weiter|grund] [--seite datei]` misst den Start (Ticket 03 der Leistung), je Lauf
     ein frischer Chrome mit `?perf`: frischer Stand (Zeit bis zur Enthüllung, bis «Klicken zum Starten» und bis der
     Himmel steht, längste Lücken im Startbildschirm) und Stand mitten in der ersten Welt («Weiter» im Menü ohne Prolog:
-    Abschnitte des Messwerkzeugs mit dem markierten Laden, Zeit bis Himmel und Level). Ergebnis nach
+    Abschnitte des Messwerkzeugs mit dem markierten Laden, Zeit bis Himmel und Level); dazu `grund`: Der Grund hinter dem
+    Menü ist nach einem Tipp, sobald er gilt, derselbe wie bei stehendem Himmel (Bildvergleich, keine Zeiten). Ergebnis nach
     `tests/output/leistung/start-*.json`; `--seite` misst eine andere Fassung (Vorher-Werte).
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/leerlauf-probe.mjs [--fenster] [--handy]
     [--drossel 4] [--sky forest] [--seite <index.html>] [--still]` misst den Leerlauf (Ticket 06 der Leistung, etwa

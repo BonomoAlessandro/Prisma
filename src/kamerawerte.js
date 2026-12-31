@@ -9,6 +9,10 @@ const KAMERAWERTE = {
   schwungMax: 6,         // rad/s
   schwungZeit: 0.18,     // s: Zeitkonstante, mit der er ausläuft
   schwungEnde: 0.02,     // rad/s: darunter steht er
+  // rad/s, so schnell dreht das Bild (nicht das Ziel): Darüber hält ein Aufsetzen den Schwung nur an, darunter ist es dazu
+  // ein Tipp. Bei 0,18 ist auf dem Handy auch der äusserste Stein in den 150 ms zuvor (so lange zielt der Finger) um
+  // weniger als ein Viertel Feld gewandert (bei 0,4 wäre es ein halbes, dann träfe er den Nachbarn)
+  tippBis: 0.18,
 };
 const W = KAMERAWERTE, VIERTEL = Math.PI / 2;
 

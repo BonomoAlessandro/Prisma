@@ -25,6 +25,8 @@ const ABLAUF = stuecke('src/seite/geschichte/geschichte.js', [/^const storyEase 
   /^const storyRampe = [\s\S]*?^\};/m, /^const storyFall = .*$/m, /^const LANDUNG = \{[\s\S]*?^\};/m, /^const DORF_SEITE = .*$/m, /^const storySleep = .*$/m,
   /^const story = \{[\s\S]*?^\};/m, /^const _storyDir = .*$/m]);
 const UEBERGABE = new Function(`${DATEN}\nreturn STORY_UEBERGABE;`)();
+/** Das Kapitel «Im Dorf» aus dem Spiel; statt der Texte stehen ihre Schlüssel. */
+const STORY_DORF = new Function('t', `${stuecke('src/seite/geschichte/daten.js', [/^const STORY_DORF = \{[\s\S]*?\};$/m])}\nreturn STORY_DORF;`)((k) => k);
 
 const nichts = () => {}, gleich = () => new Promise((r) => setImmediate(r));
 const klassen = (...k) => {
@@ -32,8 +34,8 @@ const klassen = (...k) => {
   return { contains: (x) => s.has(x), add: (...x) => x.forEach((y) => s.add(y)), remove: (...x) => x.forEach((y) => s.delete(y)),
     toggle: (x, an = !s.has(x)) => { if (an) s.add(x); else s.delete(x); } };
 };
-const SATZ = { dorf: 'geschichte.dorf.ende', wald: 'Ankunft im Bergwald' };
-const HOCH = { [SATZ.dorf]: 0.44, [SATZ.wald]: 0.38 };
+const SATZ = { dorf: 'geschichte.dorf.ende', uebersprungen: 'geschichte.dorf.endeUebersprungen', wald: 'Ankunft im Bergwald' };
+const HOCH = { [SATZ.dorf]: 0.44, [SATZ.uebersprungen]: 0.44, [SATZ.wald]: 0.38 };
 
 /**
  * Das Ende des Dorfs von «In den Bergwald» bzw. «Dorf überspringen» an. himmel: s, bis der Himmel des Bergwalds da ist;
@@ -60,7 +62,7 @@ async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0
     ui: { hideSolved: nichts, hideHud: nichts, sternGezeigt: () => false }, document: { activeElement: null }, getComputedStyle: () => ({ opacity: '1' }),
     setShown: (e, an) => e?.classList?.toggle('hidden', !an), ladeZeichen: { warte: (an) => { if (an && !(log.at(-1)?.was === 'Ladezeichen')) melde('Ladezeichen'); } },
     STORY_CHAPTERS: [{ station: 1, sky: 'forest', title: 'Bergwald', travel: SATZ.wald, carrier: 'glow' }], storyChapterId: () => 'wald',
-    STORY_DORF: { station: 0, title: 'Im Dorf', sky: 'village', ende: SATZ.dorf },
+    STORY_DORF,
     changeLevel(i) { // das Brett versinkt, eine gedrehte Kamera fliegt heim (cameraGoHome, updateCamera)
       melde('versinkt');
       versunken = jetzt + sinkt * 1000;
@@ -188,6 +190,15 @@ await test('«Dorf überspringen» in Übung 4 nimmt denselben Weg, von der Mitt
   assert.deepEqual([r.tipps, r.stand.dorf.ende], [1, 'uebersprungen']);
   assert.ok(Math.abs(a.x) < 0.02 && Math.abs(a.y) < 0.12, `${a.x}, ${a.y}`);
   ankunft(r);
+});
+await test('Wer das Dorf überspringt, liest nur den zweiten Satz: Den Dreh hat Noa nur nach den Übungen raus; sonst gleich', async () => {
+  const [gespielt, uebersprungen] = [await abschied(), await abschied({ geloest: false })].map(saetze);
+  assert.deepEqual(uebersprungen.map((s) => s.satz), [SATZ.uebersprungen, SATZ.wald]);
+  assert.deepEqual(uebersprungen.map((s) => [s.von, s.bis]), gespielt.map((s) => [s.von, s.bis]), 'zu denselben Zeiten');
+  for (const sprache of ['de', 'en']) {
+    const { ende, endeUebersprungen } = JSON.parse(text(`src/texte/${sprache}.json`)).geschichte.dorf;
+    assert.equal(ende.replace(/^.*?\. /, ''), endeUebersprungen, sprache);
+  }
 });
 await test('Esc: landet weich im selben Level, wann immer es kommt, ohne Tipp', async () => {
   for (const wann of [0.2, 1.2, 2.5, 4.3, 5.2]) {

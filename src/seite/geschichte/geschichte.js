@@ -701,9 +701,8 @@ const story = {
    * Zurück ins Level, das beim Öffnen von Menü oder Übersicht lief: Der Blick senkt sich aufs Brett, es geht weiter
    * wie vorher; die Zeit dort zählt nicht für die Bestzeit. Kopfzeile, Band, Bild der Führung und Knöpfe kommen erst mit
    * dem Brett, sobald der Blick halb unten ist (imFall; nach 0,9 s), nicht vor leerem Himmel und nicht über dem Menü, das
-   * noch ausblendet; nur der Schleier der Kopfzeile kommt gleich, er löst den dunklen Grund der Übersicht ab (sonst
-   * blitzte dazwischen der helle Himmel auf). War der Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die
-   * Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
+   * noch ausblendet; der Schleier der Kopfzeile kommt mit ihr: Allein stände er als dunkles Band vor dem Himmel. War der
+   * Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
    */
   async resume(p) {
     const dauer = 1.8, weg = storyEase(0.4 / dauer), fahrt = this.rueckfahrt = {};
@@ -1002,7 +1001,8 @@ const story = {
   async uebergabe() {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
-    const inhalt = () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, path: 0 });
+    const inhalt = () => ({ kicker: STORY_DORF.title, path: 0,
+      text: this.stand.dorf?.ende === 'uebersprungen' ? STORY_DORF.endeUebersprungen : STORY_DORF.ende });
     // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
     const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
     this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
@@ -1186,8 +1186,8 @@ const story = {
    * Himmelskugel (skyTheme zeigt immer nur eines zugleich). Dazwischen zeigte die Kugel den leeren Weltraum; hier zeigt
    * sie stattdessen den Farbverlauf beider Welten (sky.rings), der während des ganzen Überblendens von der alten zur
    * neuen gleitet. Die Vorschau eines Panoramas auf der Kugel (uPreview) blendet mit ihm aus und ein, die Sterne gehen
-   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Sie liegt ohne Parallaxe auf der
-   * Kugel, das Netz davor mit: Steht der Horizont im Bild, sähe man die Berge beim Überblenden zweimal übereinander.
+   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Auf der Kugel liegt alles so fern wie
+   * der Himmel (panoSky), auf dem Netz davor auch Nahes: Steht der Horizont im Bild, sähe man das beim Überblenden zweimal.
    */
   blendSky() {
     const { from, to, nurFarben } = this.blend, a = skyTheme.byId.get(from).sky, b = skyTheme.byId.get(to).sky;
@@ -2002,8 +2002,9 @@ const story = {
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
    * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
-   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land). Ebenso auf der Rückfahrt
-   * aus Menü und Übersicht (klasse 'rueckfahrt', resume); dort bleibt der Schleier der Kopfzeile, wie er ist.
+   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. Der Schleier der Kopfzeile geht und kommt mit den
+   * Zeilen, nie allein. sofort: ohne Weg (land). Ebenso auf der Rückfahrt aus Menü und Übersicht (klasse 'rueckfahrt',
+   * resume).
    */
   imFall(an, sofort = false, klasse = 'im-fall') {
     const html = document.documentElement;
@@ -2014,7 +2015,7 @@ const story = {
     for (const el of document.querySelectorAll('#hud > :not(#band, #rezept-vorlesen)')) {
       el.animate([{ opacity: 0, ...weg }, {}], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
-    if (klasse === 'im-fall') ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
+    ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr Schleier
     ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { id: 'ebene', duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
