@@ -1,4 +1,4 @@
-// Kamera von Hand (src/kamerawerte.js): Raste um die Vierteldrehungen, Schwung nach dem Loslassen, ab wann es
+// Kamera von Hand (src/kamerawerte.js): Raste an den Vierteldrehungen, Schwung und Gleiten nach dem Loslassen, ab wann es
 // eine Sicht zurück gibt; dazu Finger, Kamera und «Sicht zurück» des Spiels (Stücke aus eingabe.js und kamera.js) mit
 // Attrappen für die übrige Seite. Läuft in Node ohne Browser: node tests/kamerawerte.test.mjs
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as KW from '../src/kamerawerte.js';
 
-const { KAMERAWERTE: W, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht } = KW;
+const { KAMERAWERTE: W, nahAmViertel, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht } = KW;
 
 let passed = 0;
 function test(name, fn) {
@@ -28,10 +28,10 @@ function lauf(s, lage, dt, grenzen = FREI) {
   return { lage, zeit };
 }
 
-test('Raste: fängt bei 11,9 Grad, nicht bei 12,1; an jeder Vierteldrehung', () => {
+test('Raste: aus jeder Lage zur nächsten Vierteldrehung; nahe an ihr ist sie bei 11,9 Grad, nicht bei 12,1', () => {
+  for (const [ab, ziel] of [[12.1, 0], [44.9, 0], [45.1, 90], [-40, 0], [-46, -90], [130, 90], [140, 180], [-179, -180]]) nah(rasteZiel(ab * GRAD), ziel * GRAD, `${ab}`);
   for (const viertel of [-180, -90, 0, 90, 180]) for (const r of [1, -1]) {
-    nah(rasteZiel((viertel + r * 11.9) * GRAD) ?? NaN, viertel * GRAD, `${viertel} ${r * 11.9}`);
-    assert.equal(rasteZiel((viertel + r * 12.1) * GRAD), null, `${viertel} ${r * 12.1}`);
+    assert.deepEqual([11.9, 12.1].map((g) => nahAmViertel((viertel + r * g) * GRAD)), [true, false], `${viertel} ${r}`);
   }
 });
 test('Sicht zurück: ab 8 Grad, Drehung und Neigung zusammen', () => {
@@ -54,12 +54,12 @@ test('Tempo: Mittel der letzten 80 ms, ältere Wege zählen nicht, höchstens 6 
 test('Tempo eines kurzen Wischens: gezählt ab dem Aufsetzen, nicht über 80 ms verdünnt', () => {
   nah(tempoAus([{ t: 100, theta: 0, phi: 0 }, { t: 116, theta: 0.04, phi: 0 }, { t: 132, theta: 0.04, phi: 0 }], 140).theta, 2);
 });
-test('Schwung: läuft um Tempo mal 0,18 s aus, endet unter 0,02 rad/s, bei jeder Bildrate gleich weit', () => {
-  const v = { theta: 3, phi: -1 };
-  const soll = 0.18 * Math.log(Math.hypot(3, 1) / 0.02);
+test('Schwung: Die Neigung läuft um Tempo mal 0,18 s aus, die Drehung in derselben Zeit an die Vierteldrehung; er endet unter 0,02 rad/s, bei jeder Bildrate gleich weit', () => {
+  const v = { theta: 3, phi: -1 }, ab = { theta: Math.PI / 2 - 0.5, phi: 0.1 }; // liefe frei 0,54 rad weit, knapp hinter 90 Grad
+  const soll = 0.18 * Math.log(Math.hypot(0.5 / 0.18, 1) / 0.02);
   for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.05]) {
-    const { lage, zeit } = lauf(schwungAb({ theta: 0.2, phi: 0.1 }, v), { theta: 0.2, phi: 0.1 }, dt);
-    nah(lage.theta, 0.2 + 3 * 0.18, `Drehung ${dt}`, 0.02 * 0.18);
+    const { lage, zeit } = lauf(schwungAb(ab, v), ab, dt);
+    assert.equal(lage.theta, Math.PI / 2, `Drehung ${dt}`);
     nah(lage.phi, 0.1 - 0.18, `Neigung ${dt}`, 0.02 * 0.18);
     assert.ok(zeit >= soll - 1e-9 && zeit < soll + dt, `Dauer ${zeit} statt ${soll}`);
   }
@@ -68,49 +68,28 @@ test('Schwung: läuft um Tempo mal 0,18 s aus, endet unter 0,02 rad/s, bei jeder
 });
 test('Schwung: die Grenzen der Neigung gelten, die Drehung läuft dort weiter', () => {
   const grenzen = { up: 0.22, down: 0.54 };
-  const oben = lauf(schwungAb({ theta: 0, phi: -0.1 }, { theta: 2, phi: -5 }), { theta: 0, phi: -0.1 }, 1 / 60, grenzen).lage;
-  assert.equal(oben.phi, -0.22);
-  nah(oben.theta, 0.36, 'Drehung', 0.004);
+  const ab = { theta: 1.2, phi: -0.1 }, oben = lauf(schwungAb(ab, { theta: 2, phi: -5 }), ab, 1 / 60, grenzen).lage;
+  assert.deepEqual(oben, { theta: Math.PI / 2, phi: -0.22 });
   const unten = lauf(schwungAb({ theta: 0, phi: 0.5 }, { theta: 0, phi: 5 }), { theta: 0, phi: 0.5 }, 1 / 60, grenzen);
   assert.equal(unten.lage.phi, 0.54);
   nah(unten.zeit, 1 / 60, 'an der Grenze steht er gleich (die Schleife ruht)');
 });
-test('Schwung mit Raste: Landete er näher als 12 Grad an einer Vierteldrehung, endet er genau darauf, sonst frei', () => {
-  const bis = (grad) => { // so schnell, dass er ohne Raste bei grad stände
-    const ab = { theta: 40 * GRAD, phi: 0 };
-    return lauf(schwungAb(ab, { theta: (grad - 40) * GRAD / 0.18, phi: 0 }), ab, 1 / 60).lage.theta;
-  };
-  assert.equal(bis(78.1), Math.PI / 2);
-  assert.equal(bis(101.9), Math.PI / 2);
-  nah(bis(77.9), 77.9 * GRAD, 'zu weit weg', 0.004);
-});
-test('Raste immer (?n3=raste-immer): aus jeder Lage zur nächsten Vierteldrehung; ohne sie bleibt die Lage dazwischen frei', () => {
-  for (const [ab, ziel] of [[12.1, 0], [44.9, 0], [45.1, 90], [-40, 0], [-46, -90], [130, 90], [140, 180], [-179, -180]]) {
-    nah(rasteZiel(ab * GRAD, true), ziel * GRAD, `${ab}`);
-    if (ab !== -179) assert.equal(rasteZiel(ab * GRAD), null, `${ab} ohne sie`);
-  }
-});
-test('Schwung mit Raste immer: endet genau auf der nächsten Vierteldrehung um seinen Landepunkt, bei jeder Bildrate', () => {
+test('Schwung: endet genau auf der nächsten Vierteldrehung um seinen Landepunkt, bei jeder Bildrate', () => {
   for (const dt of [1 / 120, 1 / 60, 1 / 30, 0.05]) for (const [ab, tempo, ziel] of [[20, 3, 90], [20, 1, 0], [40, 0.05, 0], [40, -2, 0], [-30, -6, -90], [100, 6, 180], [0, 0, 0]]) {
     const lage = { theta: ab * GRAD, phi: 0 }, v = { theta: tempo, phi: 0.5 };
-    nah(lauf(schwungAb(lage, v, true), lage, dt).lage.theta, ziel * GRAD, `${ab} Grad mit ${tempo} rad/s, dt ${dt}`);
+    nah(lauf(schwungAb(lage, v), lage, dt).lage.theta, ziel * GRAD, `${ab} Grad mit ${tempo} rad/s, dt ${dt}`);
   }
-  const frei = { theta: 20 * GRAD, phi: 0 }; // ohne sie: dort, wo er ausläuft
-  nah(lauf(schwungAb(frei, { theta: 3, phi: 0 }), frei, 1 / 60).lage.theta, 20 * GRAD + 0.54, 'ohne sie', 0.004);
 });
-test('Schwung ohne Raste immer: In die Raste von 12 Grad läuft er mit schwungZeit aus, wie wenig der Finger auch mitgibt', () => {
-  const kurz = schwungAb({ theta: 70 * GRAD, phi: 0 }, { theta: 1, phi: 0 }); // landet bei 80,3 Grad: Raste 90, der Finger trägt nur die Hälfte
-  assert.equal(kurz.zeit, W.schwungZeit);
-  nah(kurz.theta, 20 * GRAD / W.schwungZeit, 'Tempo zur Raste');
-});
-test('Schwung mit Raste immer: Trägt der Finger selbst bis ans Ziel, läuft er wie heute; sonst kürzer, nie unter gleitZeit', () => {
+test('Schwung: Trägt der Finger selbst bis ans Ziel, läuft er mit schwungZeit aus; sonst kürzer, nie unter gleitZeit', () => {
   const ab = { theta: 20 * GRAD, phi: 0 }, nah90 = { theta: 32 * GRAD, phi: 0 };
-  for (const tempo of [5.8, 6]) assert.deepEqual(schwungAb(nah90, { theta: tempo, phi: 1 }, true), schwungAb(nah90, { theta: tempo, phi: 1 }), `${tempo} rad/s: landet knapp hinter 90 Grad`);
-  const zeit = (tempo) => schwungAb(ab, { theta: tempo, phi: 0 }, true).zeit, zeiten = [1, 3.5, 5, 7].map(zeit);
+  for (const tempo of [5.8, 6]) { // landet knapp hinter 90 Grad
+    assert.deepEqual(schwungAb(nah90, { theta: tempo, phi: 1 }), { theta: (Math.PI / 2 - 32 * GRAD) / 0.18, phi: 1, ziel: Math.PI / 2, zeit: 0.18 }, `${tempo} rad/s`);
+  }
+  const zeit = (tempo) => schwungAb(ab, { theta: tempo, phi: 0 }).zeit, zeiten = [1, 3.5, 5, 7].map(zeit);
   assert.equal(zeiten[0], W.gleitZeit, 'gegen das Ziel');
   assert.equal(zeiten.at(-1), W.schwungZeit, 'trägt ganz');
   assert.ok(zeit(3.5) < zeit(5) && zeit(5) < W.schwungZeit && zeit(3.5) > W.gleitZeit, String(zeiten));
-  nah(schwungBild(schwungAb(ab, { theta: 1, phi: 0 }, true), ab, W.gleitZeit, { up: 1, down: 1 }).lage.theta, 20 * GRAD / Math.E, 'nach gleitZeit fehlt noch ein e-tel des Wegs');
+  nah(schwungBild(schwungAb(ab, { theta: 1, phi: 0 }), ab, W.gleitZeit, { up: 1, down: 1 }).lage.theta, 20 * GRAD / Math.E, 'nach gleitZeit fehlt noch ein e-tel des Wegs');
 });
 test('Sicht passt (?n3=sicht-passt): an jeder Vierteldrehung genau der heutige Abstand, über der Diagonale der weiteste, ohne Sprung und Knick', () => {
   for (const v of [-2, -1, 0, 1, 2]) nah(passtAbstand(v * Math.PI / 2), 1, `${v * 90} Grad`, 1e-12);
@@ -274,7 +253,7 @@ test('Finger: Nach dem Anhalten kann man weiterziehen, und beim Loslassen rastet
   s.finger('pointerup', 0);
   assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht']);
   const q = spiel();
-  q.ziehe(60, { schnell: true }); // liefe bis über 110 Grad
+  q.ziehe(60, { schnell: true });
   while (q.grad() < 80) q.laufe(1 / 60);
   q.finger('pointerdown', 0);
   q.finger('pointerup', 0);
@@ -301,12 +280,12 @@ test('Anderes Format: Klemmt es die Neigung, prüft «Sicht zurück» neu', () =
   s.fitCameraDistance();
   assert.ok(!s.da());
 });
-test('«Sicht zurück»: ab 8 Grad schon beim Ziehen, im Level und im Dorf (dort weicht «Dorf überspringen»); ein Tipp fliegt zurück, und er ist gleich weg', () => {
-  for (const dorf of [false, true]) {
+test('«Sicht zurück»: schon beim Ziehen, sobald die Sicht verdreht stehen bliebe (geneigt ab 8 Grad, gedreht ab 45), im Level und im Dorf (dort weicht «Dorf überspringen»); ein Tipp fliegt zurück, und er ist gleich weg', () => {
+  for (const dorf of [false, true]) for (const [neigen, zug, von, bis] of [[true, 20, 8, 12], [false, 55, 45, 51]]) {
     const s = spiel({ dorf });
     let ab = null;
-    s.ziehe(20, { los: false, jeBild: () => { if (s.da()) ab ??= s.cameraRig.goalTheta * 180 / Math.PI; } });
-    assert.ok(Math.abs(ab) > 8 && Math.abs(ab) < 12, `ab ${ab} Grad`);
+    s.ziehe(zug, { neigen, los: false, jeBild: () => { if (s.da()) ab ??= (neigen ? s.cameraRig.goalPhi : s.cameraRig.goalTheta) * 180 / Math.PI; } });
+    assert.ok(Math.abs(ab) > von && Math.abs(ab) < bis, `${neigen ? 'geneigt' : 'gedreht'} ab ${ab} Grad`);
     const knopf = s.teile['btn-sicht'], skip = s.teile['btn-skip'], frei = () => [skip.classList.contains('weicht'), skip.inert];
     assert.deepEqual([s.da(), knopf.inert], [true, false]);
     assert.deepEqual(frei(), [dorf, true]);
@@ -316,42 +295,41 @@ test('«Sicht zurück»: ab 8 Grad schon beim Ziehen, im Level und im Dorf (dort
     assert.deepEqual(frei(), [false, !dorf]);
     s.laufe(2);
     nah(s.grad(), 0, 'zurück', 0.01);
+    nah(s.cameraRig.userPhi, 0, 'auch die Neigung', 1e-3);
   }
 });
 
-const IMMER = { n3: 'raste-immer' };
-test('?n3=raste-immer: Nach jedem Loslassen steht die Sicht gerade, vorher rastet nichts; ohne den Namen bleibt sie schräg', () => {
+test('Gleiten: Nach jedem Loslassen steht die Sicht gerade, vorher rastet nichts', () => {
   for (const [ab, ziel] of [[13, 0], [40, 0], [-40, 0], [50, 90], [-50, -90]]) {
-    const s = spiel(IMMER), alt = spiel();
-    for (const q of [s, alt]) q.ziehe(ab, { los: false });
+    const s = spiel();
+    s.ziehe(ab, { los: false });
     nah(s.grad(), ab, 'unter dem Finger', 0.1);
-    nah(s.grad(), alt.grad(), 'unter dem Finger wie ohne den Namen');
-    for (const q of [s, alt]) { q.finger('pointerup', 0); q.laufe(0.55); }
+    s.finger('pointerup', 0);
+    s.laufe(0.55);
     nah(s.grad(), ziel, `aus ${ab} Grad nach 0,55 s`, 0.6);
-    nah(alt.grad(), ab, 'ohne den Namen', 0.1);
     s.laufe(1);
     nah(s.grad(), ziel, 'steht', 0.01);
     assert.ok(s.cameraRig.settling < 1e-3, 'die Schleife darf ruhen');
   }
 });
-test('?n3=raste-immer: Sie läuft weich an (kein Bild springt), innerhalb von 12 Grad wie die heutige Raste', () => {
-  const s = spiel(IMMER);
+test('Gleiten: Sie läuft weich an (kein Bild springt); schon innerhalb von 12 Grad losgelassen, folgt das Bild der Vierteldrehung gleich', () => {
+  const s = spiel();
   s.ziehe(44);
   let vor = s.grad(), schnell = 0;
   s.laufe(1 / 60);
   assert.ok(vor - s.grad() < 2, `erstes Bild ${vor - s.grad()} Grad`);
   for (let i = 0; i < 60; i++) { vor = s.grad(); s.laufe(1 / 60); schnell = Math.max(schnell, vor - s.grad()); assert.ok(vor - s.grad() > -1e-9, 'schwingt über'); }
   assert.ok(schnell < 5, `schnellstes Bild ${schnell} Grad`);
-  const [neu, alt] = [spiel(IMMER), spiel()];
-  for (const q of [neu, alt]) q.ziehe(80);
-  for (let i = 0; i < 40; i++) { for (const q of [neu, alt]) q.laufe(1 / 60); assert.equal(neu.grad(), alt.grad()); }
+  const fast = spiel();
+  fast.ziehe(80);
+  for (let i = 0, g = fast.grad(); i < 40; i++) { g += (90 - g) * (1 - 0.00002 ** (1 / 60)); fast.laufe(1 / 60); nah(fast.grad(), g, `aus 80 Grad, Bild ${i}`); }
 });
 const TIPP = ['Füllring', 'Tipp', 'dreht'];
 /** Kurz tippen; zurück, was er tut. */
 const tippe = (s) => { s.log.length = 0; s.finger('pointerdown', 0); s.finger('pointerup', 0); return s.log.splice(0); };
-test('?n3=raste-immer: Im Gleiten aus dem Stand gilt ein Tipp erst, wenn das Bild fast steht (tippBis wie im Schwung); es gleitet dabei weiter', () => {
+test('Gleiten: Aus dem Stand gilt ein Tipp erst, wenn das Bild fast steht (tippBis wie im Schwung); es gleitet dabei weiter', () => {
   for (const [bis, soll] of [[W.tippBis * 1.4, []], [W.tippBis, TIPP]]) {
-    const s = spiel(IMMER);
+    const s = spiel();
     let v = Infinity;
     s.ziehe(40); // still losgelassen: kein Schwung, sie gleitet (kameraRuht)
     assert.ok(!s.laeuft(), 'kein Schwung');
@@ -368,18 +346,17 @@ test('?n3=raste-immer: Im Gleiten aus dem Stand gilt ein Tipp erst, wenn das Bil
     nah(s.grad(), 0, 'steht gerade', 0.05);
     assert.deepEqual(tippe(s), TIPP, 'steht sie, zählt der Tipp');
   }
-  const frueh = spiel(IMMER), alt = spiel(); // gleich nach dem Loslassen: mit dem Namen kein Tipp, ohne ihn (nichts gleitet) wie immer
-  for (const q of [frueh, alt]) { q.ziehe(40); q.laufe(0.1); }
-  assert.deepEqual([tippe(frueh), tippe(alt)], [[], TIPP]);
-  for (const n3 of ['', 'raste-immer']) { // die Raste innerhalb von 12 Grad ist die heutige: Dort zählt er sofort, mit und ohne den Namen
-    const q = spiel({ n3 });
-    q.ziehe(10);
-    assert.ok(q.tempo() > W.tippBis, 'rastet gerade ein');
-    assert.deepEqual(tippe(q), TIPP, `aus 10 Grad ${n3}`);
-  }
+  const frueh = spiel(); // gleich nach dem Loslassen
+  frueh.ziehe(40);
+  frueh.laufe(0.1);
+  assert.deepEqual(tippe(frueh), []);
+  const fast = spiel(); // innerhalb von 12 Grad gleitet nichts: Dort zählt er sofort
+  fast.ziehe(10);
+  assert.ok(fast.tempo() > W.tippBis, 'rastet gerade ein');
+  assert.deepEqual(tippe(fast), TIPP, 'aus 10 Grad');
 });
-test('?n3=raste-immer: Auch im Gleiten nach einem angehaltenen Schwung gilt ein Tipp erst, wenn das Bild fast steht, und die Sicht geht weiter dorthin, wohin der Schwung lief', () => {
-  const s = spiel(IMMER);
+test('Gleiten: Auch nach einem angehaltenen Schwung gilt ein Tipp erst, wenn das Bild fast steht, und die Sicht geht weiter dorthin, wohin der Schwung lief', () => {
+  const s = spiel();
   s.ziehe(40, { schnell: true });
   s.laufe(0.05);
   assert.deepEqual(tippe(s), [], 'hält nur an');
@@ -393,9 +370,9 @@ test('?n3=raste-immer: Auch im Gleiten nach einem angehaltenen Schwung gilt ein 
   s.laufe(1);
   nah(s.grad(), 90, 'steht gerade', 0.05);
 });
-test('?n3=raste-immer mit «weniger Bewegung»: Die Sicht steht sofort, darum zählt auch ein Tipp sofort', () => {
+test('«Weniger Bewegung»: Die Sicht steht sofort gerade, darum zählt auch ein Tipp sofort', () => {
   for (const zug of [40, 10, -50]) {
-    const s = spiel({ ...IMMER, still: true });
+    const s = spiel({ still: true });
     s.ziehe(zug);
     const bei = s.grad();
     assert.deepEqual(tippe(s), TIPP, `gleich nach dem Zug um ${zug} Grad`);
@@ -403,8 +380,8 @@ test('?n3=raste-immer mit «weniger Bewegung»: Die Sicht steht sofort, darum z�
     assert.equal(s.grad(), bei, 'nichts gleitet');
   }
 });
-test('?n3=raste-immer: Wer im Gleiten weiterzieht, nimmt die Sicht dort auf, wo sie ist', () => {
-  const s = spiel(IMMER);
+test('Gleiten: Wer dabei weiterzieht, nimmt die Sicht dort auf, wo sie ist', () => {
+  const s = spiel();
   s.ziehe(40);
   s.laufe(0.1);
   const bei = s.grad();
@@ -415,9 +392,9 @@ test('?n3=raste-immer: Wer im Gleiten weiterzieht, nimmt die Sicht dort auf, wo 
   s.laufe(1);
   nah(s.grad(), bei + 20 > 45 ? 90 : 0, 'steht wieder gerade', 0.05);
 });
-test('?n3=raste-immer: gerade auch nach einem Schwung, einem angehaltenen Schwung, dem Zoomen mit zwei Fingern und einem Abbruch', () => {
+test('Gerade auch nach einem Schwung, einem angehaltenen Schwung, dem Zoomen mit zwei Fingern und einem Abbruch', () => {
   const gerade = (s, was) => { s.laufe(2); const g = s.grad(); nah(g, Math.round(g / 90) * 90, was, 0.05); return g; };
-  const s = spiel(IMMER);
+  const s = spiel();
   s.ziehe(40, { schnell: true });
   assert.ok(s.laeuft());
   nah(gerade(s, 'Schwung'), 90, 'in der Richtung des Fingers', 0.05);
@@ -426,25 +403,24 @@ test('?n3=raste-immer: gerade auch nach einem Schwung, einem angehaltenen Schwun
   s.finger('pointerdown', 0);
   s.finger('pointerup', 0);
   gerade(s, 'angehalten');
-  for (const [n3, schraeg] of [['raste-immer', false], ['', true]]) {
-    const q = spiel({ n3 });
-    q.ziehe(30, { los: false });
-    q.finger('pointerdown', 100, 0, 2);
-    q.finger('pointermove', 160, 0, 2);
-    assert.ok(q.cameraRig.goalZoom < 1, 'zoomt');
-    q.finger('pointerup', 160, 0, 2);
-    q.finger('pointerup', 0);
-    q.laufe(1);
-    nah(q.grad(), schraeg ? 30 : 0, `zwei Finger ${n3}`, 0.1);
-    q.ziehe(-28, { los: false });
-    q.finger('pointercancel', 0);
-    q.laufe(1);
-    nah(q.grad(), schraeg ? 2 : 0, `Abbruch ${n3}`, 0.1);
-  }
+  const q = spiel();
+  q.ziehe(30, { los: false });
+  q.finger('pointerdown', 100, 0, 2);
+  q.finger('pointermove', 160, 0, 2);
+  assert.ok(q.cameraRig.goalZoom < 1, 'zoomt');
+  q.finger('pointerup', 160, 0, 2);
+  q.finger('pointerup', 0);
+  q.laufe(1);
+  nah(q.grad(), 0, 'zwei Finger', 0.1);
+  q.ziehe(-28, { los: false });
+  nah(q.grad(), -28, 'unter dem Finger', 0.1);
+  q.finger('pointercancel', 0);
+  q.laufe(1);
+  nah(q.grad(), 0, 'Abbruch', 0.1);
 });
-test('?n3=raste-immer: Hält ein Finger den Schwung nur an, geht die Sicht danach dorthin, wohin er lief, nicht gegen den Wisch zurück; zieht er, gilt sein Zug', () => {
+test('Hält ein Finger den Schwung nur an, geht die Sicht danach dorthin, wohin er lief, nicht gegen den Wisch zurück; zieht er, gilt sein Zug', () => {
   const angehalten = () => { // rascher Wisch um 40 Grad: Der Schwung läuft zur 90
-    const s = spiel(IMMER);
+    const s = spiel();
     s.ziehe(40, { schnell: true });
     s.laufe(0.05);
     s.log.length = 0;
@@ -467,7 +443,7 @@ test('?n3=raste-immer: Hält ein Finger den Schwung nur an, geht die Sicht danac
     s.laufe(1);
     nah(s.grad(), 90, 'ein Tipp danach dreht die Sicht nicht', 0.05);
   }
-  const frueh = spiel(IMMER); // sehr rascher Wisch, gleich danach aufgesetzt: Das Bild ist noch nahe der 0
+  const frueh = spiel(); // sehr rascher Wisch, gleich danach aufgesetzt: Das Bild ist noch nahe der 0
   frueh.finger('pointerdown', 0);
   for (const x of [-70, -150]) { frueh.laufe(1 / 60); frueh.finger('pointermove', x); }
   frueh.finger('pointerup', -150);
@@ -480,18 +456,6 @@ test('?n3=raste-immer: Hält ein Finger den Schwung nur an, geht die Sicht danac
   assert.ok(frueh.grad() >= steht, 'früh: setzt dort an, wo das Bild steht');
   for (let vor = frueh.grad(), i = 0; i < 90; i++) { frueh.laufe(1 / 60); assert.ok(frueh.grad() >= vor - 1e-9, 'früh: dreht zurück'); vor = frueh.grad(); }
   nah(frueh.grad(), 90, 'früh', 0.05);
-  const alt = spiel(); // ohne den Namen: Er liefe in die Raste, angehalten rastet die Sicht nur ein, wo sie nahe ist
-  for (const [ab, ziel] of [[82, 90], [60, null]]) {
-    alt.cameraRig.goalTheta = alt.cameraRig.userTheta = 0;
-    alt.ziehe(45, { schnell: true });
-    while (alt.grad() < ab) alt.laufe(1 / 60);
-    assert.ok(alt.laeuft());
-    alt.finger('pointerdown', 0);
-    const bei = alt.grad();
-    alt.finger('pointerup', 0);
-    alt.laufe(1);
-    nah(alt.grad(), ziel ?? bei, `ohne den Namen bei ${ab} Grad angehalten`, 0.05);
-  }
   const zurueck = angehalten();
   zurueck.finger('pointermove', 60); // gegen den Wisch, rund 14 Grad
   zurueck.laufe(0.5);
@@ -505,9 +469,9 @@ test('?n3=raste-immer: Hält ein Finger den Schwung nur an, geht die Sicht danac
   neu.laufe(1);
   nah(neu.grad(), 0, 'neues Brett', 0.05);
 });
-test('?n3=raste-immer: Der Schwung zur Vierteldrehung schwingt nicht über und springt am Ende nicht; ohne den Namen läuft er frei aus', () => {
+test('Der Schwung zur Vierteldrehung schwingt nicht über und springt am Ende nicht', () => {
   for (const zug of [30, 40, -30]) {
-    const s = spiel(IMMER), ziel = Math.sign(zug) * 90;
+    const s = spiel(), ziel = Math.sign(zug) * 90;
     s.ziehe(zug, { schnell: true });
     let vor = s.grad();
     for (let i = 0; i < 120; i++) {
@@ -518,13 +482,9 @@ test('?n3=raste-immer: Der Schwung zur Vierteldrehung schwingt nicht über und s
     }
     nah(vor, ziel, 'steht', 0.05);
   }
-  const alt = spiel();
-  alt.ziehe(30, { schnell: true });
-  alt.laufe(2);
-  nah(alt.grad(), 57.9, 'frei ausgelaufen', 0.3);
 });
-test('?n3=raste-immer: Der Rückflug mitten im Gleiten dreht kaum noch weiter; gleitet sie schon zur Ausgangsansicht, stockt nichts', () => {
-  const s = spiel(IMMER);
+test('Der Rückflug mitten im Gleiten dreht kaum noch weiter; gleitet sie schon zur Ausgangsansicht, stockt nichts', () => {
+  const s = spiel();
   s.ziehe(53);
   s.laufe(5 / 60);
   const vorher = s.grad();
@@ -540,15 +500,15 @@ test('?n3=raste-immer: Der Rückflug mitten im Gleiten dreht kaum noch weiter; g
   }
   assert.ok(bei > 60 && weit < 81, `bei ${bei} Grad, dann bis ${weit}`); // bis zum Ziel des Gleitens wären es 86
   nah(s.grad(), 0, 'zurück', 0.01);
-  const [heim, nur] = [spiel(IMMER), spiel(IMMER)];
+  const [heim, nur] = [spiel(), spiel()];
   for (const q of [heim, nur]) { q.ziehe(40); q.laufe(0.1); }
   heim.cameraGoHome();
   for (let i = 0; i < 60; i++) { for (const q of [heim, nur]) q.laufe(1 / 60); assert.equal(heim.grad(), nur.grad(), `Bild ${i}`); }
 });
-test('?n3=raste-immer: «Sicht zurück» nur, wo die Sicht verdreht stehen bliebe (andere Vierteldrehung, Neigung)', () => {
-  const s = spiel(IMMER), alt = spiel();
-  for (const q of [s, alt]) q.ziehe(40, { los: false });
-  assert.deepEqual([s.da(), alt.da()], [false, true]);
+test('«Sicht zurück» nur, wo die Sicht verdreht stehen bliebe (andere Vierteldrehung, Neigung)', () => {
+  const s = spiel();
+  s.ziehe(40, { los: false });
+  assert.ok(!s.da(), 'bei 40 Grad: Sie gleitet zurück');
   s.finger('pointerup', 0);
   s.laufe(1);
   assert.ok(!s.da(), 'zurück bei 0');
@@ -571,15 +531,9 @@ test('?n3=raste-immer: «Sicht zurück» nur, wo die Sicht verdreht stehen blieb
   assert.ok(s.cameraRig.userPhi > 0.2, 'die Neigung bleibt frei');
   assert.ok(s.da(), 'geneigt');
 });
-test('?n3=raste-immer mit «weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade, auch innerhalb von 12 Grad; ohne den Namen gleitet sie dort wie immer', () => {
-  const s = spiel({ ...IMMER, still: true }), alt = spiel({ still: true });
-  s.ziehe(40);
-  assert.equal(s.grad(), 0);
-  for (const q of [s, alt]) q.ziehe(10);
-  assert.equal(s.grad(), 0, 'aus 10 Grad');
-  nah(alt.grad(), 10, 'ohne den Namen', 0.1);
-  alt.laufe(1);
-  nah(alt.grad(), 0, 'ohne den Namen eingerastet', 0.01);
+test('«Weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade, auch innerhalb von 12 Grad und aus dem Zug heraus', () => {
+  const s = spiel({ still: true });
+  for (const zug of [40, 10]) { s.ziehe(zug); assert.equal(s.grad(), 0, `aus ${zug} Grad`); }
   s.ziehe(60, { schnell: true });
   assert.ok(!s.laeuft());
   nah(s.grad(), 90, 'auch aus dem Zug heraus', 1e-9);

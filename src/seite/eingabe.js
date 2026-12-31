@@ -643,8 +643,8 @@ canvasEl.addEventListener('pointerdown', (e) => {
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
   // Läuft noch ein Schwung, hält das Aufsetzen ihn an. Dreht das Bild dabei noch schnell, nur das, wie beim Scrollen: kein
   // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp.
-  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (?n3=raste-immer, tempo null): Es läuft unter dem Finger weiter (sein
-  // Ziel steht fest), aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
+  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (tempo null): Es läuft unter dem Finger weiter (sein Ziel steht fest),
+  // aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
   const tempo = haltSchwung(), nurHalt = (tempo ?? gleitTempo()) > KAMERAWERTE.tippBis;
   const picked = nurHalt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
