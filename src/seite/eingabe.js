@@ -1,7 +1,8 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, wickleTheta } from './kamera.js';
+import { cameraGoHome, cameraRig, drag, gleitTempo, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage, wickleTheta } from './kamera.js';
+import { nachlese3 } from './nachlese3.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -270,8 +271,9 @@ function geloestRing(el) {
  * weit er war.
  */
 const halten = {
-  svg: null, kreis: null, // Ebene, Gruppe mit dem Ring
+  svg: null, kreis: null, ring: null, // Ebene, Gruppe mit dem Ring, er selbst
   bahn: null, // der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
+  begleit: null, // ?n3=ring-hell: derselbe Kreis dunkel und breiter darunter, nur auf hellem Grund (.hellgrund, im Stil)
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
@@ -282,14 +284,16 @@ const halten = {
     this.blende?.cancel();
     this.lauf?.cancel();
     this.ein?.cancel();
-    const ab = DREHWERTE.fuellringAb * 1000, ring = this.kreis.firstElementChild;
+    const ab = DREHWERTE.fuellringAb * 1000, { ring } = this;
     this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
       { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
-    const bahnEin = this.bahn.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' });
+    this.svg.classList.toggle('hellgrund', !!this.begleit && hellerGrund());
+    const kreise = this.begleit ? [this.bahn, this.begleit] : [this.bahn];
+    const bahnEin = kreise.map((k) => k.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' }));
     // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
-    for (const a of [this.lauf, this.ein, bahnEin]) a.startTime = performance.now();
+    for (const a of [this.lauf, this.ein, ...bahnEin]) a.startTime = performance.now();
     this.svg.style.opacity = 1;
     this.platziere();
   },
@@ -320,9 +324,15 @@ const halten = {
     tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
     this.svg = tmp.firstElementChild;
     this.kreis = this.svg.firstElementChild;
-    this.bahn = this.kreis.firstElementChild.cloneNode();
+    this.ring = this.kreis.firstElementChild;
+    this.bahn = this.ring.cloneNode();
     this.bahn.setAttribute('class', 'bahn');
     this.kreis.append(this.bahn);
+    if (nachlese3('ring-hell')) {
+      this.begleit = this.bahn.cloneNode();
+      this.begleit.setAttribute('class', 'begleit');
+      this.kreis.prepend(this.begleit);
+    }
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
@@ -364,7 +374,7 @@ const sicht = {
   },
   /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
   pruefe() {
-    const an = !cameraRig.homing && verdreht({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+    const an = !cameraRig.homing && verdreht(ruhelage());
     if (an === this.an) return;
     this.an = an;
     this.knopf.classList.toggle('an', an);
@@ -569,6 +579,7 @@ sceneLoop.weckstelle('Einrasten', () => {
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
+  haltGleiten();
   cameraRig.goalTheta -= dx * s;
   wickleTheta();
   const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
@@ -600,6 +611,7 @@ function endPointer() {
   if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
+  kameraRuht();
   halten.platziere(); // der Füllring hält sofort an, nicht erst im nächsten Bild
   input.pinch = null;
   if (drag.active) {
@@ -630,8 +642,10 @@ canvasEl.addEventListener('pointerdown', (e) => {
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
   // Läuft noch ein Schwung, hält das Aufsetzen ihn an. Dreht das Bild dabei noch schnell, nur das, wie beim Scrollen: kein
-  // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp
-  const tempo = haltSchwung(), nurHalt = tempo > KAMERAWERTE.tippBis;
+  // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp.
+  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (?n3=raste-immer, tempo null): Es läuft unter dem Finger weiter (sein
+  // Ziel steht fest), aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
+  const tempo = haltSchwung(), nurHalt = (tempo ?? gleitTempo()) > KAMERAWERTE.tippBis;
   const picked = nurHalt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
   const el = nur ? null : rotatableOnly(picked);

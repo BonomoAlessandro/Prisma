@@ -13,15 +13,31 @@ const KAMERAWERTE = {
   // ein Tipp. Bei 0,18 ist auf dem Handy auch der äusserste Stein in den 150 ms zuvor (so lange zielt der Finger) um
   // weniger als ein Viertel Feld gewandert (bei 0,4 wäre es ein halbes, dann träfe er den Nachbarn)
   tippBis: 0.18,
+  // Nachlese ?n3=raste-immer: s, Zeitkonstante, mit der sie aus dem Stand zur nächsten Vierteldrehung anläuft (danach folgt
+  // das Bild wie immer). Aus 45 Grad steht sie so nach rund 0,55 s auf ein halbes Grad gerade
+  gleitZeit: 0.07,
+  // Nachlese ?n3=sicht-passt: Abstand über der Diagonale (45 Grad) gegen den geraden (mehr: so viel weiter), sein Anlauf aus
+  // der geraden Ansicht (weich: ohne Knick bei 0 Grad; frueh: kleiner heisst eher weit genug) und die Zeitkonstante, mit der er
+  // der Drehung folgt (s)
+  passt: { mehr: 0.38, weich: 0.1, frueh: 1.4, zeit: 0.2 },
 };
 const W = KAMERAWERTE, VIERTEL = Math.PI / 2;
 
 const verdreht = ({ theta, phi }) => Math.hypot(theta, phi) > W.sichtAb;
 
-/** Die Vierteldrehung, an der theta einrastet: näher als W.raste, sonst null. */
-function rasteZiel(theta) {
+/** Die Vierteldrehung, an der theta einrastet: näher als W.raste, sonst null; mit immer die nächste, wie weit sie auch ist. */
+function rasteZiel(theta, immer = false) {
   const viertel = Math.round(theta / VIERTEL) * VIERTEL;
-  return Math.abs(theta - viertel) < W.raste * Math.PI / 180 ? viertel : null;
+  return immer || Math.abs(theta - viertel) < W.raste * Math.PI / 180 ? viertel : null;
+}
+
+/**
+ * ?n3=sicht-passt: Faktor auf den Abstand der Kamera, bei dem das Brett um theta gedreht samt Rand in die Breite eines
+ * Handys passt. Genau 1 an jeder Vierteldrehung, 1 + W.passt.mehr über der Diagonale, dazwischen stetig und ohne Knick.
+ */
+function passtAbstand(theta) {
+  const { mehr, weich, frueh } = W.passt, s = Math.abs(Math.sin(2 * theta)), rund = s * s * (1 + weich) / (s + weich);
+  return 1 + mehr * rund * (1 + frueh) / (rund + frueh);
 }
 
 /**
@@ -40,14 +56,18 @@ function tempoAus(spur, jetzt) {
 }
 
 /**
- * Loslassen aus lage mit dem Tempo v. Zurück der Schwung { theta, phi (rad/s), ziel } oder null
+ * Loslassen aus lage mit dem Tempo v. Zurück der Schwung { theta, phi (rad/s), ziel, zeit } oder null
  * (zu langsam). Landete er in der Nähe einer Vierteldrehung, läuft er gleich genau dorthin aus (ziel): Erst am Ende
- * einzurasten wären zwei Bewegungen.
+ * einzurasten wären zwei Bewegungen. Mit immer (?n3=raste-immer) endet er stets an der nächsten; die Zeitkonstante der
+ * Drehung (zeit) ist umso kürzer, je weniger des Wegs der Finger selbst mitgibt.
  */
-function schwungAb(lage, v) {
+function schwungAb(lage, v, immer = false) {
   if (Math.hypot(v.theta, v.phi) < W.schwungEnde) return null;
-  const ziel = rasteZiel(lage.theta + v.theta * W.schwungZeit);
-  return { theta: ziel === null ? v.theta : (ziel - lage.theta) / W.schwungZeit, phi: v.phi, ziel };
+  const ziel = rasteZiel(lage.theta + v.theta * W.schwungZeit, immer);
+  if (ziel === null) return { theta: v.theta, phi: v.phi, ziel, zeit: W.schwungZeit };
+  const weg = ziel - lage.theta, anteil = immer && weg ? Math.min(Math.max(v.theta * W.schwungZeit / weg, 0), 1) : 1;
+  const zeit = anteil === 1 ? W.schwungZeit : W.gleitZeit + (W.schwungZeit - W.gleitZeit) * anteil;
+  return { theta: weg / zeit, phi: v.phi, ziel, zeit };
 }
 
 /**
@@ -56,10 +76,11 @@ function schwungAb(lage, v) {
  */
 function schwungBild(s, lage, dt, { up, down }) {
   const rest = Math.exp(-dt / W.schwungZeit), weg = W.schwungZeit * (1 - rest);
+  const restT = Math.exp(-dt / s.zeit), theta = lage.theta + s.theta * (s.zeit * (1 - restT));
   const frei = lage.phi + s.phi * weg, phi = Math.min(Math.max(frei, -up), down);
-  const neu = { theta: s.theta * rest, phi: phi === frei ? s.phi * rest : 0, ziel: s.ziel };
-  if (Math.hypot(neu.theta, neu.phi) >= W.schwungEnde) return { lage: { theta: lage.theta + s.theta * weg, phi }, s: neu };
-  return { lage: { theta: s.ziel ?? lage.theta + s.theta * weg, phi }, s: null };
+  const neu = { theta: s.theta * restT, phi: phi === frei ? s.phi * rest : 0, ziel: s.ziel, zeit: s.zeit };
+  if (Math.hypot(neu.theta, neu.phi) >= W.schwungEnde) return { lage: { theta, phi }, s: neu };
+  return { lage: { theta: s.ziel ?? theta, phi }, s: null };
 }
 
-export { KAMERAWERTE, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };
+export { KAMERAWERTE, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };

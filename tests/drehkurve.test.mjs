@@ -143,6 +143,41 @@ test('Aufsetzring: Die Hand zeigt ihn im Takt des echten (oberflaeche.css, Schle
     + `${dreht} { stroke-dashoffset: 0; opacity: 1; } ${weg}, 100% { stroke-dashoffset: 0; opacity: 0; }`);
   assert.equal(bilder('fz-bahn'), `0%, 35% { opacity: 0; } ${bei(W.fuellringEin)}, ${dreht} { opacity: 0.4; } ${weg}, 100% { opacity: 0; }`);
 });
+/** Der Füllring des Spiels (halten in eingabe.js) mit Attrappen; an(hell): ein Finger setzt auf hellem oder dunklem Grund auf. Zurück die Klassen der Kreise in ihrer Reihenfolge und ob .hellgrund gilt. */
+function setzeAuf(n3, hell) {
+  const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+  const a = eingabe.indexOf('\nconst halten = {'), b = eingabe.indexOf('\n};', a) + 3, zeiten = [];
+  class Kreis { constructor() { this.klasse = ''; } setAttribute(n, w) { if (n === 'class') this.klasse = w; } cloneNode() { return new Kreis(); }
+    animate(bilder, zeit) { const q = { cancel() {}, bilder, zeit, kreis: this }; zeiten.push(q); return q; } }
+  const kinder = [new Kreis()], klassen = new Set();
+  const kreis = { get firstElementChild() { return kinder[0]; }, append: (q) => kinder.push(q), prepend: (q) => kinder.unshift(q), setAttribute() {} };
+  const svg = { firstElementChild: kreis, style: {}, classList: { toggle: (n, an) => (an ? klassen.add(n) : klassen.delete(n)) } };
+  const halten = new Function('DREHWERTE', 'INPUT', 'nachlese3', 'hellerGrund', 'game', 'fuehrung', 'gedrueckt', 'document', `${eingabe.slice(a, b)}\nreturn halten;`)(W, { longPressMs: 450 },
+    (n) => n === n3, () => hell, { objects: new Map([[1, { userData: { element: {} } }]]) }, { bild: null, bildpunkt: () => ({ x: 0, y: 0 }) }, () => true,
+    { createElement: () => ({ firstElementChild: svg }), body: { insertBefore() {} }, getElementById: () => null });
+  halten.baue();
+  halten.an({ id: 1 });
+  return { kreise: kinder.map((k) => k.klasse), hellgrund: klassen.has('hellgrund'), ring: halten.ring.klasse, zugleich: zeiten.filter((q) => q.kreis.klasse).every((q) => q.zeit.duration === W.fuellringEin * 1000 && q.startTime !== undefined) };
+}
+test('Aufsetzring auf hellem Grund (?n3=ring-hell): ein dunkler Begleitstrich unter ihm, mindestens 2,5 zu 1 gegen Sand; sonst nichts Neues', () => {
+  assert.deepEqual(setzeAuf('ring-hell', true), { kreise: ['begleit', '', 'bahn'], hellgrund: true, ring: '', zugleich: true });
+  assert.equal(setzeAuf('ring-hell', false).hellgrund, false, 'dunkler Grund');
+  assert.deepEqual(setzeAuf('', true), { kreise: ['', 'bahn'], hellgrund: false, ring: '', zugleich: true });
+  const stil = readFileSync(new URL('../src/stil/oberflaeche.css', import.meta.url), 'utf8');
+  assert.match(stil, /\n\.n3-ring-hell #halten \.begleit \{ display: none; \}/);
+  for (const z of stil.split(/\r?\n/)) if (/\.(begleit|hellgrund)\b.*\{/.test(z)) assert.ok(z.startsWith('.n3-ring-hell '), `nur mit dem Namen: ${z}`);
+  const [r, g, b, breit, deckt] = /\n\.n3-ring-hell #halten\.hellgrund \.begleit \{ display: inline; stroke: rgb\((\d+), (\d+), (\d+)\); stroke-width: ([\d.]+); stroke-dasharray: none; opacity: ([\d.]+); \}/.exec(stil).slice(1).map(Number);
+  const bahn = +/\n\.n3-ring-hell #halten\.hellgrund \.bahn \{ opacity: ([\d.]+); \}/.exec(stil)[1], fein = +/#halten \.bahn \{ stroke-width: ([\d.]+)/.exec(stil)[1];
+  const hell = (c) => c.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const auf = (grund, c, k) => grund.map((x, i) => x + (c[i] - x) * k), zu1 = (p, q) => { const [m, n] = [hell(p), hell(q)].sort((x, y) => y - x); return (m + 0.05) / (n + 0.05); };
+  const SAND = [212, 162, 113], strich = auf(SAND, [r, g, b], deckt); // gemessen im Gutachten zu Welle 3
+  assert.ok(zu1(auf(SAND, [255, 255, 255], 0.4), SAND) < 1.6, 'heute: 1,44 zu 1');
+  assert.ok(zu1(strich, SAND) >= 2.5, `Begleitstrich gegen Sand ${zu1(strich, SAND)}`);
+  assert.ok(zu1(auf(strich, [255, 255, 255], bahn), strich) >= 2.5, 'Bahn gegen den Begleitstrich');
+  assert.ok((breit - fein) / 2 >= 1, 'je Seite mindestens 1 px');
+  const voll = +/#halten circle \{[^}]*stroke-width: ([\d.]+)/.exec(stil)[1]; // mit 0,25 px je Seite gemessen nur 2,27 zu 1
+  assert.ok((breit - voll) / 2 >= 0.7, 'auch neben dem gefüllten Ring bleibt der Strich zu sehen');
+});
 test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet und 50 ms voll', () => {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
   const lang = +/longPressMs: (\d+)/.exec(eingabe)[1] / 1000;
