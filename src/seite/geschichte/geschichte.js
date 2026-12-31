@@ -5,7 +5,7 @@ import { BOARD, FIXED_TIME, LOOK, PLATE, wenigerBewegung } from '../konfiguratio
 import { camera, LAYER_NO_REFLECT, nextFrame, renderer, ruhe, RUHE_OHNE_START, scene, sceneLoop } from '../szene.js';
 import { background, stars } from '../himmel/sterne.js';
 import { skyTheme, starsFromSin } from '../himmel/skybox.js';
-import { shockUniforms, urlSky, weltwerte, wuermchen } from '../brett/brett.js';
+import { hellerHimmel, shockUniforms, urlSky, weltwerte, wuermchen } from '../brett/brett.js';
 import { bloomPass } from '../bildschritte.js';
 import { _gazeLook, cameraRig, Y_AXIS } from '../kamera.js';
 import { BEAM_Y, COLOR_RGB, faerbeLampe, gridToWorld } from '../brett/elemente.js';
@@ -26,6 +26,7 @@ import {
 } from './daten.js';
 import { adaptiveResolution, kameraSichtfeld } from '../aufloesung.js';
 import { leistung } from '../leistung.js';
+import { nachlese3 } from '../nachlese3.js';
 import { mulberry32 } from '../../zufall.js';
 import { abflug } from '../../wuermchen.js';
 import { LEVELS, STORY_LEVELS, TUTORIAL_COUNT } from '../../logik.js';
@@ -519,6 +520,7 @@ const story = {
     this.paused = this.outside || this.grade === null ? null : { grade: this.grade, at: performance.now() };
     this.openMenu();
     if (FIXED_TIME !== null) return;
+    if (nachlese3('menue-grund')) { menu.decke(skyTheme.current); return; }
     // sein Kopf kommt erst, wenn die Kopfzeile des Levels weg ist (wie bei der Übersicht, ueb-kopf-wartet); alles andere gleich
     document.querySelector('#menue .menue-kopf').animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, {}], 400);
   },
@@ -701,9 +703,8 @@ const story = {
    * Zurück ins Level, das beim Öffnen von Menü oder Übersicht lief: Der Blick senkt sich aufs Brett, es geht weiter
    * wie vorher; die Zeit dort zählt nicht für die Bestzeit. Kopfzeile, Band, Bild der Führung und Knöpfe kommen erst mit
    * dem Brett, sobald der Blick halb unten ist (imFall; nach 0,9 s), nicht vor leerem Himmel und nicht über dem Menü, das
-   * noch ausblendet; nur der Schleier der Kopfzeile kommt gleich, er löst den dunklen Grund der Übersicht ab (sonst
-   * blitzte dazwischen der helle Himmel auf). War der Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die
-   * Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
+   * noch ausblendet; der Schleier der Kopfzeile kommt mit ihr: Allein stände er als dunkles Band vor dem Himmel. War der
+   * Blick kaum oben (gleich wieder geschlossen), kommen sie, sobald die Übersicht ausgeblendet ist (weg: 0,4 s, .ueb-zu).
    */
   async resume(p) {
     const dauer = 1.8, weg = storyEase(0.4 / dauer), fahrt = this.rueckfahrt = {};
@@ -1001,8 +1002,10 @@ const story = {
    */
   async uebergabe() {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
+    const satzAb = nachlese3('satz-spaet') ? U.satzSpaet : U.satz;
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
-    const inhalt = () => ({ kicker: STORY_DORF.title, text: STORY_DORF.ende, path: 0 });
+    const inhalt = () => ({ kicker: STORY_DORF.title, path: 0,
+      text: this.stand.dorf?.ende === 'uebersprungen' ? STORY_DORF.endeUebersprungen : STORY_DORF.ende });
     // am Ende steht es wie im Einstieg: geradeaus, dist vor der Kamera (ziel), im Bild so hoch, wie es der Satz braucht
     const hoch = this.lichtFuer(inhalt()), ziel = new THREE.Vector3(), blick = new THREE.Vector3();
     this.aimGaze(Math.max(0.2, (ch.up ?? STORY_UP) - 0.15));
@@ -1028,9 +1031,9 @@ const story = {
     fl.material.opacity = 0;
     fl.visible = true;
     carrier.strength = still ? 0 : 1;
-    this.tween(still ? 0.8 : U.licht[1], (k) => { fl.material.opacity = k; if (still) carrier.strength = k; }, storyLinear, still ? U.satz : U.licht[0]);
+    this.tween(still ? 0.8 : U.licht[1], (k) => { fl.material.opacity = k; if (still) carrier.strength = k; }, storyLinear, still ? satzAb : U.licht[0]);
     const steigt = this.gazeTo(1, U.steigen, stelle);
-    await this.wait(U.satz);
+    await this.wait(satzAb);
     const steht = this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt))
       .then(() => performance.now()); // ab dann steht er ganz da
     await steigt;
@@ -1186,8 +1189,8 @@ const story = {
    * Himmelskugel (skyTheme zeigt immer nur eines zugleich). Dazwischen zeigte die Kugel den leeren Weltraum; hier zeigt
    * sie stattdessen den Farbverlauf beider Welten (sky.rings), der während des ganzen Überblendens von der alten zur
    * neuen gleitet. Die Vorschau eines Panoramas auf der Kugel (uPreview) blendet mit ihm aus und ein, die Sterne gehen
-   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Sie liegt ohne Parallaxe auf der
-   * Kugel, das Netz davor mit: Steht der Horizont im Bild, sähe man die Berge beim Überblenden zweimal übereinander.
+   * von der alten zur neuen Helligkeit. nurFarben (uebergabe): ganz ohne Vorschau. Auf der Kugel liegt alles so fern wie
+   * der Himmel (panoSky), auf dem Netz davor auch Nahes: Steht der Horizont im Bild, sähe man das beim Überblenden zweimal.
    */
   blendSky() {
     const { from, to, nurFarben } = this.blend, a = skyTheme.byId.get(from).sky, b = skyTheme.byId.get(to).sky;
@@ -2002,8 +2005,9 @@ const story = {
   /**
    * Das Licht fällt: Solange gilt im-fall auf <html>, und Kopfzeile, Band, Bild der Führung und Knöpfe unten sind
    * unsichtbar (CSS). Danach kommen die Zeilen der Kopfzeile 10 px von oben, Band und Führung etwas später. Bewegt sind
-   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. sofort: ohne Weg (land). Ebenso auf der Rückfahrt
-   * aus Menü und Übersicht (klasse 'rueckfahrt', resume); dort bleibt der Schleier der Kopfzeile, wie er ist.
+   * die Zeilen, nicht #hud: Das Band liegt fest darin und führe mit. Der Schleier der Kopfzeile geht und kommt mit den
+   * Zeilen, nie allein. sofort: ohne Weg (land). Ebenso auf der Rückfahrt aus Menü und Übersicht (klasse 'rueckfahrt',
+   * resume).
    */
   imFall(an, sofort = false, klasse = 'im-fall') {
     const html = document.documentElement;
@@ -2014,7 +2018,7 @@ const story = {
     for (const el of document.querySelectorAll('#hud > :not(#band, #rezept-vorlesen)')) {
       el.animate([{ opacity: 0, ...weg }, {}], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
     }
-    if (klasse === 'im-fall') ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr dunkler Hof
+    ui.hud.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out', pseudoElement: '::before' }); // ihr Schleier
     ui.controls.animate([{ opacity: 0 }, {}], { duration: 560, easing: 'ease-out' }); // die Knöpfe unten mit der Kopfzeile
     for (const el of document.querySelectorAll('#band, #fuehrung')) {
       el.animate([{ opacity: 0 }, {}], { id: 'ebene', duration: 300, delay: 200, fill: 'backwards', easing: 'ease-out' });
@@ -2166,6 +2170,8 @@ const story = {
     el.classList.toggle('mitte', path !== undefined);
     el.parentElement?.classList.toggle('mitte', path !== undefined); // nur der echte hängt schon in #story
     el.parentElement?.classList.remove('getippt');
+    // Ankunft unter hellem Himmel (Meer, Wüste): .hell, daran hängen Schnitt und Schatten der Schrift (CSS)
+    if (nachlese3('reise-schnitt') || nachlese3('reise-schatten')) el.classList.toggle('hell', path > 0 && hellerHimmel(STORY_CHAPTERS[path - 1].sky));
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());

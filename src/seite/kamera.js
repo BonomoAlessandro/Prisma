@@ -178,14 +178,17 @@ function kameraLos(spur, jetzt) {
   if (!schwung && gehalten === null && !(RASTE_IMMER && still)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
   sicht.pruefe();
 }
-/** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: Lief einer? */
+/** So viel vom Abstand zum Ziel bleibt der Kamera nach 1 s (Zeitkonstante ≈ 0.09 s: weich, aber nicht träge). */
+const NACHLAUF = 0.00002;
+/** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s), null: es lief keiner. */
 function haltSchwung() {
-  if (!schwung) return false;
+  if (!schwung) return null;
+  const tempo = -Math.log(NACHLAUF) * Math.hypot(cameraRig.goalTheta - cameraRig.userTheta, cameraRig.goalPhi - cameraRig.userPhi);
   if (RASTE_IMMER) gehalten = schwung.ziel;
   schwung = null;
   cameraRig.goalTheta = cameraRig.userTheta;
   cameraRig.goalPhi = cameraRig.userPhi;
-  return true;
+  return tempo;
 }
 /**
  * Nach einer ganzen Runde beide Winkel um 2π zurücknehmen (gleiches Bild): Der Rückflug beim Levelwechsel
@@ -215,7 +218,7 @@ function updateCamera(t, dt) {
     cameraRig.goalPhi = h.phi * (1 - e);
     if (h.t >= 1) { cameraRig.homing = null; sicht.pruefe(); }
   }
-  const k = 1 - Math.pow(0.00002, dt); // Zeitkonstante ≈ 0.09 s: weich, aber nicht träge
+  const k = 1 - Math.pow(NACHLAUF, dt);
   if (nachlauf) nachlauf = Math.abs(nachlauf) < 1e-4 ? 0 : nachlauf * Math.exp(-dt / KAMERAWERTE.gleitZeit);
   cameraRig.userTheta += (cameraRig.goalTheta + nachlauf - cameraRig.userTheta) * k;
   cameraRig.userPhi += (cameraRig.goalPhi - cameraRig.userPhi) * k;

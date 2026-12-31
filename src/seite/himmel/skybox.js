@@ -3906,6 +3906,8 @@ function createPanoramaSky(m) {
     get held() { return loading !== null; },
     /** kleine Textur des ganzen Bilds für die Himmelskugel, solange das Netz fehlt, ein- oder ausblendet (null: noch keine) */
     get preview() { return preview; },
+    /** wo die Ferne des Netzes liegt (Mittelpunkt, Radius): Dort tastet die Himmelskugel die Vorschau ab (panoSky) */
+    kugel: new THREE.Vector4(...m.panorama.center, PANO.dMax),
     /** geladen, aber noch nie im Bild und noch nicht vorgezeichnet (skyTheme.vorzeichnen) */
     get vorzeichnenNoetig() { return !!mesh && !vorgezeichnet && !group.visible; },
     /**
@@ -4176,8 +4178,12 @@ const skyTheme = {
     }
     // Vorschau des eingeblendeten Panoramas statt der Platzhalterfarben (panoSky), in 0,3 s
     const bg = background.material.uniforms;
-    const preview = this.entries.find((e) => this.weight[e.id] > 0)?.module?.preview ?? null;
-    if (bg.uPreview.value !== preview) { bg.uPreview.value = preview; bg.uPreviewOn.value = 0; }
+    const zeigt = this.entries.find((e) => this.weight[e.id] > 0)?.module, preview = zeigt?.preview ?? null;
+    if (bg.uPreview.value !== preview) {
+      bg.uPreview.value = preview;
+      bg.uPreviewOn.value = 0;
+      if (preview) bg.uPreviewKugel.value = zeigt.kugel;
+    }
     if (preview) bg.uPreviewOn.value = Math.min(1, bg.uPreviewOn.value + dt / 0.3);
     const otherPanorama = this.byId.get(this.current).module?.panorama;
     for (const e of this.entries) {

@@ -331,8 +331,9 @@ const himmelsWagen = (() => {
  * Welten. Seine Übungen sind LEVELS[0 … TUTORIAL_COUNT − 1] mit Name und Schritten der Führung; sie zählen nicht zu
  * den 60 des Grads.
  * angebot: nach dem Prolog auf der Bühne (auch nach «Überspringen»), beim ersten Durchgang je Grad; einstieg: der
- * Untertitel, wenn das Licht ins Dorf kommt (ohne Träger: Es ist schon bei Noa); ende: nach der letzten Übung oder
- * «Überspringen», danach tragen die Glühwürmchen das Licht in den Bergwald. done/next: «Gelöst» nach der letzten Übung.
+ * Untertitel, wenn das Licht ins Dorf kommt (ohne Träger: Es ist schon bei Noa); ende: nach der letzten Übung,
+ * endeUebersprungen: nach «Überspringen» (wer nicht geübt hat, hat den Dreh nicht raus), danach tragen die Glühwürmchen
+ * das Licht in den Bergwald. done/next: «Gelöst» nach der letzten Übung.
  * sky: der Hintergrund, die Skybox «Noas Dorf bei Nacht» (village; fehlt sie, nimmt setSky die Milchstrasse).
  */
 const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel'); }, sky: 'village',
@@ -341,8 +342,8 @@ const STORY_DORF = { station: 0, get title() { return t('geschichte.dorf.titel')
   warte: 8000, // ms: so lange wartet die Bühne nach der Wahl höchstens auf den Himmel (story.offer)
   einstieg: { get kicker() { return t('geschichte.dorf.einstiegKicker'); }, traeger: null, moment: 'dorf', path: 0,
     get text() { return t('geschichte.dorf.einstieg'); } },
-  get ende() { return t('geschichte.dorf.ende'); }, get done() { return t('geschichte.dorf.fertig'); },
-  get next() { return t('geschichte.dorf.weiter'); } };
+  get ende() { return t('geschichte.dorf.ende'); }, get endeUebersprungen() { return t('geschichte.dorf.endeUebersprungen'); },
+  get done() { return t('geschichte.dorf.fertig'); }, get next() { return t('geschichte.dorf.weiter'); } };
 /** So lange (ms) kommt «Dorf überspringen» nach dem Ende eines Einstiegs ins Dorf noch nicht (story.skippable). */
 const STORY_SKIP_RUHE = 2000;
 /**
@@ -403,10 +404,11 @@ const STORY_FLUG = {
  * kommt nach satz (s) und steht ganz da mindestens lesen (s). Der Lichtpunkt entsteht
  * ueber dem Brett (Einheiten) und blendet ab licht[0] in licht[1] s ein; jeder Punkt des Trägers fliegt flug (s) vom
  * Brettrand zu ihm, verzug (s) verteilt den Abflug. blick (s): So lange gleitet er zur Höhe über dem Untertitel des
- * Walds.
+ * Walds. satzSpaet (s): mit ?n3=satz-spaet statt satz, erst über Dach und Schneebergen; das verzögert nichts, solange
+ * der Himmel nach dem Wählen mindestens 3 s braucht (fadeTime in skyOf und PANO.appear; unter 2,7 s über 0,3 s).
  */
 const STORY_UEBERGABE = {
-  steigen: 1.8, satz: 0.6, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
+  steigen: 1.8, satz: 0.6, satzSpaet: 1.4, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
 };
 /**
  * Finale (Spec .scratch/kleiner-wagen/, Ablauf 6; Ticket 06): Die Strahlen steigen zum sechsten Stern, er erwacht

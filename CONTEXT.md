@@ -238,7 +238,8 @@ Geschichte), Welt (für das Dorf)
 **Übergabe**:
 Der Weg vom Dorf in den Bergwald mit einem einzigen Tipp: Die Glühwürmchen, die seit der ersten gelösten Übung auf den
 Kräutern am Rand des Hochbeets sitzen, heben ab, sammeln sich über den Kristallen und tragen das Licht in den Himmel, unter
-dem Satz zum Ende («Jetzt hat Noa den Dreh raus …», wartet nicht auf Tippen). Er wechselt von selbst in den Untertitel des
+dem Satz zum Ende («Jetzt hat Noa den Dreh raus. Die Glühwürmchen nehmen das Licht mit.», nach «Dorf überspringen» nur
+der zweite; wartet nicht auf Tippen). Er wechselt von selbst in den Untertitel des
 Bergwalds; erst dort hält das Licht an, und mit dem Tipp fällt es aufs Brett. In den ersten zwei Leveln des Bergwalds steht
 danach je ein Satz im Band, bis zur ersten Drehung. Im Code `story.uebergabe`, `STORY_UEBERGABE`,
 `src/wuermchen.js`, `fuehrung.waldhilfe`.
