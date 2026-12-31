@@ -4,7 +4,7 @@
 
 **Parent:** `.scratch/aussehen/spec.md` (Welle 3, P8 Töne; Ticket 22)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human (31.12.2026: umgesetzt b4b2ed5/468d311, von der Leitung gegengelesen und lokal nach `feature/aussehen` gemergt; am Gerät hört der Nutzer selbst)
 
 ## Anlass
 
