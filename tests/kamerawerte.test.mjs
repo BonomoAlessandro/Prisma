@@ -571,3 +571,24 @@ test('Neues Brett unter dem Finger: Zieht er weiter, gilt sein Zug, der Rückflu
   s.laufe(1);
   assert.equal(Math.abs(Math.round(s.grad() / 90) * 90 - s.grad()) < 0.05, true, 'losgelassen steht sie gerade');
 });
+test('Neues Brett im Wisch: Kommt es zwischen der letzten Bewegung und dem Loslassen, gewinnt der Rückflug; ein Aufsetzen dabei und ein Tipp danach drehen die Sicht nicht', () => {
+  for (const ab of [0, 30, -100]) {
+    const s = spiel();
+    s.cameraRig.goalTheta = s.cameraRig.userTheta = ab * GRAD;
+    s.finger('pointerdown', 0);
+    for (const x of [-40, -80, -120, -160, -200, -240]) { s.laufe(1 / 60); s.finger('pointermove', x); }
+    s.cameraGoHome(); // das neue Brett, bevor der Finger loslässt
+    s.finger('pointerup', -240);
+    assert.ok(!s.laeuft(), 'kein Schwung neben dem Rückflug');
+    s.laufe(0.2);
+    s.finger('pointerdown', 0); // setzt im Rückflug auf und lässt wieder los
+    s.laufe(1 / 60);
+    s.finger('pointerup', 0);
+    s.laufe(3);
+    nah(s.grad(), 0, `aus ${ab} Grad: Das neue Brett steht gerade`, 0.05);
+    assert.ok(!s.da(), 'kein «Sicht zurück»');
+    assert.deepEqual(tippe(s), TIPP);
+    s.laufe(1);
+    nah(s.grad(), 0, 'ein Tipp danach dreht die Sicht nicht', 0.05);
+  }
+});

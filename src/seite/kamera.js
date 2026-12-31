@@ -150,6 +150,7 @@ const ruhelage = () => ({ ...lage(), theta: schwung?.ziel ?? gehalten ?? rasteZi
  * Finger nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
  */
 function kameraRuht() {
+  if (cameraRig.homing) gehalten = null; // der Rückflug gewinnt: Wohin ein angehaltener Schwung lief, gilt nicht mehr
   if (schwung || cameraRig.homing) return;
   const ziel = gehalten ?? rasteZiel(cameraRig.goalTheta), weg = cameraRig.goalTheta - ziel;
   gehalten = null;
@@ -170,7 +171,8 @@ function haltGleiten() {
 /** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
   const still = wenigerBewegung();
-  if (!still) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
+  // Im Rückflug (neues Brett) gibt es keinen Schwung: Er liefe neben ihm her, und überdauerte er ihn, stände das neue Brett verdreht
+  if (!still && !cameraRig.homing) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
   // Schon fast gerade: Das Bild folgt der Vierteldrehung gleich, ohne weichen Anlauf (mit ihm stände es aus 3 bis 11 Grad
   // erst 0,1 s später gerade), und ein Tipp gilt sofort. Alles andere, auch nach einem angehaltenen Schwung und mit
   // «weniger Bewegung», macht kameraRuht
