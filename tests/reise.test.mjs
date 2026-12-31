@@ -218,6 +218,22 @@ await test('Der Untertitel geht auf dem Schleier vor ihm: getippt zusammen in 0,
   assert.ok(schwerer(getippt, fall) && wo(getippt) > wo(fall), 'gleich schwer, also danach');
   assert.ok(schwerer(fall, '#story .caption') && schwerer(fall, '#story[data-mode="caption"] .caption'));
 });
+await test('Kopfzeile: Beim Fall aufs Brett und auf der Rückfahrt aus Menü und Übersicht geht und kommt ihr Schleier mit den Zeilen, nie allein', () => {
+  const zeilen = '#hud > :not(#band, #rezept-vorlesen)', aus = ([s, a]) => /(^|[\s;])opacity: 0\b/.test(a) && s.startsWith('html');
+  for (const klasse of ['im-fall', 'rueckfahrt']) {
+    const weg = regeln.filter(aus).map(([s]) => s).filter((s) => new RegExp(`^html(?:\\.${klasse}|:is\\([^)]*\\.${klasse}\\b[^)]*\\)) `).test(s));
+    assert.deepEqual([weg.some((s) => s.includes(zeilen)), weg.some((s) => s.endsWith(' #hud::before'))], [true, true], `${klasse}: unsichtbar`);
+    const bewegt = [], teil = (was) => ({ animate: (bilder, zeit) => bewegt.push([was + (zeit.pseudoElement ?? ''), bilder[0].opacity, zeit.duration, zeit.delay ?? 0]) });
+    const html = element();
+    const story = mitNamen({ document: { documentElement: html, querySelectorAll: (wahl) => [teil(wahl)] }, FIXED_TIME: null, wenigerBewegung: () => false,
+      ui: { hud: teil('#hud'), controls: teil('#controls') }, fuehrung: { anflugMitEbene() {} } }, `return { ${methode('imFall')} };`);
+    story.imFall(true, false, klasse);
+    assert.deepEqual([bewegt.length, html.classList.contains(klasse)], [0, true]);
+    story.imFall(false, false, klasse);
+    const kommt = (was) => bewegt.find(([w]) => w === was);
+    assert.deepEqual([kommt(zeilen), kommt('#hud::before')], [[zeilen, 0, 560, 0], ['#hud::before', 0, 560, 0]], `${klasse}: zusammen`);
+  }
+});
 await test('«Tippen» bei der Ankunft: so hell wie der Satz und mit Schatten (kein Oval dahinter)', () => {
   const [tippen, ...mehr] = zu('#story .caption.mitte .tap');
   assert.ok(!mehr.length && /color: var\(--ink\);\s+text-shadow: /.test(tippen));

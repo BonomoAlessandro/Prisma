@@ -1450,7 +1450,7 @@ function ohneZwischenszene(log, was) {
 }
 
 /**
- * Rückfahrt aus Menü und Übersicht ins Level (story.resume): Kopfzeile und Knöpfe kommen erst mit dem
+ * Rückfahrt aus Menü und Übersicht ins Level (story.resume): Kopfzeile samt Schleier und Knöpfe kommen erst mit dem
  * Brett (Klasse rueckfahrt auf <html>), und wer dazwischen wieder öffnet, bricht sie ab. Geprüft: 0,3 s nach dem
  * Schliessen wieder geöffnet (gespielt sind nur die 0,3 s) und im selben Augenblick (der Blick bleibt oben); von dort in
  * ein Level einer anderen Welt, aus dem Menü in einen anderen Grad; «Menü» auf der zweiten Hälfte der Fahrt; schnell
@@ -1469,14 +1469,15 @@ async function rueckfahrtAblauf() {
     const sicht = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(2); };
     return { klasse: document.documentElement.classList.contains('rueckfahrt'), running: ${D}.story.running, blick: ${D}.story.gaze,
       kopf: sicht(document.querySelector('#hud .title')), knoepfe: sicht(document.getElementById('controls')),
+      schleier: +getComputedStyle(document.getElementById('hud'), '::before').opacity,
       trifft: ['btn-restart', 'btn-overview', 'btn-menu'].every(trifft) }; })()`;
   /** Im Level am platz angekommen: Kopfzeile und Knöpfe stehen und sind antippbar */
   const wiederDa = async (platz, was, sek = 40) => {
     await until(unten(platz), `${was}: im Level`, sek);
-    await until(`(() => { const r = ${rueck}; return !r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9; })()`, `${was}: Kopfzeile und Knöpfe`, 3)
+    await until(`(() => { const r = ${rueck}; return !r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9 && r.schleier > 0.9; })()`, `${was}: Kopfzeile und Knöpfe`, 3)
       .catch(() => {});
     const r = await ev(rueck);
-    pruefe(!r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9, `${was}: Kopfzeile und Knöpfe fehlen oder sind nicht antippbar ${JSON.stringify(r)}`);
+    pruefe(!r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9 && r.schleier > 0.9, `${was}: Kopfzeile und Knöpfe fehlen oder sind nicht antippbar ${JSON.stringify(r)}`);
   };
   await tippe('#menue .menue-weiter', 'Weiter');
   await wiederDa(13, 'aus dem Menü nach dem Start');
@@ -1493,8 +1494,8 @@ async function rueckfahrtAblauf() {
   const unterwegs = await ev(rueck);
   await oeffne();
   const wieder = await ev(`({ offen: ${uebOffen}, running: ${D}.story.running, zeit: ${gespielt} })`);
-  pruefe(unterwegs.klasse && unterwegs.running && unterwegs.blick > 0.3 && unterwegs.kopf < 0.05 && unterwegs.knoepfe < 0.05,
-    `Rückfahrt nach 0,3 s: Kopfzeile und Knöpfe vor leerem Himmel ${JSON.stringify(unterwegs)}`);
+  pruefe(unterwegs.klasse && unterwegs.running && unterwegs.blick > 0.3 && unterwegs.kopf < 0.05 && unterwegs.knoepfe < 0.05
+    && unterwegs.schleier < 0.05, `Rückfahrt nach 0,3 s: Kopfzeile, Schleier und Knöpfe vor leerem Himmel ${JSON.stringify(unterwegs)}`);
   pruefe(wieder.offen && !wieder.running && wieder.zeit - vorZeit > 200 && wieder.zeit - vorZeit < 1000,
     `gleich wieder geöffnet ${JSON.stringify({ vorZeit, wieder })}`);
   await oben('nach der abgebrochenen Rückfahrt');

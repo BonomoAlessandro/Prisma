@@ -208,7 +208,7 @@
    zurück beim Brett ist (.rueckfahrt, story.resume) */
 html.im-fall #story.hidden { transition-duration: 0.3s; }
 html:is(.im-fall, .rueckfahrt) :is(#hud > :not(#band, #rezept-vorlesen), #band, #fuehrung, #controls) { opacity: 0 !important; pointer-events: none; }
-html.im-fall #hud::before { opacity: 0; } /* der Schleier hinter den Zeilen */
+html:is(.im-fall, .rueckfahrt) #hud::before { opacity: 0; } /* der Schleier hinter den Zeilen, nie ohne sie */
 html:is(.im-fall, .rueckfahrt) :is(#band, #controls) * { pointer-events: none; }
 /* Ladezeichen (ladeZeichen): Die sieben Sterne des Kleinen Wagens leuchten nacheinander auf, solange die Geschichte
    auf einen Himmel wartet. Über der Bühne (im Dokument danach), unter Menü und Übersicht. Nur Deckkraft und
