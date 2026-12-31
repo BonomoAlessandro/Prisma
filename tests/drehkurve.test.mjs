@@ -144,7 +144,7 @@ test('Aufsetzring: Die Hand zeigt ihn im Takt des echten (oberflaeche.css, Schle
   assert.equal(bilder('fz-bahn'), `0%, 35% { opacity: 0; } ${bei(W.fuellringEin)}, ${dreht} { opacity: 0.4; } ${weg}, 100% { opacity: 0; }`);
 });
 /** Der Füllring des Spiels (halten in eingabe.js) mit Attrappen: Ein Finger setzt auf hellem oder dunklem Grund auf. Zurück die Klassen der Kreise in ihrer Reihenfolge, ob .hellgrund gilt und welche Kreise mit dem Aufsetzen einblenden. */
-function setzeAuf(hell) {
+function setzeAuf(hell, danach) {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
   const a = eingabe.indexOf('\nconst halten = {'), b = eingabe.indexOf('\n};', a) + 3, zeiten = [];
   class Kreis { constructor() { this.klasse = ''; } setAttribute(n, w) { if (n === 'class') this.klasse = w; } cloneNode() { return new Kreis(); }
@@ -157,10 +157,12 @@ function setzeAuf(hell) {
     { createElement: () => ({ firstElementChild: svg }), body: { insertBefore() {} }, getElementById: () => null });
   halten.baue();
   halten.an({ id: 1 });
+  if (danach !== undefined) { hell = danach; zeiten.length = 0; halten.an({ id: 1 }); } // derselbe Ring, das nächste Aufsetzen auf anderem Grund
   return { kreise: kinder.map((k) => k.klasse), hellgrund: klassen.has('hellgrund'), ring: halten.ring.klasse, ein: zeiten.filter((q) => q.kreis.klasse && q.zeit.duration === W.fuellringEin * 1000 && q.startTime !== undefined).map((q) => q.kreis.klasse) };
 }
 test('Aufsetzring auf hellem Grund: ein dunkler Begleitstrich unter ihm, mindestens 2,5 zu 1 gegen Sand; auf dunklem ist er nicht da', () => {
   for (const hell of [true, false]) assert.deepEqual(setzeAuf(hell), { kreise: ['begleit', '', 'bahn'], hellgrund: hell, ring: '', ein: ['bahn', 'begleit'] });
+  assert.deepEqual([setzeAuf(true, false).hellgrund, setzeAuf(false, true).hellgrund], [false, true], 'die Klasse folgt dem Grund bei jedem Aufsetzen');
   const stil = readFileSync(new URL('../src/stil/oberflaeche.css', import.meta.url), 'utf8');
   assert.match(stil, /\n#halten \.begleit \{ display: none; \}/);
   const [r, g, b, breit, deckt] = /\n#halten\.hellgrund \.begleit \{ display: inline; stroke: rgb\((\d+), (\d+), (\d+)\); stroke-width: ([\d.]+); stroke-dasharray: none; opacity: ([\d.]+); \}/.exec(stil).slice(1).map(Number);

@@ -263,6 +263,15 @@ await test('Kein Wort allein in der letzten Zeile: Untertitel, Tafeln der Bühne
   assert.deepEqual(umbruch(stil), [['#story .caption .text', 'balance'], ['#story .scene .line', 'balance']]);
   assert.deepEqual(umbruch(band), [['#band .band-satz', 'pretty'], ['#band.mit-weiter .band-satz', 'balance']], 'linksbündig über die ganze Breite füllt pretty nur die letzte Zeile auf');
 });
+await test('«Menü» im Spiel: Der Kopf des Menüs wartet 0,2 s, bis die Kopfzeile des Levels weg ist; mit fester Uhr (?t=) kommt er gleich', () => {
+  for (const [fest, erwartet] of [[null, [['#menue .menue-kopf', [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, {}], 400]]], [3, []]]) {
+    const tat = [], dokument = { querySelector: (wahl) => ({ animate: (bilder, ms) => tat.push([wahl, bilder, ms]) }) };
+    const story = mitNamen({ FIXED_TIME: fest, performance, document: dokument }, `return { ${methode('toMenu')} };`);
+    let offen = 0;
+    Object.assign(story, { darfHoch: () => true, openMenu() { offen++; }, grade: 'leicht' }).toMenu();
+    assert.deepEqual([offen, tat], [1, erwartet], fest === null ? 'im Spiel' : 'feste Uhr');
+  }
+});
 await test('«Tippen» bei der Ankunft: so hell wie der Satz und mit Schatten (kein Oval dahinter)', () => {
   const [tippen, ...mehr] = zu('#story .caption.mitte .tap');
   assert.ok(!mehr.length && /color: var\(--ink\);\s+text-shadow: /.test(tippen));

@@ -77,7 +77,9 @@ keinen Stein, solange das Bild noch schnell dreht. Im Code `schwung` in `src/sei
 **Raste**:
 Nach jedem Loslassen steht die Ansicht genau gerade, an der nächsten Vierteldrehung: Mit Schwung läuft sie gleich dorthin
 aus, sonst gleitet sie weich dorthin (das Gleiten). Ein Tipp auf einen Stein gilt im Gleiten erst, wenn das Bild fast steht.
-Mit «weniger Bewegung» steht sie sofort gerade. Im Code `rasteZiel`, das Gleiten `kameraRuht`.
+Schon fast gerade (innerhalb von 12 Grad) folgt das Bild der Vierteldrehung ohne den weichen Anlauf, und ein Tipp gilt dort
+sofort. Mit «weniger Bewegung» steht sie sofort gerade. Im Code `rasteZiel`, das Gleiten `kameraRuht`, die 12 Grad
+`nahAmViertel` in `kameraLos`.
 _Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt)
 
 **Sicht zurück**:

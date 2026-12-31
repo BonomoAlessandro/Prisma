@@ -535,3 +535,39 @@ test('«Weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade, auch in
   assert.ok(!s.laeuft());
   nah(s.grad(), 90, 'auch aus dem Zug heraus', 1e-9);
 });
+test('Über die Naht bei 180 Grad läuft der Schwung auf dem kürzesten Weg an seine Vierteldrehung, ohne ganze Runde', () => {
+  for (const [ab, zug, ziel] of [[112, 66, -90], [-112, -66, 90]]) {
+    const s = spiel();
+    s.cameraRig.goalTheta = s.cameraRig.userTheta = ab * GRAD;
+    s.ziehe(zug, { schnell: true }); // losgelassen bei 178 Grad, liefe frei bis rund 237: Ziel 270, über die Naht also −90
+    assert.ok(s.laeuft() && Math.abs(s.grad()) < 180, `losgelassen vor der Naht (${s.grad().toFixed(0)} Grad)`);
+    let vor = s.grad(), weg = 0;
+    for (let i = 0; i < 180; i++) { s.laufe(1 / 60); weg += Math.abs((s.grad() - vor + 540) % 360 - 180); vor = s.grad(); }
+    nah(s.grad(), ziel, `aus ${ab} Grad`, 0.05);
+    assert.ok(weg < 150, `${weg.toFixed(0)} Grad Weg nach dem Loslassen`); // das Bild hängt dem Finger beim Loslassen rund 30 Grad nach
+    assert.ok(Math.abs(s.cameraRig.goalTheta) <= Math.PI + 1e-9, 'das Ziel bleibt in −180 … 180 Grad');
+  }
+});
+test('Neues Brett unter dem ruhenden Finger: Lässt er im Rückflug los, fliegt die Sicht ungestört heim (kein Gleiten dazwischen)', () => {
+  const [los, haelt] = [spiel(), spiel()];
+  for (const q of [los, haelt]) { q.ziehe(50, { los: false }); q.cameraGoHome(); q.laufe(0.2); }
+  assert.ok(los.grad() > 40, `noch unterwegs, ${los.grad().toFixed(1)} Grad`);
+  los.finger('pointerup', 0);
+  for (let i = 0; i < 120; i++) { for (const q of [los, haelt]) q.laufe(1 / 60); assert.equal(los.grad(), haelt.grad(), `Bild ${i}`); }
+  nah(los.grad(), 0, 'daheim', 0.05);
+  assert.ok(!los.da());
+});
+test('Neues Brett unter dem Finger: Zieht er weiter, gilt sein Zug, der Rückflug bricht ab', () => {
+  const s = spiel(), px = (grad) => -grad * GRAD / (2.4 / 600);
+  s.ziehe(50, { los: false });
+  s.cameraGoHome();
+  s.laufe(0.1);
+  assert.ok(s.cameraRig.homing, 'sie fliegt heim');
+  s.finger('pointermove', px(60));
+  assert.equal(s.cameraRig.homing, null);
+  s.laufe(1);
+  assert.ok(s.grad() > 5, `sie bleibt beim Finger (${s.grad().toFixed(1)} Grad)`);
+  s.finger('pointerup', px(60));
+  s.laufe(1);
+  assert.equal(Math.abs(Math.round(s.grad() / 90) * 90 - s.grad()) < 0.05, true, 'losgelassen steht sie gerade');
+});
