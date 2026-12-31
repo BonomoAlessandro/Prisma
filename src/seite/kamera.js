@@ -125,6 +125,10 @@ function orbitKeyLight(theta) {
  * nächste Level so.
  */
 function cameraGoHome() {
+  gehalten = null;
+  // ?n3=raste-immer: Gleitet sie gerade zu einer anderen Vierteldrehung, geht es von da heim, wo sie im Gleiten ist, sonst
+  // drehte sie erst noch weiter. Gleitet sie schon zur Ausgangsansicht, läuft das einfach fertig
+  if (nachlauf && cameraRig.goalTheta) { cameraRig.goalTheta += nachlauf; nachlauf = 0; }
   const theta = cameraRig.goalTheta, phi = cameraRig.goalPhi;
   schwung = null; // auch einer, der gerade über die Ausgangsansicht läuft
   if (Math.abs(theta) + Math.abs(phi) >= 1e-3) cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
@@ -138,16 +142,20 @@ const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
 const RASTE_IMMER = nachlese3('raste-immer'), SICHT_PASST = nachlese3('sicht-passt');
 /** ?n3=raste-immer: So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
 let nachlauf = 0;
+/** ?n3=raste-immer: Ziel des Schwungs, den ein Aufsetzen angehalten hat (haltSchwung), bis der Finger zieht oder loslässt; sonst null. */
+let gehalten = null;
 /** Wo die Kamera zur Ruhe käme, liesse der Finger jetzt los: danach richtet sich «Sicht zurück». */
-const ruhelage = () => (RASTE_IMMER ? { ...lage(), theta: schwung?.ziel ?? rasteZiel(cameraRig.goalTheta, true) } : lage());
+const ruhelage = () => (RASTE_IMMER ? { ...lage(), theta: schwung?.ziel ?? gehalten ?? rasteZiel(cameraRig.goalTheta, true) } : lage());
 /**
  * ?n3=raste-immer: Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten
  * Vierteldrehung, auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das
- * Bild kommt weich nach: So zählt ein Tippen im Gleiten. Mit «weniger Bewegung» steht sie sofort gerade.
+ * Bild kommt weich nach: So zählt ein Tippen im Gleiten. Mit «weniger Bewegung» steht sie sofort gerade. Hat der Finger
+ * nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
  */
 function kameraRuht() {
   if (!RASTE_IMMER || schwung || cameraRig.homing) return;
-  const ziel = rasteZiel(cameraRig.goalTheta, true), weg = cameraRig.goalTheta - ziel;
+  const ziel = gehalten ?? rasteZiel(cameraRig.goalTheta, true), weg = cameraRig.goalTheta - ziel;
+  gehalten = null;
   if (!weg) return;
   cameraRig.goalTheta = ziel;
   if (wenigerBewegung()) cameraRig.userTheta = ziel;
@@ -157,19 +165,23 @@ function kameraRuht() {
 }
 /** Der Finger zieht wieder, bevor sie gerade steht: Sie bleibt, wo das Bild ist, und folgt ihm von dort. */
 function haltGleiten() {
+  gehalten = null;
   if (!nachlauf) return;
   nachlauf = 0;
   cameraRig.goalTheta = cameraRig.userTheta;
 }
 /** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
-  if (!wenigerBewegung()) schwung = schwungAb(lage(), tempoAus(spur, jetzt), RASTE_IMMER);
-  if (!schwung) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
+  const still = wenigerBewegung();
+  if (!still) schwung = schwungAb(lage(), tempoAus(spur, jetzt), RASTE_IMMER);
+  // ?n3=raste-immer: Nach einem angehaltenen Schwung und mit «weniger Bewegung» setzt erst kameraRuht das Ziel
+  if (!schwung && gehalten === null && !(RASTE_IMMER && still)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
   sicht.pruefe();
 }
 /** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: Lief einer? */
 function haltSchwung() {
   if (!schwung) return false;
+  if (RASTE_IMMER) gehalten = schwung.ziel;
   schwung = null;
   cameraRig.goalTheta = cameraRig.userTheta;
   cameraRig.goalPhi = cameraRig.userPhi;

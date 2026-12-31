@@ -98,6 +98,11 @@ test('Schwung mit Raste immer: endet genau auf der nächsten Vierteldrehung um s
   const frei = { theta: 20 * GRAD, phi: 0 }; // ohne sie: dort, wo er ausläuft
   nah(lauf(schwungAb(frei, { theta: 3, phi: 0 }), frei, 1 / 60).lage.theta, 20 * GRAD + 0.54, 'ohne sie', 0.004);
 });
+test('Schwung ohne Raste immer: In die Raste von 12 Grad läuft er mit schwungZeit aus, wie wenig der Finger auch mitgibt', () => {
+  const kurz = schwungAb({ theta: 70 * GRAD, phi: 0 }, { theta: 1, phi: 0 }); // landet bei 80,3 Grad: Raste 90, der Finger trägt nur die Hälfte
+  assert.equal(kurz.zeit, W.schwungZeit);
+  nah(kurz.theta, 20 * GRAD / W.schwungZeit, 'Tempo zur Raste');
+});
 test('Schwung mit Raste immer: Trägt der Finger selbst bis ans Ziel, läuft er wie heute; sonst kürzer, nie unter gleitZeit', () => {
   const ab = { theta: 20 * GRAD, phi: 0 }, nah90 = { theta: 32 * GRAD, phi: 0 };
   for (const tempo of [5.8, 6]) assert.deepEqual(schwungAb(nah90, { theta: tempo, phi: 1 }, true), schwungAb(nah90, { theta: tempo, phi: 1 }), `${tempo} rad/s: landet knapp hinter 90 Grad`);
@@ -105,6 +110,7 @@ test('Schwung mit Raste immer: Trägt der Finger selbst bis ans Ziel, läuft er 
   assert.equal(zeiten[0], W.gleitZeit, 'gegen das Ziel');
   assert.equal(zeiten.at(-1), W.schwungZeit, 'trägt ganz');
   assert.ok(zeit(3.5) < zeit(5) && zeit(5) < W.schwungZeit && zeit(3.5) > W.gleitZeit, String(zeiten));
+  nah(schwungBild(schwungAb(ab, { theta: 1, phi: 0 }, true), ab, W.gleitZeit, { up: 1, down: 1 }).lage.theta, 20 * GRAD / Math.E, 'nach gleitZeit fehlt noch ein e-tel des Wegs');
 });
 test('Sicht passt (?n3=sicht-passt): an jeder Vierteldrehung genau der heutige Abstand, über der Diagonale der weiteste, ohne Sprung und Knick', () => {
   for (const v of [-2, -1, 0, 1, 2]) nah(passtAbstand(v * Math.PI / 2), 1, `${v * 90} Grad`, 1e-12);
@@ -339,6 +345,109 @@ test('?n3=raste-immer: gerade auch nach einem Schwung, einem angehaltenen Schwun
     nah(q.grad(), schraeg ? 2 : 0, `Abbruch ${n3}`, 0.1);
   }
 });
+test('?n3=raste-immer: Hält ein Finger den Schwung nur an, geht die Sicht danach dorthin, wohin er lief, nicht gegen den Wisch zurück; zieht er, gilt sein Zug', () => {
+  const angehalten = () => { // rascher Wisch um 40 Grad: Der Schwung läuft zur 90
+    const s = spiel(IMMER);
+    s.ziehe(40, { schnell: true });
+    s.laufe(0.05);
+    s.log.length = 0;
+    s.finger('pointerdown', 0);
+    assert.ok(!s.laeuft() && s.grad() > 20 && s.grad() < 40, `angehalten bei ${s.grad()} Grad, näher an 0`);
+    return s;
+  };
+  for (const [wie, los] of [['kurz', (s) => s.finger('pointerup', 0)], ['Abbruch', (s) => s.finger('pointercancel', 0)],
+    ['lange', (s) => { const bei = s.grad(); s.laufe(0.6); nah(s.grad(), bei, 'unter dem Finger steht sie', 1e-9); s.fitCameraDistance(); assert.ok(s.da(), '«Sicht zurück» bleibt'); s.finger('pointerup', 0); }],
+    ['zweiter Finger', (s) => { s.finger('pointerdown', 100, 0, 2); s.finger('pointermove', 160, 0, 2); s.finger('pointerup', 160, 0, 2); s.finger('pointerup', 0); }]]) {
+    const s = angehalten();
+    los(s);
+    assert.ok(s.da(), `${wie}: «Sicht zurück» bleibt`);
+    let vor = s.grad();
+    for (let i = 0; i < 90; i++) { s.laufe(1 / 60); assert.ok(s.grad() >= vor - 1e-9, `${wie}: dreht zurück`); vor = s.grad(); }
+    nah(vor, 90, wie, 0.05);
+    assert.deepEqual(s.log, [], `${wie}: kein Tipp`);
+    s.finger('pointerdown', 0);
+    s.finger('pointerup', 0);
+    s.laufe(1);
+    nah(s.grad(), 90, 'ein Tipp danach dreht die Sicht nicht', 0.05);
+  }
+  const frueh = spiel(IMMER); // sehr rascher Wisch, gleich danach aufgesetzt: Das Bild ist noch nahe der 0
+  frueh.finger('pointerdown', 0);
+  for (const x of [-70, -150]) { frueh.laufe(1 / 60); frueh.finger('pointermove', x); }
+  frueh.finger('pointerup', -150);
+  frueh.laufe(1 / 60);
+  frueh.finger('pointerdown', 0);
+  assert.ok(!frueh.laeuft() && frueh.grad() > 2 && frueh.grad() < 12, `angehalten bei ${frueh.grad()} Grad`);
+  frueh.finger('pointerup', 0);
+  const steht = frueh.grad();
+  frueh.updateCamera(0, 1e-3);
+  assert.ok(frueh.grad() >= steht, 'früh: setzt dort an, wo das Bild steht');
+  for (let vor = frueh.grad(), i = 0; i < 90; i++) { frueh.laufe(1 / 60); assert.ok(frueh.grad() >= vor - 1e-9, 'früh: dreht zurück'); vor = frueh.grad(); }
+  nah(frueh.grad(), 90, 'früh', 0.05);
+  const alt = spiel(); // ohne den Namen: Er liefe in die Raste, angehalten rastet die Sicht nur ein, wo sie nahe ist
+  for (const [ab, ziel] of [[82, 90], [60, null]]) {
+    alt.cameraRig.goalTheta = alt.cameraRig.userTheta = 0;
+    alt.ziehe(45, { schnell: true });
+    while (alt.grad() < ab) alt.laufe(1 / 60);
+    assert.ok(alt.laeuft());
+    alt.finger('pointerdown', 0);
+    const bei = alt.grad();
+    alt.finger('pointerup', 0);
+    alt.laufe(1);
+    nah(alt.grad(), ziel ?? bei, `ohne den Namen bei ${ab} Grad angehalten`, 0.05);
+  }
+  const zurueck = angehalten();
+  zurueck.finger('pointermove', 60); // gegen den Wisch, rund 14 Grad
+  zurueck.laufe(0.5);
+  zurueck.finger('pointerup', 60);
+  zurueck.laufe(1);
+  nah(zurueck.grad(), 0, 'zurückgezogen', 0.05);
+  const neu = angehalten(); // neues Brett, während der Finger liegt
+  neu.cameraGoHome();
+  neu.laufe(2);
+  neu.finger('pointerup', 0);
+  neu.laufe(1);
+  nah(neu.grad(), 0, 'neues Brett', 0.05);
+});
+test('?n3=raste-immer: Der Schwung zur Vierteldrehung schwingt nicht über und springt am Ende nicht; ohne den Namen läuft er frei aus', () => {
+  for (const zug of [30, 40, -30]) {
+    const s = spiel(IMMER), ziel = Math.sign(zug) * 90;
+    s.ziehe(zug, { schnell: true });
+    let vor = s.grad();
+    for (let i = 0; i < 120; i++) {
+      s.laufe(1 / 60);
+      const g = s.grad();
+      assert.ok((g - vor) * Math.sign(zug) > -1e-9 && Math.abs(g) < 90 + 1e-6, `Zug ${zug}: Bild ${i} von ${vor} nach ${g}`);
+      vor = g;
+    }
+    nah(vor, ziel, 'steht', 0.05);
+  }
+  const alt = spiel();
+  alt.ziehe(30, { schnell: true });
+  alt.laufe(2);
+  nah(alt.grad(), 57.9, 'frei ausgelaufen', 0.3);
+});
+test('?n3=raste-immer: Der Rückflug mitten im Gleiten dreht kaum noch weiter; gleitet sie schon zur Ausgangsansicht, stockt nichts', () => {
+  const s = spiel(IMMER);
+  s.ziehe(53);
+  s.laufe(5 / 60);
+  const vorher = s.grad();
+  s.laufe(1 / 60);
+  const bei = s.grad();
+  s.cameraGoHome();
+  let weit = bei, vor = bei, tempo = bei - vorher;
+  for (let i = 0; i < 120; i++) {
+    s.laufe(1 / 60);
+    assert.ok(Math.abs(s.grad() - vor - tempo) < 0.8, `Ruck in Bild ${i}: ${tempo}, dann ${s.grad() - vor} Grad je Bild`);
+    [vor, tempo] = [s.grad(), s.grad() - vor];
+    weit = Math.max(weit, vor);
+  }
+  assert.ok(bei > 60 && weit < 81, `bei ${bei} Grad, dann bis ${weit}`); // bis zum Ziel des Gleitens wären es 86
+  nah(s.grad(), 0, 'zurück', 0.01);
+  const [heim, nur] = [spiel(IMMER), spiel(IMMER)];
+  for (const q of [heim, nur]) { q.ziehe(40); q.laufe(0.1); }
+  heim.cameraGoHome();
+  for (let i = 0; i < 60; i++) { for (const q of [heim, nur]) q.laufe(1 / 60); assert.equal(heim.grad(), nur.grad(), `Bild ${i}`); }
+});
 test('?n3=raste-immer: «Sicht zurück» nur, wo die Sicht verdreht stehen bliebe (andere Vierteldrehung, Neigung)', () => {
   const s = spiel(IMMER), alt = spiel();
   for (const q of [s, alt]) q.ziehe(40, { los: false });
@@ -365,10 +474,15 @@ test('?n3=raste-immer: «Sicht zurück» nur, wo die Sicht verdreht stehen blieb
   assert.ok(s.cameraRig.userPhi > 0.2, 'die Neigung bleibt frei');
   assert.ok(s.da(), 'geneigt');
 });
-test('?n3=raste-immer mit «weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade', () => {
-  const s = spiel({ ...IMMER, still: true });
+test('?n3=raste-immer mit «weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade, auch innerhalb von 12 Grad; ohne den Namen gleitet sie dort wie immer', () => {
+  const s = spiel({ ...IMMER, still: true }), alt = spiel({ still: true });
   s.ziehe(40);
   assert.equal(s.grad(), 0);
+  for (const q of [s, alt]) q.ziehe(10);
+  assert.equal(s.grad(), 0, 'aus 10 Grad');
+  nah(alt.grad(), 10, 'ohne den Namen', 0.1);
+  alt.laufe(1);
+  nah(alt.grad(), 0, 'ohne den Namen eingerastet', 0.01);
   s.ziehe(60, { schnell: true });
   assert.ok(!s.laeuft());
   nah(s.grad(), 90, 'auch aus dem Zug heraus', 1e-9);
@@ -408,5 +522,10 @@ test('?n3=sicht-passt: Der Abstand ändert sich beim Ziehen ohne Ruck, der Zoom 
   quer.cameraRig.goalTheta = 45 * GRAD;
   quer.laufe(2);
   assert.equal(quer.cameraRig.passt, 1);
+  const wuerfel = spiel({ n3: 'sicht-passt' });
+  wuerfel.cameraRig.cube = 5;
+  wuerfel.cameraRig.goalTheta = 45 * GRAD;
+  wuerfel.laufe(3);
+  assert.equal(wuerfel.cameraRig.passt, 1);
   assert.equal(spiel().cameraRig.passt, 1);
 });
