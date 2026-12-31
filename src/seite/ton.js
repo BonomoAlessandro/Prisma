@@ -6,7 +6,7 @@ import { ui } from './oberflaeche/ui.js';
 import { wagen } from './geschichte/daten.js';
 import { HALL_SECONDS, hallImpulse } from '../hall.js';
 import { einstellungen } from '../spielstand.js';
-import { KLAENGE, LEISE, rauschAusgleich, rauschwerte, STERN_HZ, STOFF_JE_HIMMEL, tickzeiten, WECHSELTON } from '../klangwerte.js';
+import { STERN_HZ, tickzeiten, WECHSELTON } from '../klangwerte.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -80,9 +80,8 @@ const audio = {
   muted: false,
   _ctx: null,    // vorab angelegt (prepare)
   _shimmerOn: false, _shimmerTimer: 0, // Hintergrund-Glitzern läuft (ab unlock); sein Zeitgeber (0: ruht)
-  _rauschen: null, // Puffer mit weissem Rauschen (prepare)
   _wechsel: null,  // Ausgang der Töne des laufenden Levelwechsels (abbau, aufbau)
-  gespielt: {},    // wie oft jeder Klang aus src/klangwerte.js gebaut wurde, je Name (Proben)
+  gespielt: {},    // wie oft Abbautöne und Ticks gebaut wurden, je Name (Proben)
 
   /**
    * Vorab, ohne Geste: Kontext angehalten anlegen, Knoten aufbauen und die Impulsantwort des Halls (hallData, seit dem
@@ -99,8 +98,6 @@ const audio = {
     const ctx = this._ctx = new AC();
     if (ctx.state === 'running') ctx.suspend(); // darf er ohne Geste laufen: bis zum ersten Klick trotzdem ruhen
     const reverb = this._kette(ctx);
-    this._rauschen = this._rauschpuffer(ctx);
-    this._vorwaermen(ctx);
     // der Puffer des Convolvers kostet für sich mehr als die ganze Berechnung
     hallData(ctx.sampleRate).then((data) => this._quiet(() => {
       const buf = ctx.createBuffer(2, data[0].length, ctx.sampleRate);
@@ -131,22 +128,6 @@ const audio = {
     this.wet.connect(reverb);
     reverb.connect(this.master);
     return reverb;
-  },
-  /** Weisses Rauschen (src/klangwerte.js) als Puffer für den Kontext ctx. */
-  _rauschpuffer(ctx) {
-    const werte = rauschwerte(ctx.sampleRate), puffer = ctx.createBuffer(1, werte.length, ctx.sampleRate);
-    puffer.getChannelData(0).set(werte);
-    return puffer;
-  },
-  /**
-   * Jede Bauform der Klänge aus src/klangwerte.js einmal stumm bauen, damit der Browser ihren Code nicht erst im
-   * Lösungsmoment übersetzt: Der Klang des Dorfs hat eine Schicht Rauschen und einen Sinus. Zählt nicht als gespielt.
-   */
-  _vorwaermen(ctx) {
-    const stumm = ctx.createGain();
-    stumm.gain.value = 0;
-    stumm.connect(this.dry);
-    Object.assign(Object.create(this), { ctx, muted: false })._schichten('klang-dorf', { when: 0, out: { dry: stumm, wet: stumm } });
   },
 
   /** Beim ersten Klick/Tastendruck: den vorbereiteten Kontext wecken und das Hintergrund-Glitzern starten. */
@@ -263,76 +244,11 @@ const audio = {
     }
   },
 
-  /**
-   * Eine Schicht eines Klangs aus src/klangwerte.js: Quelle (Rauschen durch ein bis zwei Filter oder ein Sinus) →
-   * Hüllkurve → Ausgang, mit wet auch in den Hall. verlauf: [[Zeit, Anteil an gain], …]; wet: Hallanteil.
-   */
-  _huelle(quelle, ende, { t, gain, verlauf, wet, out }) {
-    const ctx = this.ctx, env = ctx.createGain(), leise = gain * LEISE;
-    let vorher = 0;
-    env.gain.setValueAtTime(0, t);
-    for (const [zeit, anteil] of verlauf) {
-      const wert = Math.max(gain * anteil, leise);
-      if (zeit === 0) env.gain.setValueAtTime(wert, t);
-      else if (anteil > vorher) env.gain.linearRampToValueAtTime(wert, t + zeit);
-      else env.gain.exponentialRampToValueAtTime(wert, t + zeit);
-      vorher = anteil;
-    }
-    ende.connect(env);
-    env.connect(out ? out.dry : this.dry);
-    if (wet) {
-      const send = ctx.createGain();
-      send.gain.value = wet;
-      env.connect(send).connect(out ? out.wet : this.wet);
-    }
-    quelle.start(t);
-    quelle.stop(t + verlauf.at(-1)[0]);
-  },
-  /** Frequenz über die Zeit: hz [[Zeit, Hz], …], dazwischen gleitend oder mit stufen springend. */
-  _wandern(param, hz, t, stufen) {
-    hz.forEach(([zeit, f], i) => (i && !stufen ? param.exponentialRampToValueAtTime(f, t + zeit) : param.setValueAtTime(f, t + zeit)));
-  },
-  /** Rauschen: gain ist die Amplitude eines gleich starken Sinus (rauschAusgleich). */
-  _rausch({ when = 0, gain, filter, stufen = false, verlauf, wet = 0, out = null }) {
-    if (!this.ctx || this.muted || !this._rauschen) return;
-    const ctx = this.ctx, t = ctx.currentTime + when, quelle = ctx.createBufferSource();
-    quelle.buffer = this._rauschen;
-    quelle.loop = true;
-    let ende = quelle;
-    for (const f of filter) {
-      const b = ctx.createBiquadFilter();
-      b.type = f.art;
-      b.Q.value = f.guete;
-      this._wandern(b.frequency, f.hz, t, stufen || f.stufen);
-      ende = ende.connect(b);
-    }
-    this._huelle(quelle, ende, { t, gain: gain * rauschAusgleich(filter, ctx.sampleRate), verlauf, wet, out });
-  },
-  _sinus({ when = 0, gain, hz, stufen = false, verlauf, wet = 0, out = null }) {
-    if (!this.ctx || this.muted) return;
-    const t = this.ctx.currentTime + when, o = this.ctx.createOscillator();
-    this._wandern(o.frequency, hz, t, stufen);
-    this._huelle(o, o, { t, gain, verlauf, wet, out });
-  },
   /** Zählt einen Klang (gespielt); falsch, wenn gerade nichts klingt. */
   _zaehle(name) {
     if (!this.ctx || this.muted) return false;
     this.gespielt[name] = (this.gespielt[name] ?? 0) + 1;
     return true;
-  },
-
-  /** Einen Klang aus KLAENGE bauen. */
-  klang(name, { when = 0, out = null } = {}) {
-    if (this._zaehle(name)) this._schichten(name, { when, out });
-  },
-  _schichten(name, { when, out }) {
-    const { hall, schichten } = KLAENGE[name];
-    for (const s of schichten) this[s.filter ? '_rausch' : '_sinus']({ ...s, gain: s.pegel, when, wet: hall, out });
-  },
-  /** Die Lichtwelle klingt nach dem Stoff der Welt (himmel: skyTheme.current). */
-  stoffklang(himmel, when, out) {
-    const name = STOFF_JE_HIMMEL[himmel];
-    if (name) this.klang(name, { when, out });
   },
 
   /** Drei absteigende Töne: Das alte Brett versinkt. */
