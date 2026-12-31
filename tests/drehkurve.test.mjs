@@ -164,9 +164,10 @@ test('Aufsetzring auf hellem Grund (?n3=ring-hell): ein dunkler Begleitstrich un
   assert.equal(setzeAuf('ring-hell', false).hellgrund, false, 'dunkler Grund');
   assert.deepEqual(setzeAuf('', true), { kreise: ['', 'bahn'], hellgrund: false, ring: '', zugleich: true });
   const stil = readFileSync(new URL('../src/stil/oberflaeche.css', import.meta.url), 'utf8');
-  assert.match(stil, /#halten \.begleit \{ display: none; \}/);
-  const [r, g, b, breit, deckt] = /#halten\.hellgrund \.begleit \{ display: inline; stroke: rgb\((\d+), (\d+), (\d+)\); stroke-width: ([\d.]+); stroke-dasharray: none; opacity: ([\d.]+); \}/.exec(stil).slice(1).map(Number);
-  const bahn = +/#halten\.hellgrund \.bahn \{ opacity: ([\d.]+); \}/.exec(stil)[1], fein = +/#halten \.bahn \{ stroke-width: ([\d.]+)/.exec(stil)[1];
+  assert.match(stil, /\n\.n3-ring-hell #halten \.begleit \{ display: none; \}/);
+  for (const z of stil.split(/\r?\n/)) if (/\.(begleit|hellgrund)\b.*\{/.test(z)) assert.ok(z.startsWith('.n3-ring-hell '), `nur mit dem Namen: ${z}`);
+  const [r, g, b, breit, deckt] = /\n\.n3-ring-hell #halten\.hellgrund \.begleit \{ display: inline; stroke: rgb\((\d+), (\d+), (\d+)\); stroke-width: ([\d.]+); stroke-dasharray: none; opacity: ([\d.]+); \}/.exec(stil).slice(1).map(Number);
+  const bahn = +/\n\.n3-ring-hell #halten\.hellgrund \.bahn \{ opacity: ([\d.]+); \}/.exec(stil)[1], fein = +/#halten \.bahn \{ stroke-width: ([\d.]+)/.exec(stil)[1];
   const hell = (c) => c.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
   const auf = (grund, c, k) => grund.map((x, i) => x + (c[i] - x) * k), zu1 = (p, q) => { const [m, n] = [hell(p), hell(q)].sort((x, y) => y - x); return (m + 0.05) / (n + 0.05); };
   const SAND = [212, 162, 113], strich = auf(SAND, [r, g, b], deckt); // gemessen im Gutachten zu Welle 3

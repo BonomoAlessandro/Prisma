@@ -194,9 +194,9 @@
 /* Nachlese ?n3=ring-hell: Weiss allein geht auf Sand unter (höchstens 2,2 zu 1). Auf hellem Grund (.hellgrund, eingabe.js)
    liegt darum derselbe Kreis dunkel und breiter darunter, und die Bahn deckt mehr. Auch neben dem gefüllten Ring
    (3 px) muss auf jeder Seite ein ganzes Gerätepixel dunkel bleiben: Schmaler fällt er unter 2,5 zu 1 */
-#halten .begleit { display: none; }
-#halten.hellgrund .begleit { display: inline; stroke: rgb(38, 22, 12); stroke-width: 4.5; stroke-dasharray: none; opacity: 0.5; }
-#halten.hellgrund .bahn { opacity: 0.7; }
+.n3-ring-hell #halten .begleit { display: none; }
+.n3-ring-hell #halten.hellgrund .begleit { display: inline; stroke: rgb(38, 22, 12); stroke-width: 4.5; stroke-dasharray: none; opacity: 0.5; }
+.n3-ring-hell #halten.hellgrund .bahn { opacity: 0.7; }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
    display: none: Auch durchsichtig bekäme es in Chrome eine eigene Ebene über dem Canvas. Wo der Browser display nicht
