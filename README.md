@@ -77,8 +77,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
     des Lichts am Brett), `waldhilfe.js` (je ein Satz in den ersten zwei Leveln des Bergwalds und wann der nächste Satz im
-    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug) und `klangwerte.js` (Rezepte der Klänge:
-    Stoffklang der Lichtwelle je Welt, Töne des Levelwechsels, Zeiten der Ticks; die Knoten baut `ton.js`).
+    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug) und `klangwerte.js` (Glockentöne der
+    Sterne, Töne des Levelwechsels, Zeiten der Ticks; die Knoten baut `ton.js`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -386,11 +386,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
     Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau, bei der Landung des Lichts
     von der Mitte nach aussen.
-  - `node tests/klangwerte.test.mjs` prüft die Klänge der Lichtwelle und des Levelwechsels (`src/klangwerte.js`; rund 1 s):
-    Dauer der Stoffklänge 1,2 bis 2,0 s, kein Band und kein Ton unter 400 Hz, A-Dur, der Ausgleich des Rauschens; Ticks in jedem
-    flachen Level steigend und mindestens 40 ms auseinander; höchstens zwölf Knoten je Klang, alles über den Ausgang der
-    Feier bzw. des Wechsels, stumm keiner, im Würfel und in der Geschichte keine Töne des Wechsels. Wie etwas
-    klingt, prüft kein Test.
+  - `node tests/klangwerte.test.mjs` prüft die Töne der Feier und des Levelwechsels (`src/klangwerte.js`, `ton.js`; rund 1 s):
+    kein Ton des Wechsels und der Sterne unter 400 Hz, A-Dur; Ticks in jedem flachen Level steigend und mindestens 40 ms
+    auseinander; die Feier baut in jeder Welt, im Dorf und im Würfel nur die Töne der Ziele und den Akkord; alles über den
+    Ausgang der Feier bzw. des Wechsels, stumm kein Knoten, im Würfel und in der Geschichte keine Töne des Wechsels. Wie
+    etwas klingt, prüft kein Test.
   - `node tests/nachlesewerte.test.mjs` prüft die Masse feiner Teile und die Werte des Lichts am Brett
     (`src/nachlesewerte.js`; unter 1 s): die Werte stehen fest, keine Linie unter 0,03, auch der Pfeil des Kombinators, und
     die Welle des Steinbretts ist vor den Sternen fertig.

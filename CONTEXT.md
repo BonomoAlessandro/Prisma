@@ -127,10 +127,6 @@ Zusatz im All `steinwelle`, der Lichtkreis `raumkreis`. Den einfachen Ring läss
 Licht aufs Brett fällt (`story.shock`).
 _Vermeiden_: Schockwelle, rote Welle (die gehört zur Weigerung)
 
-**Stoffklang**:
-Womit eine Welt auf die Lichtwelle antwortet, leise unter dem Akkord: Laub, auslaufende Welle, Sand, Glut, singender Stein,
-Sternenstaub, im Dorf Holz. In Würfel-Leveln keiner. Im Code `audio.stoffklang`, die Rezepte in `src/klangwerte.js`.
-
 **Ticks und Abbautöne**:
 Die Töne des Levelwechsels: nach «Weiter» drei absteigende, während das alte Feld versinkt, dann je Art von Stein ein
 aufsteigender Tick, sobald ihr erster Stein steht. Beim Neustart nur die Ticks; in der Geschichte zwischen den Welten und
