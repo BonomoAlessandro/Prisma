@@ -1002,7 +1002,6 @@ const story = {
    */
   async uebergabe() {
     const { index } = this.steps[this.step], ch = STORY_CHAPTERS[0], U = STORY_UEBERGABE, dist = 60, still = wenigerBewegung();
-    const satzAb = nachlese3('satz-spaet') ? U.satzSpaet : U.satz;
     const fl = this.flare, carrier = this.carrier, cam = camera.position, e = this.entering = { skip: false, traegt: true };
     const inhalt = () => ({ kicker: STORY_DORF.title, path: 0,
       text: this.stand.dorf?.ende === 'uebersprungen' ? STORY_DORF.endeUebersprungen : STORY_DORF.ende });
@@ -1031,9 +1030,9 @@ const story = {
     fl.material.opacity = 0;
     fl.visible = true;
     carrier.strength = still ? 0 : 1;
-    this.tween(still ? 0.8 : U.licht[1], (k) => { fl.material.opacity = k; if (still) carrier.strength = k; }, storyLinear, still ? satzAb : U.licht[0]);
+    this.tween(still ? 0.8 : U.licht[1], (k) => { fl.material.opacity = k; if (still) carrier.strength = k; }, storyLinear, still ? U.satz : U.licht[0]);
     const steigt = this.gazeTo(1, U.steigen, stelle);
-    await this.wait(satzAb);
+    await this.wait(U.satz);
     const steht = this.present('caption', this.el.querySelector('.caption'), (el) => this.fillCaption(el, inhalt))
       .then(() => performance.now()); // ab dann steht er ganz da
     await steigt;
