@@ -23,32 +23,6 @@ const klassen = () => { const s = new Set(); return { contains: (k) => s.has(k),
 const element = (kinder = {}, parentElement = null) => ({ textContent: '', parentElement, classList: klassen(), querySelector: (wahl) => kinder[wahl] ?? null });
 const HELL = ['beach', 'desert'], HIMMEL = ['forest', 'beach', 'desert', 'volcano', 'solar', 'milky'];
 
-await test('reise-schnitt, reise-schatten: .hell bei der Ankunft unter hellem Himmel (Meer, Wüste), sonst und ohne Schalter nie', () => {
-  for (const n3 of [['reise-schnitt'], ['reise-schatten'], ['umbruch'], []]) {
-    const story = mitNamen({ ui: { sternGezeigt: () => false }, nachlese3: (n) => n3.includes(n), hellerHimmel: (id) => HELL.includes(id),
-      STORY_CHAPTERS: HIMMEL.map((sky) => ({ sky })) }, `return { ${methode(geschichte, 'fillCaption', '  ')} };`);
-    const teile = () => ({ '.kicker': element(), '.text': element(), '.path': element(), '.tap': element() }), cap = element(teile(), element());
-    Object.assign(story, { el: { querySelector: () => cap }, fillPath() {} });
-    const bei = (path) => { story.fillCaption(cap, { text: 'Satz', path }); return cap.classList.contains('hell'); };
-    const an = n3.some((n) => n.startsWith('reise-'));
-    // 0: Dorf, 1 bis 6: die Welten, ohne Station: Finale; hin und zurück, sonst bliebe die Klasse hängen
-    assert.deepEqual([2, 0, 3, 1, 2, 4, 3, 5, 2, 6, 3, undefined].map(bei), [an, false, an, false, an, false, an, false, an, false, an, false], n3.join());
-  }
-});
-await test('reise-schnitt, reise-schatten: jeder nur mit seinem Namen und nur an Kicker und Satz unter .hell, die Werte als Variablen', () => {
-  const css = stil('geschichte');
-  for (const [name, angabe] of [['reise-schnitt', 'font-weight'], ['reise-schatten', 'text-shadow']]) {
-    const regeln = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2].trim()]).filter(([s, a]) => s.includes(`n3-${name}`) || a.includes(`var(--${name})`));
-    assert.deepEqual(regeln, [[`.n3-${name} #story .caption.hell :is(.kicker, .text)`, `${angabe}: var(--${name});`]]);
-    assert.match(css, new RegExp(`#story \\.caption\\.hell \\{[^}]*--${name}: `));
-  }
-  // der Schnitt muss in der eingebundenen Schrift liegen, sonst zöge der Browser ihn künstlich fett
-  const [von, bis] = stil('grund').match(/font-weight: (\d+) (\d+);/).slice(1).map(Number), schnitt = +css.match(/--reise-schnitt: (\d+);/)[1];
-  assert.ok(schnitt === 400 && von <= schnitt && schnitt <= bis, `${schnitt} in ${von} bis ${bis}`);
-  // fünf Lagen (Halbmesser in px, Deckkraft): damit sind die Kontraste gemessen; weniger trägt nicht, zehn sieht man als Fleck
-  const lagen = [...css.match(/--reise-schatten: ([^;]+);/)[1].matchAll(/0 0 (\d+)px rgba\(2, 2, 8, ([\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
-  assert.deepEqual(lagen, [[2, 0.9], [6, 0.9], [12, 0.9], [24, 0.9], [36, 0.8]]);
-});
 const GRUND = mitNamen({}, `${menue.match(/^  const GRUND = \{[\s\S]*?\};$/m)[0]}\nreturn GRUND;`);
 await test('menue-grund: Der Inhalt beginnt erst, wenn der Grund deckt und die Kopfzeile des Levels weg ist, von oben nach unten, höchstens 0,15 s länger als bisher', () => {
   const teile = GRUND.inhalt.map(([, von, bis]) => [von, bis]);

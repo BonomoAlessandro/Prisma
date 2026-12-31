@@ -73,7 +73,7 @@ async function abschied({ geloest = true, ruhig = false, himmel = 2.6, theta = 0
       versunken = jetzt + sinkt * 1000;
       if (cameraRig.goalTheta) cameraRig.homing = { theta: cameraRig.goalTheta, t: 0, duration: 0.8 + 0.25 * Math.abs(cameraRig.goalTheta) };
     },
-    weltwerte: { uWeltHell: { value: 0 } }, starteRing: () => melde('Lichtkreis'),
+    weltwerte: { uWeltHell: { value: 0 } }, hellerHimmel: () => false, starteRing: () => melde('Lichtkreis'),
     enterLevel(i) { melde('Brett', { index: i }); flow.state = 'in'; flow.solved = false; },
     performance: { now: () => jetzt }, setTimeout: (tun, ms = 0) => { uhren.set(++nummer, { wann: jetzt + ms, tun }); return nummer; }, clearTimeout: (id) => uhren.delete(id) };
   const story = new Function(...Object.keys(umwelt), `${DATEN}\n${ABLAUF}\nreturn story;`)(...Object.values(umwelt));

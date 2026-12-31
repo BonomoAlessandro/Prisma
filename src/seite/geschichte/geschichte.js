@@ -2171,7 +2171,7 @@ const story = {
     el.parentElement?.classList.toggle('mitte', path !== undefined); // nur der echte hängt schon in #story
     el.parentElement?.classList.remove('getippt');
     // Ankunft unter hellem Himmel (Meer, Wüste): .hell, daran hängen Schnitt und Schatten der Schrift (CSS)
-    if (nachlese3('reise-schnitt') || nachlese3('reise-schatten')) el.classList.toggle('hell', path > 0 && hellerHimmel(STORY_CHAPTERS[path - 1].sky));
+    el.classList.toggle('hell', path > 0 && hellerHimmel(STORY_CHAPTERS[path - 1].sky));
     el.classList.toggle('warte', warte);
     // hat der Stern schon auf der Karte «Gelöst» geblitzt, steht er hier gleich wach
     this.fillPath(el.querySelector('.path'), path, neu && !ui.sternGezeigt());

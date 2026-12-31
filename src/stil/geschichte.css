@@ -61,14 +61,12 @@
 #story .caption .tap { margin-top: 18px; }
 /* grösser, enger gesperrt und heller als der Kicker sonst; der der Bühne (.scene .kicker) hat eigene Werte */
 #story .caption .kicker { margin-bottom: 12px; font-size: 11px; letter-spacing: 0.3em; padding-left: 0.3em; font-weight: 300; color: rgba(232, 230, 240, 0.86); }
-/* Ankunft unter hellem Himmel (.hell: Meer, Wüste; story.fillCaption), ?n3=reise-schnitt und ?n3=reise-schatten: kräftigerer
-   Schnitt bzw. dichterer Schatten für Kicker und Satz */
-#story .caption.hell {
-  --reise-schnitt: 400;
-  --reise-schatten: 0 0 2px rgba(2, 2, 8, 0.9), 0 0 6px rgba(2, 2, 8, 0.9), 0 0 12px rgba(2, 2, 8, 0.9), 0 0 24px rgba(2, 2, 8, 0.9), 0 0 36px rgba(2, 2, 8, 0.8);
+/* Ankunft unter hellem Himmel (.hell: Meer, Wüste; story.fillCaption): Dort trägt der Schleier nicht genug, Kicker und Satz
+   haben einen kräftigeren Schnitt und einen dichteren Schatten. Weniger Lagen reichen nicht, mehr sieht man als Fleck */
+#story .caption.hell :is(.kicker, .text) {
+  font-weight: 400;
+  text-shadow: 0 0 2px rgba(2, 2, 8, 0.9), 0 0 6px rgba(2, 2, 8, 0.9), 0 0 12px rgba(2, 2, 8, 0.9), 0 0 24px rgba(2, 2, 8, 0.9), 0 0 36px rgba(2, 2, 8, 0.8);
 }
-.n3-reise-schnitt #story .caption.hell :is(.kicker, .text) { font-weight: var(--reise-schnitt); }
-.n3-reise-schatten #story .caption.hell :is(.kicker, .text) { text-shadow: var(--reise-schatten); }
 #story .caption .path { margin-top: 18px; }
 /* ?n3=umbruch: kein Wort allein in der letzten Zeile (Untertitel, Tafeln des Prologs; das Band in oberflaeche.css) */
 .n3-umbruch #story :is(.caption .text, .scene .line) { text-wrap: balance; }
