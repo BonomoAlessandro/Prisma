@@ -258,6 +258,11 @@ await test('Schrift unter hellem Himmel: kräftigerer Schnitt und fünf Lagen Sc
   const lagen = [...angaben.match(/text-shadow: ([^;]+);/)[1].matchAll(/0 0 (\d+)px rgba\(2, 2, 8, ([\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
   assert.deepEqual(lagen, [[2, 0.9], [6, 0.9], [12, 0.9], [24, 0.9], [36, 0.8]]);
 });
+await test('Kein Wort allein in der letzten Zeile: Untertitel, Tafeln der Bühne und Band, je eine Regel', () => {
+  const band = lies('src/stil/oberflaeche.css').replace(/\/\*[\s\S]*?\*\//g, ''), umbruch = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*text-wrap[^{}]*)\}/g)].map((r) => [r[1].trim(), r[2].match(/text-wrap: (\w+)/)[1]]);
+  assert.deepEqual(umbruch(stil), [['#story .caption .text', 'balance'], ['#story .scene .line', 'balance']]);
+  assert.deepEqual(umbruch(band), [['#band .band-satz', 'pretty'], ['#band.mit-weiter .band-satz', 'balance']], 'linksbündig über die ganze Breite füllt pretty nur die letzte Zeile auf');
+});
 await test('«Tippen» bei der Ankunft: so hell wie der Satz und mit Schatten (kein Oval dahinter)', () => {
   const [tippen, ...mehr] = zu('#story .caption.mitte .tap');
   assert.ok(!mehr.length && /color: var\(--ink\);\s+text-shadow: /.test(tippen));

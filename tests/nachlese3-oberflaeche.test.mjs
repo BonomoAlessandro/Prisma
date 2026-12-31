@@ -140,8 +140,3 @@ await test('menue-grund: nur «Menü» im Spiel ruft ihn und nur mit dem Schalte
   assert.deepEqual(regeln.map((r) => r[1].trim()), ['.n3-menue-grund .menue::after']);
   assert.match(regeln[0][2], /z-index: -1; pointer-events: none;.*opacity: 0;/);
 });
-await test('umbruch: Band, Untertitel und Tafeln der Bühne, nur mit dem Schalter', () => {
-  const mit = ['oberflaeche', 'geschichte'].flatMap((n) => [...stil(n).matchAll(/([^{}]+)\{([^{}]*text-wrap[^{}]*)\}/g)].map((r) => [r[1].trim(), r[2].match(/text-wrap: (\w+)/)[1]]));
-  assert.deepEqual(mit, [['#band.mit-weiter .band-satz', 'balance'], ['.n3-umbruch #band:not(.mit-weiter) .band-satz', 'pretty'],
-    ['.n3-umbruch #story :is(.caption .text, .scene .line)', 'balance'], ['#story .scene .line', 'pretty']]);
-});
