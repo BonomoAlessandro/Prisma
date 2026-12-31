@@ -81,11 +81,10 @@
 /* der Satz blendet beim Wechsel aus, der nächste gleich wieder ein: höchstens 0,25 s ohne Satz (FUEHRUNG.satz) */
 #band .band-zeile { display: flex; align-items: center; gap: 14px; min-height: 34px; transition: opacity 0.13s ease; }
 #band .band-zeile.wechsel { opacity: 0; transition-duration: 0.1s; }
-#band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: rgba(242, 240, 248, 0.96); }
-/* neben «Weiter» (fuehrung.zeichneBand): kein Wort allein auf der letzten Zeile */
+/* kein Wort allein auf der letzten Zeile: linksbündig über die ganze Breite bekommt nur sie mehr Wörter (pretty), neben
+   «Weiter» (fuehrung.zeichneBand) werden alle gleich lang */
+#band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; color: rgba(242, 240, 248, 0.96); }
 #band.mit-weiter .band-satz { text-wrap: balance; }
-/* ?n3=umbruch: ohne «Weiter» ebenso, aber linksbündig über die ganze Breite: nur die letzte Zeile bekommt mehr Wörter */
-.n3-umbruch #band:not(.mit-weiter) .band-satz { text-wrap: pretty; }
 #band .fuehrung-weiter {
   pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em);
   font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #17130a;
@@ -193,12 +192,12 @@
 #halten circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100 200; }
 #halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; } /* derselbe Kreis, ganz und fein, ab dem Aufsetzen */
 #halten g { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
-/* Nachlese ?n3=ring-hell: Weiss allein geht auf Sand unter (höchstens 2,2 zu 1). Auf hellem Grund (.hellgrund, eingabe.js)
-   liegt darum derselbe Kreis dunkel und breiter darunter, und die Bahn deckt mehr. Auch neben dem gefüllten Ring
-   (3 px) muss auf jeder Seite ein ganzes Gerätepixel dunkel bleiben: Schmaler fällt er unter 2,5 zu 1 */
-.n3-ring-hell #halten .begleit { display: none; }
-.n3-ring-hell #halten.hellgrund .begleit { display: inline; stroke: rgb(38, 22, 12); stroke-width: 4.5; stroke-dasharray: none; opacity: 0.5; }
-.n3-ring-hell #halten.hellgrund .bahn { opacity: 0.7; }
+/* Weiss allein geht auf Sand unter (höchstens 2,2 zu 1). Auf hellem Grund (.hellgrund, eingabe.js) liegt darum derselbe
+   Kreis dunkel und breiter darunter, und die Bahn deckt mehr. Auch neben dem gefüllten Ring (3 px) muss auf jeder Seite
+   ein ganzes Gerätepixel dunkel bleiben: Schmaler fällt er unter 2,5 zu 1 */
+#halten .begleit { display: none; }
+#halten.hellgrund .begleit { display: inline; stroke: rgb(38, 22, 12); stroke-width: 4.5; stroke-dasharray: none; opacity: 0.5; }
+#halten.hellgrund .bahn { opacity: 0.7; }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
    display: none: Auch durchsichtig bekäme es in Chrome eine eigene Ebene über dem Canvas. Wo der Browser display nicht

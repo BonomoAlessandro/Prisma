@@ -14,8 +14,7 @@ import { CUBE } from './brett/feld.js';
 import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
-import { KAMERAWERTE, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
-import { nachlese3 } from './nachlese3.js';
+import { KAMERAWERTE, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -41,7 +40,6 @@ const cameraRig = {
   // Zoom von Hand (Mausrad, zwei Finger): Faktor auf radius, nur ein wenig näher heran oder weiter weg
   userZoom: 1, goalZoom: 1,
   zoomMin: 0.8, zoomMax: 1.25,
-  passt: 1,               // ?n3=sicht-passt: Faktor auf radius, damit das Brett auch schräg gedreht ins Hochformat passt
   homing: null,           // Rückflug zur Ausgangsansicht beim Levelwechsel (cameraGoHome)
   cube: 0,                // Kantenlänge der Grundfläche im Würfel-Level, sonst 0 (loadLevel)
   cubeHeight: 0,          // seine Zahl der Ebenen
@@ -126,8 +124,8 @@ function orbitKeyLight(theta) {
  */
 function cameraGoHome() {
   gehalten = null;
-  // ?n3=raste-immer: Gleitet sie gerade zu einer anderen Vierteldrehung, geht es von da heim, wo sie im Gleiten ist, sonst
-  // drehte sie erst noch weiter. Gleitet sie schon zur Ausgangsansicht, läuft das einfach fertig
+  // Gleitet sie gerade zu einer anderen Vierteldrehung, geht es von da heim, wo sie im Gleiten ist, sonst drehte sie erst noch
+  // weiter. Gleitet sie schon zur Ausgangsansicht, läuft das einfach fertig
   if (nachlauf && cameraRig.goalTheta) { cameraRig.goalTheta += nachlauf; nachlauf = 0; }
   const theta = cameraRig.goalTheta, phi = cameraRig.goalPhi;
   schwung = null; // auch einer, der gerade über die Ausgangsansicht läuft
@@ -139,22 +137,21 @@ function cameraGoHome() {
 let schwung = null;
 sceneLoop.weckstelle('Schwung', () => schwung !== null);
 const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-const RASTE_IMMER = nachlese3('raste-immer'), SICHT_PASST = nachlese3('sicht-passt');
-/** ?n3=raste-immer: So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
+/** So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
 let nachlauf = 0;
-/** ?n3=raste-immer: Ziel des Schwungs, den ein Aufsetzen angehalten hat (haltSchwung), bis der Finger zieht oder loslässt; sonst null. */
+/** Ziel des Schwungs, den ein Aufsetzen angehalten hat (haltSchwung), bis der Finger zieht oder loslässt; sonst null. */
 let gehalten = null;
 /** Wo die Kamera zur Ruhe käme, liesse der Finger jetzt los: danach richtet sich «Sicht zurück». */
-const ruhelage = () => (RASTE_IMMER ? { ...lage(), theta: schwung?.ziel ?? gehalten ?? rasteZiel(cameraRig.goalTheta, true) } : lage());
+const ruhelage = () => ({ ...lage(), theta: schwung?.ziel ?? gehalten ?? rasteZiel(cameraRig.goalTheta) });
 /**
- * ?n3=raste-immer: Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten
- * Vierteldrehung, auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das
- * Bild kommt weich nach: So zählt ein Tippen, sobald es fast steht (gleitTempo). Mit «weniger Bewegung» steht sie sofort
- * gerade. Hat der Finger nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
+ * Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten Vierteldrehung,
+ * auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das Bild kommt weich
+ * nach: So zählt ein Tippen, sobald es fast steht (gleitTempo). Mit «weniger Bewegung» steht sie sofort gerade. Hat der
+ * Finger nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
  */
 function kameraRuht() {
-  if (!RASTE_IMMER || schwung || cameraRig.homing) return;
-  const ziel = gehalten ?? rasteZiel(cameraRig.goalTheta, true), weg = cameraRig.goalTheta - ziel;
+  if (schwung || cameraRig.homing) return;
+  const ziel = gehalten ?? rasteZiel(cameraRig.goalTheta), weg = cameraRig.goalTheta - ziel;
   gehalten = null;
   if (!weg) return;
   cameraRig.goalTheta = ziel;
@@ -173,22 +170,24 @@ function haltGleiten() {
 /** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
   const still = wenigerBewegung();
-  if (!still) schwung = schwungAb(lage(), tempoAus(spur, jetzt), RASTE_IMMER);
-  // ?n3=raste-immer: Nach einem angehaltenen Schwung und mit «weniger Bewegung» setzt erst kameraRuht das Ziel
-  if (!schwung && gehalten === null && !(RASTE_IMMER && still)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta) ?? cameraRig.goalTheta;
+  if (!still) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
+  // Schon fast gerade: Das Bild folgt der Vierteldrehung gleich, ohne weichen Anlauf (mit ihm stände es aus 3 bis 11 Grad
+  // erst 0,1 s später gerade), und ein Tipp gilt sofort. Alles andere, auch nach einem angehaltenen Schwung und mit
+  // «weniger Bewegung», macht kameraRuht
+  if (!schwung && gehalten === null && !still && nahAmViertel(cameraRig.goalTheta)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta);
   sicht.pruefe();
 }
 /** So viel vom Abstand zum Ziel bleibt der Kamera nach 1 s (Zeitkonstante ≈ 0.09 s: weich, aber nicht träge). */
 const NACHLAUF = 0.00002;
 /** So schnell dreht das Bild gerade (rad/s): sein Abstand zu dem, dem es folgt (updateCamera), mal die Rate des Folgefilters. */
 const bildTempo = () => -Math.log(NACHLAUF) * Math.hypot(cameraRig.goalTheta + nachlauf - cameraRig.userTheta, cameraRig.goalPhi - cameraRig.userPhi);
-/** ?n3=raste-immer: So schnell gleitet das Bild gerade aus dem Stand zur Vierteldrehung (rad/s, kameraRuht); 0: Es gleitet nicht. */
+/** So schnell gleitet das Bild gerade aus dem Stand zur Vierteldrehung (rad/s, kameraRuht); 0: Es gleitet nicht. */
 const gleitTempo = () => (nachlauf ? bildTempo() : 0);
 /** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s), null: es lief keiner. */
 function haltSchwung() {
   if (!schwung) return null;
   const tempo = bildTempo();
-  if (RASTE_IMMER) gehalten = schwung.ziel;
+  gehalten = schwung.ziel;
   schwung = null;
   cameraRig.goalTheta = cameraRig.userTheta;
   cameraRig.goalPhi = cameraRig.userPhi;
@@ -202,7 +201,7 @@ function wickleTheta() {
   const wrap = Math.round(cameraRig.goalTheta / (2 * Math.PI)) * 2 * Math.PI;
   cameraRig.goalTheta -= wrap;
   cameraRig.userTheta -= wrap;
-  if (schwung && schwung.ziel !== null) schwung.ziel -= wrap;
+  if (schwung) schwung.ziel -= wrap;
 }
 
 function updateCamera(t, dt) {
@@ -242,15 +241,10 @@ function updateCamera(t, dt) {
   const c = cameraRig;
   c.settling = Math.abs(c.goalTheta - c.userTheta) + Math.abs(c.goalPhi - c.userPhi) + Math.abs(c.goalZoom - c.userZoom)
     + Math.abs(lift - c.lift) + Math.abs(zoom - c.zoom) + Math.abs(tilt - c.tilt) + Math.abs(turn - c.turn);
-  if (SICHT_PASST) { // nur im Hochformat: Dort begrenzt die Breite. Im Würfel bleibt der Abstand, wie er ist
-    const passt = camera.aspect < 1 && !cube ? passtAbstand(c.userTheta) : 1;
-    c.passt += (passt - c.passt) * (1 - Math.exp(-dt / KAMERAWERTE.passt.zeit));
-    c.settling += Math.abs(passt - c.passt);
-  }
 
   const theta = cameraRig.baseTheta + cameraRig.turn + cameraRig.userTheta + Math.sin(t * 0.13) * 0.035;
   const phi = cameraRig.basePhi + cameraRig.tilt + cameraRig.userPhi + Math.sin(t * 0.21 + 1.3) * 0.018;
-  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * cameraRig.passt * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
+  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
 
   cameraRig.target.set(cameraRig.lead * Math.sin(theta), cameraRig.lift, cameraRig.lead * Math.cos(theta));
   _stopDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));

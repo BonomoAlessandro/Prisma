@@ -401,14 +401,15 @@ const STORY_FLUG = {
 };
 /**
  * Vom Dorf in den Bergwald mit einem Tipp (story.uebergabe): Der Blick hebt sich in steigen (s), der Satz
- * kommt nach satz (s) und steht ganz da mindestens lesen (s). Der Lichtpunkt entsteht
+ * kommt nach satz (s), wenn das Bild über Dach und Schneebergen steht, und steht ganz da mindestens lesen (s). So spät
+ * verzögert er nichts, solange der Himmel nach dem Wählen mindestens 3 s braucht (fadeTime in skyOf und PANO.appear;
+ * unter 2,7 s käme der Bergwald über 0,3 s später als mit einem Satz nach 0,6 s). Der Lichtpunkt entsteht
  * ueber dem Brett (Einheiten) und blendet ab licht[0] in licht[1] s ein; jeder Punkt des Trägers fliegt flug (s) vom
  * Brettrand zu ihm, verzug (s) verteilt den Abflug. blick (s): So lange gleitet er zur Höhe über dem Untertitel des
- * Walds. satzSpaet (s): mit ?n3=satz-spaet statt satz, erst über Dach und Schneebergen; das verzögert nichts, solange
- * der Himmel nach dem Wählen mindestens 3 s braucht (fadeTime in skyOf und PANO.appear; unter 2,7 s über 0,3 s).
+ * Walds.
  */
 const STORY_UEBERGABE = {
-  steigen: 1.8, satz: 0.6, satzSpaet: 1.4, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
+  steigen: 1.8, satz: 1.4, lesen: 2.6, ueber: 0.9, licht: [0.35, 0.75], flug: 0.95, verzug: 0.25, blick: 0.7,
 };
 /**
  * Finale (Spec .scratch/kleiner-wagen/, Ablauf 6; Ticket 06): Die Strahlen steigen zum sechsten Stern, er erwacht

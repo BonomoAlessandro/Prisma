@@ -72,7 +72,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
-    (Drehung), `kamerawerte.js` (Schwung und Raste der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
+    (Drehung), `kamerawerte.js` (Schwung, Raste und Gleiten der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
     Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
@@ -368,14 +368,13 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
     langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle), dazu den Aufsetzring auf hellem Grund
-    (`?n3=ring-hell`: Kontrast gegen Sand aus den Werten im Stil).
+    (Kontrast gegen Sand aus den Werten im Stil).
   - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
-    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung)
-    und den Fang der Raste um die Vierteldrehungen. Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Ein
-    Tipp, der den Schwung anhält, dreht nichts; ein neues Brett beendet ihn; wann der Knopf steht. Dazu die zwei Vorschläge
-    der Nachlese hinter `?n3=`: `raste-immer` (nach jedem Loslassen gerade, weich angelaufen; ein Tipp im Gleiten zählt,
-    sobald das Bild fast steht; ein Aufsetzen im Schwung kehrt ihn nicht um) und `sicht-passt` (Ecken des Bretts im Bild,
-    sobald die Sicht schräg ruht; gerade wie heute).
+    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (an der nächsten Vierteldrehung, bei jeder Bildrate
+    gleich weit, Grenzen der Neigung). Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Nach jedem
+    Loslassen steht die Sicht gerade, weich angelaufen; ein Tipp, der den Schwung anhält, dreht nichts, im Gleiten zählt
+    er, sobald das Bild fast steht; ein Aufsetzen im Schwung kehrt ihn nicht um; ein neues Brett beendet ihn; wann der
+    Knopf steht; «weniger Bewegung».
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
@@ -396,9 +395,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     (`src/nachlesewerte.js`; unter 1 s): die Werte stehen fest, keine Linie unter 0,03, auch der Pfeil des Kombinators, und
     die Welle des Steinbretts ist vor den Sternen fertig.
   - `node tests/uebergabe.test.mjs` prüft den Weg vom Dorf in den Bergwald (`story.dorfEnde` bis zum Brett, mit eigener
-    Uhr und Attrappen für die übrige Seite; rund 2 s): genau ein Tipp; wie lange der Satz zum Ende
-    steht, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett, «weniger Bewegung»; kein Punkt des
-    Schwarms springt.
+    Uhr und Attrappen für die übrige Seite; rund 2 s): genau ein Tipp; wann der Satz zum Ende beginnt, wie lange er
+    steht und dass er den Bergwald nicht aufhält, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett,
+    «weniger Bewegung»; kein Punkt des Schwarms springt.
   - `node tests/startbild.test.mjs` prüft das Startbild (Sternbild über Noas Dorf) am gebauten Spiel (baut in einen Ordner
     im Temp, rund 1 s): Sein Markup steht fest in `index.html`, der Hinweis «Tippen zum Starten» hängt daran, dass ein
     Tipp gilt, und nach der Enthüllung laufen höchstens 14 Elemente endlos.
@@ -409,9 +408,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     an `src/stil/geschichte.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
     beendet, und fängt bis zum Fall weiter die Finger, das Licht bleibt bis zum Brett, landet
     mit einem Lichtkreis und einem Ton und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist;
-    Schleier, Kicker und Scheiben tragen ihre Werte.
-  - `node tests/nachlese3-oberflaeche.test.mjs` prüft die Vorschläge der Nachlese an der Oberfläche hinter `?n3=` (Ticket 25;
-    unter 1 s), je Name mit der Gegenprobe ohne ihn; den Satz der Übergabe (`satz-spaet`) prüft `uebergabe.test`.
+    Schleier, Kicker und Scheiben tragen ihre Werte. Dazu die kräftigere Schrift über hellem Himmel (Meer, Wüste) und der
+    Umbruch ohne einzelnes Wort in der letzten Zeile (Untertitel, Tafeln, Band).
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -685,9 +683,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Testschnittstelle (`__prismaDebug.zeige(index)`, ausserhalb der Geschichte), die Probe der Bedienung das erste
     Tutorial-Level.
 - **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
-  sich dabei ein Ring um das Element), Ziehen dreht die Kamera rund ums Feld. Beim Loslassen
-  läuft sie mit etwas Schwung aus und rastet nahe an einer Vierteldrehung gerade ein (`src/kamerawerte.js`); ist sie
-  deutlich verdreht, steht neben der Kapsel «Sicht zurück».
+  sich dabei ein Ring um das Element, auf hellem Grund mit einem dunklen Strich darunter), Ziehen dreht die Kamera rund
+  ums Feld. Nach dem Loslassen steht sie immer gerade: Mit Schwung läuft sie an einer Vierteldrehung aus, sonst gleitet
+  sie zur nächsten (`src/kamerawerte.js`); im Gleiten zählt ein Tipp, sobald das Bild fast steht. Bleibt sie deutlich
+  verdreht, steht neben der Kapsel «Sicht zurück».
   Schaltflächen unten rechts in einer Kapsel aus Glas: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der
   Geschichte), Menü. Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in
   der Übersicht schliesst L sie wieder), Enter oder Leertaste weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab,

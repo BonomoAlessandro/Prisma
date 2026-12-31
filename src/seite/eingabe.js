@@ -2,7 +2,6 @@
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
 import { cameraGoHome, cameraRig, drag, gleitTempo, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage, wickleTheta } from './kamera.js';
-import { nachlese3 } from './nachlese3.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -273,7 +272,7 @@ function geloestRing(el) {
 const halten = {
   svg: null, kreis: null, ring: null, // Ebene, Gruppe mit dem Ring, er selbst
   bahn: null, // der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
-  begleit: null, // ?n3=ring-hell: derselbe Kreis dunkel und breiter darunter, nur auf hellem Grund (.hellgrund, im Stil)
+  begleit: null, // derselbe Kreis dunkel und breiter darunter, nur auf hellem Grund (.hellgrund, im Stil)
   lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
   obj: null, // das Modell, um das er gerade läuft
   vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
@@ -289,9 +288,8 @@ const halten = {
       { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
     this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
       { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
-    this.svg.classList.toggle('hellgrund', !!this.begleit && hellerGrund());
-    const kreise = this.begleit ? [this.bahn, this.begleit] : [this.bahn];
-    const bahnEin = kreise.map((k) => k.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' }));
+    this.svg.classList.toggle('hellgrund', hellerGrund());
+    const bahnEin = [this.bahn, this.begleit].map((k) => k.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' }));
     // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
     for (const a of [this.lauf, this.ein, ...bahnEin]) a.startTime = performance.now();
     this.svg.style.opacity = 1;
@@ -328,11 +326,9 @@ const halten = {
     this.bahn = this.ring.cloneNode();
     this.bahn.setAttribute('class', 'bahn');
     this.kreis.append(this.bahn);
-    if (nachlese3('ring-hell')) {
-      this.begleit = this.bahn.cloneNode();
-      this.begleit.setAttribute('class', 'begleit');
-      this.kreis.prepend(this.begleit);
-    }
+    this.begleit = this.ring.cloneNode();
+    this.begleit.setAttribute('class', 'begleit');
+    this.kreis.prepend(this.begleit);
     document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
   },
   /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
@@ -349,9 +345,10 @@ halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
 /**
- * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist (kamerawerte.js,
- * sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug, nicht je
- * Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange.
+ * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera auch nach dem Loslassen von Hand verdreht
+ * bliebe (ruhelage; kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen und
+ * Loslassen, am Ende von Schwung und Rückflug, nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der
+ * weicht solange.
  */
 const sicht = {
   knopf: null,
@@ -643,8 +640,8 @@ canvasEl.addEventListener('pointerdown', (e) => {
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
   // Läuft noch ein Schwung, hält das Aufsetzen ihn an. Dreht das Bild dabei noch schnell, nur das, wie beim Scrollen: kein
   // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp.
-  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (?n3=raste-immer, tempo null): Es läuft unter dem Finger weiter (sein
-  // Ziel steht fest), aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
+  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (tempo null): Es läuft unter dem Finger weiter (sein Ziel steht fest),
+  // aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
   const tempo = haltSchwung(), nurHalt = (tempo ?? gleitTempo()) > KAMERAWERTE.tippBis;
   const picked = nurHalt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts

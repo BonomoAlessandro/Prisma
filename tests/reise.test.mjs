@@ -234,6 +234,35 @@ await test('Kopfzeile: Beim Fall aufs Brett und auf der Rückfahrt aus Menü und
     assert.deepEqual([kommt(zeilen), kommt('#hud::before')], [[zeilen, 0, 560, 0], ['#hud::before', 0, 560, 0]], `${klasse}: zusammen`);
   }
 });
+const HIMMEL = ['forest', 'beach', 'desert', 'volcano', 'solar', 'milky'];
+/** Was fillCaption braucht: der Himmel jeder Welt, hell sind Meer und Wüste */
+const WELTEN = { ui: { sternGezeigt: () => false }, hellerHimmel: (id) => ['beach', 'desert'].includes(id), STORY_CHAPTERS: HIMMEL.map((sky) => ({ sky })) };
+await test('Ankunft unter hellem Himmel (Meer, Wüste): .hell am Untertitel, sonst nie', () => {
+  const story = mitNamen(WELTEN, `return { ${methode('fillCaption')} };`), { story: el, cap } = untertitel();
+  Object.assign(story, { el, fillPath() {} });
+  const bei = (path) => { story.fillCaption(cap, { text: 'Satz', path }); return cap.classList.contains('hell'); };
+  // 0: Dorf, 1 bis 6: die Welten, ohne Station: Finale; hin und zurück, sonst bliebe die Klasse hängen
+  assert.deepEqual([2, 0, 3, 1, 2, 4, 3, 5, 2, 6, 3, undefined].map(bei), [true, false, true, false, true, false, true, false, true, false, true, false]);
+});
+await test('Schrift unter hellem Himmel: kräftigerer Schnitt und fünf Lagen Schatten für Kicker und Satz, schwerer als jede andere Regel dafür', () => {
+  const eigene = regeln.filter(([s]) => s.includes('.caption.hell'));
+  assert.deepEqual(eigene.map(([s]) => s), ['#story .caption.hell :is(.kicker, .text)']);
+  const [[selektor, angaben]] = eigene;
+  for (const [s, a] of regeln) if (s !== selektor && /\.(kicker|text)\b/.test(s) && /font-weight|text-shadow/.test(a)) {
+    for (const teil of s.split(', ')) assert.ok(!schwerer(teil, selektor), `${teil} schlüge sie`);
+  }
+  // der Schnitt muss in der eingebundenen Schrift liegen, sonst zöge der Browser ihn künstlich fett
+  const [von, bis] = lies('src/stil/grund.css').match(/font-weight: (\d+) (\d+);/).slice(1).map(Number), schnitt = +angaben.match(/font-weight: (\d+);/)[1];
+  assert.ok(schnitt === 400 && von <= schnitt && schnitt <= bis, `${schnitt} in ${von} bis ${bis}`);
+  // Halbmesser in px und Deckkraft: damit sind die Kontraste gemessen; weniger trägt nicht, zehn Lagen sieht man als Fleck
+  const lagen = [...angaben.match(/text-shadow: ([^;]+);/)[1].matchAll(/0 0 (\d+)px rgba\(2, 2, 8, ([\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
+  assert.deepEqual(lagen, [[2, 0.9], [6, 0.9], [12, 0.9], [24, 0.9], [36, 0.8]]);
+});
+await test('Kein Wort allein in der letzten Zeile: Untertitel, Tafeln der Bühne und Band, je eine Regel', () => {
+  const band = lies('src/stil/oberflaeche.css').replace(/\/\*[\s\S]*?\*\//g, ''), umbruch = (css) => [...css.matchAll(/([^{}]+)\{([^{}]*text-wrap[^{}]*)\}/g)].map((r) => [r[1].trim(), r[2].match(/text-wrap: (\w+)/)[1]]);
+  assert.deepEqual(umbruch(stil), [['#story .caption .text', 'balance'], ['#story .scene .line', 'balance']]);
+  assert.deepEqual(umbruch(band), [['#band .band-satz', 'pretty'], ['#band.mit-weiter .band-satz', 'balance']], 'linksbündig über die ganze Breite füllt pretty nur die letzte Zeile auf');
+});
 await test('«Tippen» bei der Ankunft: so hell wie der Satz und mit Schatten (kein Oval dahinter)', () => {
   const [tippen, ...mehr] = zu('#story .caption.mitte .tap');
   assert.ok(!mehr.length && /color: var\(--ink\);\s+text-shadow: /.test(tippen));
@@ -249,7 +278,7 @@ await test('Scheiben der Leiste: durchscheinend mit einem Rand von 1 px auf jede
   assert.match(eigene[0][1], /fill: rgba\(8, 8, 16, 0\.55\); stroke: rgba\(232, 230, 240, 0\.2\); stroke-width: 1px; vector-effect: non-scaling-stroke/);
 });
 await test('#story behält .mitte (Ausblenden) und .getippt, bis der nächste Untertitel kommt; die Kopie zum Messen ändert daran nichts', () => {
-  const story = mitNamen({ ui: { sternGezeigt: () => false }, nachlese3: () => false }, `return { ${methode('fillCaption')} };`);
+  const story = mitNamen(WELTEN, `return { ${methode('fillCaption')} };`);
   const { story: el, cap, kopie } = untertitel(), mitte = () => [el, cap].map((e) => e.classList.contains('mitte'));
   Object.assign(story, { el, fillPath() {} });
   story.fillCaption(cap, { kicker: 'Kapitel 1', text: 'Ankunft', path: 1 });
