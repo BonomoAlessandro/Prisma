@@ -345,9 +345,10 @@ halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
 /**
- * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera von Hand verdreht ist (kamerawerte.js,
- * sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen, am Ende von Schwung und Rückflug, nicht je
- * Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der weicht solange.
+ * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera auch nach dem Loslassen von Hand verdreht
+ * bliebe (ruhelage; kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen und
+ * Loslassen, am Ende von Schwung und Rückflug, nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der
+ * weicht solange.
  */
 const sicht = {
   knopf: null,

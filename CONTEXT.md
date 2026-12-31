@@ -63,23 +63,27 @@ _Vermeiden_: Fehlklick, Ablehnung
 
 **Aufsetzring**:
 Der feine Kreis um einen drehbaren Stein, der mit dem Finger erscheint, sobald er aufsetzt (nicht mit der Maus). Hält der
-Finger, füllt sich auf ihm der Ring des langen Drückens; hebt er vorher ab, dreht der Stein vorwärts. Im Code
-`halten.bahn`.
+Finger, füllt sich auf ihm der Ring des langen Drückens; hebt er vorher ab, dreht der Stein vorwärts. Auf hellem Grund
+(Meer, Wüste) liegt darunter ein breiterer dunkler Strich, sonst ginge er im Sand unter. Im Code `halten.bahn`,
+`halten.begleit`.
 _Vermeiden_: Füllring (das ist der, der sich auf ihm füllt)
 
 **Schwung**:
-Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt. Hält er vorher still, gibt es
-keinen; setzt er wieder auf, hält sie an, und dieser Tipp dreht keinen Stein. Im Code `schwung` in
-`src/seite/kamera.js`, die Rechnung in `src/kamerawerte.js`.
+Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt, immer bis an eine
+Vierteldrehung. Hält er vorher still, gibt es keinen (siehe Raste); setzt er wieder auf, hält sie an, und dieser Tipp dreht
+keinen Stein, solange das Bild noch schnell dreht. Im Code `schwung` in `src/seite/kamera.js`, die Rechnung in
+`src/kamerawerte.js`.
 
 **Raste**:
-Lässt der Finger die Ansicht nahe an einer Vierteldrehung los (12 Grad), dreht sie sich genau gerade; mit Schwung läuft sie
-gleich dorthin aus. Im Code `rasteZiel`.
+Nach jedem Loslassen steht die Ansicht genau gerade, an der nächsten Vierteldrehung: Mit Schwung läuft sie gleich dorthin
+aus, sonst gleitet sie weich dorthin (das Gleiten). Ein Tipp auf einen Stein gilt im Gleiten erst, wenn das Bild fast steht.
+Mit «weniger Bewegung» steht sie sofort gerade. Im Code `rasteZiel`, das Gleiten `kameraRuht`.
 _Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt)
 
 **Sicht zurück**:
-Der runde Knopf links neben der Kapsel, der die verdrehte Ansicht wieder gerade stellt. Er steht nur da, wenn sie von Hand um
-mehr als 8 Grad verdreht ist. Im Code `sicht`, `#btn-sicht`.
+Der runde Knopf links neben der Kapsel, der die verdrehte Ansicht wieder in die Ausgangsansicht dreht. Er steht nur da, wenn
+sie auch nach dem Loslassen um mehr als 8 Grad verdreht bliebe (andere Vierteldrehung, Neigung). Im Code `sicht`,
+`#btn-sicht`.
 _Vermeiden_: Kamera zurücksetzen
 
 **Rezept**:
@@ -239,10 +243,10 @@ Geschichte), Welt (für das Dorf)
 Der Weg vom Dorf in den Bergwald mit einem einzigen Tipp: Die Glühwürmchen, die seit der ersten gelösten Übung auf den
 Kräutern am Rand des Hochbeets sitzen, heben ab, sammeln sich über den Kristallen und tragen das Licht in den Himmel, unter
 dem Satz zum Ende («Jetzt hat Noa den Dreh raus. Die Glühwürmchen nehmen das Licht mit.», nach «Dorf überspringen» nur
-der zweite; wartet nicht auf Tippen). Er wechselt von selbst in den Untertitel des
-Bergwalds; erst dort hält das Licht an, und mit dem Tipp fällt es aufs Brett. In den ersten zwei Leveln des Bergwalds steht
-danach je ein Satz im Band, bis zur ersten Drehung. Im Code `story.uebergabe`, `STORY_UEBERGABE`,
-`src/wuermchen.js`, `fuehrung.waldhilfe`.
+der zweite; wartet nicht auf Tippen). Er kommt, wenn der Blick über Dach und Berge gestiegen ist, und wechselt von selbst
+in den Untertitel des Bergwalds; erst dort hält das Licht an, und mit dem Tipp fällt es aufs Brett. In den ersten zwei
+Leveln des Bergwalds steht danach je ein Satz im Band, bis zur ersten Drehung. Im Code `story.uebergabe`,
+`STORY_UEBERGABE`, `src/wuermchen.js`, `fuehrung.waldhilfe`.
 _Vermeiden_: Reise (die führt von Welt zu Welt), Abschied
 
 **Führung**:
@@ -351,7 +355,8 @@ _Vermeiden_: Reise für den Durchgang (die 60 Level eines Grads in ihrer Reihenf
 
 **Schleier** (der Ankunft):
 Das gleichmässige leichte Abdunkeln des ganzen Bilds hinter dem Untertitel einer Ankunft, damit die Schrift vor jedem
-Himmel zu lesen ist. Er kommt und geht mit ihm. Im Stil `#story.mitte`. Abgrenzung: Der Schleier der Kopfzeile ist ein
+Himmel zu lesen ist. Er kommt und geht mit ihm. Über hellem Himmel (Meer, Wüste) reicht er allein nicht: Dort ist die Schrift
+kräftiger und ihr Schatten dichter. Im Stil `#story.mitte`, `.caption.hell`. Abgrenzung: Der Schleier der Kopfzeile ist ein
 Verlauf am oberen Rand.
 
 **Landung**:
