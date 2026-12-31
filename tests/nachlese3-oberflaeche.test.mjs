@@ -44,7 +44,10 @@ await test('reise-schnitt, reise-schatten: jeder nur mit seinem Namen und nur an
   }
   // der Schnitt muss in der eingebundenen Schrift liegen, sonst zöge der Browser ihn künstlich fett
   const [von, bis] = stil('grund').match(/font-weight: (\d+) (\d+);/).slice(1).map(Number), schnitt = +css.match(/--reise-schnitt: (\d+);/)[1];
-  assert.ok(schnitt > 300 && von <= schnitt && schnitt <= bis, `${schnitt} in ${von} bis ${bis}`);
+  assert.ok(schnitt === 400 && von <= schnitt && schnitt <= bis, `${schnitt} in ${von} bis ${bis}`);
+  // fünf Lagen (Halbmesser in px, Deckkraft): damit sind die Kontraste gemessen; weniger trägt nicht, zehn sieht man als Fleck
+  const lagen = [...css.match(/--reise-schatten: ([^;]+);/)[1].matchAll(/0 0 (\d+)px rgba\(2, 2, 8, ([\d.]+)\)/g)].map((m) => [+m[1], +m[2]]);
+  assert.deepEqual(lagen, [[2, 0.9], [6, 0.9], [12, 0.9], [24, 0.9], [36, 0.8]]);
 });
 const GRUND = mitNamen({}, `${menue.match(/^  const GRUND = \{[\s\S]*?\};$/m)[0]}\nreturn GRUND;`);
 await test('menue-grund: Der Inhalt beginnt erst, wenn der Grund deckt und die Kopfzeile des Levels weg ist, von oben nach unten, höchstens 0,15 s länger als bisher', () => {
@@ -68,33 +71,87 @@ await test('menue-grund: Der Grund hat die Farben des Himmels jeder Welt, über 
     assert.equal(Math.min(...hell) > 60, HELL.includes(id), `${id}: ${hell.map(Math.round)}`);
   }
 });
-/** Ein Element, dessen Animationen sich abfragen lassen: wert(ms) ist die Deckkraft daraus (nur die Eckwerte, geradlinig dazwischen) */
-function bewegt() {
-  const an = [];
-  return { an, style: { setProperty(name, wert) { this[name] = wert; } }, offsetWidth: 0, animate(bilder, zeit) {
-    const a = { ...zeit, weg: false, cancel() { this.weg = true; }, wert(ms) {
-      const B = bilder.map((b, i) => ({ o: b.opacity, t: (b.offset ?? (i ? 1 : 0)) * zeit.duration })), i = B.findIndex((b) => b.t >= ms);
-      return i <= 0 ? B[0].o : B[i - 1].o + (B[i].o - B[i - 1].o) * (ms - B[i - 1].t) / (B[i].t - B[i - 1].t);
-    } };
-    an.push(a);
+/**
+ * Das Menü mit eigener Uhr: show, decke und hide aus dem Quelltext. Der Übergang der Wurzel und die Animationen laufen
+ * geradlinig zwischen ihren Eckwerten; laufe(ms, je) geht in Bildern (1/60 s) weiter und gibt je Bild sicht(): so weit
+ * sind Grund, Rand und Teile zu sehen (mal Deckkraft der Wurzel), dazu wurzel und zu (ganz weg).
+ */
+function menueModell() {
+  const AUS_MS = +menue.match(/ AUS_MS = (\d+)/)[1], leer = () => {};
+  let jetzt = 0, nummer = 0, u = { von: 0, ziel: 0, ab: 0, ms: 1 };
+  const uhren = new Map(), wurzel = () => u.von + (u.ziel - u.von) * Math.min(1, (jetzt - u.ab) / u.ms);
+  const element = () => ({ an: [], animate(bilder, { duration, pseudoElement }) {
+    const ab = jetzt, B = bilder.map((b, i) => ({ o: b.opacity, t: (b.offset ?? (i ? 1 : 0)) * duration }));
+    const a = { pseudoElement, weg: false, cancel() { this.weg = true; }, get currentTime() { return Math.min(jetzt - ab, duration); }, get playState() { return jetzt - ab < duration ? 'running' : 'finished'; },
+      get wert() { const ms = jetzt - ab, i = B.findIndex((b) => b.t >= ms); return i <= 0 ? B[0].o : B[i - 1].o + (B[i].o - B[i - 1].o) * (ms - B[i - 1].t) / (B[i].t - B[i - 1].t); } };
+    this.an.push(a);
     return a;
-  } };
+  } });
+  const nach = (ziel) => { u = { von: wurzel(), ziel, ab: jetzt, ms: parseFloat(root.style.transitionDuration) || AUS_MS }; };
+  const root = Object.assign(element(), { hidden: true, inert: true, offsetWidth: 0, contains: () => false,
+    classList: { add: () => nach(0), remove: () => nach(1) },
+    style: { transitionDuration: '', setProperty(name, wert) { this[name] = wert; }, set transition(wert) { this.transitionDuration = ''; if (wert === 'none') u = { von: u.ziel, ziel: u.ziel, ab: jetzt, ms: 1 }; } } });
+  const teile = Object.fromEntries(GRUND.inhalt.map(([wahl]) => [wahl, element()])), lebend = () => [root, ...Object.values(teile)].flatMap((e) => e.an.filter((a) => !a.weg));
+  const deckkraft = (el, pseudo) => el.an.findLast((a) => !a.weg && a.pseudoElement === pseudo && a.playState === 'running')?.wert ?? (el === root && !pseudo ? wurzel() : pseudo === '::after' ? 0 : 1);
+  const umwelt = { GRUND, AUS_MS, root, STILL: '', inhalt: { querySelectorAll: (wahl) => [teile[wahl]] }, getComputedStyle: (el, pseudo) => ({ opacity: String(deckkraft(el, pseudo)) }),
+    setTimeout: (tun, ms) => { uhren.set(++nummer, { wann: jetzt + ms, tun }); return nummer; }, clearTimeout: (id) => uhren.delete(id), cancelAnimationFrame: leer, matchMedia: () => ({ matches: false }),
+    document: { activeElement: null }, knopf: { classList: { toggle: leer } }, sprachliste: { schliessen: leer }, beobachter: null, karte: null, uebersicht: null,
+    ...Object.fromEntries(['lies', 'schliesseFrage', 'beendeFahrt', 'startWahl', 'render', 'zeichne', 'fokussiere', 'startFokus'].map((n) => [n, leer])) };
+  const helfer = ['schichten', 'deckkraft', 'brichAb'].map((n) => menue.match(new RegExp(`^    const ${n} = [\\s\\S]*?;$(?=\\n(?:    (?:const|/\\*)|\\n))`, 'm'))[0]).join('\n');
+  const m = mitNamen(umwelt, `let offen = false, gesperrt, frage, wisch, momentBis = 0, daten, stand0, wahlId, zeitAus = 0, plan = 0, grund = [];\n${helfer}\nreturn { ${['show', 'decke', 'hide'].map((n) => methode(menue, n, '      ')).join('\n')} };`);
+  const sicht = () => { const w = root.hidden ? 0 : wurzel(); return { wurzel: w, zu: root.hidden, grund: w * deckkraft(root, '::after'), rand: w * deckkraft(root, '::before'), teile: Object.values(teile).map((t) => w * deckkraft(t)) }; };
+  const laufe = (ms) => { const bilder = [], ende = jetzt + ms; while (jetzt < ende - 1e-6) { jetzt = Math.min(ende, jetzt + 1000 / 60); for (const [id, uhr] of [...uhren]) if (uhr.wann <= jetzt) { uhren.delete(id); uhr.tun(); } bilder.push(sicht()); } return bilder; };
+  return { AUS_MS, root, lebend, sicht, laufe, zu: () => m.hide(), auf: (decke = true) => { m.show(); if (decke) m.decke('desert'); } };
 }
-await test('menue-grund: nie Text, solange der Grund nicht deckt; auch gleich nach dem Schliessen wieder geöffnet, und kein Rest vom letzten Mal', () => {
-  const root = bewegt(), teile = Object.fromEntries(GRUND.inhalt.map(([wahl]) => [wahl, bewegt()]));
-  let deckkraft = 0;
-  const m = mitNamen({ GRUND, root, inhalt: { querySelectorAll: (wahl) => [teile[wahl]] }, getComputedStyle: () => ({ opacity: String(deckkraft) }) },
-    `let grund = []; return { ${methode(menue, 'decke', '      ')} };`);
-  for (const rest of [0, 0.6]) {
-    deckkraft = rest;
-    const alte = [root, ...Object.values(teile)].flatMap((e) => e.an);
-    m.decke('desert');
-    assert.equal(root.style['--grund'], `linear-gradient(${GRUND.farben.desert})`);
-    assert.ok(alte.every((a) => a.weg), 'die Bewegungen des letzten Öffnens enden');
-    const deckt = root.an.findLast((a) => a.pseudoElement === '::after'), text = Object.values(teile).map((e) => e.an.at(-1));
-    for (let ms = rest ? 120 : 0; ms <= GRUND.auf[0]; ms += 10) if (deckt.wert(ms) < 0.99) assert.ok(text.every((a) => a.wert(ms) === 0), `Text nach ${ms} ms`);
-    assert.ok(text.every((a) => a.wert(0) === rest && a.wert(950) === 1));
-    assert.deepEqual([deckt.wert(deckt.duration), root.style.transition], [0, '']);
+const kommt = (a, b) => b.teile.some((t, i) => t > a.teile[i] + 1e-6); // von Bild a zu Bild b blendet ein Teil ein
+/** Der grösste Sprung einer Schicht von Bild zu Bild; die schnellste Bewegung (der alte Inhalt geht in 120 ms) macht 0,14 */
+const sprung = (bilder) => Math.max(...bilder.slice(1).flatMap((b, i) => [b.grund - bilder[i].grund, b.rand - bilder[i].rand, ...b.teile.map((t, k) => t - bilder[i].teile[k])].map(Math.abs)));
+await test('menue-grund: nie Text, solange der Grund nicht deckt; auch beim zweiten Mal, und kein Rest vom letzten', () => {
+  const m = menueModell();
+  for (let mal = 0; mal < 2; mal++) {
+    m.auf();
+    assert.equal(m.root.style['--grund'], `linear-gradient(${GRUND.farben.desert})`);
+    assert.deepEqual(m.sicht(), { wurzel: 1, zu: false, grund: 0, rand: 0, teile: GRUND.inhalt.map(() => 0) }, 'das Menü steht sofort, noch leer');
+    const b = m.laufe(GRUND.auf[0]);
+    for (const x of b) assert.ok(x.grund > 0.99 || x.teile.every((t) => t === 0), 'Text ohne Grund');
+    assert.ok(b.at(-1).teile.every((t) => t === 1) && b.at(-1).grund === 1);
+    const ende = m.laufe(GRUND.auf[1]).at(-1);
+    assert.ok(ende.grund === 0 && ende.rand === 1 && ende.teile.every((t) => t === 1));
+    m.zu(); // steht es ganz da, blendet es aus wie bisher
+    const aus = m.laufe(m.AUS_MS + 20);
+    assert.ok(Math.abs(aus[23].wurzel - 0.5) < 0.01 && aus.at(-1).zu && aus.every((x) => x.grund === 0));
+    assert.deepEqual([m.lebend().length, m.root.style.transitionDuration], [0, '']);
+  }
+});
+await test('menue-grund: Mitten im Öffnen geschlossen, blendet nichts mehr ein, und es geht so schnell, wie es kam', () => {
+  for (const nach of [50, 200, 350, 600, 900, 1200]) {
+    const m = menueModell();
+    m.auf();
+    m.laufe(nach);
+    const vorher = m.sicht(), dauer = Math.min(nach, m.AUS_MS);
+    m.zu();
+    const b = [vorher, ...m.laufe(dauer + 20)];
+    assert.ok(b.slice(1).every((x, i) => !kommt(b[i], x) && x.grund <= b[i].grund + 1e-6), `nach ${nach} ms geschlossen: etwas kommt noch`);
+    const weg = b.findIndex((x) => x.zu) * 1000 / 60;
+    assert.ok(weg > dauer - 1 && weg < dauer + 17, `nach ${nach} ms geschlossen: in ${weg.toFixed(0)} statt ${dauer} ms weg`);
+    assert.ok(sprung(b) < 0.36, `nach ${nach} ms: ${sprung(b)}`); // 50 ms: in drei Bildern weg
+    assert.deepEqual([m.lebend().length, m.root.style.transitionDuration], [0, ''], 'nichts bleibt hängen');
+  }
+});
+await test('menue-grund: Mitten im Schliessen wieder geöffnet, springen weder Grund noch Teile, und Text kommt erst über dem Grund', () => {
+  for (const nach of [200, 350, 600, 1200, 2000]) for (const wieder of [34, 100, 190, 400]) for (const decke of [true, false]) { // ohne decke: aus der Übersicht zurück
+    const m = menueModell(), wo = `zu nach ${nach} ms, auf ${wieder} ms später${decke ? '' : ' (Übersicht)'}`;
+    m.auf();
+    m.laufe(nach);
+    m.zu();
+    const b = [m.sicht(), ...m.laufe(wieder)];
+    m.auf(decke);
+    b.push(m.sicht());
+    assert.ok(sprung(b.slice(-2)) < 1e-6, `${wo}: Sprung um ${sprung(b.slice(-2)).toFixed(2)}`);
+    const c = [b.at(-1), ...m.laufe(2000)];
+    assert.ok(sprung(c) < 0.15, `${wo}: ${sprung(c).toFixed(2)} in einem Bild`);
+    if (decke) assert.ok(c.slice(1).every((x, i) => x.grund > 0.99 || i > 60 || !kommt(c[i], x)), `${wo}: Text kommt ohne Grund`);
+    assert.ok(c.at(-1).wurzel === 1 && c.at(-1).grund === 0 && c.at(-1).teile.every((t) => t === 1), wo);
   }
 });
 await test('menue-grund: nur «Menü» im Spiel ruft ihn und nur mit dem Schalter, sonst wartet wie bisher der Kopf 0,2 s', () => {

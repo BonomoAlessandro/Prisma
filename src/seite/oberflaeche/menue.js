@@ -262,7 +262,7 @@ const createMenu = (() => {
     let wahlId = null;      // Grad des gewählten Reiters: seine Karte und sein Knopf
     let warm = false;       // vorwaermen zeichnet gerade unsichtbar
     let zeitAus = 0, zeitFrage = 0, plan = 0;
-    let grund = [];         // Bewegungen des Öffnens mit dem Grund zuerst (decke)
+    let grund = [];         // Bewegungen des Öffnens mit dem Grund zuerst (decke) bzw. seines Abbruchs (brichAb)
     const gezeigt = new Map(); // je Grad: so viele Sterne waren beim letzten Zeigen wach (der Moment des Erwachens)
     let gezeichnet = '';    // was die Karte zeigt (Grösse, Grad, Stand): dasselbe nicht neu zeichnen
     let momentBis = 0;      // bis dahin läuft der Moment (performance.now); danach einmal ohne ihn neu zeichnen
@@ -735,6 +735,21 @@ const createMenu = (() => {
 
     /* ---------- Öffnen und Schliessen ---------- */
 
+    /** Was decke bewegt, in ihrer Reihenfolge: [Element, Pseudoelement, Deckkraft im stehenden Menü] */
+    const schichten = () => [[root, '::before', 1], [root, '::after', 0],
+      ...GRUND.inhalt.flatMap(([wahl]) => [...inhalt.querySelectorAll(wahl)].map((el) => [el, undefined, 1]))];
+    const deckkraft = (el, pseudo) => +getComputedStyle(el, pseudo).opacity;
+    /**
+     * Das Öffnen mit dem Grund (decke) abbrechen: Jede Schicht bleibt AUS_MS lang so, wie sie gerade ist, oder geht in
+     * dieser Zeit ins stehende Menü (stehend). Halten statt anhalten: So endet es auch ohne weiteres Zutun.
+     */
+    const brichAb = (stehend) => {
+      const jetzt = schichten().map(([el, pseudo, ziel]) => [el, pseudo, deckkraft(el, pseudo), ziel]); // erst alle lesen
+      for (const a of grund) a.cancel();
+      grund = jetzt.map(([el, pseudoElement, von, ziel]) =>
+        el.animate([{ opacity: von }, { opacity: stehend ? ziel : von }], { duration: AUS_MS, pseudoElement }));
+    };
+
     return {
       get offen() { return offen; },
       /** Einblenden mit dem Stand des Spiels; ist das Menü schon offen, neu aufbauen (Fokus und Reiter bleiben). */
@@ -754,6 +769,10 @@ const createMenu = (() => {
           root.hidden = false;
           root.inert = false;
           void root.offsetWidth; // erst sichtbar setzen, dann einblenden
+          if (grund.length) { // nach decke geschlossen und noch nicht weg: von dort ins stehende Menü (oder gleich decke)
+            brichAb(true);
+            root.style.transitionDuration = '';
+          }
           root.classList.remove('menue-aus');
           knopf.classList.toggle('menue-auf', !matchMedia(STILL).matches);
           beobachter?.observe(karte);
@@ -763,11 +782,12 @@ const createMenu = (() => {
       },
       /**
        * Gleich nach show() aus einem Level (?n3=menue-grund): Grund vor Inhalt (GRUND), statt alles zusammen einzublenden.
-       * Das Menü selbst steht sofort ganz da, nur seine Teile kommen; so schliesst es auch mittendrin wie immer. Blendete
-       * es noch aus (gleich wieder geöffnet), geht der alte Inhalt zuerst. himmel: Kennung des Himmels dahinter.
+       * Das Menü selbst steht sofort ganz da, nur seine Teile kommen. Blendete es noch aus (gleich wieder geöffnet),
+       * beginnt jeder dort, wo er zu sehen war, und der alte Inhalt geht zuerst. himmel: Kennung des Himmels dahinter.
        */
       decke(himmel) {
-        const rest = +getComputedStyle(root).opacity; // so weit war es noch da
+        const menue = deckkraft(root); // so weit war es noch da
+        const [rand, deckt, ...teile] = schichten().map(([el, pseudo]) => menue * deckkraft(el, pseudo));
         for (const a of grund) a.cancel();
         root.style.setProperty('--grund', `linear-gradient(${GRUND.farben[himmel]})`);
         root.style.transition = 'none';
@@ -776,10 +796,10 @@ const createMenu = (() => {
         const ende = GRUND.auf[1], bei = (ms) => ms / ende;
         const bewege = (el, bilder, pseudoElement) => el.animate(bilder, { duration: ende, pseudoElement });
         grund = [
-          bewege(root, [{ opacity: rest, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) }, { opacity: 1 }], '::before'),
-          bewege(root, [{ opacity: 0, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) },
+          bewege(root, [{ opacity: rand, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) }, { opacity: 1 }], '::before'),
+          bewege(root, [{ opacity: deckt, easing: 'ease-out' }, { opacity: 1, offset: bei(GRUND.zu[1]) },
             { opacity: 1, offset: bei(GRUND.auf[0]), easing: 'ease-in-out' }, { opacity: 0 }], '::after'),
-          ...GRUND.inhalt.flatMap(([wahl, von, bis]) => [...inhalt.querySelectorAll(wahl)].map((el) => bewege(el, [{ opacity: rest },
+          ...GRUND.inhalt.flatMap(([wahl, von, bis]) => [...inhalt.querySelectorAll(wahl)].map((el) => bewege(el, [{ opacity: teile.shift() },
             { opacity: 0, offset: bei(Math.min(120, von)) }, { opacity: 0, offset: bei(von), easing: 'ease-out' }, { opacity: 1, offset: bei(bis) }, { opacity: 1 }]))),
         ];
       },
@@ -813,13 +833,27 @@ const createMenu = (() => {
         beendeFahrt();
         if (root.contains(document.activeElement)) document.activeElement.blur();
         root.inert = true;
+        let dauer = AUS_MS;
+        if (!sofort && grund.some((a) => a.playState !== 'finished')) { // mitten im Öffnen mit dem Grund (decke)
+          dauer = Math.min(AUS_MS, +grund[0].currentTime); // Es geht so schnell, wie es kam, und nichts blendet mehr ein
+          brichAb(false);
+          root.style.transitionDuration = `${dauer}ms`;
+        }
         root.classList.add('menue-aus');
         beobachter?.disconnect();
         cancelAnimationFrame(plan);
         plan = 0;
         clearTimeout(zeitAus);
         return new Promise((resolve) => {
-          zeitAus = setTimeout(() => { if (!offen) root.hidden = true; resolve(); }, sofort ? 0 : AUS_MS);
+          zeitAus = setTimeout(() => {
+            if (!offen) {
+              root.hidden = true;
+              for (const a of grund) a.cancel();
+              if (grund.length) root.style.transitionDuration = '';
+              grund = [];
+            }
+            resolve();
+          }, sofort ? 0 : dauer);
           if (sofort) root.hidden = true;
         });
       },
