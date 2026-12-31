@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import * as KW from '../src/kamerawerte.js';
 
-const { KAMERAWERTE: W, nahAmViertel, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht } = KW;
+const { KAMERAWERTE: W, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht } = KW;
 
 let passed = 0;
 function test(name, fn) {
@@ -91,20 +91,6 @@ test('Schwung: Trägt der Finger selbst bis ans Ziel, läuft er mit schwungZeit 
   assert.ok(zeit(3.5) < zeit(5) && zeit(5) < W.schwungZeit && zeit(3.5) > W.gleitZeit, String(zeiten));
   nah(schwungBild(schwungAb(ab, { theta: 1, phi: 0 }), ab, W.gleitZeit, { up: 1, down: 1 }).lage.theta, 20 * GRAD / Math.E, 'nach gleitZeit fehlt noch ein e-tel des Wegs');
 });
-test('Sicht passt (?n3=sicht-passt): an jeder Vierteldrehung genau der heutige Abstand, über der Diagonale der weiteste, ohne Sprung und Knick', () => {
-  for (const v of [-2, -1, 0, 1, 2]) nah(passtAbstand(v * Math.PI / 2), 1, `${v * 90} Grad`, 1e-12);
-  assert.equal(passtAbstand(0), 1);
-  for (const v of [-135, -45, 45, 135]) nah(passtAbstand(v * GRAD), 1 + W.passt.mehr, `${v} Grad`);
-  let vor = 1, steil = 0;
-  for (let g = 0.1; g <= 45; g += 0.1) {
-    const f = passtAbstand(g * GRAD), d = f - vor;
-    nah(f, passtAbstand(-g * GRAD), 'gespiegelt');
-    nah(f, passtAbstand((90 - g) * GRAD), 'gespiegelt an 45 Grad');
-    assert.ok(d >= 0, `fällt bei ${g}`);
-    assert.ok(Math.abs(d - steil) < 4e-4, `Knick bei ${g}: ${d} nach ${steil}`);
-    [vor, steil] = [f, d];
-  }
-});
 
 const lies = (p) => readFileSync(new URL(`../src/seite/${p}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 /** Von der Zeile, die mit ab beginnt, bis vor die nächste, die mit bis beginnt. */
@@ -123,7 +109,7 @@ const nichts = () => {};
  * trifft immer den drehbaren Stein. laufe(s) lässt die Schleife laufen, ziehe(grad) dreht die Sicht, langsam oder
  * (schnell) so, dass sie ausläuft; log sammelt, was geschieht.
  */
-function spiel({ dorf = false, n3 = '', still = false, hoehe = 873, breite = 393 } = {}) {
+function spiel({ dorf = false, still = false } = {}) {
   const hoerer = {}, log = [], uhren = [], teile = {};
   class Teil {
     constructor(id) {
@@ -136,12 +122,12 @@ function spiel({ dorf = false, n3 = '', still = false, hoehe = 873, breite = 393
     prepend(q) { teile[q.id] = q; }
     getBoundingClientRect() { return { left: 0, right: 44, top: 0, bottom: 44 }; }
   }
-  const camera = new THREE.PerspectiveCamera(44, breite / hoehe, 0.1, 100);
+  const breite = 393, hoehe = 873, camera = new THREE.PerspectiveCamera(44, breite / hoehe, 0.1, 100);
   const canvas = { clientWidth: breite, clientHeight: hoehe, addEventListener: (art, tun) => { hoerer[art] = tun; }, setPointerCapture: nichts };
   const stein = { type: 'mirror' }, story = { gaze: 0 };
   let zeit = 0;
   const umwelt = { ...KW, THREE, camera, story, PLATE: 9.8, CELL: 1.2, SEITE: 1, CUBE: {}, input: { pointer: null, pinch: null },
-    nachlese3: (name) => n3.split(',').includes(name), wenigerBewegung: () => still, drag: { active: false }, _stopDir: new THREE.Vector3(),
+    wenigerBewegung: () => still, drag: { active: false }, _stopDir: new THREE.Vector3(),
     skyTheme: { entries: [], weight: {} }, orbitKeyLight: nichts, updateSky: nichts, sceneLoop: { weckstelle: nichts, wake: nichts },
     INPUT: { touchSlop: 26, dragThresholdTouch: 10, longPressMs: 450 }, renderer: { domElement: canvas }, window: { innerWidth: breite, addEventListener: nichts },
     document: { addEventListener: nichts, createElement: () => new Teil(), getElementById: (id) => teile[id] ??= new Teil(id) },
@@ -537,46 +523,4 @@ test('«Weniger Bewegung»: ohne Gleiten, die Sicht steht sofort gerade, auch in
   s.ziehe(60, { schnell: true });
   assert.ok(!s.laeuft());
   nah(s.grad(), 90, 'auch aus dem Zug heraus', 1e-9);
-});
-
-/** Weiteste waagrechte Lage der vier Ecken des Bretts im Bild; 1 ist der Bildrand. */
-const ecken = (s) => Math.max(...[-4.9, 4.9].flatMap((x) => [-4.9, 4.9].map((z) => Math.abs(new THREE.Vector3(x, 0, z).project(s.camera).x))));
-test('?n3=sicht-passt: Das Brett steht samt Rand im Bild, wo die Sicht schräg ruhen kann; gerade ist der Abstand wie heute', () => {
-  for (const format of [{ breite: 393, hoehe: 873 }, { breite: 360, hoehe: 640 }]) {
-    const s = spiel({ ...format, n3: 'sicht-passt' }), alt = spiel(format), weit = (q) => q.camera.position.distanceTo(q.cameraRig.target);
-    nah(weit(s), weit(alt), 'gerade');
-    const gerade = ecken(alt);
-    for (let g = 12; g <= 45; g += 3) {
-      for (const q of [s, alt]) { q.cameraRig.goalTheta = g * GRAD; q.laufe(3); }
-      assert.ok(ecken(s) < (g < 24 ? gerade : 1), `${format.breite}: ${g} Grad, Ecke bei ${ecken(s)} (gerade ${gerade})`);
-      assert.ok(ecken(alt) > 1.15, `ohne den Namen ragt sie bei ${g} Grad hinaus (${ecken(alt)})`);
-    }
-    for (const q of [s, alt]) { q.cameraRig.goalTheta = Math.PI / 2; q.laufe(5); }
-    nah(weit(s), weit(alt), 'bei 90 Grad', 1e-6);
-  }
-});
-test('?n3=sicht-passt: Der Abstand ändert sich beim Ziehen ohne Ruck, der Zoom von Hand gilt weiter; im Querformat und im Würfel nichts', () => {
-  const s = spiel({ n3: 'sicht-passt' }), weit = (q) => q.camera.position.distanceTo(q.cameraRig.target);
-  let vor = weit(s), schritt = 0, ruck = 0;
-  s.ziehe(80, { los: false, jeBild: () => { const w = weit(s), d = w - vor; ruck = Math.max(ruck, Math.abs(d - schritt) / 28); [vor, schritt] = [w, d]; } }); // 80 Grad in 0,2 s
-  assert.ok(ruck < 0.02, `je Bild höchstens 2 % anders (${ruck})`);
-  const q = spiel({ n3: 'sicht-passt' });
-  q.cameraRig.goalTheta = 45 * GRAD;
-  q.laufe(3);
-  const ohne = weit(q);
-  q.finger('pointerdown', 0);
-  q.finger('pointerdown', 100, 0, 2);
-  q.finger('pointermove', 110, 0, 2);
-  q.laufe(2);
-  nah(weit(q) / ohne, 100 / 110, 'Zoom', 1e-3);
-  const quer = spiel({ n3: 'sicht-passt', breite: 844, hoehe: 390 });
-  quer.cameraRig.goalTheta = 45 * GRAD;
-  quer.laufe(2);
-  assert.equal(quer.cameraRig.passt, 1);
-  const wuerfel = spiel({ n3: 'sicht-passt' });
-  wuerfel.cameraRig.cube = 5;
-  wuerfel.cameraRig.goalTheta = 45 * GRAD;
-  wuerfel.laufe(3);
-  assert.equal(wuerfel.cameraRig.passt, 1);
-  assert.equal(spiel().cameraRig.passt, 1);
 });

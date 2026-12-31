@@ -14,8 +14,7 @@ import { CUBE } from './brett/feld.js';
 import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
-import { KAMERAWERTE, nahAmViertel, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
-import { nachlese3 } from './nachlese3.js';
+import { KAMERAWERTE, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -41,7 +40,6 @@ const cameraRig = {
   // Zoom von Hand (Mausrad, zwei Finger): Faktor auf radius, nur ein wenig näher heran oder weiter weg
   userZoom: 1, goalZoom: 1,
   zoomMin: 0.8, zoomMax: 1.25,
-  passt: 1,               // ?n3=sicht-passt: Faktor auf radius, damit das Brett auch schräg gedreht ins Hochformat passt
   homing: null,           // Rückflug zur Ausgangsansicht beim Levelwechsel (cameraGoHome)
   cube: 0,                // Kantenlänge der Grundfläche im Würfel-Level, sonst 0 (loadLevel)
   cubeHeight: 0,          // seine Zahl der Ebenen
@@ -139,7 +137,6 @@ function cameraGoHome() {
 let schwung = null;
 sceneLoop.weckstelle('Schwung', () => schwung !== null);
 const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-const SICHT_PASST = nachlese3('sicht-passt');
 /** So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
 let nachlauf = 0;
 /** Ziel des Schwungs, den ein Aufsetzen angehalten hat (haltSchwung), bis der Finger zieht oder loslässt; sonst null. */
@@ -243,15 +240,10 @@ function updateCamera(t, dt) {
   const c = cameraRig;
   c.settling = Math.abs(c.goalTheta - c.userTheta) + Math.abs(c.goalPhi - c.userPhi) + Math.abs(c.goalZoom - c.userZoom)
     + Math.abs(lift - c.lift) + Math.abs(zoom - c.zoom) + Math.abs(tilt - c.tilt) + Math.abs(turn - c.turn);
-  if (SICHT_PASST) { // nur im Hochformat: Dort begrenzt die Breite. Im Würfel bleibt der Abstand, wie er ist
-    const passt = camera.aspect < 1 && !cube ? passtAbstand(c.userTheta) : 1;
-    c.passt += (passt - c.passt) * (1 - Math.exp(-dt / KAMERAWERTE.passt.zeit));
-    c.settling += Math.abs(passt - c.passt);
-  }
 
   const theta = cameraRig.baseTheta + cameraRig.turn + cameraRig.userTheta + Math.sin(t * 0.13) * 0.035;
   const phi = cameraRig.basePhi + cameraRig.tilt + cameraRig.userPhi + Math.sin(t * 0.21 + 1.3) * 0.018;
-  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * cameraRig.passt * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
+  const r = cameraRig.radius * cameraRig.zoom * cameraRig.userZoom * (1 + Math.sin(t * 0.17 + 0.4) * 0.006);
 
   cameraRig.target.set(cameraRig.lead * Math.sin(theta), cameraRig.lift, cameraRig.lead * Math.cos(theta));
   _stopDir.set(Math.sin(phi) * Math.sin(theta), Math.cos(phi), Math.sin(phi) * Math.cos(theta));

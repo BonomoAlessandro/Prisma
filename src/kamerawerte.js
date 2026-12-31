@@ -16,10 +16,6 @@ const KAMERAWERTE = {
   // s, Zeitkonstante, mit der sie aus dem Stand zur nächsten Vierteldrehung anläuft (danach folgt das Bild wie immer). Aus
   // 45 Grad steht sie so nach rund 0,55 s auf ein halbes Grad gerade
   gleitZeit: 0.07,
-  // Nachlese ?n3=sicht-passt: Abstand über der Diagonale (45 Grad) gegen den geraden (mehr: so viel weiter), sein Anlauf aus
-  // der geraden Ansicht (weich: ohne Knick bei 0 Grad; frueh: kleiner heisst eher weit genug) und die Zeitkonstante, mit der er
-  // der Drehung folgt (s)
-  passt: { mehr: 0.38, weich: 0.1, frueh: 1.4, zeit: 0.2 },
 };
 const W = KAMERAWERTE, VIERTEL = Math.PI / 2;
 
@@ -29,15 +25,6 @@ const verdreht = ({ theta, phi }) => Math.hypot(theta, phi) > W.sichtAb;
 const rasteZiel = (theta) => Math.round(theta / VIERTEL) * VIERTEL;
 /** Liegt theta schon nahe an einer Vierteldrehung (W.raste)? */
 const nahAmViertel = (theta) => Math.abs(theta - rasteZiel(theta)) < W.raste * Math.PI / 180;
-
-/**
- * ?n3=sicht-passt: Faktor auf den Abstand der Kamera, bei dem das Brett um theta gedreht samt Rand in die Breite eines
- * Handys passt. Genau 1 an jeder Vierteldrehung, 1 + W.passt.mehr über der Diagonale, dazwischen stetig und ohne Knick.
- */
-function passtAbstand(theta) {
-  const { mehr, weich, frueh } = W.passt, s = Math.abs(Math.sin(2 * theta)), rund = s * s * (1 + weich) / (s + weich);
-  return 1 + mehr * rund * (1 + frueh) / (rund + frueh);
-}
 
 /**
  * Tempo beim Loslassen zur Zeit jetzt (ms): spur sind die Wege [{ t: ms, theta, phi }] seit dem Aufsetzen, der erste (ohne
@@ -81,4 +68,4 @@ function schwungBild(s, lage, dt, { up, down }) {
   return { lage: { theta: s.ziel, phi }, s: null };
 }
 
-export { KAMERAWERTE, nahAmViertel, passtAbstand, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };
+export { KAMERAWERTE, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };
