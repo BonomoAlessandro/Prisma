@@ -346,16 +346,65 @@ test('?n3=raste-immer: Sie läuft weich an (kein Bild springt), innerhalb von 12
   for (const q of [neu, alt]) q.ziehe(80);
   for (let i = 0; i < 40; i++) { for (const q of [neu, alt]) q.laufe(1 / 60); assert.equal(neu.grad(), alt.grad()); }
 });
-test('?n3=raste-immer: Im Gleiten zählt ein Tipp, und wer weiterzieht, nimmt die Sicht dort auf, wo sie ist', () => {
+const TIPP = ['Füllring', 'Tipp', 'dreht'];
+/** Kurz tippen; zurück, was er tut. */
+const tippe = (s) => { s.log.length = 0; s.finger('pointerdown', 0); s.finger('pointerup', 0); return s.log.splice(0); };
+test('?n3=raste-immer: Im Gleiten aus dem Stand gilt ein Tipp erst, wenn das Bild fast steht (tippBis wie im Schwung); es gleitet dabei weiter', () => {
+  for (const [bis, soll] of [[W.tippBis * 1.4, []], [W.tippBis, TIPP]]) {
+    const s = spiel(IMMER);
+    let v = Infinity;
+    s.ziehe(40); // still losgelassen: kein Schwung, sie gleitet (kameraRuht)
+    assert.ok(!s.laeuft(), 'kein Schwung');
+    while (v > bis) v = s.tempo();
+    const bei = s.grad(), uhren = s.uhren.length;
+    assert.ok(bei > 0.5 && bei < 3, `sie gleitet noch (${bei} Grad)`);
+    s.log.length = 0;
+    s.finger('pointerdown', 0);
+    s.laufe(0.1);
+    assert.ok(s.grad() < bei - 0.2, 'unter dem Finger gleitet sie weiter');
+    s.finger('pointerup', 0);
+    assert.deepEqual([s.log, s.uhren.length - uhren], [soll, soll.length ? 1 : 0], `bei ${v.toFixed(3)} rad/s`);
+    s.laufe(1);
+    nah(s.grad(), 0, 'steht gerade', 0.05);
+    assert.deepEqual(tippe(s), TIPP, 'steht sie, zählt der Tipp');
+  }
+  const frueh = spiel(IMMER), alt = spiel(); // gleich nach dem Loslassen: mit dem Namen kein Tipp, ohne ihn (nichts gleitet) wie immer
+  for (const q of [frueh, alt]) { q.ziehe(40); q.laufe(0.1); }
+  assert.deepEqual([tippe(frueh), tippe(alt)], [[], TIPP]);
+  for (const n3 of ['', 'raste-immer']) { // die Raste innerhalb von 12 Grad ist die heutige: Dort zählt er sofort, mit und ohne den Namen
+    const q = spiel({ n3 });
+    q.ziehe(10);
+    assert.ok(q.tempo() > W.tippBis, 'rastet gerade ein');
+    assert.deepEqual(tippe(q), TIPP, `aus 10 Grad ${n3}`);
+  }
+});
+test('?n3=raste-immer: Auch im Gleiten nach einem angehaltenen Schwung gilt ein Tipp erst, wenn das Bild fast steht, und die Sicht geht weiter dorthin, wohin der Schwung lief', () => {
   const s = spiel(IMMER);
-  s.ziehe(40);
+  s.ziehe(40, { schnell: true });
+  s.laufe(0.05);
+  assert.deepEqual(tippe(s), [], 'hält nur an');
+  assert.ok(!s.laeuft() && s.grad() < 40);
   s.laufe(0.1);
-  s.log.length = 0;
-  s.finger('pointerdown', 0);
-  s.finger('pointerup', 0);
-  assert.deepEqual(s.log, ['Füllring', 'Tipp', 'dreht']);
+  let vor = s.grad(), v = Infinity;
+  assert.deepEqual(tippe(s), [], 'mitten im Gleiten');
+  while (v > W.tippBis) { v = s.tempo(); assert.ok(s.grad() > vor, 'dreht zurück oder stockt'); vor = s.grad(); }
+  assert.ok(vor > 87 && vor < 89.5, `sie gleitet noch (${vor} Grad)`);
+  assert.deepEqual(tippe(s), TIPP, 'fast ausgelaufen');
   s.laufe(1);
-  nah(s.grad(), 0, 'gleitet fertig', 0.05);
+  nah(s.grad(), 90, 'steht gerade', 0.05);
+});
+test('?n3=raste-immer mit «weniger Bewegung»: Die Sicht steht sofort, darum zählt auch ein Tipp sofort', () => {
+  for (const zug of [40, 10, -50]) {
+    const s = spiel({ ...IMMER, still: true });
+    s.ziehe(zug);
+    const bei = s.grad();
+    assert.deepEqual(tippe(s), TIPP, `gleich nach dem Zug um ${zug} Grad`);
+    s.laufe(0.1);
+    assert.equal(s.grad(), bei, 'nichts gleitet');
+  }
+});
+test('?n3=raste-immer: Wer im Gleiten weiterzieht, nimmt die Sicht dort auf, wo sie ist', () => {
+  const s = spiel(IMMER);
   s.ziehe(40);
   s.laufe(0.1);
   const bei = s.grad();

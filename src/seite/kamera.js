@@ -149,8 +149,8 @@ const ruhelage = () => (RASTE_IMMER ? { ...lage(), theta: schwung?.ziel ?? gehal
 /**
  * ?n3=raste-immer: Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten
  * Vierteldrehung, auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das
- * Bild kommt weich nach: So zählt ein Tippen im Gleiten. Mit «weniger Bewegung» steht sie sofort gerade. Hat der Finger
- * nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
+ * Bild kommt weich nach: So zählt ein Tippen, sobald es fast steht (gleitTempo). Mit «weniger Bewegung» steht sie sofort
+ * gerade. Hat der Finger nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
  */
 function kameraRuht() {
   if (!RASTE_IMMER || schwung || cameraRig.homing) return;
@@ -180,10 +180,14 @@ function kameraLos(spur, jetzt) {
 }
 /** So viel vom Abstand zum Ziel bleibt der Kamera nach 1 s (Zeitkonstante ≈ 0.09 s: weich, aber nicht träge). */
 const NACHLAUF = 0.00002;
+/** So schnell dreht das Bild gerade (rad/s): sein Abstand zu dem, dem es folgt (updateCamera), mal die Rate des Folgefilters. */
+const bildTempo = () => -Math.log(NACHLAUF) * Math.hypot(cameraRig.goalTheta + nachlauf - cameraRig.userTheta, cameraRig.goalPhi - cameraRig.userPhi);
+/** ?n3=raste-immer: So schnell gleitet das Bild gerade aus dem Stand zur Vierteldrehung (rad/s, kameraRuht); 0: Es gleitet nicht. */
+const gleitTempo = () => (nachlauf ? bildTempo() : 0);
 /** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s), null: es lief keiner. */
 function haltSchwung() {
   if (!schwung) return null;
-  const tempo = -Math.log(NACHLAUF) * Math.hypot(cameraRig.goalTheta - cameraRig.userTheta, cameraRig.goalPhi - cameraRig.userPhi);
+  const tempo = bildTempo();
   if (RASTE_IMMER) gehalten = schwung.ziel;
   schwung = null;
   cameraRig.goalTheta = cameraRig.userTheta;
@@ -293,6 +297,6 @@ alsGlobal({
 });
 
 export {
-  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage,
+  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, gleitTempo, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage,
   updateCamera, wickleTheta, Y_AXIS,
 };
