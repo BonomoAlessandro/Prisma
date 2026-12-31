@@ -174,6 +174,8 @@ test('Aufsetzring auf hellem Grund (?n3=ring-hell): ein dunkler Begleitstrich un
   assert.ok(zu1(strich, SAND) >= 2.5, `Begleitstrich gegen Sand ${zu1(strich, SAND)}`);
   assert.ok(zu1(auf(strich, [255, 255, 255], bahn), strich) >= 2.5, 'Bahn gegen den Begleitstrich');
   assert.ok((breit - fein) / 2 >= 1, 'je Seite mindestens 1 px');
+  const voll = +/#halten circle \{[^}]*stroke-width: ([\d.]+)/.exec(stil)[1]; // mit 0,25 px je Seite gemessen nur 2,27 zu 1
+  assert.ok((breit - voll) / 2 >= 0.7, 'auch neben dem gefüllten Ring bleibt der Strich zu sehen');
 });
 test('Füllring: nie bei einem Tipp bis 170 ms, vor der Schwelle des langen Drückens ganz eingeblendet und 50 ms voll', () => {
   const eingabe = readFileSync(new URL('../src/seite/eingabe.js', import.meta.url), 'utf8');
