@@ -1,11 +1,12 @@
-// Klänge der Lichtwelle und des Levelwechsels (Ticket 22 von .scratch/aussehen/): die Rezepte in src/klangwerte.js (Dauer,
-// Bänder, Stimmung, Pegel, Ausgleich des Rauschens), die Zeiten der Ticks über alle Level, und was src/seite/ton.js daraus
-// an Knoten baut (mit einem Kontext, der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft
-// kein Test. Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
+// Töne der Feier und des Levelwechsels (Tickets 22 und 27 von .scratch/aussehen/): die Werte in src/klangwerte.js (Stimmung,
+// Pegel), die Zeiten der Ticks über alle Level, und was src/seite/ton.js und die Feier an Knoten bauen (mit einem Kontext,
+// der nur mitschreibt; die Methoden kommen aus dem Quelltext). Wie etwas klingt, prüft kein Test.
+// Läuft in Node ohne Browser: node tests/klangwerte.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { HALL_SECONDS, hallImpulse } from '../src/hall.js';
 import * as W from '../src/klangwerte.js';
+import { loesungsplan } from '../src/loesungsplan.js';
 import { createBoard, LEVELS } from '../src/logik.js';
 import { aufbauplan, abbauplan, NAHT, ROLLEN, SCHEITEL } from '../src/wechselplan.js';
 
@@ -16,106 +17,28 @@ function test(name, fn) {
 }
 process.on('exit', () => console.log(`\n${passed} Tests bestanden.`));
 
-const { KLAENGE, STERN_HZ, WECHSELTON } = W;
+const { STERN_HZ, WECHSELTON } = W, TICKS = WECHSELTON.ticks;
 const lies = (pfad) => readFileSync(new URL(`../${pfad}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-const HIMMEL = { 'klang-wald': 'forest', 'klang-meer': 'beach', 'klang-wueste': 'desert', 'klang-vulkan': 'volcano',
-  'klang-planeten': 'solar', 'klang-sterne': 'milky', 'klang-dorf': 'village' };
-const NAMEN = Object.keys(HIMMEL), TICKS = WECHSELTON.ticks;
+// die Himmel der sechs Welten und des Dorfs
+const HIMMEL = [...lies('src/seite/geschichte/daten.js').matchAll(/\bsky: '(\w+)'/g)].map((m) => m[1]);
 // A-Dur: A H Cis D E Fis Gis (Halbtöne über A), höchstens 5 Hundertstel daneben
 const inADur = (hz) => {
   const ton = 12 * Math.log2(hz / 440), halb = Math.round(ton);
   return Math.abs(ton - halb) < 0.05 && [0, 2, 4, 5, 7, 9, 11].includes(((halb % 12) + 12) % 12);
 };
-/** Anteil am Pegel einer Schicht zur Zeit t: steigend gerade, fallend wie ein Ausklang (wie audio._huelle). */
-function anteil(verlauf, t) {
-  const i = verlauf.findIndex(([z]) => z >= t);
-  if (i < 0) return 0;
-  if (!i) return verlauf[0][1];
-  const [[t0, a], [t1, b]] = [verlauf[i - 1], verlauf[i]], k = (t - t0) / (t1 - t0);
-  const [x, y] = [Math.max(a, W.LEISE), Math.max(b, W.LEISE)];
-  return b > a ? x + (y - x) * k : x * (y / x) ** k;
-}
-/** Zeit, ab der ein Klang für immer 40 dB unter seiner Spitze ist (Rechnung an den Hüllkurven) */
-function dauer({ schichten }) {
-  const laut = (t) => Math.max(...schichten.map((s) => s.pegel * anteil(s.verlauf, t)));
-  let spitze = 0, bis = 0;
-  for (let t = 0; t <= 4; t += 0.001) spitze = Math.max(spitze, laut(t));
-  for (let t = 0; t <= 4; t += 0.001) if (laut(t) > spitze / 100) bis = t;
-  return bis;
-}
 const el = (type, x, z) => ({ type, x, z });
 const FLACH = LEVELS.filter((l) => l.dim !== 3).map((l) => [l.name, createBoard(l).elements]);
 
-console.log('Rezepte');
-test('Jede Welt und das Dorf haben genau ein Rezept', () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(KLAENGE).map(([n, k]) => [n, k.himmel])), HIMMEL);
-  assert.deepEqual(W.STOFF_JE_HIMMEL, Object.fromEntries(Object.entries(HIMMEL).map(([n, h]) => [h, n])));
-});
-test('Stoffklänge dauern 1,2 bis 2,0 s (bis 40 dB unter der Spitze), und danach läuft keine Quelle weiter', () => {
-  for (const [name, k] of Object.entries(KLAENGE)) {
-    const s = dauer(k), ende = Math.max(...k.schichten.map((x) => x.verlauf.at(-1)[0]));
-    assert.ok(s >= 1.2 && s <= 2, `${name}: ${s.toFixed(3)} s`);
-    assert.ok(ende <= 2 && k.schichten.every((x) => x.verlauf.at(-1)[1] === 0), `${name}: Ende ${ende} s`);
-  }
-});
-test('Kein Band und kein Ton unter 400 Hz; alles Gestimmte liegt in A-Dur', () => {
-  for (const s of Object.values(KLAENGE).flatMap((k) => k.schichten)) for (const f of s.filter ?? []) {
-    assert.ok(['bandpass', 'highpass'].includes(f.art), f.art);
-    for (const [, hz] of f.hz) assert.ok(hz >= 400, `Band ${hz} Hz`);
-  }
-  const toene = [...Object.values(KLAENGE).flatMap((k) => k.schichten.filter((s) => !s.filter)).flatMap((s) => s.hz.map(([, hz]) => hz)),
-    ...TICKS.hz, ...WECHSELTON.abbau.toene.map(([, hz]) => hz)];
-  assert.ok(toene.length >= 20);
+console.log('Werte');
+test('Kein Ton unter 400 Hz, alle in A-Dur', () => {
+  const toene = [...STERN_HZ, ...TICKS.hz, ...WECHSELTON.abbau.toene.map(([, hz]) => hz)];
+  assert.equal(toene.length, 15);
   for (const hz of toene) assert.ok(hz >= 400 && inADur(hz), `Ton ${hz} Hz`);
   assert.ok(!inADur(466.16) && !inADur(450), 'Gegenprobe: B und ein verstimmtes A');
 });
-test('Pegel: jede Schicht höchstens 0,035, die Zeiten jeder Hüllkurve steigen', () => {
-  for (const [name, k] of Object.entries(KLAENGE)) {
-    for (const s of k.schichten) {
-      assert.ok(s.pegel > 0 && s.pegel <= 0.035 && s.verlauf.every(([, a]) => a >= 0 && a <= 1), `${name}: ${s.pegel}`);
-      assert.ok(s.verlauf.every(([t], i) => !i || t > s.verlauf[i - 1][0]), `${name}: Zeiten`);
-      const stufen = s.filter ? s.filter[0].hz : s.hz;
-      assert.ok(stufen.every(([t], i) => !i || t > stufen[i - 1][0]), `${name}: Frequenzen`);
-    }
-  }
-  assert.deepEqual(KLAENGE['klang-sterne'].schichten.map((s) => s.pegel), [0.016, 0.016, 0.016], 'Sternenstaub');
+test('Pegel und Abklingen von Tick und Abbauton', () => {
   assert.ok([TICKS.pegel, TICKS.kristall, WECHSELTON.abbau.glocke.gain].every((g) => g > 0 && g <= 0.016));
-});
-test('Das Band der Lichtwelle wandert, solange der Ring auf dem Brett ist: im Wald hinauf, am Meer hinunter', () => {
-  const [wald, meer] = ['klang-wald', 'klang-meer'].map((n) => KLAENGE[n].schichten[0].filter[0].hz);
-  assert.deepEqual([wald, meer], [[[0, 600], [0.7, 1600]], [[0, 2400], [1, 700]]]);
-});
-test('Güte der Bänder und Abklingen von Tick und Abbauton wie im Ticket', () => {
-  assert.deepEqual(['klang-wald', 'klang-meer'].map((n) => KLAENGE[n].schichten[0].filter[0].guete), [1.2, 0.8]);
   assert.deepEqual([TICKS.glocke, WECHSELTON.abbau.glocke], [{ attack: 0.002, decay: 0.09, wet: 0.3 }, { gain: 0.012, attack: 0.002, decay: 0.14, wet: 0.4 }]);
-});
-
-console.log('Rauschen');
-/** Gefiltertes Rauschen nachgerechnet (Biquad wie in der Web Audio API, feste Frequenz): Effektivwert */
-function effektivwert(filter, rate) {
-  let w = W.rauschwerte(rate);
-  for (const f of filter) {
-    const o = 2 * Math.PI * f.hz[0][1] / rate, c = Math.cos(o), band = f.art === 'bandpass';
-    const a = Math.sin(o) / (2 * (band ? f.guete : 10 ** (f.guete / 20))); // beim Hochpass ist die Güte in Dezibel
-    const [b0, b1, b2] = band ? [a, 0, -a] : [(1 + c) / 2, -(1 + c), (1 + c) / 2];
-    let [x1, x2, y1, y2] = [0, 0, 0, 0];
-    w = w.map((x) => { const y = (b0 * x + b1 * x1 + b2 * x2 + 2 * c * y1 - (1 - a) * y2) / (1 + a); [x2, x1, y2, y1] = [x1, x, y1, y]; return y; });
-  }
-  return Math.sqrt(w.reduce((s, x) => s + x * x, 0) / w.length);
-}
-test('Ausgleich: gefiltertes Rauschen ist so stark wie ein Sinus derselben Amplitude, bei 44,1 und 48 kHz', () => {
-  const faelle = Object.values(KLAENGE).flatMap((k) => k.schichten).filter((s) => s.filter?.length === 1).map((s) => s.filter[0])
-    .flatMap((f) => [...new Set([f.hz[0][1], f.hz.at(-1)[1]])].map((hz) => [{ ...f, hz: [[0, hz]] }]));
-  for (const rate of [44100, 48000]) for (const filter of faelle) {
-    const db = 20 * Math.log10(effektivwert(filter, rate) * W.rauschAusgleich(filter, rate) / Math.SQRT1_2);
-    assert.ok(Math.abs(db) < 0.7, `${filter[0].art} ${filter[0].hz[0][1].toFixed(0)} Hz bei ${rate}: ${db.toFixed(2)} dB`);
-  }
-});
-test('Rauschen: 2 s, jedes Mal dasselbe, zwischen −1 und 1, ohne Gleichanteil', () => {
-  const w = W.rauschwerte(48000);
-  assert.equal(w.length, 96000);
-  assert.deepEqual(W.rauschwerte(48000).slice(0, 50), w.slice(0, 50));
-  assert.ok(w.every((x) => Math.abs(x) <= 1) && Math.abs(w.reduce((s, x) => s + x, 0) / w.length) < 0.01);
 });
 
 console.log('Ticks');
@@ -160,7 +83,7 @@ test('Der letzte Abbauton beginnt in jedem Level vor dem ersten Tick', () => {
 });
 
 console.log('Knoten (src/seite/ton.js)');
-/** Ein Kontext, der mitschreibt: knoten [{ art, werte, nach: [Ziele] }] */
+/** Ein Kontext, der mitschreibt: knoten [{ art, werte, nach: [Ziele] }]. Rauschen und Filter kann er, damit auffällt, wer sie baut. */
 function kontext(rate = 48000) {
   const knoten = [], param = (wert) => ({ value: wert, verlauf: [], setValueAtTime(...x) { this.verlauf.push(['fest', ...x]); },
     linearRampToValueAtTime(...x) { this.verlauf.push(['gerade', ...x]); }, exponentialRampToValueAtTime(...x) { assert.ok(x[0] > 0, 'Ausklang auf 0'); this.verlauf.push(['ausklang', ...x]); },
@@ -199,51 +122,28 @@ const arten = (l) => l.map((k) => k.art);
 const KETTE = ['DynamicsCompressor', 'Gain', 'Gain', 'Convolver', 'Gain'];
 const BRETT = aufbauplan(ROLLEN.map(([type], i) => el(type, i, 1)));
 
-test('Vorbereiten: die Kette, das Rauschen und jede Bauform einmal, stumm und ungezählt, auch mit «Ton aus»', () => {
+test('Vorbereiten: nur die Kette, auch mit «Ton aus»', () => {
   for (const stumm of [false, true]) {
-    const { audio, ctx } = ton({ stumm }), [leiser, ...neu] = ctx.knoten.slice(KETTE.length);
-    assert.deepEqual(arten(ctx.knoten.slice(0, KETTE.length)), KETTE);
-    assert.ok(audio._rauschen);
-    assert.deepEqual([leiser.art, leiser.gain.value, leiser.gain.verlauf, leiser.nach], ['Gain', 0, [], [audio.dry]]);
-    assert.deepEqual(arten(neu), ['BufferSource', 'BiquadFilter', 'Gain', 'Gain', 'Oscillator', 'Gain', 'Gain']);
-    assert.deepEqual(new Set(neu.flatMap((k) => k.nach).filter((z) => 'art' in z && !neu.includes(z))), new Set([leiser]), 'nur über den stummen Ausgang');
+    const { audio, ctx } = ton({ stumm });
+    assert.deepEqual(arten(ctx.knoten), KETTE);
     assert.deepEqual([audio.gespielt, audio.muted], [{}, stumm]);
-  }
-});
-test('Stoffklang: je Himmel nur der eigene, höchstens 12 Knoten, alles über den Ausgang der Feier', () => {
-  for (const name of NAMEN) {
-    const { audio, baut } = ton(), aus = audio.bus();
-    const neu = baut(() => { audio.stoffklang('ohne Klang', 0.5, aus); audio.stoffklang(HIMMEL[name], 0.5, aus); });
-    assert.deepEqual(audio.gespielt, { [name]: 1 }, name);
-    assert.ok(neu.length >= 3 && neu.length <= 12, `${name}: ${neu.length} Knoten`);
-    const ziele = new Set(neu.flatMap((k) => k.nach).filter((z) => !neu.includes(z)));
-    assert.deepEqual([...ziele].filter((z) => z !== aus.dry && z !== aus.wet), [], `${name}: am Ausgang vorbei`);
-    assert.ok(ziele.has(aus.dry) && ziele.has(aus.wet), name);
-    for (const q of neu.filter((k) => 'von' in k)) assert.ok(q.von === 0.5 && q.bis > q.von && q.bis <= 2.5 + 1e-9, `${name}: ${q.von} bis ${q.bis}`);
-    for (const k of neu.filter((x) => x.art === 'BufferSource')) assert.ok(k.buffer === audio._rauschen && k.buffer, name);
-    // der höchste Punkt jeder Hüllkurve: der Pegel aus dem Rezept, beim Rauschen mal dem Ausgleich
-    const huellen = neu.filter((k) => k.gain?.verlauf.length).map((k) => Math.max(...k.gain.verlauf.map((v) => v[1])));
-    KLAENGE[name].schichten.forEach((s, i) => {
-      const soll = s.pegel * Math.max(...s.verlauf.map(([, a]) => a)) * (s.filter ? W.rauschAusgleich(s.filter, 48000) : 1);
-      assert.ok(Math.abs(huellen[i] / soll - 1) < 1e-9, `${name}, Schicht ${i + 1}: ${huellen[i]} statt ${soll}`);
-    });
   }
 });
 test('Stumm: kein Knoten, kein Zähler; «Ton aus» blendet den Ausgang für alle aus', () => {
   const { audio, baut, bild } = ton({ stumm: true });
-  const tun = () => { for (const h of Object.values(HIMMEL)) audio.stoffklang(h, 0, null); audio.abbau(true); audio.aufbau(BRETT, 0); bild(); };
+  const tun = () => { audio.hit(1); audio.chord([1, 4]); audio.abbau(true); audio.aufbau(BRETT, 0); bild(); };
   assert.deepEqual([baut(tun), audio.gespielt], [[], {}]);
   audio.setMuted(false);
-  assert.ok(baut(tun).length > 40);
+  assert.equal(baut(tun).length, 76, 'ein Ziel 8, Akkord 30, Wechsel 38');
   audio.setMuted(true);
   assert.deepEqual(audio.master.gain.verlauf.at(-1).slice(0, 2), ['hin', 0]);
   assert.deepEqual(baut(tun), []);
 });
-/** Eine Funktion oder Methode aus levelfluss.js als Text, bis zu ihrer schliessenden Klammer auf derselben Einrückung */
+/** Eine Funktion oder Methode aus levelfluss.js (oder dem Teil text davon) als Text, bis zu ihrer schliessenden Klammer auf derselben Einrückung */
 const levelfluss = lies('src/seite/levelfluss.js');
-const stueck = (anfang) => {
-  const [, rand] = levelfluss.match(new RegExp(`^( *)${anfang.replace(/[()]/g, '\\$&')}`, 'm')) ?? assert.fail(`${anfang} nicht gefunden`);
-  const ab = levelfluss.slice(levelfluss.search(new RegExp(`^${rand}${anfang.replace(/[()]/g, '\\$&')}`, 'm')));
+const stueck = (anfang, text = levelfluss) => {
+  const [, rand] = text.match(new RegExp(`^( *)${anfang.replace(/[()]/g, '\\$&')}`, 'm')) ?? assert.fail(`${anfang} nicht gefunden`);
+  const ab = text.slice(text.search(new RegExp(`^${rand}${anfang.replace(/[()]/g, '\\$&')}`, 'm')));
   return ab.slice(0, ab.search(new RegExp(`^${rand}\\}`, 'm')) + rand.length + 1);
 };
 /** Alles, was die Funktionen sonst noch nennen: lässt sich rufen, lesen und setzen und tut nichts (als Zahl 0) */
@@ -252,26 +152,43 @@ const egal = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPr
 /** Code aus levelfluss.js mit diesen Namen; was fehlt, ist egal */
 const mit = (namen, code) => new Function('umwelt', `with (umwelt) { ${code} }`)(new Proxy(namen, { has: (_, k) => typeof k === 'string' && !(k in globalThis && !(k in namen)),
   get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : egal()) }));
-const ziel = (color) => ({ userData: { element: { ...el('target', 3, 3), color }, arrivals: [{ worldDist: 4 }] } });
+const ziel = (color) => ({ userData: { gem: egal(), element: { ...el('target', 3, 3), color }, arrivals: [{ worldDist: 4 }] } });
 
-test('Feier (celebration): der Stoffklang der Welt einmal, mit dem Akkord, über ihren Ausgang; im Würfel keiner', () => {
-  for (const wuerfel of [0, 3]) {
-    const { audio, ctx, baut } = ton(), rufe = [], echt = audio.stoffklang, plan = { antworten: [{ kristall: 0, zeit: 0.4, ton: 0.4, funken: 0 }], akkord: 0.52, tafel: 1.42, tempo: 9 };
-    audio.stoffklang = function (...x) { rufe.push(x); echt.apply(this, x); };
-    const feier = mit({ audio, cubeView: { size: wuerfel }, loesungsplan: () => plan, skyTheme: { current: 'beach' }, game: {}, CELEBRATE: { step: 0.2, chordPause: 0.12, panelDelay: 1.2 }, LOESUNG: { einatmen: 0.25 } },
-      `return { rain: egal, ende() { this.active = false; }, ${stueck('start(targets) {')}, ${stueck('cancel() {')} };`.replace('egal', '{ stop() {} }'));
-    const neu = baut(() => feier.start([ziel(1)])), aus = feier.sound;
-    if (wuerfel) { assert.deepEqual([rufe, audio.gespielt], [[], {}]); continue; }
-    assert.deepEqual(rufe.map(([h, wann, out]) => [h, wann, out === aus]), [['beach', plan.akkord, true]]);
-    const quelle = neu.filter((k) => k.art === 'BufferSource');
-    assert.deepEqual(quelle.map((q) => q.von), [plan.akkord]);
+/** Die Feier selbst: ihre Methoden als Text, die Bilder dazu sind egal */
+const FEIER = `{ rain: egal, shell: egal, raumkreis: egal, ende() { this.active = false; }, ${['start(targets) {', 'cancel() {', 'vorspiel() {', 'antwort(s) {', 'update(dt, t) {']
+  .map((m) => stueck(m, levelfluss.slice(levelfluss.indexOf('const celebration = {')))).join(', ')} }`;
+/** Knoten zum Vergleichen: Art, Werte, Zeiten und wohin sie führen (Platz in der Liste, trockener Weg oder Hall) */
+const abdruck = (knoten, audio) => knoten.map(({ art, von, bis, gain, frequency, nach }) => ({ art, von, bis,
+  ...Object.fromEntries(Object.entries({ gain, frequency }).filter(([, p]) => p).map(([n, p]) => [n, [p.value, p.verlauf]])),
+  nach: nach.map((z) => (z === audio.dry ? 'trocken' : z === audio.wet ? 'Hall' : knoten.indexOf(z))) }));
+
+test('Feier (celebration): nur die Töne der Ziele und der Akkord, in jeder Welt, im Dorf und im Würfel, über ihren Ausgang', () => {
+  assert.deepEqual([HIMMEL.length, new Set(HIMMEL).size, HIMMEL.includes('village')], [7, 7, true]);
+  const farben = [1, 4], faelle = { flach: {}, 'weniger Bewegung': { ruhig: true }, Würfel: { wuerfel: 3 } };
+  for (const himmel of HIMMEL) for (const [fall, { ruhig = false, wuerfel = 0 }] of Object.entries(faelle)) {
+    const wo = `${himmel}, ${fall}`, plan = loesungsplan([4, 6], 9, { ruhig }), { audio, ctx, baut } = ton();
+    const feier = mit({ audio, cubeView: { size: wuerfel, glow() {} }, loesungsplan: () => plan, skyTheme: { current: himmel },
+      CELEBRATE: { step: 0.2, chordPause: 0.12, panelDelay: 1.2, shockSpeed: 4, shockReach: 5 }, LOESUNG: { einatmen: 0.25 } }, `return ${FEIER};`);
+    const neu = baut(() => feier.start(farben.map(ziel))), aus = feier.sound;
+    assert.deepEqual([...new Set(arten(neu))].sort(), ['Gain', 'Oscillator'], `${wo}: weder Rauschen noch Filter`);
+    assert.equal(arten(neu).filter((a) => a === 'Oscillator').length, 2 * 3 + 2 * 4 + 2, `${wo}: je Ziel drei Teiltöne, im Akkord je Farbe vier und das tiefe A mit zwei`);
+    // dieselben Töne einzeln gebaut: gleich viele Knoten, zur selben Zeit, gleich laut
+    const einzeln = ton(), soll = einzeln.baut(() => {
+      const out = einzeln.audio.bus();
+      farben.forEach((farbe, i) => einzeln.audio.hit(farbe, wuerfel ? i * 0.2 : plan.antworten[i].ton, { octave: 2, gain: 0.04, out }));
+      einzeln.audio.chord(farben, wuerfel ? 0.2 + 0.12 : plan.akkord, out);
+    });
+    assert.deepEqual(abdruck(neu, audio), abdruck(soll, einzeln.audio), `${wo}: genau die Töne der Ziele und der Akkord`);
+    // auch während sie läuft, über den Akkord hinaus, kommt nichts dazu
+    assert.deepEqual(baut(() => { for (let i = 0; i < 12; i++) feier.update(0.1, 0); }), [], `${wo}: beim Laufen`);
+    assert.deepEqual([feier.chordDone, feier.active, audio.gespielt], [true, true, {}], wo);
     // Abbruch (wieder verdreht, «Weiter», Neustart): Alles, was die Feier baut, hängt an ihrem Ausgang, und der blendet aus
     const enden = new Set(neu.flatMap((k) => k.nach).filter((z) => !neu.includes(z)));
     assert.deepEqual([...enden].sort(), [audio.dry, audio.wet].sort());
     assert.deepEqual(neu.filter((k) => k.nach.includes(audio.dry) || k.nach.includes(audio.wet)), [aus.dry, aus.wet]);
     ctx.currentTime = 0.9;
     feier.cancel();
-    assert.deepEqual([aus.dry, aus.wet].map((g) => g.gain.verlauf.at(-1)), [['hin', 0, 0.9, 0.05], ['hin', 0, 0.9, 0.05]]);
+    assert.deepEqual([aus.dry, aus.wet].map((g) => g.gain.verlauf.at(-1)), [['hin', 0, 0.9, 0.05], ['hin', 0, 0.9, 0.05]], wo);
     assert.equal(feier.sound, null);
   }
 });

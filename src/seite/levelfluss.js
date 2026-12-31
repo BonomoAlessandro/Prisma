@@ -378,7 +378,6 @@ const celebration = {
     else if (this.plan.tempo) this.plan.antworten.forEach((a, i) => { if (a.ton !== null) ton(this.colors[i], a.ton); });
     else for (const color of new Set(this.colors)) ton(color, LOESUNG.einatmen); // alle zugleich: jede Farbe einmal
     audio.chord(this.colors, this.chordAt, out);
-    if (this.plan) audio.stoffklang(skyTheme.current, this.chordAt, out); // mit dem Lichtring
     adaptiveResolution.hold(this.chordAt + 3); // Funken und Bloom-Puls nicht als Leistungsproblem werten
   },
 
