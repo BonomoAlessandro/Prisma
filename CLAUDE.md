@@ -35,11 +35,12 @@ Abschnitt Tests.
 **«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Alle drei Wellen sind gebaut, vom Nutzer
 an Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
 zwölf Punkten Nacharbeit am 26.12.2026; Welle 3 am 30.12.2026, die Töne hat der Nutzer der Leitung überlassen; es gibt
-keinen Schalter `?w2=`, `?nach=` oder `?w3=` mehr). Noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist
+keinen Schalter `?w2=`, `?nach=`, `?w3=` oder `?n3=` mehr; nach der Neubenotung vom 30.12.2026 kamen Fehlerbehebungen und
+die Nachlese zu Welle 3 dazu, sechs gewählte Punkte, fest seit 31.12.2026). Noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist
 das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die Referenzen des Bildvergleichs sind veraltet und
 werden als Nächstes neu geschrieben** (bis dahin ist der Bildvergleich kein Massstab; Umbauten mit einem Pixelvergleich
 vorher gegen nachher belegen, Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen
-nicht, wann eine Animation beginnt). Offen: Neubenotung, Referenzen neu, ganzer Testsatz fürs Handy, Aufräumen.
+nicht, wann eine Animation beginnt). Offen: Referenzen neu, ganzer Testsatz fürs Handy, Aufräumen.
 **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide, nächste Schritte, Aufräumliste); das Konzept ist
 `.scratch/aussehen/spec.md`.
 

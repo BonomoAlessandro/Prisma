@@ -4,7 +4,7 @@
 Berichte der Umsetzer: ../uebergabe/welle-3/n3-a/bericht.md, ../uebergabe/welle-3/n3-b/bericht.md · Vorbild für Ablauf
 und Beleg: 23-welle-3-wahl-fest.md · Übergabe: ../STAND.md, Abschnitt «Stand 31.12.2026»
 
-**Status:** ready-for-agent
+**Status:** ready-for-human (31.12.2026: umgesetzt, reviewt und lokal nach `feature/aussehen` gemergt, 6f011f1; Bericht `uebergabe/welle-3/fest4/bericht.md`. Aus dem Review dazu: Tests 1ced453, Behebung «neues Brett im Wisch» 868489e. Es fehlt die Abnahme am Poco)
 
 **Blocked by:** nichts (25 ist gemergt, b151477)
 
