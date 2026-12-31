@@ -4,7 +4,7 @@
 Aufnahmen des heutigen Stands: ../uebergabe/neu4/ · Übergabe: ../STAND.md, Abschnitt «Stand 30.12.2026» · Die
 Fehler aus der Neubenotung behebt ein eigener Auftrag (Branch `feature/aussehen-nach3`, ohne Schalter).
 
-**Status:** ready-for-agent
+**Status:** ready-for-human (31.12.2026: beide Pakete gebaut, reviewt und nach `feature/aussehen` gemergt, b151477; Branches hiessen `feature/aussehen-n3-a` und `-n3-b`; die Vorschauseite ist angelegt, es fehlt die Wahl des Nutzers, danach ein eigenes Ticket für das Festschreiben)
 
 ## Ziel
 
