@@ -28,3 +28,15 @@ GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh ti
 Die Zahlen decken sich mit ST 6.1 (dort 2,10 und 2,81 ms; Streuung ± 0,1 ms von Lauf zu Lauf).
 
 Dateien: `backgrounds/forest` base 1 444 633 Bytes, hd 4 561 255 Bytes; Strand base 1 924 314, hd 3 255 288.
+
+## Neuer Wald, Nahbereich (Ticket 01), gerechnet aus der Blender-Szene
+
+Kein Lauf im Spiel: `vorschau.py` zählt die nahen Fichten, deren Hüllquader im Sichtfeld liegt (wie `cullInstances`). Dazu
+kommen die Felsgruppen als ein Netz (3522 Ecken, 2076 Dreiecke).
+
+| Ansicht (vier Richtungen) | Instanzen | Dreiecke | Ecken |
+| --- | --- | --- | --- |
+| Handy von oben | 29 bis 34 | 10 982 bis 12 198 | 20 601 bis 22 737 |
+| Handy flach | 48 bis 69 | 17 808 bis 23 822 | 32 919 bis 43 839 |
+| Quer | 64 bis 83 | 23 390 bis 30 022 | 43 470 bis 55 683 |
+| Quer flach, geradeaus | 89 | 32 080 | 58 923 |

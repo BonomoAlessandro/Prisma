@@ -43,3 +43,34 @@ Ferne, Berge, Himmel, Export, Packen, Spiel (Ticket 03). Kein langes Rendern.
 - Lokal committet auf `feature/skybox-wald` (kein Push).
 
 ## Comments
+
+- 1.1.2027 (Opus 5.6, Umsetzung): Etappen 0 bis 2 gebaut. Zur Gestaltungsprüfung bereit, im Spiel noch nicht gesehen
+  (kein Export in diesem Ticket).
+  - **Dateien:** `tests/himmel-kosten.js`, `tools/blender/kopflos.py`, `tools/blender/vorschau.py` (Einzelbild und
+    Standardsatz, Messwerte nach AD 5, Brett als Platzhalter, Schalter `scharf`: Fichten und Felsen ungemalt wie am
+    Handy), `wald_mcp.plan(stil)`, Stil `forest`, `szenen/forest/szene.py` und `fichte.py`. Aufrufe stehen in den
+    Dateiköpfen; Modellblatt: `kopflos.py -- ruf forest modellblatt <ordner>`.
+  - **Vorschauen:** `tools/blender/out/forest/vorschau/` (nicht im Git): `modellblatt_seite.png`, `modellblatt_oben.png`,
+    `handy_*`, `handyflach_*`, `quer_*` (000, 090, 180, 270), `querflach_000.png`.
+  - **Mond 45°:** Bei 38° laufen die Schatten der Saumbäume als lange Zungen durch die Lichtung und das Bild wird
+    dunkler (Median L 38), bei 52° verlieren die Kronen die dunkle Hälfte und die Lichtung wird flau (L 46). Verglichen
+    in der Ausgangsansicht auf einem Zwischenstand.
+  - **Zahlen:** 397 nahe Fichten (83, 196, 69 Fichten, 23 Jungfichten, 26 Dürrständer); Ecken / Dreiecke je Modell
+    837/450, 681/362, 669/354, 483/260, 126/150; Felsgruppen 3522 / 2076 (68 Blöcke, ein Netz). Im Bild am Handy von oben
+    höchstens 34 Instanzen, 12 198 Dreiecke, 22 737 Ecken, flach 69, 23 822, 43 839 (gerechnet wie `cullInstances`, ohne
+    Felsen). Bau 50 s, Vorschau 14 bis 23 s je Bild.
+  - **Abweichungen:** (1) Äste und Kern sind ebene Vielecke mit eigenen Ecken statt `blatt`: Der Shader des Spiels rundet
+    das Sechseck zur Zunge und mittelt die Normale am First, die harte Kante ginge verloren. Beim Packen also das
+    allgemeine Netz von `pack_model` nehmen; rund 51 kB roh, knapp 70 kB als Base64. (2) Eigener Felsblock `block()` statt
+    `S.boulder`: fünf bis sechs Seiten und klare Brüche nach AD 3.4, `boulder` behält runde Reste. (3) Felsen bis 3,1 m
+    statt 1,5 m (AD 3.4), weil sie nach Spec als eigenes Netz kommen. (4) Platten liegen als geborstene Felsplatten im
+    Gras, nicht als Trittsteine im Pfad. (5) Füllung und Grundlicht sind aus der Palette zurückgerechnet statt
+    (0,55 / 0,65 / 1,0) × Anteil. (6) Gras wirft keinen Schatten (gemalte Striche). (7) Hinter 48 m stehen Fichten bis
+    92 m und ein leerer Hang als Platzhalter, damit die flachen Ansichten lesbar sind.
+  - **Noch nicht erfüllt (AD 5):** Kriterium 9: von oben sind nach Messung 19 bis 24 % ruhig statt 55 %. Kriterium 4:
+    warm 0,5 bis 1,8 % statt 2 bis 6 % (ohne Glühwürmchen). Kriterium 6, streng gelesen: Der Baumschatten unten links in
+    der Ausgangsansicht misst rund 45 % der Bildbreite. Median von oben ohne Brett L 43 bis 47, mit Brett 35 bis 41
+    (Ziel 30 bis 36). Blick 270° liegt im Band der Kopfzeile mit L 35,0 genau an der Grenze. Quer stehen bis
+    58 923 Ecken im Bild, über der Grenze von 50 000, die am Handy eingehalten ist.
+  - **Für Ticket 03:** `wald_mcp.plan('forest')` liefert noch dieselben 13 Schritte wie `anime`; was davon bleibt,
+    entscheidet die Spec.

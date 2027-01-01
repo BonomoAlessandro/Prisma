@@ -9,6 +9,7 @@
 #   scharf     wie am Handy im Spiel: Pinselstriche nur über dem Panorama, was das Spiel zeichnet bleibt ungemalt (der
 #              Pinsel ist dort aus); drei Renderings statt einem
 #   roh        zusätzlich ungemalt
+#   licht=<h>  Hauptlicht auf die Höhe h (Grad) gestellt, Richtung gleich: zum Vergleichen
 #   x2         doppelte Auflösung (Gerätepixel bei Pixelverhältnis 2)
 # Je Bild Messwerte nach den Abnahmekriterien (Helligkeit L*, dunkle und warme Anteile, ohne das Brett) und die Kosten
 # der nahen Pflanzen im Bild (Hüllquader im Sichtfeld wie cullInstances).
@@ -18,7 +19,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 argv = sys.argv[sys.argv.index('--') + 1:]
-STIL = argv[0]
+STIL = argv[0] if __name__ == '__main__' else os.environ['WALD_STIL']   # eingebunden (Modellblatt) ohne Argumente
 os.environ['WALD_STIL'] = STIL
 from wald_lib import aces_game, srgb_encode
 from wald_io import save_image, load_exr
@@ -137,7 +138,7 @@ def lab_hue(disp):
     return L, H, d / np.maximum(mx, 1e-6)
 
 
-def messen(name, disp, frei):
+def messen(name, disp, frei, ganz):
     """Messwerte nach AD 5 über 8 × 8 Pixel gemittelt, ohne das Brett (frei): Helligkeit, Dunkles, warme und kühle
     Anteile, Band der Kopfzeile (oberste 15 %)"""
     h, w = disp.shape[0] // 8 * 8, disp.shape[1] // 8 * 8
@@ -145,11 +146,15 @@ def messen(name, disp, frei):
     f = frei[:h, :w].reshape(h // 8, 8, w // 8, 8).mean((1, 3)) > 0.99
     L, H, sat = lab_hue(b)
     v = L[f]; n = max(len(v), 1)
+    # ruhig: Fenster von 40 Pixeln, in denen L (je 8 × 8 Pixel) um weniger als 8 schwankt
+    fenster = lambda q: np.stack([q[i:q.shape[0] - 4 + i, j:q.shape[1] - 4 + j] for i in range(5) for j in range(5)])
+    ganz_frei, W = fenster(f).all(0), fenster(L)
+    ruhig = 100.0 * ((W.max(0) - W.min(0) < 8) & ganz_frei).sum() / max(ganz_frei.sum(), 1)
     kopf = L[:int(0.15 * len(L))]
     teil = lambda m: 100.0 * (m & f).sum() / n
-    print('MESSUNG %s: L Median %.1f (10 %% %.1f, 90 %% %.1f, min %.1f) | unter L 12 %.1f %% | H 160–215 %.0f %%, 215–260 %.0f %%, '
-          'warm 30–75 %.1f %% | Kopfzeile L %.1f ± %.1f' % (name, np.median(v), *np.percentile(v, (10, 90)), v.min(), teil(L < 12),
-          teil((H >= 160) & (H < 215)), teil((H >= 215) & (H < 260)), teil((H >= 30) & (H < 75) & (sat > 0.08)), kopf.mean(), kopf.std()), flush=True)
+    print('MESSUNG %s: L Median %.1f, mit Brett %.1f (10 %% %.1f, 90 %% %.1f, min %.1f) | unter L 12 %.1f %% | H 160–215 %.0f %%, 215–260 %.0f %%, '
+          'warm 30–75 %.1f %% | ruhig %.0f %% | Kopfzeile L %.1f ± %.1f' % (name, np.median(v), ganz, *np.percentile(v, (10, 90)), v.min(), teil(L < 12),
+          teil((H >= 160) & (H < 215)), teil((H >= 215) & (H < 260)), teil((H >= 30) & (H < 75) & (sat > 0.08)), ruhig, kopf.mean(), kopf.std()), flush=True)
 
 
 def kosten(name, w, h, fov):
@@ -220,11 +225,13 @@ def bild(ansicht, grad, name, ordner, schalter):
         save_image(srgb_encode(aces_game(lin * S['belichtung'])), os.path.join(ordner, name + '_roh.png'))
     print('RENDERZEIT %s %d × %d: %.1f s' % (name, w, h, t), flush=True)
     lagen = brett(w, h, fov)
-    messen(name, disp, 1 - np.clip(sum(c for c, _ in lagen), 0, 1))
     kosten(name, w, h, fov)
+    mit = disp
+    for c, f in lagen:
+        mit = mit * (1 - c[..., None]) + f * c[..., None]
+    messen(name, disp, 1 - np.clip(sum(c for c, _ in lagen), 0, 1), np.median(lab_hue(mit)[0]))
     if 'brett' in schalter:
-        for c, f in lagen:
-            disp = disp * (1 - c[..., None]) + f * c[..., None]
+        disp = mit
     save_image(disp, os.path.join(ordner, name + '.png'))
 
 
@@ -242,6 +249,11 @@ if __name__ == '__main__':
     os.makedirs(ordner, exist_ok=True)
     anime.OUT = ordner   # Zwischenbilder des Filters nicht nach out/<stil>
     setup(int(spp))
+    for h in [float(a[6:]) for a in schalter if a.startswith('licht=')]:
+        ob = next(o for o in sc.objects if o.type == 'LIGHT' and o.get('hauptlicht'))
+        d = ob.matrix_world.to_3x3() @ Vector((0, 0, 1))
+        f = math.cos(math.radians(h)) / math.hypot(d.x, d.y)
+        ob.rotation_euler = Vector((d.x * f, d.y * f, math.sin(math.radians(h)))).to_track_quat('Z', 'Y').to_euler()
     for ansicht, grad, name in aufnahmen:
         bild(ansicht, grad, name, ordner, schalter)
     for f in ('_kuw_in.exr', '_kuw_out.exr'):
