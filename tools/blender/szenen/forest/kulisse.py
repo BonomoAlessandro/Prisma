@@ -18,6 +18,8 @@ FELS = {'kante': (0.0349, 0.0548, 0.0696),         # L 64
         'schattenhell': (0.0099, 0.0144, 0.0276),  # 30
         'schatten': (0.0075, 0.0101, 0.0189),      # 24
         'fuge': (0.0036, 0.0044, 0.0079)}          # 12
+STUFEN = list(FELS)
+KIESEL = np.array([1.12, 1.06, 0.80])   # Steine am Pfad weniger blau
 MOOS = {'hell': (0.0139, 0.0373, 0.0319), 'licht': (0.0107, 0.0275, 0.0247), 'schattenhell': (0.0080, 0.0171, 0.0205),
         'schatten': (0.0061, 0.0127, 0.0158)}      # L 50, 42, 32, 26
 
@@ -30,7 +32,7 @@ def _schnitt(bm, nrm, off):
         bmesh.ops.holes_fill(bm, edges=edges, sides=0)
 
 
-def _rohling(seed, platte=False):
+def _rohling(seed):
     """Ein Felsblock aus dem Würfel geschnitten: fünf bis sechs ungleiche Seiten um einen gestreckten Grundriss, zwei davon
     schräge Schultern, eine geneigte Deckfläche, dazu abgeschlagene Ecken"""
     rng = np.random.default_rng(seed)
@@ -43,18 +45,18 @@ def _rohling(seed, platte=False):
     for k in range(n):
         a = a0 + (k + rng.uniform(-0.38, 0.38)) * 2 * np.pi / n
         weit = math.hypot(lang * math.cos(a), quer * math.sin(a))   # Stützweite der Ellipse in dieser Richtung
-        nz = rng.uniform(0.45, 0.70) if k in schulter and not platte else rng.uniform(0.04, 0.26)
+        nz = rng.uniform(0.45, 0.70) if k in schulter else rng.uniform(0.04, 0.26)
         h = math.sqrt(1 - nz * nz)
         _schnitt(bm, (h * math.cos(a), h * math.sin(a), nz), weit * h + (0.30 * nz if k in schulter else 0.05 * nz))
-    b, w = rng.uniform(0, 2 * np.pi), math.radians(rng.uniform(9, 19) if not platte else rng.uniform(3, 8))
+    b, w = rng.uniform(0, 2 * np.pi), math.radians(rng.uniform(9, 19))
     _schnitt(bm, (math.sin(w) * math.cos(b), math.sin(w) * math.sin(b), math.cos(w)), 0.50)
     def ecke(a, nz, tief):
         h = math.sqrt(1 - nz * nz)
         d = np.array([h * math.cos(a), h * math.sin(a), nz])
         _schnitt(bm, d, max(np.array(v.co[:]) @ d for v in bm.verts) - tief)
-    for k in range(3 if not platte else 1):   # Abschläge an der Oberkante
+    for k in range(3):   # Abschläge an der Oberkante
         ecke(b + 2.1 * k + rng.uniform(0.3, 1.6), rng.uniform(0.55, 0.82), rng.uniform(0.07, 0.15))
-    for k in range(2 if not platte else 0):   # Ecken im Grundriss
+    for k in range(2):   # Ecken im Grundriss
         ecke(rng.uniform(0, 2 * np.pi), rng.uniform(0.10, 0.35), rng.uniform(0.05, 0.11))
     _schnitt(bm, (0, 0, -1), 0.40)
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(4), verts=bm.verts[:], edges=bm.edges[:])
@@ -75,18 +77,18 @@ def von_oben(V, F):
 
 
 _BLOCK = {}
-def block(nr, platte=False):
+def block(nr):
     """Felsblock der Form nr, Höhe 1, rund 1,3 × 0,9 breit. Gewählt für die Sicht von oben: fünf bis neun Flächen, keine
     über 40 % des Umrisses (kein Vieleck mit Deckel)"""
-    if (nr, platte) not in _BLOCK:
+    if nr not in _BLOCK:
         for seed in range(1000 * nr + 40, 1000 * nr + 2040):
-            V, F = _rohling(seed, platte)
+            V, F = _rohling(seed)
             a = von_oben(V, F)
             hoch = V[V[:, 2] > 0.66]   # wuchtig: oben noch gut halb so lang wie am Fuss, keine Pyramide
-            if platte or (a[0] < 0.40 and a[2] > 0.10 and 5 <= (a > 0.04).sum() <= 9 and len(hoch) and np.ptp(hoch, 0)[:2].max() > 0.58 * np.ptp(V, 0)[:2].max()):
+            if a[0] < 0.40 and a[2] > 0.10 and 5 <= (a > 0.04).sum() <= 9 and len(hoch) and np.ptp(hoch, 0)[:2].max() > 0.58 * np.ptp(V, 0)[:2].max():
                 break
-        _BLOCK[nr, platte] = V, F
-    return _BLOCK[nr, platte]
+        _BLOCK[nr] = V, F
+    return _BLOCK[nr]
 
 
 def kiesel(seed):
@@ -99,8 +101,9 @@ def kiesel(seed):
     return np.r_[unten, oben], [[k, (k + 1) % 5, 5 + (k + 1) % 5, 5 + k] for k in range(5)] + [[5, 6, 7, 8, 9]]
 
 
-def _fasen(V, F, breit):
-    """Kanten brechen: schmale Fasen entlang den Kanten, die man von oben sieht. Rückgabe Flächen [(Ecken, ist Fase)]"""
+def _fasen(V, F, breit, mond):
+    """Kantenlicht als schmale Fläche: höchstens ein Drittel der Kanten, die man von oben sieht, und nur die zum Mond.
+    Rückgabe Flächen [(Ecken, ist Fase)]"""
     bm = bmesh.new()
     vs = [bm.verts.new(v) for v in V]
     for f in F:
@@ -111,8 +114,12 @@ def _fasen(V, F, breit):
         if len(e.link_faces) != 2 or min(f.normal.z for f in e.link_faces) < -0.1:
             return False
         return e.calc_face_angle(0) > math.radians(22) and sum(v.co.z for v in e.verts) / 2 > unten + 0.25 * hoch
-    alt = set(bm.faces)
-    res = bmesh.ops.bevel(bm, geom=[e for e in bm.edges if sichtbar(e)], offset=breit, segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
+    def zum_mond(e):
+        n = sum((f.normal for f in e.link_faces), Vector((0, 0, 0))).normalized()
+        return n.dot(Vector(mond))
+    kanten = [e for e in bm.edges if sichtbar(e)]
+    licht = sorted((e for e in kanten if zum_mond(e) > 0.62), key=lambda e: -zum_mond(e) * e.calc_length())[:max(len(kanten) // 3, 1)]
+    res = bmesh.ops.bevel(bm, geom=licht, offset=breit, segments=1, profile=0.5, affect='EDGES', clamp_overlap=True)
     fasen = set(res['faces'])
     out = [(np.array([v.co[:] for v in f.verts]), f in fasen) for f in bm.faces if f.normal.z > -0.5 and f.calc_area() > 1e-4]
     bm.free()
@@ -204,23 +211,41 @@ class Kulisse:
         self.V.extend(np.asarray(V, float).tolist()); self.C.extend(np.asarray(C, float).tolist())
         self.F.extend([[int(i) + o for i in f] for f in F]); self.art.extend([art] * len(F))
 
+    # -- flache Formen
+    def band(self, A, B, farbe, art):
+        """Streifen zwischen den Rändern A (links) und B (rechts); farbe: eine oder je Schritt"""
+        n = len(A)
+        C = np.broadcast_to(farbe, (n, 3))
+        self.netz(np.r_[A, B], [[n + i, n + i + 1, i + 1, i] for i in range(n - 1)], np.r_[C, C], art)
+
+    def form(self, R, farbe, art):
+        """Fläche im geschlossenen Rand R (gegen den Uhrzeigersinn, von der Mitte aus einsehbar)"""
+        n = len(R)
+        self.netz(np.r_[R, [R.mean(0)]], [[i, (i + 1) % n, n] for i in range(n)], np.tile(farbe, (n + 1, 1)), art)
+
+    def strich(self, ort, lang, dick, dreh, farbe, art):
+        """Pinselstrich auf dem Wasser: in der Mitte am dicksten, an den Enden spitz"""
+        d, q = np.array([math.cos(dreh), math.sin(dreh), 0]), np.array([-math.sin(dreh), math.cos(dreh), 0])
+        R = [ort + a * lang * d + b * dick * q for a, b in ((-1, 0.1), (-0.55, -0.8), (0.35, -1), (1, -0.1), (0.5, 0.75), (-0.4, 1))]
+        self.netz(R, [list(range(6))], np.tile(farbe, (6, 1)), art)
+
     # -- Felsen
-    def felsblock(self, x, y, z, b, h, w, nr, seed, platte=False, fasen=True):
+    def felsblock(self, x, y, z, b, h, w, nr, seed, fasen=True):
         """Block vormerken: Ort, Breite, Höhe, Drehung (Grad), Form (None: Kiesel),
         gebrochene Kanten; gemalt wird er in felsen()"""
         M = np.array(Matrix.Translation((x, y, z - 0.10 * h)) @ Matrix.Rotation(math.radians(w), 4, 'Z') @ Matrix.Diagonal((b * 0.85, b * 0.85, h * 1.1, 1)))
-        V, F = block(nr, platte) if nr is not None else kiesel(seed)
+        V, F = block(nr) if nr is not None else kiesel(seed)
         V = (np.c_[V, np.ones(len(V))] @ M.T)[:, :3]
-        teile = _fasen(V, F, 0.030 + 0.016 * b) if fasen else [(V[f], False) for f in F]
+        teile = _fasen(V, F, 0.055 + 0.020 * b, self.mond) if fasen else [(V[f], False) for f in F]
         teile = [(P if _normal(P)[2] > -0.5 else P[::-1], fase) for P, fase in teile]
         self.hart.extend(P for P, _ in teile)
-        return dict(teile=teile, mitte=np.array([x, y]), b=b, h=h, seed=seed)
+        return dict(teile=teile, mitte=np.array([x, y]), b=b, h=h, seed=seed, kiesel=nr is None)
 
     def ton(self, n, s, fase):
         nl = float(n @ self.mond)
         if s >= 0.5 and nl > 0.30:
-            return ('kante' if nl > 0.60 else 'mittehell') if fase else ('hell' if nl > 0.90 else 'licht' if nl > 0.62 else 'mitte')
-        return 'schattenhell' if fase or n[2] > 0.60 else 'schatten'
+            return 'kante' if fase else ('hell' if nl > 0.90 else 'licht' if nl > 0.62 else 'mitte')
+        return 'schattenhell' if n[2] > 0.60 else 'schatten'
 
     def felsen(self, bloecke):
         """Alle vorgemerkten Blöcke malen: je Fläche ein Ton, Risse, Mooskappe"""
@@ -231,7 +256,11 @@ class Kulisse:
                 n, m = _normal(P), P.mean(0)
                 s = np.mean([self.sicht(p, n) for p in [m] + [q + 0.35 * (m - q) for q in P]])
                 t = self.ton(n, s, fase)
-                self.flaeche(P, np.array(FELS[t]) * (1 if fase else rng.uniform(0.95, 1.05)))
+                h = B.get('hoechstens')   # RUHIG in szene.py
+                if h and STUFEN.index(t) < STUFEN.index(h):
+                    t = h
+                farbe = np.array(FELS[t]) * (1 if fase else rng.uniform(0.90, 0.95) if h else rng.uniform(0.95, 1.05))
+                self.flaeche(P, farbe * KIESEL if B['kiesel'] else farbe)
                 flach.append((P, n, s, t, fase))
             if B['b'] > 2.0:
                 self.riss(rng, flach)

@@ -182,6 +182,7 @@ def luft_group(S):
     dunst = t.mix(mond, t.mix(weit, (*DUNST[0], 1), (*DUNST[1], 1)), t.mix(weit, (*DUNST_MOND[0], 1), (*DUNST_MOND[1], 1)))
     # ab dem Waldrand rascher: Jede Baumreihe hebt sich von der dahinter ab
     tau = t.math('ADD', t.math('DIVIDE', lp.outputs['Ray Length'], AIR_DIST), t.maprange(d, 50.0, 160.0, 0.0, 0.55))
+    tau = t.math('ADD', tau, t.maprange(d, 35.0, 50.0, 0.0, 0.75))   # gleich hinter den Fichten des Spiels: Ihre Schattenseiten stehen davor
     f = t.math('SUBTRACT', 1.0, t.math('EXPONENT', t.math('MULTIPLY', tau, -1.0)))
     # Nebel: Rauschen nach Richtung und (logarithmisch) Abstand, so sind die Schwaden in jeder Entfernung gleich gross im Bild
     k = t.node('ShaderNodeCombineXYZ'); t.link(t.math('MULTIPLY', l, 7.0), k.inputs['Z'])

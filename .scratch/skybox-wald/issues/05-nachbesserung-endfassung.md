@@ -14,7 +14,8 @@ Spec: `../spec.md`. Mängelliste: `../pruefung-02.md` (Urteil: für die Endfassu
   bleiben, nur die Farbe wird gelbgrün; sechs Modelle, kein siebtes.
 - Kostenrahmen der Spec bleibt hart. Reserve laut Prüfung: 1194 Ecken, 0 Zeichenaufrufe, 0,06 ms quer.
 - Spielbilder neu (Handy von oben in acht Drehungen, flach in vier, quer flach), Übersichten neu.
-- **Danach anhalten und berichten.** Das Endrendern gebe ich nach einem Blick auf die Spielbilder frei.
+- **Danach anhalten und berichten.** Das Endrendern (Teil B) startet erst auf das Go des Nutzers (1.1.2027,
+  wörtlich: «pausiere auch vor dem endrendern des waldes»).
 
 **B. Endfassung**
 - Endrendern in voller Qualität (CPU, ein Blender-Prozess), Streifen, Tiefe, Ebenen, Packen.
@@ -30,3 +31,24 @@ Brettfarbe (E11, eigener Schritt danach), Referenzen des Bildvergleichs, README,
 - Alle Muss-Punkte nach Messwert behoben, jede Abweichung benannt.
 - Die Endfassung läuft im Spiel ohne Meldungen in der Konsole, Kosten im Rahmen.
 - Lokal committet auf `feature/skybox-wald` (kein Push).
+
+## Comments
+
+**1.1.2027, Teil A umgesetzt (Vorschauqualität, Stand `f1376731`), angehalten vor dem Endrendern.** Kosten: `../messwerte.md`.
+
+| Punkt | Behoben, wenn | Gemessen |
+| --- | --- | --- |
+| M1 Pfad | Übergang ≤ 8 px | 000: 4 und 0, 180: 7 und 0, 135: 6 px (bei y 1800; bei y 2000 liegt kein Pfad mehr) |
+| M1 Ufer | ≤ 8 px | Tümpel: Wasser zu Saum und Saum zu Boden je 2 bis 4 px. **Bach: aussen noch rund 25 px weich** (nasser Boden im Panorama, 090 links und 135) |
+| M1 Boden | > 85 % unter 8 L | 88 bis 96 % |
+| M2 | Tümpel ≤ L 66, Form nie breiter als 12 und höher als 5 CSS-px | L 63,8; Striche höchstens 2,9 hoch |
+| M3 Boden | ≥ L 44 | Mittel rund 48 |
+| M3 Umriss | 85 %, Diagonalen 60 % | 92 bis 97 %, Diagonalen 90 bis 94 % (wahre Brettecken; mit dem Viereck der Prüfung 41 bis 47 %) |
+| S1 | Anschnitt ≤ L 50, eine Gruppe in 270 ≤ L 48 | höchstens 49; rechte Gruppe 42 |
+| S2 Anteil | warm ≥ 1 % je Drehung | 2,6 bis 5,4 %; ohne den Pfad 090 1,4, 270 1,3, sonst 0,0 bis 0,6 % |
+| S2 Kern | Sättigung ≥ 0,3 bei ≤ L 90 | L ≤ 83, Mittel 0,31, aber 16 von 31 Kernen darunter (ab 0,22): **nur teilweise** |
+| S3 | Mittel L 10 bis 16, 95 % unter 26, Spanne ≤ 15 | 10,6 bis 12,5, **045: 9,3**; höchstens 18,8; höchstens 14,1 |
+| S4 | Wald dahinter ≥ 12 L heller | 000 rund 12, 090 10 bis 17; 270 zeigt keine Lücke |
+| S5 | gezeichnet oder weg | gezeichnet, gedämpfte Striche |
+
+Nicht gemacht (Kann): Hof um den Mond, Nebelbank in 270. Der Pfad hat weiter Sättigung 0,15.

@@ -21,7 +21,7 @@
     {
       "type": "glowParticles", "data": "schwarm", "count": 50, "seed": 70, "on": 0.8, "ring": [12, 24], "aboveFog": 1,
       "spread": 3, "lift": [0.5, 1.9], "yMax": -1.5, "ceiling": -1.0, "size": 15,
-      "color": [0.85, 1.0, 0.35], "halo": [0.35, 0.6, 0.15]
+      "color": [0.2, 0.235, 0.0], "halo": [0.11, 0.15, 0.01]
     }
   ]
 }

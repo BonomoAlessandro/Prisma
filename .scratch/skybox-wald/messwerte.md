@@ -96,3 +96,29 @@ Messungen allein, je zweimal.
 - Strand zur Kontrolle am selben Tag: 2,66 ms, 82 Aufrufe.
 - Pinsel am Handy, hochkant: aus 1,98 ms und 78 Aufrufe, Stufe 3 2,41 ms und 84, Stufe 2 2,55 ms und 84. Mit Pinsel reissen
   Zeit und Aufrufe den Rahmen; von oben ist der Unterschied kaum zu sehen.
+
+## Nachbesserung in Vorschauqualität (Ticket 05, Teil A), 1.1.2027
+
+Pfad, Ufer, Wasser und Mondstriche liegen neu als flache Formen im Netz der Kulisse. Ganzes Bild mit 24 Abtastwerten,
+Streifen mit 12, Stand `f1376731`. Selber Rechner und selbes Skript wie oben, Messungen allein.
+
+| | Vorabfassung | Teil A | Rahmen |
+| --- | --- | --- | --- |
+| `base` | 1 208 250 Bytes | 1167684 | 1,40 MB |
+| `hd` | 2 637 079 Bytes | 2369687 | 4,0 MB |
+| Grafikspeicher base, hd | 43, 214 MB | 43, 214 MB | 45, 214 MB |
+| Zeichenaufrufe hochkant, quer (844 × 390) | 78, 79 | 79, 79 | 79 |
+| Modelle, Instanzen gesamt | 6, 202 | 6, 205 | 6, 400 |
+| Dreiecke der Instanzen im Bild hochkant, quer | 13 627, 21 639 | 14 609, 23 615 | 60 000 |
+| Ecken der Instanzen im Bild hochkant, quer | 26 279, 45 328 | 26 718, 48 006 | 50 000 |
+| bildfüllende durchsichtige Ebenen, Partikel | 0, 50 | 0, 50 | 0, 50 |
+| Zeit je Bild hochkant | 1,97 / 1,99 ms | 1,99 / 2,09 ms | 2,31 ms |
+| Zeit je Bild quer | 2,15 / 2,25 ms | 2,35 / 2,35 / 2,28 / 2,23 ms (Mittel 2,30) | 2,31 ms |
+
+- **Quer liegt die Zeit am Rahmen:** zwei von vier Läufen darüber, Reserve keine. Strand quer zur Kontrolle: 2,88 ms.
+- Höchste Zahl der Ecken quer, im Spiel gezählt über 24 Drehungen und 4 Neigungen: 48 187 (Drehung 75°, von oben). Die
+  gerechnete Zählung (`vorschau.py … zaehlen`, plus 13 142 Ecken der Kulisse) ergibt nur 47 167: Das Spiel lässt am
+  Bildrand mehr Fichten stehen als die Rechnung. Massgeblich ist die Zählung im Spiel.
+- Umriss in den Diagonalen: Das Viereck, mit dem Prüfung 02 mass, liegt dort bis rund 200 px im Brett; beide Messpunkte
+  fallen dann auf das Brett. Mit den Ecken des Bretts im Bild (540/574, 1279/1167, 540/1907, −198/1167): 90 bis 94 %,
+  mit dem Viereck der Prüfung 41 bis 47 %.
