@@ -84,7 +84,7 @@ alten Fassung (`anime`, `toonInstances`, `mistSheets`).
 `../messwerte.md`.
 - **F1:** Felsen, Stümpfe, Stamm, Farne, Gras, Kiesel bis 25 m sind ein Netz mit gemalten Farben je Ecke (`kulisse.py`),
   ein Modell in `paintedInstances`; keine Felstextur, kein `bakedMesh`. Im Spiel gemessen: Felsflächen (95 %) L 52 bis 56,
-  heller Boden L 46 bis 51. Nur die schmalen Kantenlichter liegen mit L 59 bis 62 um 11 bis 16 darüber.
+  heller Boden L 46 bis 51. Nur die schmalen Kantenlichter liegen mit L 59 bis 62 um 9 bis 16 darüber.
 - **F2:** Der Boden im Panorama hat nur noch weiche Felder. Die Treppen kamen vom Zellmuster im Material, nicht vom
   Vorschau-Rauschen (Ausschnitt in Endauflösung, 32 Abtastwerte). Die blaue Form in 090 ist der gewollte Tümpel (AD 3.5,
   Blickpunkt 2), jetzt mit Spiegelbild des Monds. Der Pfad verliert sich ab 20 m im Wald.
