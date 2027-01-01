@@ -40,7 +40,7 @@ von rund 30 m um das Brett (ST 1.3). Dieses Bild ist das Hauptbild.
 | E10 | Pinsel am Handy | Aus (`"mobile": 0`). In der Gestaltungsprüfung drei Fassungen vergleichen (aus, 3, 2). An nur mit Akkuvergleich am Poco und Ja des Nutzers | ST 6.3 |
 | E11 | Moosbrett | Zuerst unverändert. Die Nachfärbung (`#1D4A57` nach `#1E5850`, AD 4.1) ist ein **eigener Commit** nach der Gestaltungsprüfung, nur Daten (`pack.mjs forest --brett`), weil sie die Wahl des Nutzers vom 9.11.2026 ändert | AD 4.1 |
 | E12 | Lichter von Noas Dorf, goldene Lärchen | Nicht in dieser Runde | AD 6 |
-| E13 | Spielcode | Unter `src/` keine Änderung nötig (ST 2.11). Zeigt sich doch eine: klein halten, begründen, Tests des Teils | ST 2.11 |
+| E13 | Spielcode | Unter `src/` keine Änderung nötig (ST 2.11). Zeigt sich doch eine: klein halten, begründen, Tests des Teils. Zugelassen am 1.1.2027: Option `on` an `glowParticles` (Anteil der Zeit an, Vorgabe 0.3 = bisheriges Verhalten), damit 4 bis 8 Glühwürmchen im Bild leuchten, ohne mehr Partikel | ST 2.11 |
 | E14 | Rendern | CPU (dieser Rechner hat nur eine Intel Arc 140T, kein OptiX; ST 7.2). Headless über `kopflos.py`, immer `--python-exit-code 1`, immer nur ein Blender-Prozess | ST 7 |
 
 ## Kostenrahmen (hart)
