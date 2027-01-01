@@ -1,7 +1,8 @@
 # Läufe ohne MCP: blender -b [<stil>.blend] --python-exit-code 1 --python kopflos.py -- <befehl> <stil> […]
 #   bau <stil>                     Szene neu bauen und als <stil>.blend speichern (wie wald_mcp.neu, ohne Zeitgeber)
 #   lauf <stil> <skript> <…>       ein Schritt wie wald_mcp.run
-#   skybox <stil>                  alle Schritte der Skybox der Reihe nach (wald_mcp.plan), danach export
+#   skybox <stil> [<ganz> <str>]   alle Schritte der Skybox der Reihe nach (wald_mcp.plan), danach export; mit
+#                                  Abtastwerten für das ganze Bild und die Streifen: Vorabfassung
 #   export <stil>                  nur die Daten der Ebenen (sky/<stil>/ebenen.json)
 #   ruf <stil> <funktion> [<…>]    eine Funktion der Szene (etwa modellblatt), Argumente als Text
 # bau und ruf laufen ohne offene Datei (--factory-startup), die übrigen brauchen die gespeicherte Szene. Immer mit
@@ -21,6 +22,8 @@ elif befehl == 'lauf':
     wald_mcp.run(*rest, stil=stil)
 elif befehl == 'skybox':
     for schritt in wald_mcp.plan(stil):
+        if rest and schritt[1] in ('full', 'band'):
+            schritt = schritt[:-1] + (int(rest[schritt[1] == 'band']),)
         t1 = time.time()
         wald_mcp.run(*schritt, stil=stil)
         print('FERTIG', ' '.join(map(str, schritt)), '%.0f s' % (time.time() - t1), flush=True)

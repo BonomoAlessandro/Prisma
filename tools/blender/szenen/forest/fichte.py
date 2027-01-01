@@ -1,16 +1,18 @@
 # Modelle der Wald-Skybox (szene.py daneben), gebaut mit Builder aus szenen/beach/pflanzen.py. Jedes Modell hat die Höhe
 # 1 (Fuss im Ursprung, Blender-Achsen: z oben); die Instanzen skalieren es. Rückgabe wie dort: V, F, M, T, P.
-# Material: 0 Holz, 1 Nadeln, 2 Kern der Krone (dunkel), 3 Kraut, 4 dürres Kraut, 5 Moos, 6 Pilz.
+# Material: 0 Holz, 1 Nadeln, 2 Kern der Krone (dunkel), 3 Kraut, 4 dürres Kraut, 5 Moos, 6 Pilz, 7 Halme
+# Ton in Ton mit dem Boden.
 # Formensprache wie die Felsen am Strand: ebene Flächen mit harten Kanten, je Fläche ein Ton. Eine Astmasse ist ein Dach
 # aus zwei ebenen Hälften (First vom Stamm zur Spitze), jede Hälfte ein eigenes Vieleck ohne gemeinsame Ecken: Blender
 # und das Spiel (Normalen aus den Dreiecken) schattieren sie darum flach. Als Blatt (Form 'blatt') rundete der Shader
 # des Spiels das Sechseck zur Zunge und mittelte die Normalen am First: Die Kante verschwände.
 import numpy as np
 
-HOLZ, NADELN, KERN, KRAUT, DUERR, MOOS, PILZ = range(7)
-# Umriss einer Asthälfte (entlang, quer in halben Breiten) und Ton je Ecke: gezackt wie Zweige, innen dunkel, die Spitzen hell
-HAELFTE = np.array([(0.0, 0.0), (1.0, 0.0), (0.80, 0.34), (0.76, 0.74), (0.55, 0.62), (0.40, 1.0)])
-HAELFTE_TON = np.array([-0.30, 0.34, 0.10, 0.30, -0.02, 0.12])
+HOLZ, NADELN, KERN, KRAUT, DUERR, MOOS, PILZ, HALME = range(8)
+# Umriss einer Asthälfte (entlang, quer in halben Breiten) mit einer Kerbe und Ton je Ecke: innen dunkel (dort liegt der
+# Schatten der Etage darüber, lesbar auch mit dem Mond im Rücken), die Spitze hell
+HAELFTE = np.array([(0.0, 0.0), (1.0, 0.0), (0.68, 0.38), (0.52, 1.0)])
+HAELFTE_TON = np.array([-0.40, 0.40, 0.02, 0.06])
 
 
 def _rohr(b, pts, radien, seiten, mat, ton):
@@ -23,7 +25,7 @@ def _ast(b, rng, fuss, az, neigung, L, W, falte, ton, mat=NADELN, fein=True):
     d = np.array([np.cos(neigung) * np.cos(az), np.cos(neigung) * np.sin(az), np.sin(neigung)])
     s = np.array([-np.sin(az), np.cos(az), 0.0])
     n = np.cross(d, s)
-    form, tf = (HAELFTE, HAELFTE_TON) if fein else (HAELFTE[[0, 1, 5]], HAELFTE_TON[[0, 1, 5]])
+    form, tf = (HAELFTE, HAELFTE_TON) if fein else (HAELFTE[[0, 1, 3]], HAELFTE_TON[[0, 1, 3]])
     for seite in (1, -1):
         q = s * seite * np.cos(falte) - n * np.sin(falte)
         u, v = form[:, 0].copy(), form[:, 1].copy()
@@ -33,11 +35,12 @@ def _ast(b, rng, fuss, az, neigung, L, W, falte, ton, mat=NADELN, fein=True):
 
 
 def fichte(Builder, seed, etagen=7, breite=0.25, ansatz=0.10, aeste=8, schlank=0.9, schief=0.02, luecken=0.06,
-           haengen=-0.72, zwischen=True):
+           haengen=-0.72, feine=99):
     """Fichte aus Etagen hängender Astmassen: je Etage ein Kranz grosser Dächer und darüber, um eine halbe Teilung
     versetzt, ein kürzerer. Von oben eine Rosette aus Ringen, von der Seite gestufte, gezackte Röcke. breite:
     Halbmesser der untersten Etage, ansatz: wo die Krone beginnt (Anteil der Höhe), luecken: Anteil fehlender Äste,
-    haengen: Neigung der untersten Äste (rad). Im Inneren ein dunkler Kegel, sonst sähe man durch die Krone"""
+    haengen: Neigung der untersten Äste (rad), feine: so viele Etagen von unten haben gekerbte Äste, darüber Dreiecke.
+    Im Inneren ein dunkler Kegel, sonst sähe man durch die Krone"""
     rng = np.random.default_rng(seed)
     b = Builder()
     bieg = rng.normal(0, schief, 2)
@@ -60,7 +63,7 @@ def fichte(Builder, seed, etagen=7, breite=0.25, ansatz=0.10, aeste=8, schlank=0
         m = max(5, int(round(aeste - 2.6 * u)))
         az0 = rng.uniform(0, 2 * np.pi)
         kipp, kippaz = rng.normal(0, 0.05), rng.uniform(0, 2 * np.pi)   # die Etage liegt nie ganz waagrecht
-        for lage in ((0, 1) if zwischen else (0,)):
+        for lage in ((0, 1) if u < 0.66 else (0,)):   # oben deckt der nächste Kranz die Zwischenlage zu
             for k in range(m):
                 if lage == 0 and rng.random() < luecken and u < 0.8:
                     continue
@@ -71,7 +74,7 @@ def fichte(Builder, seed, etagen=7, breite=0.25, ansatz=0.10, aeste=8, schlank=0
                 fuss = mitte(min(zspitze - R * np.tan(nb) * (1.0 if lage == 0 else 0.86), 0.97))
                 W = 1.05 * np.pi * R / m * (1.0 if lage == 0 else 0.72)
                 ton = 0.42 + 0.16 * u + (0.12 if lage else 0.0) + rng.choice([-0.10, 0.0, 0.10])
-                _ast(b, rng, fuss, az, nb, L, W, 0.50 - 0.1 * u, ton, fein=lage == 0 and u < 0.85)
+                _ast(b, rng, fuss, az, nb, L, W, 0.50 - 0.1 * u, ton, fein=lage == 0 and u < 0.85 and i < feine)
     # Wipfel: schlanke Pyramide
     fuss, r = mitte(0.83), 0.034
     spitze = mitte(1.0)
@@ -89,12 +92,12 @@ def duerrstaender(Builder, seed):
     bieg = rng.normal(0, 0.06, 2)
     mitte = lambda t: np.array([bieg[0] * t * t, bieg[1] * t * t, t])
     zs = np.array([0.0, 0.05, 0.35, 0.7, 0.94, 1.0])
-    _rohr(b, [mitte(t) for t in zs], [0.048, 0.034, 0.028, 0.021, 0.014, 0.003], 6, HOLZ, 0.85)
+    _rohr(b, [mitte(t) for t in zs], [0.048, 0.034, 0.028, 0.021, 0.014, 0.003], 6, HOLZ, 0.60)
     for k in range(15):
         t = rng.uniform(0.28, 0.93)
         az, L = k * 2.4 + rng.normal(0, 0.3), rng.uniform(0.08, 0.20) * (1.15 - t)
         d = np.array([np.cos(az), np.sin(az), rng.uniform(-0.45, 0.15)])
-        _rohr(b, [mitte(t), mitte(t) + d * L], [0.011, 0.003], 3, HOLZ, 0.7)
+        _rohr(b, [mitte(t), mitte(t) + d * L], [0.011, 0.003], 3, HOLZ, 0.5)
     return b.result()
 
 
@@ -104,9 +107,9 @@ def farn(Builder, seed):
     """Farn: Trichter aus gebogenen Wedeln, jeder ein schmales Dach mit gezacktem Rand; rund 2,4 × so breit wie hoch"""
     rng = np.random.default_rng(seed)
     b = Builder()
-    n = int(rng.integers(7, 10))
+    n = int(rng.integers(5, 8))
     for k in range(n):
-        az = k * 2 * np.pi / n + rng.normal(0, 0.18)
+        az = k * 2 * np.pi / n + rng.normal(0, 0.22)
         L = rng.uniform(1.0, 1.35)
         aus, s = np.array([np.cos(az), np.sin(az), 0.0]), np.array([-np.sin(az), np.cos(az), 0.0])
         ton = rng.uniform(0.35, 0.75)
@@ -123,17 +126,17 @@ def farn(Builder, seed):
     return b.result()
 
 
-def grasbueschel(Builder, seed, duerr=0.0, halme=(9, 14), breit=0.13):
-    """Büschel aus wenigen breiten, gebogenen Halmen (wie einzeln gesetzte Pinselstriche), gefächert, alle
-    ungefähr nach +x geweht"""
+def grasbueschel(Builder, seed, mat=KRAUT, halme=(3, 6), breit=0.20):
+    """Büschel aus drei bis fünf kurzen, breiten Halmen (wie einzeln gesetzte Pinselstriche), alle nach +x geweht: von
+    oben ein kleiner Fächer, kein Stern"""
     rng = np.random.default_rng(seed)
     b = Builder()
     wind = 0.0
     for k in range(int(rng.integers(*halme))):
-        az, L = wind + rng.normal(0, 0.50), rng.uniform(0.8, 1.7)
-        seitlich = rng.choice([-1, 1]) * rng.uniform(0.1, 0.35)   # Bogen zur Seite
+        az, L = wind + rng.normal(0, 0.30), rng.uniform(0.8, 1.2)
+        seitlich = rng.choice([-1, 1]) * rng.uniform(0.03, 0.15)   # Bogen zur Seite
         w = 0.5 * breit * rng.uniform(0.75, 1.25)
-        p = np.array([-np.sin(wind), np.cos(wind), 0.0]) * rng.normal(0, 0.38) - 0.3 * np.array([np.cos(wind), np.sin(wind), 0.0]) * rng.uniform(0, 2)
+        p = np.array([-np.sin(wind), np.cos(wind), 0.0]) * rng.normal(0, 0.24) - 0.2 * np.array([np.cos(wind), np.sin(wind), 0.0]) * rng.uniform(0, 2)
         V, hoehe = [], rng.uniform(0.30, 0.65)
         t = np.array([0, 0.35, 0.7, 1.0])
         for i in range(4):
@@ -142,7 +145,7 @@ def grasbueschel(Builder, seed, duerr=0.0, halme=(9, 14), breit=0.13):
             s = np.array([-np.sin(a), np.cos(a), 0.0]) * w * (0.7, 1.0, 0.75, 0)[i]
             V += [q - s, q + s] if i < 3 else [q]
         ton = rng.uniform(0.25, 0.85)
-        b.add(V, [[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 6]], DUERR if rng.random() < duerr else KRAUT,
+        b.add(V, [[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 6]], mat,
               np.clip([0, 0, ton - 0.1, ton - 0.1, ton, ton, ton + 0.2], 0, 1))
     return b.result()
 
@@ -182,12 +185,12 @@ def _kuppe(rng, ringe=4, seiten=12):
 
 
 def moospolster(Builder, seed):
-    """Moospolster: drei bis sieben ineinander liegende runde Kissen, flach (rund 4 × so breit wie hoch)"""
+    """Moospolster: drei bis sieben ineinander liegende kantige Kissen, flach (rund 4 × so breit wie hoch)"""
     rng = np.random.default_rng(seed)
     b = Builder()
     n = int(rng.integers(3, 8))
     for k in range(n):
-        V, F = _kuppe(rng)
+        V, F = _kuppe(rng, 2, 7)
         r = rng.uniform(0.9, 1.5) if k == 0 else rng.uniform(0.45, 1.0)
         az, d = rng.uniform(0, 2 * np.pi), 0 if k == 0 else rng.uniform(0.8, 1.9)
         h = 0.55 * r ** 0.7

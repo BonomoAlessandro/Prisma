@@ -2,8 +2,11 @@
 # wie das Panorama, in einen eigenen Ordner. Zeigt auch, was das Spiel zeichnet (Sammlung „Spiel“).
 #   blender -b <stil>.blend --python-exit-code 1 --python vorschau.py -- <stil> bild <ansicht> <grad> <spp> <name> <ordner> [Schalter …]
 #   blender -b <stil>.blend --python-exit-code 1 --python vorschau.py -- <stil> satz <spp> <ordner> [Schalter …]
-# ansicht: handy (393 × 873, Ausgangsansicht), handyflach, quer (720 × 450), querflach; grad: Drehung der Kamera
-# satz: der Standardsatz, jede Ansicht aus vier Richtungen (0°, 90°, 180°, 270°), dazu quer flach geradeaus
+# ansicht: handy (393 × 873, Ausgangsansicht), handyflach, handyquer (844 × 390), handyquerflach, quer (720 × 450),
+#   querflach; grad: Drehung der Kamera
+# satz: der Standardsatz, Handy von oben aus acht Richtungen, die übrigen aus vier (0°, 90°, 180°, 270°), dazu quer
+#   flach geradeaus
+# zaehlen: nur die Kosten der nahen Pflanzen, am Handy (hochkant, quer) je Neigung der höchste Wert über 24 Drehungen
 # Schalter:
 #   brett      das Brett als Platzhalter darübergelegt (Farben des Moosbretts), zum Beurteilen der Komposition
 #   scharf     wie am Handy im Spiel: Pinselstriche nur über dem Panorama, was das Spiel zeichnet bleibt ungemalt (der
@@ -31,6 +34,7 @@ sc = bpy.context.scene
 LEAD = 0.35   # Blickpunkt vor der Brettmitte (src/seite/kamera.js)
 #            Breite, Höhe, Sichtfeld, Neigung von der Senkrechten (rad), Abstand
 ANSICHTEN = {'handy': (393, 873, 44.0, 0.46, 28.0), 'handyflach': (393, 873, 44.0, 1.40, 28.0),
+             'handyquer': (844, 390, 32.0, 0.86, 14.36), 'handyquerflach': (844, 390, 32.0, 1.40, 14.36),
              'quer': (720, 450, 32.0, 0.86, 14.36), 'querflach': (720, 450, 32.0, 1.40, 14.36)}
 PLATTE, FELD, DICKE = 4.9, 4.2, 0.38   # halbe Kante des Bretts und des Spielfelds, Dicke (m)
 BRETT = {'rand': '#2B6B5C', 'feld': '#1E5850', 'seite': '#1A1730', 'linie': '#9DB8B4'}
@@ -139,25 +143,37 @@ def lab_hue(disp):
 
 
 def messen(name, disp, frei, ganz):
-    """Messwerte nach AD 5 über 8 × 8 Pixel gemittelt, ohne das Brett (frei): Helligkeit, Dunkles, warme und kühle
-    Anteile, Band der Kopfzeile (oberste 15 %)"""
+    """Messwerte nach AD 5 und der Zwischenprüfung über 8 × 8 Pixel gemittelt, ohne das Brett (frei): Helligkeit, drei
+    Helligkeitsgruppen, Farbfamilien, Ruhe (Fenster von 40 Pixeln: auf hellem offenem Boden, im unteren Band), Band der
+    Kopfzeile (oberste 15 %); Warmes je Pixel"""
     h, w = disp.shape[0] // 8 * 8, disp.shape[1] // 8 * 8
     b = disp[:h, :w].reshape(h // 8, 8, w // 8, 8, 3).mean((1, 3))
     f = frei[:h, :w].reshape(h // 8, 8, w // 8, 8).mean((1, 3)) > 0.99
     L, H, sat = lab_hue(b)
     v = L[f]; n = max(len(v), 1)
-    # ruhig: Fenster von 40 Pixeln, in denen L (je 8 × 8 Pixel) um weniger als 8 schwankt
+    # ruhig: Fenster von 40 Pixeln, in denen L (je 8 × 8 Pixel) um weniger als 8 (5) schwankt; heller Boden: kein Block
+    # unter L 38, unteres Band: 69 bis 92 % der Höhe, ohne Kronen und Schatten (kein Block unter L 36)
     fenster = lambda q: np.stack([q[i:q.shape[0] - 4 + i, j:q.shape[1] - 4 + j] for i in range(5) for j in range(5)])
     ganz_frei, W = fenster(f).all(0), fenster(L)
     ruhig = 100.0 * ((W.max(0) - W.min(0) < 8) & ganz_frei).sum() / max(ganz_frei.sum(), 1)
+    spanne, tief = W.max(0) - W.min(0), W.min(0)
+    anteil = lambda m, d: 100.0 * (m & (spanne < d)).sum() / max(m.sum(), 1)
+    boden = ganz_frei & (tief >= 38)
+    zeile = (np.arange(spanne.shape[0]) * 8 / h)[:, None]
+    band = ganz_frei & (tief >= 36) & (zeile >= 0.69) & (zeile + 40 / h <= 0.92)
     kopf = L[:int(0.15 * len(L))]
+    _, Hp, sp = lab_hue(disp[:h, :w])
+    warm = 100.0 * ((Hp >= 30) & (Hp < 75) & (sp > 0.15) & (frei[:h, :w] > 0.99)).sum() / max((frei[:h, :w] > 0.99).sum(), 1)
     teil = lambda m: 100.0 * (m & f).sum() / n
     print('MESSUNG %s: L Median %.1f, mit Brett %.1f (10 %% %.1f, 90 %% %.1f, min %.1f) | unter L 12 %.1f %% | H 160–215 %.0f %%, 215–260 %.0f %%, '
-          'warm 30–75 %.1f %% | ruhig %.0f %% | Kopfzeile L %.1f ± %.1f' % (name, np.median(v), ganz, *np.percentile(v, (10, 90)), v.min(), teil(L < 12),
-          teil((H >= 160) & (H < 215)), teil((H >= 215) & (H < 260)), teil((H >= 30) & (H < 75) & (sat > 0.08)), ruhig, kopf.mean(), kopf.std()), flush=True)
+          'warm je Pixel %.1f %% | ruhig %.0f %% | Kopfzeile L %.1f ± %.1f' % (name, np.median(v), ganz, *np.percentile(v, (10, 90)), v.min(), teil(L < 12),
+          teil((H >= 160) & (H < 215)), teil((H >= 215) & (H < 260)), warm, ruhig, kopf.mean(), kopf.std()), flush=True)
+    print('RINGE %s: unter 24 / 24–40 / 40–60 / darüber %.0f / %.0f / %.0f / %.0f %% | heller Boden (%.0f %% der Welt) unter 8 L %.0f %%, unter 5 L %.0f %% | unteres Band '
+          'unter 5 L %.0f %% | Kopfzeile 95 %% unter L %.1f, Spanne 5–95 %% %.1f' % (name, teil(L < 24), teil((L >= 24) & (L < 40)), teil((L >= 40) & (L < 60)), teil(L >= 60),
+          100.0 * boden.sum() / max(ganz_frei.sum(), 1), anteil(boden, 8), anteil(boden, 5), anteil(band, 5), np.percentile(kopf, 95), np.percentile(kopf, 95) - np.percentile(kopf, 5)), flush=True)
 
 
-def kosten(name, w, h, fov):
+def kosten(name, w, h, fov, still=False):
     """Nahe Pflanzen im Bild: Instanzen, Dreiecke, Ecken (Hüllquader im Sichtfeld, wie cullInstances im Spiel)"""
     ob = bpy.data.objects.get('Fichten nah')
     vor = ob and bpy.data.collections.get(ob.get('vorlagen', ''))
@@ -181,7 +197,9 @@ def kosten(name, w, h, fov):
         if (q[:, 0] > th * z).all() or (q[:, 0] < -th * z).all() or (q[:, 1] > tv * z).all() or (q[:, 1] < -tv * z).all() or (z < 0).all():
             continue
         i += 1; t += tris[var[k]]; e += ecken[var[k]]
-    print('KOSTEN %s: %d von %d Instanzen im Bild, %d Dreiecke, %d Ecken' % (name, i, n, t, e), flush=True)
+    if not still:
+        print('KOSTEN %s: %d von %d Instanzen im Bild, %d Dreiecke, %d Ecken' % (name, i, n, t, e), flush=True)
+    return i, t, e
 
 
 def malen(lin, w, h, fov):
@@ -242,8 +260,16 @@ if __name__ == '__main__':
         aufnahmen = [(ansicht, float(grad), name)]
     elif was == 'satz':
         spp, ordner, *schalter = rest
-        aufnahmen = [(a, g, '%s_%03d' % (a, g)) for a in ('handy', 'handyflach', 'quer') for g in (0, 90, 180, 270)]
+        aufnahmen = [(a, g, '%s_%03d' % (a, g)) for a, n in (('handy', 8), ('handyflach', 4), ('quer', 4)) for g in range(0, 360, 360 // n)]
         aufnahmen.append(('querflach', 0, 'querflach_000'))
+    elif was == 'zaehlen':
+        for a in ('handy', 'handyquer'):
+            w, h, fov, phi, r = ANSICHTEN[a]
+            for p in np.linspace(phi, 1.50, 5):
+                ANSICHTEN['_'] = (w, h, fov, p, r)
+                z = [kosten('', *spielkamera('_', g), still=True) for g in range(0, 360, 15)]
+                print('ZAEHLUNG %s Neigung %.2f: höchstens %d Instanzen, %d Dreiecke, %d Ecken' % (a, p, *np.max(z, 0)), flush=True)
+        raise SystemExit(0)
     else:
         raise SystemExit('unbekannt: ' + was)
     os.makedirs(ordner, exist_ok=True)
