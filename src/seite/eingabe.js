@@ -595,9 +595,12 @@ function phiLimits() {
     : { up: cameraRig.limitsPhiUp, down: cameraRig.phiMax - cameraRig.basePhi };
 }
 
-/** Zoom um den Faktor f (> 1: weiter weg), in den Grenzen von cameraRig. */
+/**
+ * Zoom um den Faktor f (> 1: weiter weg), in den Grenzen von cameraRig. Einen Rückflug bricht er nicht ab: Der fliegt nur
+ * Drehung und Neigung heim und lässt den Zoom (cameraGoHome); bräche er ab, stände ein neues Brett schräg, sobald man
+ * beim Wechsel zoomt.
+ */
 function zoomCamera(f) {
-  if (cameraRig.homing) { cameraRig.homing = null; sicht.pruefe(); }
   fuehrung.kamera();
   cameraRig.goalZoom = THREE.MathUtils.clamp(cameraRig.goalZoom * f, cameraRig.zoomMin, cameraRig.zoomMax);
 }

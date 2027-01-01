@@ -485,6 +485,23 @@ test('Neues Brett unter dem Finger: Zieht er weiter, gilt sein Zug, der Rückflu
   s.finger('pointerup', px(60));
   nah(bleibt(s, 'losgelassen')[0], bei + 10, 'beim Finger', 1e-6);
 });
+test('Neues Brett: Zoomen mit zwei Fingern bricht den Rückflug nicht ab; das Brett steht in der Ausgangsansicht, und der Zoom gilt', () => {
+  const s = spiel();
+  s.ziehe(50);
+  s.cameraGoHome();
+  s.laufe(0.2);
+  assert.ok(s.cameraRig.homing && s.grad() > 30, `sie fliegt heim, ${s.grad().toFixed(1)} Grad`);
+  s.finger('pointerdown', 0);
+  s.finger('pointerdown', 100, 0, 2);
+  s.finger('pointermove', 160, 0, 2);
+  assert.ok(s.cameraRig.goalZoom < 1, 'zoomt');
+  assert.ok(s.cameraRig.homing && !s.da(), 'der Rückflug läuft weiter');
+  s.finger('pointerup', 160, 0, 2);
+  s.finger('pointerup', 0);
+  s.laufe(3);
+  assert.deepEqual(bleibt(s, 'daheim'), [0, 0]);
+  assert.ok(s.cameraRig.goalZoom < 1 && !s.da(), 'der Zoom bleibt, kein «Sicht zurück»');
+});
 test('Neues Brett im Wisch: Kommt es zwischen der letzten Bewegung und dem Loslassen, gewinnt der Rückflug, auch wenn die Sicht da gerade durch die Ausgangsansicht geht; ein Aufsetzen dabei und ein Tipp danach drehen sie nicht', () => {
   for (const [ab, wisch] of [[0, WISCH], [30, WISCH], [-100, WISCH], [0, [-80, -160, -240, -200, -160, -120, -80, -40, 0]]]) {
     const s = spiel(), was = `aus ${ab} Grad bis ${wisch.at(-1)} px`;
@@ -517,7 +534,7 @@ function folge(nr, zaehle) {
   const r = zufall(nr), hz = [30, 60, 120][Math.floor(r() * 3)], s = spiel({ still: r() < 0.15, hz }), c = s.cameraRig;
   const wuerfle = (...a) => a[Math.floor(r() * a.length)], zahl = (a, b) => a + r() * (b - a);
   const zaehl = (k) => { zaehle[k] = (zaehle[k] ?? 0) + 1; };
-  let heim = false; // ein neues Brett ist da, und seither hat kein Finger gezogen oder gezoomt
+  let heim = false; // ein neues Brett ist da, und seither hat kein Finger gezogen
   let knopf = null; // «Sicht zurück» im laufenden Schwung: steht oder fehlt von seinem Anfang bis zum Ende
   const knopfStimmt = (was) => {
     if (s.laeuft()) { knopf ??= s.da(); assert.equal(s.da(), knopf, `${was}: «Sicht zurück» wechselt im Schwung`); return; }
@@ -575,11 +592,9 @@ function folge(nr, zaehle) {
     if (halt) bilder(Math.ceil(zahl(0.09, 0.3) * hz)); // länger als schwungFenster
     if (r() < 0.15) brett();
     const ziel = s.ziel(), flog = !!c.homing, art = wuerfle('pointerup', 'pointerup', 'pointerup', 'pointercancel', 'zwei Finger');
-    let zoomte = false;
     if (art === 'zwei Finger') {
       s.finger('pointerdown', 200, 0, 2);
-      for (let i = Math.floor(r() * 5); i > 0; i--) { s.finger('pointermove', 200 + zahl(-60, 60), 0, 2); zoomte = true; bilder(1); }
-      if (zoomte) heim = false; // der Zoom bricht den Rückflug ab
+      for (let i = Math.floor(r() * 5); i > 0; i--) { s.finger('pointermove', 200 + zahl(-60, 60), 0, 2); bilder(1); } // der Zoom bricht den Rückflug nicht ab
       const erster = () => s.finger('pointerup', w), zweiter = () => s.finger('pointerup', 200, 0, 2);
       for (const los of r() < 0.5 ? [erster, zweiter] : [zweiter, erster]) { los(); if (r() < 0.5) bilder(2); }
     } else s.finger(art, senkrecht ? 3 : w, senkrecht ? w : 3);
