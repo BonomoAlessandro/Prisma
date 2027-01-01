@@ -405,7 +405,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Tipp gilt, und nach der Enthüllung laufen höchstens 14 Elemente endlos.
   - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
     1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
-    einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen.
+    einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen. Am
+    Himmel der Übersicht rechnet die Grundlinie der Namen in jedem Format mit der Schrift, die der Stil setzt.
   - `node tests/reise.test.mjs` prüft Reise und Schrift (unter 1 s) an den Methoden aus dem Quelltext der Geschichte und
     an `src/stil/geschichte.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
     beendet, und fängt bis zum Fall weiter die Finger, das Licht bleibt bis zum Brett, landet

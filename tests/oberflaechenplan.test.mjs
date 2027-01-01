@@ -1,6 +1,6 @@
 // Masse und Takte der Oberfläche (src/oberflaechenplan.js): der Name am Stern der laufenden Welt in der Sternkarte des
 // Menüs bleibt frei vom Ring, auch am Scheitel des Atmens; die Takte am Abschluss einer Welt folgen aufeinander. Dazu
-// der Stil (src/stil/menue.css, oberflaeche.css), der dieselben Zahlen trägt. Läuft in Node ohne Browser:
+// der Stil (src/stil/menue.css, oberflaeche.css, uebersicht.css), der dieselben Zahlen trägt. Läuft in Node ohne Browser:
 // node tests/oberflaechenplan.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -42,6 +42,19 @@ test('Sternkarte: Der Name rückt nur nach aussen, höchstens so weit, wie der R
 });
 test('Sternkarte: Der Ring atmet im Stil so weit, wie die Rechnung annimmt', () => {
   assert.equal(atmen, STERNKARTE.atmen);
+});
+test('Übersicht: Die Grundlinie der Namen am Himmel rechnet in jedem Format mit der Schrift, die der Stil setzt', () => {
+  const js = readFileSync(new URL('../src/seite/oberflaeche/uebersicht.js', import.meta.url), 'utf8').replace(/\r/g, '');
+  const teil = (re) => js.match(re)?.[0] ?? assert.fail(`uebersicht.js: ${re} fehlt`);
+  const schrift = (gilt) => new Function('matchMedia', 'seiteMedia', `${teil(/const QUER = .*;/)} ${teil(/const HIMMEL = \{[^]*?\n {2}\};/)}
+    ${teil(/const schrift = .*;/)} return schrift;`)((media) => ({ matches: media === gilt }), (media) => media);
+  teil(/1\.15 \* schrift\)/); // so rechnet grund
+  // Medienabfragen des Stils, die .ueb-h-name eine Grösse geben ('' ohne Abfrage)
+  const uebersicht = stil('uebersicht'), bloecke = /^@media ([^{]+) \{\n([^]*?)^\}/gm;
+  const groessen = [['', uebersicht.replace(bloecke, '')], ...[...uebersicht.matchAll(bloecke)].map(([, media, regeln]) => [media, regeln])]
+    .flatMap(([media, regeln]) => [...regeln.matchAll(/^ *\.ueb-h-name \{ font-size: ([\d.]+)px/gm)].map(([, px]) => [media, +px]));
+  assert.deepEqual(groessen.map(([media]) => media), ['', '(max-width: 600px) and (orientation: portrait)', '(max-height: 500px)']);
+  for (const [media, px] of groessen) assert.equal(schrift(media), px, media || 'ohne Medienabfrage');
 });
 test('Abschluss: Zahlen, dann Wagen, dann Linie und Blitz, dann erst endet der Aufbau', () => {
   const { zahlen, zaehlen, wagen, blende, blitz, scheitel, hof, aufbau } = ABSCHLUSS;
