@@ -36,7 +36,7 @@ Abschnitt Tests.
 an Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
 zwölf Punkten Nacharbeit am 26.12.2026; Welle 3 am 30.12.2026, die Töne hat der Nutzer der Leitung überlassen; es gibt
 keinen Schalter `?w2=`, `?nach=`, `?w3=` oder `?n3=` mehr; nach der Neubenotung vom 30.12.2026 kamen Fehlerbehebungen und
-die Nachlese zu Welle 3 dazu, sechs gewählte Punkte, fest seit 31.12.2026). Noch nicht in `main`, die Abnahme am Poco steht aus. Massgeblich ist
+die Nachlese zu Welle 3 dazu, sechs gewählte Punkte, fest seit 31.12.2026). Am 1.1.2027 vom Nutzer am Poco abgenommen und nach `main`. Massgeblich ist
 das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die Referenzen des Bildvergleichs stehen fürs Handy
 wieder auf dem heutigen Stand** (seit 31.12.2026: nur Deutsch, Grössen `handy`, `quer`, `poco`, also
 `--sprache de --groesse handy,quer,poco`; `desktop` und Englisch zeigen weiter das Aussehen vor Welle 1 und sind kein
@@ -44,7 +44,7 @@ Massstab. Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder m
 Animation beginnt). Nach dem Test am Poco hat der Nutzer zwei gewählte Punkte wieder verworfen: Der Stoffklang ist entfernt
 (31.12.2026), und die Sicht dreht wieder frei, nichts rastet ein, der Schwung bleibt (1.1.2027; es gibt keine «Raste» der
 Kamera mehr, das Einrasten meint nur noch die Steine). Der ganze Testsatz fürs Handy ist am 1.1.2027 gelaufen und grün.
-Offen: Abnahme am Poco, Merge nach `main`, danach Aufräumen.
+Offen: Aufräumen (Arbeitskopien, Hilfs-Branches, Rohdaten; Liste in STAND.md, vor dem Löschen dem Nutzer zeigen).
 **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide, nächste Schritte, Aufräumliste); das Konzept ist
 `.scratch/aussehen/spec.md`.
 

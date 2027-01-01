@@ -748,7 +748,11 @@ der Prüfung korrigiert. Alles nur lokal, nichts gepusht.
   - **Angehalten (siehe Pause unten):** ganzer Testsatz fürs Handy (Opus) in `../prisma.worktrees/testsatz`, Branch `feature/aussehen-testsatz` (ab ef7ab56); Bericht `uebergabe/testsatz/bericht.md`. Der Nutzer hat nach dem Sinn gefragt und dann gesagt: «ok lass es durchlaufen».
   - **Aufräumen erst nach dem Merge nach `main`** (Nutzer, 31.12.2026, wörtlich): «am ende wenn alles abgeschlossen ist und der branch nach main gemerged wurde, will ich, dass wir alles was wir im laufe der überarbeitung erstellt haben und nicht brauchen wieder löschen. Ich will vermeiden, dass der rechner zugemüllt wird». Also nicht schon nach dem Testsatz; vor dem Löschen die Liste zeigen (was weg kommt, was bleibt). Stash und `bilder/` nur auf sein ausdrückliches Ja.
 
-### Stand 1.1.2027 (hier weitermachen)
+### Abgenommen und nach `main` (1.1.2027, hier weitermachen)
+
+Der Nutzer hat den gepushten Stand (5d327fc: freies Drehen, ohne Stoffklang) am Poco getestet und freigegeben, wörtlich: «ich habe am poco getestet, merge nach main und pushe». Zum Schwung (Nachlaufen, Weite) hat er nichts beanstandet. `feature/aussehen` ist mit `--no-ff` nach `main` gemergt und `main` gepusht; der Merge nimmt auch 9770058 mit (Referenzen für den neuen Rechner, lag seit dem 22.12. lokal auf `main`). **Offen ist nur noch das Aufräumen:** dem Nutzer zuerst die Liste zeigen (was weg kommt, was bleibt), dann löschen; Junctions `node_modules` in den Arbeitskopien zuerst nicht-rekursiv entfernen; `git stash drop` («Kantenglättung MSAA 4») und sein Ordner `bilder/` nur auf sein ausdrückliches Ja. Zurückgestellt bleiben «Kristall und Glas», der Test mit einer fremden Person und die Haptik; `desktop` und Englisch im Bildvergleich zeigen weiter den Stand vor Welle 1.
+
+### Stand 1.1.2027, Vormittag (erledigt, siehe darüber)
 
 Der Nutzer hat am 1.1. fortgesetzt («mach weiter») und nach dem Test am Poco einen neuen Wunsch gebracht. `feature/aussehen` ist seit dem Abend **gepusht bis 5d327fc** (siehe unten). `main` unberührt.
 
