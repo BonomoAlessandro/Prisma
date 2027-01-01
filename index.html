@@ -83,8 +83,9 @@ if (SEITE !== 1) {
 <body>
 <div id="perf" hidden></div>
 <div id="hud" class="hidden">
+  <div id="hud-kicker" hidden></div>
   <div class="title"><span id="hud-title">Prisma</span><span class="tier" id="hud-tier" hidden></span></div>
-  <div class="goal" id="hud-goal"><span id="hud-ziele"></span><span class="tier" id="hud-grad" hidden></span></div>
+  <div class="goal" id="hud-goal"><span id="hud-ziele"></span><span id="hud-rauten" aria-hidden="true"><span></span><span class="reihe"></span></span><span class="tier" id="hud-grad" hidden></span></div>
   <div class="sub" id="hud-sub"></div>
   <!-- Band der Führung (fuehrung.zeichneBand): fest am unteren Rand, geht mit der Kopfzeile aus und ein -->
   <div id="band" class="aus">
@@ -101,26 +102,29 @@ if (SEITE !== 1) {
      in der Kopfzeile, weil das Schild zwischendurch display: none ist -->
 <div id="rezept" aria-hidden="true"><div class="rezept-schild"></div></div>
 
-<nav id="controls" class="hidden" inert data-t-aria-label="steuerung.name">
-  <button id="btn-restart" data-t-title="steuerung.neustart.titel" data-t-aria-label="steuerung.neustart.name">
+<nav id="controls" class="hidden glas" inert data-t-aria-label="steuerung.name">
+  <button id="btn-restart" class="k-rund" data-t-title="steuerung.neustart.titel" data-t-aria-label="steuerung.neustart.name">
     <svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v3.2h3.2"/></svg>
   </button>
-  <button id="btn-sound" data-t-title="steuerung.ton.titel" data-t-aria-label="steuerung.ton.aus" data-zustand="aria-label" aria-pressed="false">
+  <button id="btn-sound" class="k-rund" data-t-title="steuerung.ton.titel" data-t-aria-label="steuerung.ton.aus" data-zustand="aria-label" aria-pressed="false">
     <svg viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-4v13l-4.5-4H4z"/><path class="on" d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="off" d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
   </button>
-  <button id="btn-overview" data-t-title="steuerung.uebersicht.titel" data-t-aria-label="steuerung.uebersicht.name" hidden>
+  <button id="btn-overview" class="k-rund" data-t-title="steuerung.uebersicht.titel" data-t-aria-label="steuerung.uebersicht.name" hidden>
     <svg viewBox="0 0 24 24"><rect x="4.5" y="4.5" width="5.5" height="5.5" rx="1"/><rect x="14" y="4.5" width="5.5" height="5.5" rx="1"/><rect x="4.5" y="14" width="5.5" height="5.5" rx="1"/><rect x="14" y="14" width="5.5" height="5.5" rx="1"/></svg>
   </button>
-  <button id="btn-menu" data-t-title="steuerung.menue.titel" data-t-aria-label="steuerung.menue.name">
+  <button id="btn-menu" class="k-rund" data-t-title="steuerung.menue.titel" data-t-aria-label="steuerung.menue.name">
     <svg viewBox="0 0 24 24"><path d="M5 7.5h14M5 12h14M5 16.5h14"/></svg>
   </button>
 </nav>
 
-<div id="solved" class="hidden" inert aria-live="polite">
+<!-- «Gelöst» als Glaskarte (ui.showSolved); Kleiner Wagen und Satz nur am Abschluss einer Welt -->
+<div id="solved" class="hidden glas" inert aria-live="polite">
+  <div id="solved-wagen" aria-hidden="true" hidden></div>
+  <div id="solved-satz" hidden></div>
   <div class="msg" id="solved-msg" data-t="geloest.level" data-zustand="text"></div>
   <div class="best" id="solved-best"></div>
   <div class="stats" id="solved-stats"></div>
-  <button id="btn-next" data-t="geloest.weiter" data-zustand="text"></button>
+  <button id="btn-next" class="k-haupt" data-t="geloest.weiter" data-zustand="text"></button>
 </div>
 
 <div id="story" class="hidden" inert aria-live="polite" tabindex="-1">
@@ -131,35 +135,95 @@ if (SEITE !== 1) {
     <div class="tap"></div>
   </div>
 </div>
-<button id="btn-skip" class="hidden" type="button" data-t="geschichte.dorfUeberspringen" inert></button>
+<button id="btn-skip" class="hidden k-leise" type="button" data-t="geschichte.dorfUeberspringen" inert></button>
 <div id="lade" aria-hidden="true"></div> <!-- Ladezeichen: der Kleine Wagen, solange die Geschichte auf einen Himmel wartet (ladeZeichen) -->
 
 <div id="menue"></div> <!-- Menü der Geschichte (createMenu füllt es) -->
 <div id="uebersicht"></div> <!-- Übersicht des Grads (createUebersicht füllt sie) -->
 
 <div id="intro">
-  <div class="stage">
-    <div class="beam"></div>
-    <div class="word">
-      <h1 class="title">PRISMA</h1>
-      <svg class="spectrum" viewBox="0 -32 240 64" aria-hidden="true">
-        <defs>
-          <linearGradient id="fan-r" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#ff5a50" stop-opacity="0.95"/><stop offset="1" stop-color="#ff5a50" stop-opacity="0"/></linearGradient>
-          <linearGradient id="fan-g" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#6eff8c" stop-opacity="0.95"/><stop offset="1" stop-color="#6eff8c" stop-opacity="0"/></linearGradient>
-          <linearGradient id="fan-b" gradientUnits="userSpaceOnUse" x1="0" x2="240"><stop offset="0" stop-color="#6e96ff" stop-opacity="0.95"/><stop offset="1" stop-color="#6e96ff" stop-opacity="0"/></linearGradient>
-          <filter id="fan-glow" x="-10%" y="-200%" width="120%" height="500%">
-            <feGaussianBlur stdDeviation="1.6" result="blur"/>
-            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-          </filter>
-        </defs>
-        <g filter="url(#fan-glow)">
-          <line x1="0" y1="0" x2="240" y2="-29.5" stroke="url(#fan-r)"/>
-          <line x1="0" y1="0" x2="240" y2="0" stroke="url(#fan-g)"/>
-          <line x1="0" y1="0" x2="240" y2="29.5" stroke="url(#fan-b)"/>
-        </g>
-      </svg>
-    </div>
+  <!-- Startbild «Sternbild über Noas Dorf» (Stil: src/stil/start.css): fest im Markup, damit es ab dem ersten Bild steht.
+       Erzeugt aus dem Prototyp (.scratch/startbildschirm/): Sterne und Punkte sind Strecken der Länge 0 mit runden Enden,
+       je Strecke des Sternbilds ein Pfad, der von seinem Anfang aus wächst (--a: Beginn ab .go, --d: Dauer) -->
+  <div class="nacht">
+    <svg class="sterne" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+      <path stroke-width="2" opacity=".25" d="M685 445h0M708 489h0M689 451h0M333 372h0M505 482h0M251 411h0M2 432h0M894 83h0M969 396h0M209 395h0M714 349h0M131 482h0M248 509h0M918 140h0M299 379h0M236 462h0M9 424h0M202 472h0M423 472h0M926 356h0M4 4h0M407 348h0M665 443h0M988 307h0M738 669h0M711 375h0M188 412h0M338 478h0M812 414h0M702 514h0M620 441h0M53 483h0M949 668h0M30 329h0M629 328h0M962 498h0M65 509h0M387 346h0M23 404h0M386 377h0M255 430h0M316 420h0M875 451h0M91 444h0M840 192h0M785 345h0M624 515h0M291 696h0"/>
+      <path stroke-width="2" opacity=".4" d="M0 645h0M372 235h0M729 614h0M688 167h0M405 621h0M481 696h0M924 544h0M874 189h0M693 628h0M613 157h0M941 609h0M691 200h0M796 580h0M161 146h0"/>
+      <path stroke-width="2" opacity=".55" d="M922 565h0M458 604h0M312 690h0M557 540h0M447 116h0M823 641h0M25 533h0M171 55h0M962 561h0M715 669h0M805 73h0M12 695h0M858 569h0M253 617h0M865 569h0M126 108h0M437 140h0"/>
+      <path stroke-width="2" opacity=".72" d="M533 231h0M298 300h0M365 241h0M922 619h0M637 645h0M861 695h0M358 55h0M798 73h0M425 606h0M700 272h0M768 223h0M33 121h0M867 574h0"/>
+      <path stroke-width="3" opacity=".25" d="M37 95h0M858 133h0M481 159h0"/>
+      <path stroke-width="3" opacity=".4" d="M761 193h0"/>
+      <path stroke-width="3" opacity=".55" d="M632 101h0M354 241h0"/>
+    </svg>
+    <i class="funkelt" style="left:50.9%;top:29.5%;animation-delay:-.6s"></i>
+    <i class="funkelt" style="left:5.2%;top:.1%;animation-delay:-2.5s"></i>
+    <i class="funkelt" style="left:79.5%;top:61.4%;animation-delay:-.3s"></i>
+    <i class="funkelt" style="left:50.7%;top:53%;animation-delay:-1.1s"></i>
+    <i class="funkelt" style="left:40.7%;top:10.8%;animation-delay:-.2s"></i>
+    <i class="funkelt" style="left:6.1%;top:16.1%;animation-delay:-2.4s"></i>
+    <i class="funkelt" style="left:70%;top:12.3%;animation-delay:-.4s"></i>
+    <i class="funkelt" style="left:16.3%;top:59.2%;animation-delay:-2s"></i>
+    <i class="funkelt" style="left:92.1%;top:.1%;animation-delay:-.4s"></i>
+    <i class="funkelt" style="left:73.5%;top:23.5%;animation-delay:-2.2s"></i>
+    <i class="funkelt" style="left:16.6%;top:28.4%;animation-delay:-.9s"></i>
+    <svg class="berge" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#0b0b26" d="M0 300V170L140 110 260 160 380 90 500 60 620 110 720 70 860 150 1000 100V300Z"/><path fill="#05051a" d="M0 300V230L180 180 330 220 500 175 700 225 880 190 1000 215V300Z"/></svg>
+    <div class="strahl"></div>
+    <div class="strahlrest"></div>
+    <div class="dorf"></div>
+    <div class="polar"><svg viewBox="-50 -50 100 100" aria-hidden="true"><defs><radialGradient id="nacht-hof"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".22" stop-color="#cdd4ff" stop-opacity=".26"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/></radialGradient><radialGradient id="nacht-licht"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e6eaff" stop-opacity=".5"/><stop offset="1" stop-color="#e6eaff" stop-opacity="0"/></radialGradient></defs><circle r="48" fill="url(#nacht-hof)"/><path fill="url(#nacht-licht)" d="M0-46L2.4-2.4 30 0 2.4 2.4 0 46-2.4 2.4-30 0-2.4-2.4z"/><path fill="#fff" d="M0-16L1.2-1.2 16 0 1.2 1.2 0 16-1.2 1.2-16 0-1.2-1.2z" transform="rotate(45)" opacity=".55"/><circle r="4.2" fill="#fff"/></svg></div>
+    <svg class="wort" viewBox="-14 -14 588 148" role="img" aria-label="PRISMA">
+      <g class="hof" style="--a:2.6s"><path stroke-width="10" stroke-opacity=".2" d="M0 120h0M0 0h0M42 0h0M60 18h0M60 44h0M42 62h0M0 62h0"/><path stroke-width="16" stroke-opacity=".12" d="M0 120h0M0 0h0M42 0h0M60 18h0M60 44h0M42 62h0M0 62h0"/><path stroke-width="24" stroke-opacity=".07" d="M0 120h0M0 0h0M42 0h0M60 18h0M60 44h0M42 62h0M0 62h0"/></g>
+      <g class="hof" style="--a:2.76s"><path stroke-width="10" stroke-opacity=".2" d="M100 120h0M100 0h0M142 0h0M160 18h0M160 44h0M142 62h0M100 62h0"/><path stroke-width="16" stroke-opacity=".12" d="M100 120h0M100 0h0M142 0h0M160 18h0M160 44h0M142 62h0M100 62h0"/><path stroke-width="24" stroke-opacity=".07" d="M100 120h0M100 0h0M142 0h0M160 18h0M160 44h0M142 62h0M100 62h0"/></g>
+      <g class="hof" style="--a:2.92s"><path stroke-width="10" stroke-opacity=".2" d="M124 62h0M160 120h0"/><path stroke-width="16" stroke-opacity=".12" d="M124 62h0M160 120h0"/><path stroke-width="24" stroke-opacity=".07" d="M124 62h0M160 120h0"/></g>
+      <g class="hof" style="--a:3.08s"><path stroke-width="10" stroke-opacity=".2" d="M230 0h0M230 60h0M230 120h0"/><path stroke-width="16" stroke-opacity=".12" d="M230 0h0M230 60h0M230 120h0"/><path stroke-width="24" stroke-opacity=".07" d="M230 0h0M230 60h0M230 120h0"/></g>
+      <g class="hof" style="--a:3.24s"><path stroke-width="10" stroke-opacity=".2" d="M360 14h0M344 0h0M316 0h0M300 16h0M300 42h0M316 58h0M344 58h0M360 76h0M360 104h0M344 120h0M316 120h0M300 106h0"/><path stroke-width="16" stroke-opacity=".12" d="M360 14h0M344 0h0M316 0h0M300 16h0M300 42h0M316 58h0M344 58h0M360 76h0M360 104h0M344 120h0M316 120h0M300 106h0"/><path stroke-width="24" stroke-opacity=".07" d="M360 14h0M344 0h0M316 0h0M300 16h0M300 42h0M316 58h0M344 58h0M360 76h0M360 104h0M344 120h0M316 120h0M300 106h0"/></g>
+      <g class="hof" style="--a:3.4s"><path stroke-width="10" stroke-opacity=".2" d="M400 120h0M400 0h0M430 66h0M460 0h0M460 120h0"/><path stroke-width="16" stroke-opacity=".12" d="M400 120h0M400 0h0M430 66h0M460 0h0M460 120h0"/><path stroke-width="24" stroke-opacity=".07" d="M400 120h0M400 0h0M430 66h0M460 0h0M460 120h0"/></g>
+      <g class="hof" style="--a:3.56s"><path stroke-width="10" stroke-opacity=".2" d="M500 120h0M530 0h0M560 120h0"/><path stroke-width="16" stroke-opacity=".12" d="M500 120h0M530 0h0M560 120h0"/><path stroke-width="24" stroke-opacity=".07" d="M500 120h0M530 0h0M560 120h0"/></g>
+      <g class="hof" style="--a:3.72s"><path stroke-width="10" stroke-opacity=".2" d="M513 72h0M547 72h0"/><path stroke-width="16" stroke-opacity=".12" d="M513 72h0M547 72h0"/><path stroke-width="24" stroke-opacity=".07" d="M513 72h0M547 72h0"/></g>
+      <path class="zug" style="--a:2.7s;--d:.41s;transform-origin:0 120px" d="M0 120V0"/>
+      <path class="zug" style="--a:3.11s;--d:.08s;transform-origin:0 0" d="M0 0H42"/>
+      <path class="zug" style="--a:3.19s;--d:.05s;transform-origin:42px 0" d="M42 0L60 18"/>
+      <path class="zug" style="--a:3.24s;--d:.06s;transform-origin:60px 18px" d="M60 18V44"/>
+      <path class="zug" style="--a:3.29s;--d:.06s;transform-origin:60px 44px" d="M60 44L42 62"/>
+      <path class="zug" style="--a:3.36s;--d:.24s;transform-origin:42px 62px" d="M42 62H0"/>
+      <path class="zug" style="--a:2.86s;--d:.41s;transform-origin:100px 120px" d="M100 120V0"/>
+      <path class="zug" style="--a:3.27s;--d:.08s;transform-origin:100px 0" d="M100 0H142"/>
+      <path class="zug" style="--a:3.35s;--d:.05s;transform-origin:142px 0" d="M142 0L160 18"/>
+      <path class="zug" style="--a:3.4s;--d:.06s;transform-origin:160px 18px" d="M160 18V44"/>
+      <path class="zug" style="--a:3.45s;--d:.06s;transform-origin:160px 44px" d="M160 44L142 62"/>
+      <path class="zug" style="--a:3.52s;--d:.24s;transform-origin:142px 62px" d="M142 62H100"/>
+      <path class="zug" style="--a:3.02s;--d:.9s;transform-origin:124px 62px" d="M124 62L160 120"/>
+      <path class="zug" style="--a:3.18s;--d:.45s;transform-origin:230px 0" d="M230 0V60"/>
+      <path class="zug" style="--a:3.63s;--d:.45s;transform-origin:230px 60px" d="M230 60V120"/>
+      <path class="zug" style="--a:3.34s;--d:.18s;transform-origin:360px 14px" d="M360 14L344 0"/>
+      <path class="zug" style="--a:3.52s;--d:.09s;transform-origin:344px 0" d="M344 0H316"/>
+      <path class="zug" style="--a:3.61s;--d:.05s;transform-origin:316px 0" d="M316 0L300 16"/>
+      <path class="zug" style="--a:3.66s;--d:.06s;transform-origin:300px 16px" d="M300 16V42"/>
+      <path class="zug" style="--a:3.72s;--d:.04s;transform-origin:300px 42px" d="M300 42L316 58"/>
+      <path class="zug" style="--a:3.76s;--d:.05s;transform-origin:316px 58px" d="M316 58H344"/>
+      <path class="zug" style="--a:3.81s;--d:.05s;transform-origin:344px 58px" d="M344 58L360 76"/>
+      <path class="zug" style="--a:3.86s;--d:.06s;transform-origin:360px 76px" d="M360 76V104"/>
+      <path class="zug" style="--a:3.92s;--d:.05s;transform-origin:360px 104px" d="M360 104L344 120"/>
+      <path class="zug" style="--a:3.97s;--d:.09s;transform-origin:344px 120px" d="M344 120H316"/>
+      <path class="zug" style="--a:4.06s;--d:.18s;transform-origin:316px 120px" d="M316 120L300 106"/>
+      <path class="zug" style="--a:3.5s;--d:.35s;transform-origin:400px 120px" d="M400 120V0"/>
+      <path class="zug" style="--a:3.85s;--d:.1s;transform-origin:400px 0" d="M400 0L430 66"/>
+      <path class="zug" style="--a:3.95s;--d:.1s;transform-origin:430px 66px" d="M430 66L460 0"/>
+      <path class="zug" style="--a:4.05s;--d:.35s;transform-origin:460px 0" d="M460 0V120"/>
+      <path class="zug" style="--a:3.66s;--d:.45s;transform-origin:500px 120px" d="M500 120L530 0"/>
+      <path class="zug" style="--a:4.11s;--d:.45s;transform-origin:530px 0" d="M530 0L560 120"/>
+      <path class="zug" style="--a:3.82s;--d:.9s;transform-origin:513px 72px" d="M513 72H547"/>
+      <path class="pkt" style="--a:2.6s" d="M0 120h0M0 0h0M42 0h0M60 18h0M60 44h0M42 62h0M0 62h0"/>
+      <path class="pkt" style="--a:2.76s" d="M100 120h0M100 0h0M142 0h0M160 18h0M160 44h0M142 62h0M100 62h0"/>
+      <path class="pkt" style="--a:2.92s" d="M124 62h0M160 120h0"/>
+      <path class="pkt" style="--a:3.08s" d="M230 0h0M230 60h0M230 120h0"/>
+      <path class="pkt" style="--a:3.24s" d="M360 14h0M344 0h0M316 0h0M300 16h0M300 42h0M316 58h0M344 58h0M360 76h0M360 104h0M344 120h0M316 120h0M300 106h0"/>
+      <path class="pkt" style="--a:3.4s" d="M400 120h0M400 0h0M430 66h0M460 0h0M460 120h0"/>
+      <path class="pkt" style="--a:3.56s" d="M500 120h0M530 0h0M560 120h0"/>
+      <path class="pkt" style="--a:3.72s" d="M513 72h0M547 72h0"/>
+    </svg>
   </div>
+  <!-- /Startbild -->
   <div class="sub" data-t="start.untertitel"></div>
   <button class="start"><span data-t="start.tippen" data-zustand="text"></span></button>
 </div>

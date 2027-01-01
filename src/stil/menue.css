@@ -27,6 +27,8 @@
 }
 .menue[hidden] { display: none; }
 .menue.menue-aus { opacity: 0; pointer-events: none; }
+/* vor dem Prolog (story.menueRein): Der Inhalt geht vor der ersten Zeile, der Schleier wie immer */
+.menue.menue-aus.menue-rein .menue-inhalt { opacity: 0; transition: opacity 0.3s ease; }
 /* einmal unsichtbar zeichnen (createMenu vorwaermen): fast durchsichtig, aber gezeichnet */
 .menue.menue-aus.menue-vorwaermen { opacity: 0.002; transition: none; }
 .menue *, .menue *::before, .menue *::after { box-sizing: border-box; }
@@ -74,7 +76,7 @@
   min-height: 44px; padding: 8px 12px 8px 18px; border-left: 2px solid transparent; border-radius: 0 10px 10px 0;
   color: var(--menue-dim); transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
 }
-.menue-wahl:hover { color: var(--menue-ink); background: rgba(255, 255, 255, 0.04); }
+@media (hover: hover) { .menue-wahl:hover { color: var(--menue-ink); background-color: rgba(255, 255, 255, 0.04); } }
 .menue-an .menue-wahl { color: #fff; border-color: #fff; }
 .menue-an .menue-name { text-shadow: 0 0 12px rgba(var(--menue-glow), 0.8); }
 .menue-zeile1 { display: flex; align-items: center; gap: 12px; }
@@ -113,7 +115,7 @@
 .menue-ks.menue-an use { opacity: 1; }
 /* der Stern der Welt, in der das Licht ist: ein feiner Ring, der atmet */
 .menue-ring { fill: none; stroke: #fff; stroke-width: 1; opacity: 0.8; transform-box: fill-box; transform-origin: center; animation: menue-atmen 2.6s ease-in-out infinite; }
-@keyframes menue-atmen { 50% { transform: scale(1.25); } }
+@keyframes menue-atmen { 50% { transform: scale(1.12); } } /* STERNKARTE.atmen in src/oberflaechenplan.js: Sein Name steht frei davon */
 .menue-etikett { font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; fill: var(--menue-dim); }
 .menue-etikett .menue-klein { font-size: 10.5px; letter-spacing: 0.08em; text-transform: none; }
 .menue-etikett.menue-an { fill: var(--menue-ink); }
@@ -135,16 +137,19 @@
 /* Knopf (Weiter, Beginnen, Fortsetzen, Übersicht): Pille wie «Weiter» im Feld «Gelöst», heller und mit Hof */
 .menue-weiter {
   display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; white-space: nowrap;
-  padding: 13px 34px 12px calc(34px + 0.45em);
-  font-size: 13px; letter-spacing: 0.45em; text-transform: uppercase; text-align: center;
+  padding: 13px 34px 12px calc(34px + 0.16em);
+  font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; text-align: center;
   border: 1px solid rgba(255, 255, 255, 0.72); border-radius: 999px;
-  background: rgba(10, 10, 24, 0.92);
+  background-color: rgba(10, 10, 24, 0.92);
   box-shadow: 0 0 28px rgba(var(--menue-glow), 0.32), inset 0 0 14px rgba(255, 255, 255, 0.07);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
-.menue-weiter:hover { border-color: #fff; box-shadow: 0 0 34px rgba(var(--menue-glow), 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1); }
+@media (hover: hover) {
+  .menue-weiter:hover { border-color: #fff; box-shadow: 0 0 34px rgba(var(--menue-glow), 0.45), inset 0 0 14px rgba(255, 255, 255, 0.1); }
+}
 .menue-weiter:focus-visible { box-shadow: 0 0 28px rgba(var(--menue-glow), 0.6), inset 0 0 14px rgba(255, 255, 255, 0.07); }
-.menue-wohin { font-size: 11px; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
+.menue-wohin { font-size: 11px; font-weight: 300; letter-spacing: 0.22em; text-transform: none; color: var(--menue-dim); }
+.menue-wohin:empty { display: none; }
 .menue-weiter.menue-auf { animation: menue-auf 0.8s ease 0.5s both; }
 /* «Von vorn»: klein und zurückhaltend, mit dem Zeichen von «Level neu starten» */
 .menue-vonvorn {
@@ -154,7 +159,7 @@
 }
 .menue-vonvorn[hidden] { display: none; }
 .menue-vonvorn .menue-ico { font-size: 14px; }
-.menue-vonvorn:hover { color: var(--menue-ink); }
+@media (hover: hover) { .menue-vonvorn:hover { color: var(--menue-ink); } }
 /* Sprache (Ticket 07 von .scratch/umbau/): oben rechts, so zurückhaltend wie «Von vorn», mit einem Globus */
 .menue-sprache {
   position: absolute; top: 40px; right: 4%;
@@ -163,16 +168,16 @@
   transition: color 0.25s ease;
 }
 .menue-sprache .menue-ico { font-size: 14px; }
-.menue-sprache:hover { color: var(--menue-ink); }
+@media (hover: hover) { .menue-sprache:hover { color: var(--menue-ink); } }
 /* Datenschutz (Ticket 10 von .scratch/umbau/): ein Link unten links, so leise wie die Sprache (hoch oben links, ihr
-   gegenüber) */
+   gegenüber, und leiser) */
 .menue-datenschutz {
   position: absolute; left: 7%; bottom: 32px;
   display: inline-flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 999px;
   font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; text-decoration: none; color: var(--ink-leise);
   -webkit-tap-highlight-color: transparent; transition: color 0.25s ease;
 }
-.menue-datenschutz:hover { color: var(--menue-ink); }
+@media (hover: hover) { .menue-datenschutz:hover { color: var(--menue-ink); } }
 .menue a:focus-visible { outline: 1.5px solid #fff; outline-offset: 4px; box-shadow: 0 0 20px rgba(var(--menue-glow), 0.55); }
 .menue.menue-zeiger a:focus-visible { outline: none; box-shadow: none; }
 .menue-info { display: none; } /* Stand des gewählten Grads unter der Karte: nur hoch (dort fehlt er im Reiter) */
@@ -198,10 +203,10 @@
 .menue-pille {
   min-height: 44px; padding: 12px 24px 12px calc(24px + 0.18em);
   font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
-  border: 1px solid var(--menue-linie); border-radius: 999px; background: rgba(3, 3, 8, 0.55);
+  border: 1px solid var(--menue-linie); border-radius: 999px; background-color: rgba(3, 3, 8, 0.55);
   transition: border-color 0.25s ease, background-color 0.25s ease;
 }
-.menue-pille:hover { border-color: var(--menue-dim); background: rgba(40, 40, 60, 0.6); }
+@media (hover: hover) { .menue-pille:hover { border-color: var(--menue-dim); background-color: rgba(40, 40, 60, 0.6); } }
 .menue-pille-ja { border-color: rgba(255, 255, 255, 0.72); }
 
 /* ---------- Handy hoch: Reiter oben als Segmente, Karte, Stand, unten der Knopf ---------- */
@@ -224,16 +229,19 @@
   .menue-wahl .menue-stand { display: none; }
   .menue-karte { position: relative; inset: auto; flex: 1 1 auto; min-height: 120px; margin: 6px 0; }
   .menue-wischt { clip-path: none; }
-  .menue-etikett { font-size: 9px; letter-spacing: 0.16em; }
-  .menue-etikett .menue-klein { font-size: 9px; }
+  /* dieselbe Schrift wie auf der Sternkarte der Übersicht (.ueb-h-name) */
+  .menue-etikett { font-size: 11px; letter-spacing: 0.12em; }
+  .menue-etikett .menue-klein { font-size: 11px; letter-spacing: 0.05em; }
   .menue-info { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
   .menue-info-name { font-size: 16px; letter-spacing: 0.38em; padding-left: 0.38em; text-transform: uppercase; }
   .menue-fein { font-size: 12px; letter-spacing: 0.05em; color: var(--menue-dim); }
   .menue-knoepfe { position: static; flex-direction: column-reverse; align-items: stretch; gap: 8px; margin-top: 12px; }
+  .menue-weiter { height: 64px; gap: 4px; padding-block: 0; } /* so hoch wie .k-zwei, auch einzeilig: Die Karte darüber springt nicht */
   .menue-vonvorn { align-self: center; }
-  .menue-sprache { top: max(10px, env(safe-area-inset-top)); right: max(4px, env(safe-area-inset-right)); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
+  /* so weit aussen, dass sein ▾ auf derselben Kante endet wie die Liste (RAND in sprachliste.js) */
+  .menue-sprache { top: max(10px, env(safe-area-inset-top)); right: calc(env(safe-area-inset-right) + 2.5px); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
   .menue-sprache .menue-ico { font-size: 13px; }
-  .menue-datenschutz { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: max(4px, env(safe-area-inset-left)); padding: 8px 10px; font-size: 12px; letter-spacing: 0.08em; }
+  .menue-datenschutz { top: max(10px, env(safe-area-inset-top)); bottom: auto; left: max(4px, env(safe-area-inset-left)); padding: 8px 10px; font-size: 11px; letter-spacing: 0.04em; text-transform: none; }
   .menue-frage { place-items: end center; padding-bottom: max(24px, env(safe-area-inset-bottom)); }
   .menue-frage-box { padding: 26px 20px 20px; }
 }
@@ -246,7 +254,6 @@
   .menue-info-name { font-size: 14px; }
   .menue-fein { font-size: 11px; }
   .menue-knoepfe { gap: 2px; margin-top: 6px; }
-  .menue-weiter { padding-top: 11px; padding-bottom: 10px; }
 }
 /* sehr schmale Handys hoch (320 px): «Sehr schwer» passt sonst nicht ins Segment */
 @media (max-width: 340px) and (orientation: portrait) {
@@ -275,7 +282,7 @@
   .menue-vonvorn { order: -1; font-size: 12px; letter-spacing: 0.12em; }
   .menue-sprache { top: 2px; right: max(10px, env(safe-area-inset-right)); font-size: 12px; letter-spacing: 0.12em; }
   .menue-datenschutz { left: max(10px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: 12px; letter-spacing: 0.12em; }
-  .menue-weiter { gap: 4px; padding: 8px 20px 7px calc(20px + 0.45em); font-size: 11px; }
+  .menue-weiter { gap: 4px; min-height: 52px; padding: 8px 20px 7px calc(20px + 0.16em); font-size: 11px; }
   .menue-wohin { font-size: 10px; }
   .menue-frage-box { padding: 20px 22px 18px; }
   .menue-frage-titel { margin-bottom: 10px; }

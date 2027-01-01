@@ -36,9 +36,10 @@ schwebt in jeder Welt und folgt dem Himmel: Jeder Himmel aus Blender nennt sein 
 (Brett-Angabe in `skybox.json`: Art und Werte); ohne Angabe gilt das Steinbrett. Die Bretter der Welten:
 Gezeitenbecken am Strand (`tidePool`), Lehmterrasse in der Wüste (`clay`), Moospolster im Bergwald (`moss`), Hochbeet
 im Dorf (`raisedBed`; nicht das Hochbeet in Noas Garten im Himmel des Dorfs) und Basaltsäulen am Vulkan (`basalt`).
-Jedes hat seine eigene Lichtwelle beim Lösen. Drehteller, Sockel und der Teller des Prismas gehören nicht dazu, sie
-sehen überall gleich aus. Im Code `boardTheme`, die Arten in `BOARD_TYPES`; an älteren Stellen heisst es noch Platte
-(`PLATE`).
+Jedes hat seine eigene Lichtwelle beim Lösen. Drehteller, Sockel und der Teller des Prismas gehören nicht dazu: Ihre
+Form ist überall gleich, ihre Farbe folgt dem Licht der Welt (am Strand und in der Wüste etwa warm vom Sand, am Vulkan
+von der Glut; ihre Oberseiten bleiben dunkel). Im Code `boardTheme`, die Arten in `BOARD_TYPES`; an älteren Stellen
+heisst es noch Platte (`PLATE`).
 _Vermeiden_: Plattform, Steinplatte (für jedes Brett), Spielfeld (das ist nur das 7×7-Feld)
 
 **Steinbrett**:
@@ -50,13 +51,35 @@ _Vermeiden_: Steinplatte, Plattform
 
 **Weigerung**:
 Ein festes Element auf eckigem Sockel (Quelle, Ziel, Filter, fester Spiegel, festes Prisma, fester Kombinator) wackelt
-beim Antippen kurz, sein roter Rand blitzt auf. Ohne Text, ohne Zug; Strahlen und Speicherstand bleiben. Es gilt im
-ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel); Elemente ohne Sockel (Blocker) reagieren nicht.
-Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt immer das drehbare (unter der Sperre der Führung
-gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne Blitz). Rund heisst drehbar, eckig heisst fest.
-Ein Kristall (Ziel) wackelt ohne Blitz, wo er mit seinem Rezept antwortet. Im Code `weigern`, die Auswahl
-`pickTapped`.
+beim Antippen kurz, sein roter Rand blitzt auf; dazu klingt ein trockener Doppelschlag, und unter dem Finger laufen im
+selben Takt zwei rote Wellen am Boden aus (nicht mit der Maus). In den Übungen mit Führung klingt der Schlag nur am
+Spiegel der Lektion «steht fest», und was bloss nicht dran ist, drehbare Steine und Kristalle, wackelt ohne Rot. Ohne Text, ohne Zug;
+Strahlen und Speicherstand bleiben. Es gilt im ganzen Spiel, nicht in Würfel-Leveln (dort Rahmen statt Sockel);
+Elemente ohne Sockel (Blocker) reagieren nicht. Liegt ein drehbares Element im Toleranzbereich des Tippens, gewinnt
+immer das drehbare (unter der Sperre der Führung gewinnt das markierte, und auch drehbare weigern sich dort, nur ohne
+Rot). Rund heisst drehbar, eckig heisst fest. Ein Kristall (Ziel) wackelt ohne Blitz, Schlag und Welle, wo er mit
+seinem Rezept antwortet. Im Code `weigern`, die Auswahl `pickTapped`.
 _Vermeiden_: Fehlklick, Ablehnung
+
+**Aufsetzring**:
+Der feine Kreis um einen drehbaren Stein, der mit dem Finger erscheint, sobald er aufsetzt (nicht mit der Maus). Hält der
+Finger, füllt sich auf ihm der Ring des langen Drückens; hebt er vorher ab, dreht der Stein vorwärts. Auf hellem Grund
+(Meer, Wüste) liegt darunter ein breiterer dunkler Strich, sonst ginge er im Sand unter. Im Code `halten.bahn`,
+`halten.begleit`.
+_Vermeiden_: Füllring (das ist der, der sich auf ihm füllt)
+
+**Schwung**:
+Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt. Er läuft frei aus, die
+Ansicht bleibt stehen, wo er endet, auch schräg. Hält der Finger vorher still oder gilt «weniger Bewegung», gibt es keinen,
+und sie bleibt, wo der Finger sie lässt; setzt er wieder auf, hält sie an, und dieser Tipp dreht keinen Stein, solange das
+Bild noch schnell dreht. Im Code `schwung` in `src/seite/kamera.js`, die Rechnung in `src/kamerawerte.js`.
+_Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt; die Ansicht rastet nirgends ein)
+
+**Sicht zurück**:
+Der runde Knopf links neben der Kapsel, der die verdrehte Ansicht wieder in die Ausgangsansicht dreht. Er steht nur da, wenn
+sie dort, wo sie zur Ruhe kommt, um mehr als 8 Grad verdreht ist (Drehung und Neigung zusammen). Im Code `sicht`,
+`#btn-sicht`.
+_Vermeiden_: Kamera zurücksetzen
 
 **Rezept**:
 Was ein Ziel beim Antippen kurz neben sich zeigt: woraus sich seine Farbe mischt, «Rot + Grün = Gelb», je Farbe mit
@@ -66,6 +89,41 @@ an und kostet keinen Zug. Die Übung «Mischung» beginnt damit: Der Spieler tip
 Mischung und das Rezept. Unter der Sperre der Führung zeigt es sonst kein Ziel, ebenso in einem gelösten Level; dort
 weigert es sich wie jedes feste Element. Im Code `rezept`, sein Platz `besterPlatz`.
 _Vermeiden_: Tooltip, Hinweis, Formel
+
+**Abfliessen**:
+Wie altes Licht nach einer Drehung geht: Es schaltet nicht ab, sondern läuft von der Drehstelle her leer, nach
+höchstens 0,3 s. Nimmt neues Licht denselben Weg, bleibt das alte stehen, bis die neue Front da ist, und weicht mit ihr.
+Abfliessendes Licht hält einen Kristall noch hell, löst aber nie ein Level. Bei Levelwechsel und Neustart blendet das
+Licht aus, statt abzufliessen. Im Code `abfliessen` (`src/strahlzeit.js`).
+_Vermeiden_: Ausblenden (für das Licht nach einer Drehung)
+
+**Komet** (am Strahl):
+Der helle Kopf an der Front eines wachsenden Strahls, mit kurzem Schweif; ist der Strahl ausgewachsen, ist er weg. Im
+Code `KOMET`, im Shader `kopf`. Abgrenzung: Der Komet der Geschichte ist ein Träger (siehe dort), er bringt das Licht von
+Welt zu Welt.
+
+**Lösungsmoment**:
+Was geschieht, sobald der letzte Strahl den letzten Kristall erreicht: Das Licht atmet ein (Strahlen und Leuchten werden
+kurz schwächer), ein Lichtstoss läuft von allen Lampen die Strahlen entlang, jeder Kristall antwortet mit Ton und Funken,
+wenn er ihn erreicht (im Dorf ohne Funken), dann der Akkord mit der Lichtwelle, zuletzt «Gelöst». Ein gelöstes Level ist
+geschützt: Von der lösenden Drehung bis «Weiter» oder Neustart lässt sich kein Element verdrehen. In Würfel-Leveln ohne
+Einatmen und Lichtstoss, die Ziele leuchten dort nacheinander auf. Im Code `celebration`, der Zeitplan `loesungsplan`,
+der Schutz `geschuetzt`.
+_Vermeiden_: Sperre (für den Schutz; das ist die der Führung), Erwachen (das ist ein Stern)
+
+**Lichtwelle**:
+Der Ring aus Licht in der Mischung der Zielfarben, der mit dem Akkord des Lösungsmoments aus der Brettmitte über das
+Brett läuft; wo er ein drehbares Element erreicht, blitzt dessen Ring. Jedes Brett antwortet auf seine Art (siehe
+Brett). Auf dem Steinbrett im All (Planeten und Sterne) leuchten die Rasterlinien auf und glühen nach, in den Adern blitzen
+Sterne und klingt Sternenstaub aus; über den Sternen läuft der Ring als Lichtkreis über den Rand hinaus in den Raum weiter. Im Code `shockUniforms`, der
+Zusatz im All `steinwelle`, der Lichtkreis `raumkreis`. Den einfachen Ring lässt auch die Geschichte laufen, wenn das
+Licht aufs Brett fällt (`story.shock`).
+_Vermeiden_: Schockwelle, rote Welle (die gehört zur Weigerung)
+
+**Ticks und Abbautöne**:
+Die Töne des Levelwechsels: nach «Weiter» drei absteigende, während das alte Feld versinkt, dann je Art von Stein ein
+aufsteigender Tick, sobald ihr erster Stein steht. Beim Neustart nur die Ticks; in der Geschichte zwischen den Welten und
+in Würfel-Leveln keine. Im Code `audio.abbau`, `audio.aufbau`.
 
 ## Noas Geschichte
 
@@ -80,16 +138,21 @@ Kurz für Schwierigkeitsgrad. Der Spieler wählt ihn im Menü für einen ganzen 
 Grad hat seine eigenen 60 Level und seinen eigenen Stand. Im Code `grad`.
 _Vermeiden_: Schwierigkeit (das ist das Mass, aus dem der Grad folgt), Modus
 
+**Startbildschirm**:
+Was vor dem Menü steht: Noas Dorf bei Nacht, darüber der Kleine Wagen, der Name des Spiels und «Tippen zum Starten», sobald
+ein Tipp gilt. Der erste Tipp startet und schaltet den Ton frei. Im Code `#intro`, sein festes Bild `.nacht`.
+
 **Menü**:
 Was nach dem Startbildschirm kommt und wohin «Menü» (Knopf, Esc) im Spiel und «Zum Menü» nach dem Epilog führen: die
 vier Grade als Reiter, je mit seinem Stand («Wüste · 23 / 60», «noch nicht begonnen», geschafft mit dem Polarstern).
 Der gewählte Grad zeigt seinen Kleinen Wagen wie auf einer Sternkarte: die Namen der Welten an ihren Sternen, wache
 Sterne hell, fehlende Linien gestrichelt, der Stern der Welt, in der das Licht ist, mit Ring; ist seit dem letzten
 Zeigen ein Stern erwacht, blitzt er auf. Darunter sein Knopf: «Weiter» beim zuletzt gespielten, nicht geschafften Grad
-(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». Ein Reiter
-wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn» (mit Rückfrage) löscht den Stand des
-gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das Level darunter; die Zeit im Menü
-zählt nicht.
+(ihn wählt das Menü beim Öffnen), sonst «Fortsetzen», «Beginnen» oder bei einem geschafften «Übersicht». In seiner
+zweiten Zeile steht das Level, in das er führt («Level 3 · Brandung», im Dorf «Übung 1 · Erstes Licht»); führt er in
+keines, hat er nur eine. Ein Reiter wählt nur; ausgeführt wird mit dem Knopf (oder Enter auf dem Reiter). «Von vorn»
+(mit Rückfrage) löscht den Stand des gewählten Grads, nicht seine Bestwerte. Kommt das Menü aus dem Spiel, wartet das
+Level darunter; die Zeit im Menü zählt nicht.
 _Vermeiden_: Wahl (das ist die Wahl der Level, siehe unten), Levelauswahl
 
 **Durchgang**:
@@ -116,7 +179,7 @@ Ladezeichens: Polarstern oben links, Schale unten rechts) und steht an einer fes
 und des Dorfs; wechselt die Welt, bleibt er stehen. Zu sehen ist er, wenn die Kamera hinaufschaut (Einstieg, Ende
 einer Welt, Reise, Finale), nicht im Spiel und nicht hinter dem Menü (Entscheid des Nutzers). Wache Sterne und ihre
 Linien leuchten hell, auch bei Tag (Meer, Wüste); schlafende sind bei Nacht blasse Punkte und bei Tag unsichtbar, nur
-der Stern der Welt bleibt ein feiner Funke. Im Prolog schlafen alle sechs, in Prolog 4 zeichnen sich die Linien einmal
+der Stern der Welt bleibt ein feiner Funke. Im Prolog schlafen alle sechs, in Prolog 3 zeichnen sich die Linien einmal
 schwach ab; am Ende des Finales blendet der Wagen am Himmel in den über dem Dorf (Wagen in Wagen; die Kamera schaut
 dafür weiter, damit er über die Berge der Bühne passt), und im Epilog leuchten alle sieben. Menü, Übersicht und die
 Leiste unter dem Untertitel der Ankunft zeigen ihn im Stand des Grads. Im Code `wagen` (Form, Linien, Stand), am
@@ -143,47 +206,60 @@ ohne eigenes Feld im Speicherstand. Im Code `story.erwache`, der Stand `wagen.st
 
 **Im Dorf**:
 Das Kapitel der Geschichte zwischen Prolog und Bergwald, in dem Noa mit der Taschenlampe übt: die 4 Übungen, das sind
-die Level des Tutorials mit ihren Namen und Schritten (seit PLAN 1a.3 «Tutorial neu»: Erstes Licht mit Ziel, Spiegel,
-rund gegen eckig und Zurückdrehen; Brechung mit Block und Prisma; Farbenlehre mit Filter, farbigen Lampen und dem Ring
+die Level des Tutorials mit ihren Namen und Schritten (seit PLAN 1a.3 «Tutorial neu»: Erstes Licht mit Spiegel,
+rund gegen eckig und Zurückdrehen; Brechung, im Spiel «Drei Farben», mit Block und Prisma; Farbenlehre, im Spiel
+«Buntes Glas», mit Filter, farbigen Lampen und dem Ring
 am Kristall; Mischung mit Rezept, Mischen am Kristall und Kombinator; je ein eigenes Brett, dessen zwei unterste Reihen leer
-bleiben, weil auf dem Handy das Band dort liegt). Kopfzeile «Im Dorf – Brechung», darunter Ziele und Grad und
-«Übung 2 / 4»; der Satz des laufenden Schritts steht im Band, siehe Führung; einen festen Hinweissatz je Übung gibt es
-seit der Führung nicht mehr. Nach «Üben» im Angebot kommt der Einstieg ins Dorf, dann die Übungen
-der Reihe nach; nach der 4. meldet «Gelöst» «Das Dorf leuchtet» mit «In den Bergwald». Der Knopf «Dorf überspringen»
+bleiben, weil auf dem Handy das Band dort liegt). Kopfzeile «Im Dorf · Übung 2 von 4», darunter
+«Drei Farben» und die Ziele, ohne Grad; der Satz des laufenden Schritts steht im Band, siehe Führung; einen festen
+Hinweissatz je Übung gibt es seit der Führung nicht mehr. Nach «Mit Noa üben» im Angebot kommt der Einstieg ins Dorf,
+dann die Übungen der Reihe nach. Die Karte nach dem Lösen zeigt dort nur einen Satz («Das Licht ist angekommen.»), weder
+Zeit noch Drehungen; nach der 4. «Das Dorf leuchtet» mit «In den Bergwald». Der Knopf «Dorf überspringen»
 beendet das Kapitel jederzeit (nicht Esc: Das öffnet im Dorf wie in jedem Level das Menü). Gespielt oder übersprungen,
-folgt ein Satz zum Ende («Jetzt hat Noa den Dreh raus …», wartet auf Tippen), dann bringen die
-Glühwürmchen das Licht in den Bergwald wie nach «Gleich los». Es ist ein Kapitel, aber keine der sechs Welten: ohne
-Nummer, sein Einstieg ohne Träger, und die Übungen zählen nicht zu den 60 Leveln des Grads (im Menü steht der Grad dort
-auf «Dorf · 0 / 60»). Menü und Übersicht sind auch im Dorf erreichbar und behalten die laufende Übung und ihren
+folgt die Übergabe an den Bergwald. Es ist ein Kapitel, aber keine der sechs Welten:
+ohne Nummer, sein Einstieg ohne Träger, und die Übungen zählen nicht zu den 60 Leveln des Grads (im Menü steht der Grad
+dort auf «Dorf · 0 / 60»). Menü und Übersicht sind auch im Dorf erreichbar und behalten die laufende Übung und ihren
 Schritt. Das Dorf merkt sich keinen Platz (Entscheid des Nutzers, 14.11.2026): Wer es startet, auch nach dem Neuladen
-mitten im Dorf, beginnt bei Übung 1. Die Übersicht zeigt das Dorf, sobald «Üben» gewählt ist, gelöste Übungen bleiben
-dort gelöst (auch nach dem Neuladen), und wer dort die nächste offene wählt, spielt ab ihr weiter; nach dem
+mitten im Dorf, beginnt bei Übung 1. Die Übersicht zeigt das Dorf, sobald «Mit Noa üben» gewählt ist, gelöste Übungen
+bleiben dort gelöst (auch nach dem Neuladen), und wer dort die nächste offene wählt, spielt ab ihr weiter; nach dem
 Überspringen sind alle Übungen frei, und eine Übung aus der Übersicht führt nach der 4. zurück in die Übersicht.
 Hintergrund ist Noas Dorf bei Nacht (Skybox `village`, `STORY_DORF.sky`); an seinem Himmel steht der Kleine Wagen wie
 im Prolog, alle sechs Sterne schlafend. Im Code `STORY_DORF` (Texte, Himmel), `story.inDorf` und `story.uebung` (die
 laufende Übung), im Stand `prisma.noa.<grad>.dorf` nur das Ende (`ende`: null, solange es läuft, sonst gespielt oder
-übersprungen), nur nach «Üben»; ein altes Feld `platz` zählt nicht, ein beendetes Dorf bleibt beendet.
+übersprungen), nur nach «Mit Noa üben»; ein altes Feld `platz` zählt nicht, ein beendetes Dorf bleibt beendet.
 _Vermeiden_: Tutorial (für das Kapitel; Tutorial heissen die 4 Level selbst, in den Werkzeugen und ausserhalb der
 Geschichte), Welt (für das Dorf)
+
+**Übergabe**:
+Der Weg vom Dorf in den Bergwald mit einem einzigen Tipp: Die Glühwürmchen, die seit der ersten gelösten Übung auf den
+Kräutern am Rand des Hochbeets sitzen, heben ab, sammeln sich über den Kristallen und tragen das Licht in den Himmel, unter
+dem Satz zum Ende («Jetzt hat Noa den Dreh raus. Die Glühwürmchen nehmen das Licht mit.», nach «Dorf überspringen» nur
+der zweite; wartet nicht auf Tippen). Er kommt, wenn der Blick über Dach und Berge gestiegen ist, und wechselt von selbst
+in den Untertitel des Bergwalds; erst dort hält das Licht an, und mit dem Tipp fällt es aufs Brett. In den ersten zwei
+Leveln des Bergwalds steht danach je ein Satz im Band, bis zur ersten Drehung. Im Code `story.uebergabe`,
+`STORY_UEBERGABE`, `src/wuermchen.js`, `fuehrung.waldhilfe`.
+_Vermeiden_: Reise (die führt von Welt zu Welt), Abschied
 
 **Führung**:
 Wie eine Übung im Dorf den Spieler durch ihre Schritte leitet (Richtung «Vorzeigen», neu gestaltet mit PLAN 1a.3
 «Tutorial neu»): Der Satz des Schritts steht im Band unten, die Szene ist leicht abgedunkelt, ein Lichtkegel liegt auf
-dem Element des Schritts, und bei einer Handlung zeigt eine gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist
-strikt (siehe Sperre). Ein geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im
-Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa 0,6 s blendet der nächste weich ein. Fehlversuche bleiben
-ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt führt zur Lösung; wird die Übung früher gelöst, gilt das
-sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur im Dorf; Neustart beginnt beim ersten Schritt der
-Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und Übersicht behalten Übung und Schritt. Ohne
-Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach dem Poco-Test, 14.11.2026). Im Code
-`fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je Übung.
+dem Element des Schritts, und wohin das Licht soll, bleibt hell (siehe Ziel des Schritts). Bei einer Handlung zeigt eine
+gezeichnete Zeigehand die Geste sofort vor und nach 5 s ohne Fortschritt wieder. Sie ist strikt (siehe Sperre). Ein
+geschaffter Schritt bekommt eine Rückmeldung: Sein Punkt im Band füllt sich, ein leiser Ton (nur bei Ton an); nach etwa
+0,6 s blendet der nächste weich ein. Fehlversuche bleiben ohne Tadel. Gelöst wird nie von selbst, der letzte Schritt
+führt zur Lösung; wird die Übung früher gelöst, gilt das sofort, und nichts bleibt stehen. Sie läuft jedes Mal ganz, nur
+im Dorf; Neustart beginnt beim ersten Schritt der Übung, Neuladen das Dorf bei Übung 1 (siehe Im Dorf), Menü und
+Übersicht behalten Übung und Schritt. Ohne Speicherstand. Ein geschaffter Schritt funkelt nicht (Wunsch des Nutzers nach
+dem Poco-Test, 14.11.2026). Im Code `fuehrung` (Band, Lichtkegel, Hand, Sperre), die Daten `schritte` und `nebenbei` je
+Übung.
 _Vermeiden_: Tutorial (für die Führung), Hilfe
 
 **Band**:
 Das feste Band der Führung am unteren Rand, immer an derselben Stelle: der Satz des Schritts, ein Punkt je Schritt der
-Übung (● ● ○ ○: geschafft, der laufende mit Ring) und bei einer Erklärung der Knopf «Weiter»; darüber klein die
-Hinweise nebenbei. Es lässt die Knöpfe frei (über ihrer Reihe unten, auf dem Handy quer links von ihnen) und geht mit
-der Kopfzeile aus und ein. «Übung 2 / 4» bleibt in der Kopfzeile. Im Code `#band`, `fuehrung.zeichneBand`.
+Übung (● ○ ○: geschafft, der laufende mit Ring) und bei einer Erklärung der Knopf «Weiter»; darüber klein der
+Hinweis nebenbei. Es lässt die Knöpfe frei (über ihrer Reihe unten, auf dem Handy quer links von ihnen) und geht mit
+der Kopfzeile aus und ein; ist die Übung gelöst, steht an seinem Platz die Karte. Im Code `#band`,
+`fuehrung.zeichneBand`.
 _Vermeiden_: Leiste, Untertitel, Sprechblase
 
 **Lichtkegel**:
@@ -192,12 +268,22 @@ wächst kurz auf. Er ersetzt den gestrichelten Umriss aus 1a.1, das Abdunkeln ze
 ist. Im Code `fuehrung.kegel`, `FUEHRUNG.kegel`.
 _Vermeiden_: Umriss, Spotlight, Markierung (für den Kegel selbst)
 
+**Ziel des Schritts**:
+Das Element (oder mehrere), wohin das Licht nach dem Satz soll: Das Abdunkeln spart seinen Umriss aus, es bleibt so hell
+wie ohne Führung, ohne Lichtkegel, und ist gesperrt wie der Rest. In den Daten `ziel` (nur fürs Bild, ohne Wirkung auf
+Sperre und Weiterschalten), im Code `fuehrung.zeigeZiele`, der Umriss in `src/umriss.js`.
+_Vermeiden_: Ziel (allein: das ist der Kristall, der leuchten soll)
+
 **Sperre**:
 Die strikte Führung: Bei einem Handlungsschritt reagiert nur das markierte Element (beim Antippen gewinnt es auch gegen
-ein drehbares daneben), jedes andere weigert sich wie ein festes, auch drehbare (Wackeln ohne Blitz, kein Zug, keine
-Drehung). Bei einer Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird. Frei bleiben immer Kamera,
-Knöpfe, Menü, Übersicht, Ton, Neustart und «Dorf überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code
-`schrittErlaubt`, `fuehrung.darf` und `fuehrung.vorrang`.
+ein drehbares daneben), jedes andere weigert sich, auch drehbare (Wackeln, nur bei festen Steinen mit Rot, kein Schlag,
+kein Zug, keine Drehung). Dabei gibt das Abdunkeln den Stein kurz frei, die Hand zeigt sofort wieder vor,
+und der Lichtkegel des richtigen pulst einmal. Dreht im Schritt nur langes Drücken, dreht ein Tipp nicht: Die Hand zeigt
+stattdessen die Geste, und ab dem dritten Tipp bleibt sie stehen. Während der Spieler drückt, geht die Hand. Bei einer
+Erklärung ist das ganze Brett gesperrt, bis «Weiter» getippt wird; ein Tipp aufs Brett lässt den Knopf aufleuchten, und
+das Rezept des Kristalls, das zu seinem Satz offen steht, bleibt offen. Frei bleiben immer Kamera, Knöpfe, Menü,
+Übersicht, Ton, Neustart und «Dorf überspringen»; ausserhalb der Führung ist nichts gesperrt. Im Code `schrittErlaubt`,
+`fuehrung.darf` und `fuehrung.vorrang`.
 _Vermeiden_: Blockade, Lock
 
 **Schritt**:
@@ -210,19 +296,20 @@ Band. Höchstens vier je Übung; der letzte ist eine Handlung und endet erst mit
 _Vermeiden_: Stufe, Hinweis (für einen Schritt)
 
 **Hinweis nebenbei**:
-Ein leiser Zusatz über dem Band zu Kamera oder Neustart (beide in «Brechung»): Er wartet auf nichts, zählt nicht zu den Punkten,
-verschwindet bei der ersten Benutzung (Kamerageste, Neustart) oder spätestens mit dem Lösen und kommt beim Neustart
-derselben Übung nicht wieder. Im Code `NEBENBEI`.
+Ein leiser Zusatz über dem Band zur Kamera, nur in der zweiten Übung und dort ab dem zweiten Schritt: Er wartet auf
+nichts, zählt nicht zu den Punkten und geht mit der ersten Kamerageste oder spätestens mit dem Lösen; wer die Ansicht
+einmal gedreht hat, sieht ihn im selben Dorf nicht wieder. Im Code `NEBENBEI`.
 
 **Angebot**:
-Die Frage nach dem Prolog, auf der Bühne: «Die Glühwürmchen wollen gleich los in den Wald. Möchtest du vorher mit Noa
-im Dorf üben?» mit «Üben» (das Kapitel «Im Dorf») und «Gleich los» (Einstieg in den Bergwald); der Fokus steht auf
-«Üben». Kommt einmal je Grad, auch nach dem Überspringen des Prologs, und nur, solange der Bergwald nicht gesehen ist.
-Die Wahl gilt sofort (gesehen: `angebot`); Neuladen vor der Wahl bringt nur das Angebot wieder, ohne den Prolog. Es
-hat kein eigenes Überspringen: «Gleich los» ist es. Im Code `story.offer`, Texte in `STORY_DORF.angebot`.
+Die Frage nach dem Prolog, auf der Bühne: «Bevor es in den Wald geht, übt Noa hinter dem Haus. Kommst du mit?» mit
+«Mit Noa üben» (das Kapitel «Im Dorf»; der Hauptknopf, zuunterst, mit dem Fokus) und darüber leise «Gleich in den Wald»
+(Einstieg in den Bergwald). Kommt einmal je Grad, auch nach dem Überspringen des Prologs, und nur, solange der Bergwald
+nicht gesehen ist. Die Wahl gilt sofort (gesehen: `angebot`); Neuladen vor der Wahl bringt nur das Angebot wieder, ohne
+den Prolog. Es hat kein eigenes Überspringen: «Gleich in den Wald» ist es. Im Code `story.offer`, Texte in
+`STORY_DORF.angebot`.
 
 **Einstieg ins Dorf**:
-Das Licht kommt nach «Üben» ins Dorf: ein Untertitel «Im Dorf · Erstes Licht» (Noa übt hinter dem Haus mit der
+Das Licht kommt nach «Mit Noa üben» ins Dorf: ein Untertitel «Im Dorf · Erstes Licht» (Noa übt hinter dem Haus mit der
 Taschenlampe) in der Mitte wie bei der Ankunft in einer Welt, die Leiste darunter mit allen Zeichen blass; der
 Lichtpunkt fällt ohne Träger aufs Brett, und die erste Übung wächst. Danach ist der Moment `dorf`
 gesehen; er kommt je Grad nur einmal. Überspringbar wie der Einstieg in eine Welt (Esc). Abgrenzung: kein Einstieg in
@@ -240,7 +327,7 @@ _Vermeiden_: Überspringen für Level (gibt es nicht), Abbrechen
 **Einstieg in eine Welt**:
 Das Licht kommt zum ersten Mal je Grad in einer Welt an, ohne Reise davor (nach dem Prolog oder «Im Dorf», beim
 Fortsetzen): Ein Träger bringt es am schlafenden Stern dieser Welt vorbei, der kurz aufzuckt, ein Untertitel nennt die
-Welt (derselbe wie auf der Reise dorthin), dann fällt es aufs Brett. Kommt je Grad nur einmal und lässt sich mit Esc
+Welt (derselbe wie auf der Reise dorthin), und mit dem Tippen geht er, und es fällt aufs Brett (siehe Landung). Kommt je Grad nur einmal und lässt sich mit Esc
 überspringen (ohne Knopf, siehe Überspringen); das Licht landet dann ohne Schnitt auf dem Brett. «Im Dorf» hat einen
 eigenen Einstieg, ohne Träger und ohne Stern. Abgrenzung: Die Reise lässt sich nicht überspringen. Ein Einstieg im
 Level ist ein kurzer Strang, den ein anderer Strahl an einem seiner Spiegel trifft (siehe Füllteil).
@@ -250,24 +337,66 @@ Der Übergang von einer Welt in die nächste: Die Strahlen der Ziele steigen zum
 Träger nimmt das Licht und fliegt am nächsten, noch schlafenden Stern vorbei, der kurz aufzuckt, hinab in die nächste
 Welt. Der Kleine Wagen bleibt dabei stehen, nur die Welt darunter blendet über. Der Untertitel in der Mitte nennt
 Kapitel und Welt und erzählt, welcher Stern erwacht ist und wohin er weist, das Licht steht darüber; die Leiste am
-unteren Rand zeigt den Wagen mit den Zeichen der Welten, der eben geweckte Stern blitzt darin auf. Sie läuft immer
+unteren Rand zeigt den Wagen mit den Zeichen der Welten, der eben geweckte Stern blitzt darin auf. Hinter der Schrift liegt
+der Schleier; mit dem Tippen gehen beide, und das Licht fällt (siehe Landung). Sie läuft immer
 ganz und lässt sich nicht überspringen (Entscheid des Nutzers), nur durch Tippen beschleunigen. Beim Wiederholen gibt
 es keine; dann blendet nur der Hintergrund. Nach den Sternen kommt statt einer Reise das Finale. Im Code
 `story.travel`.
 _Vermeiden_: Reise für den Durchgang (die 60 Level eines Grads in ihrer Reihenfolge) und für den Einstieg in eine Welt
+
+**Schleier** (der Ankunft):
+Das gleichmässige leichte Abdunkeln des ganzen Bilds hinter dem Untertitel einer Ankunft, damit die Schrift vor jedem
+Himmel zu lesen ist. Er kommt und geht mit ihm. Über hellem Himmel (Meer, Wüste) reicht er allein nicht: Dort ist die Schrift
+kräftiger und ihr Schatten dichter. Im Stil `#story.mitte`, `.caption.hell`. Abgrenzung: Der Schleier der Kopfzeile ist ein
+Verlauf am oberen Rand.
+
+**Landung**:
+Der Schluss von Reise und Einstieg: Das Licht fällt bis aufs Brett, aus dessen Mitte ein kühler Lichtkreis läuft, dazu
+klingt leise der Stern der Welt (im Dorf keiner), und das Level wächst aus der Mitte heraus. Mit «weniger Bewegung» ohne
+Kreis und Ton. Im Code `story.fall`, `LANDUNG`, `story.aufgluehen`.
 
 **Träger**:
 Was das Licht vom eben geweckten Stern in die nächste Welt trägt, je Welt eines: Glühwürmchen, Gischt, Sand, Glut,
 Komet; die Sterne haben keinen, nach ihnen kommt das Finale. Beim Einstieg in eine Welt bringt es der Träger der Welt
 davor, in den Bergwald die Glühwürmchen des Prologs.
 
+**Kopfzeile**:
+Was in einem Level oben steht, vor einem dunklen Schleier: klein der Kicker, darunter der Titel des Levels, dann die
+Ziele und der Grad. Auf dem Handy quer stehen Kicker und Titel in einer Zeile. Im Code `#hud`, `ui.hudTexte`.
+_Vermeiden_: HUD, Titelleiste
+
+**Kicker**:
+Die kleine Zeile über einem Titel oder Satz, die sagt, wo man ist: in der Kopfzeile die Welt («Das Meer»), im Dorf
+«Im Dorf · Übung 2 von 4», bei einer Ankunft «Kapitel 2 · Das Meer», im Angebot «Im Dorf».
+_Vermeiden_: Unterzeile (die steht unter dem Titel), Überschrift
+
+**Raute** (der Ziele):
+Das Zeichen für einen Kristall in der Kopfzeile, so viele, wie das Level hat: voll, wenn einer in seiner Farbe leuchtet.
+Sie füllen sich von links und gehören keinem bestimmten Kristall; ohne Lichtfarbe. Vorgelesen wird «Ziele 1 / 3». Im
+Code `#hud-rauten`, `ui.rautenZeigen`.
+_Vermeiden_: Punkt (das sind die des Grads und des Bands)
+
+**Kapsel**:
+Die vier runden Knöpfe im Spiel (Neustart, Ton, Übersicht, Menü) auf einem gemeinsamen Grund aus Glas unten rechts, auf
+dem Handy quer rechts in der Mitte. Im Code `#controls`.
+_Vermeiden_: Leiste, Werkzeugleiste
+
+**Karte** (nach dem Lösen):
+Was nach dem Lösungsmoment am Platz des Bands steht, aus Glas: «Gelöst», die Drehungen und klein die Zeit, eine neue
+Bestmarke und «Weiter». Nach dem letzten Level einer Welt trägt sie statt «Gelöst» (das wird dort nur vorgelesen) ihren
+Satz («Der Wald leuchtet») unter dem Kleinen Wagen als Sternbild, in dem ihr Stern eben erwacht ist, und vor einer
+besseren Zahl steht ein kleiner Stern statt der Zeile der Bestmarke; im Dorf nur ein Satz. Auf dem Handy quer eine Zeile
+oben anstelle der Kopfzeile, ohne Glas, Zahlen und Wagen. Im Code `#solved`, `ui.showSolved`, ihr Text
+`story.solvedText`.
+_Vermeiden_: Dialog, Meldung, Feld (für die ganze Karte)
+
 **Übersicht**:
 Die Level eines Grads als Himmel mit seinem Kleinen Wagen: um den Stern jeder Welt ihre 10 Level als kleine Sterne
 (gelöst hell, das nächste ungelöste mit Ring, spätere blass), dazu «Im Dorf» als eigener Haufen, sobald es gespielt
 wurde. Ein gewählter Haufen zeigt seine Level daneben (auf dem Handy hoch darunter) als Liste, eine Welt zur Zeit:
 gelöste wieder spielbar (Wiederholen), das nächste ungelöste offen, spätere gesperrt, je gelöstes Level die
-Bestwerte. Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level darunter wie beim Menü; aus dem Menü öffnet sie
-der Knopf «Übersicht» eines geschafften Grads.
+Bestwerte (im Dorf ein Haken, dort wird nicht gezählt). Aus dem Spiel (Knopf «Übersicht», Taste L) wartet das Level
+darunter wie beim Menü; aus dem Menü öffnet sie der Knopf «Übersicht» eines geschafften Grads.
 Abgrenzung: Das Menü zeigt die vier Grade mit ihrem Stand, die Übersicht die Level eines Grads.
 _Vermeiden_: Levelauswahl (abgelöst, siehe unten)
 
@@ -282,7 +411,7 @@ _Vermeiden_: Neu starten (setzt das Level auf dem Brett zurück), Von vorn (lös
 **Bestwerte**:
 Je Level die Bestzeit (in ganzen Sekunden) und die wenigsten Drehungen, je für sich über alle Lösungen, auch beim
 Wiederholen. Die Übersicht zeigt sie bei gelösten Leveln, je Welt die Summe der Bestzeiten und bei einem geschafften
-Grad die ganze Summe; verbessert eine Lösung einen schon vorhandenen Wert, meldet es das Feld «Gelöst» («Neue
+Grad die ganze Summe; verbessert eine Lösung einen schon vorhandenen Wert, meldet es die Karte «Gelöst» («Neue
 Bestzeit», «Weniger Drehungen»). Sie liegen je Grad getrennt vom Stand (`prisma.noa.<grad>.bestwerte`) und überleben
 «Von vorn» (Entscheid des Nutzers).
 _Vermeiden_: Rekord, Highscore, Statistik

@@ -1,7 +1,7 @@
 // Liste der Sprachen am Schalter der Sprache (Ticket 02 von .scratch/sprachwahl/). Ohne Abhängigkeiten vom übrigen
 // Spiel und ohne Texte aus den Sprachdateien (die Texte für den Bildschirmleser kommen als Parameter); der Import von
-// ui.js gibt nur die Reihenfolge beim Laden (jeder Teil importiert zuerst den vorherigen, menue.js diesen).
-import './ui.js';
+// knopf.js gibt nur die Reihenfolge beim Laden (jeder Teil importiert zuerst den vorherigen, menue.js diesen).
+import './knopf.js';
 
 /* =====================================================================
    SPRACHLISTE: Der Schalter der Sprache wird zum «Menu Button» nach WAI-ARIA APG. Antippen öffnet eine kleine Liste
@@ -43,7 +43,7 @@ import './ui.js';
    an den Schalter zurück. Klick oder Tippen ausserhalb schliesst (auf den Schleier: darunter wird nichts ausgelöst),
    ebenso erneutes Antippen des Schalters. Die aktuelle Sprache wählen schliesst nur. Mit nur einer Sprache: kein ▾,
    keine Liste, ein Klick tut nichts.
-   Lage: in Pixeln der Oberfläche (Massstab SEITE aus index.html; ohne ihn 1), ganz im Bild mit 8 px Rand und den
+   Lage: in Pixeln der Oberfläche (Massstab SEITE aus index.html; ohne ihn 1), ganz im Bild mit RAND und den
    sicheren Rändern (env(safe-area-inset-*), gemessen am Schleier). Passt sie in der gewünschten Richtung nicht, geht
    sie in die andere auf, wenn dort mehr Platz ist; sonst wird sie niedriger und rollt.
    ===================================================================== */
@@ -58,7 +58,7 @@ const zeichen = (id, cls) => `<svg class="menue-ico ${cls}" viewBox="0 0 24 24" 
 /** Das ▾ (der Baustein hängt es selbst an den Schalter, solange es mehr als eine Sprache gibt). */
 const PFEIL = zeichen('pfeil', `${SL}-pfeil`);
 const AUS_MS = 300;  // Ausblenden (Transition in sprachliste.css), wie die Rückfrage
-const RAND = 8;      // Abstand zum Rand des Bilds (px der Oberfläche), zusätzlich zu den sicheren Rändern
+const RAND = 16;     // Abstand zum Rand des Bilds (px der Oberfläche), zusätzlich zu den sicheren Rändern
 const ABSTAND = 6;   // zwischen Schalter und Liste
 let zaehler = 0;
 

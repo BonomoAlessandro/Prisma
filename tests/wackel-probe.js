@@ -7,7 +7,9 @@
 // einem drehbaren, ohne Führung. Der feste wackelt auf seiner abgewandten Seite; nahe der gemeinsamen Kante (Handy,
 // INPUT.touchSlop) bzw. auf dem drehbaren (Maus) dreht das drehbare, und der feste bleibt still. Die Sperre der
 // Führung (Ticket 03 von .scratch/tutorial-neu/) gilt dort nicht: Jedes drehbare dreht beim Antippen seiner Mitte, bis
-// das Level gelöst ist. Wirft bei einem Fehler (screenshot.mjs meldet FEHLGESCHLAGEN).
+// das Level gelöst ist. Dazu die zwei roten Wellen am Boden nacheinander (nur Finger, ohne neues Programm). Wirft bei
+// einem Fehler (screenshot.mjs meldet FEHLGESCHLAGEN). Auf SwiftShader kommt oft nur ein Bild oder zwei je Sekunde: Die
+// Probe wartet darum auf das Ende der Wellen, nicht eine feste Zeit, und beginnt erst, wenn die Szene alle Programme hat.
 (async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const check = (ok, text) => { if (!ok) throw new Error('Weigerung: ' + text); };
@@ -53,8 +55,14 @@
     lage: game.board.elements.map(e => [e.rot, e.dir]),
     speicher: Object.keys(localStorage).sort().map(k => k + '=' + localStorage.getItem(k)),
   });
-  const vorher = stand(), lage = obj.rotation.y;
+  for (let n = -1, i = 0; n !== renderer.info.programs.length && i < 20; i++) { // die Szene hat ihre Programme
+    n = renderer.info.programs.length;
+    for (const { ticks } = window.__prisma; window.__prisma.ticks < ticks + 6;) await wait(20);
+  }
+  const vorher = stand(), lage = obj.rotation.y, ort = obj.position.clone(), programme = renderer.info.programs.length;
   const out = { touch, type: el.type };
+  const wellen = () => window.__prismaDebug.scene.children.filter(o => o.userData.auslauf && o.visible);
+  const istRot = (w) => { const c = w.material.color; return c.r > 4 * c.g && c.r > 4 * c.b; };
 
   tap(screenOf(el, 0.3));
   check(weigernde.has(obj) && u.weigern, 'wackelt nicht nach dem Antippen');
@@ -63,6 +71,9 @@
   check(andere.every(m => m === geteilt), 'andere Sockel haben nicht mehr das geteilte Material');
   // während des Wackelns: Ausschlag und heller Rand. In festen Schritten von 20 ms selbst fortgeschrieben (synchron,
   // die Schleife kommt nicht dazwischen): Headless zeichnet SwiftShader zu selten, um den Verlauf abzutasten.
+  check(wellen().length === (touch ? 1 : 0), `rote Wellen: ${wellen().length}`);
+  check(wellen().every(istRot), 'Welle nicht rot');
+  const gesehen = new Set(wellen());
   let maxWinkel = 0, maxHell = 0;
   for (let i = 0; i < 200 && u.weigern; i++) {
     const w = u.weigern;
@@ -72,12 +83,18 @@
   }
   out.maxWinkel = +maxWinkel.toFixed(3);
   out.maxHell = +maxHell.toFixed(2);
-  check(maxWinkel > 0.02, 'kein sichtbarer Ausschlag');
+  check(maxWinkel >= 0.15 && maxWinkel <= 0.22, `Ausschlag ${maxWinkel}`);
   check(maxHell > 1.5, 'der Rand blitzt nicht auf');
-  for (let i = 0; i < 100 && weigernde.size; i++) await wait(20);
+  const sieh = () => { for (const w of wellen()) { check(istRot(w), 'Welle nicht rot'); gesehen.add(w); } };
+  for (let i = 0; i < 100 && weigernde.size; i++) { sieh(); await wait(20); }
   check(!weigernde.size && !u.weigern, 'wackelt nach über 2 s noch');
   check(u.sockelRand.material === geteilt && geteilt.color.getHex() === farbe, 'Rand nicht zurück auf dem geteilten Material');
-  check(obj.rotation.y === lage,'Modell nicht zurück in seiner Lage');
+  check(obj.rotation.y === lage && obj.position.equals(ort), 'Modell nicht zurück in seiner Lage');
+  for (let i = 0; i < 1500 && (wellen().length || (touch && gesehen.size < 2)); i++) { sieh(); await wait(10); }
+  out.wellen = gesehen.size;
+  check(!wellen().length, 'die Wellen laufen nach über 15 s noch');
+  check(gesehen.size === (touch ? 2 : 0), `rote Wellen nacheinander: ${gesehen.size}`);
+  check(renderer.info.programs.length === programme, 'neues Programm beim Weigern');
   check(stand() === vorher, 'Zugzahl, Strahlen oder Speicherstand verändert');
 
   // ein drehbares Element dreht beim Antippen weiterhin (Zugzahl + 1)
@@ -95,7 +112,8 @@
   loadLevel(game.levelIndex);
   for (let i = 0; i < 100 && weigernde.size; i++) await wait(20);
   check(!weigernde.size && !u.weigern, 'wackelt nach dem Levelwechsel weiter');
-  check(u.sockelRand.material === geteilt && obj.rotation.y === lage, 'altes Modell nicht zurückgesetzt');
+  check(u.sockelRand.material === geteilt && obj.rotation.y === lage && obj.position.equals(ort),
+    'altes Modell nicht zurückgesetzt');
   check(freigegeben, 'eigenes Material nach dem Levelwechsel nicht freigegeben');
 
   // in einer Welt: fester Spiegel neben einem drehbaren

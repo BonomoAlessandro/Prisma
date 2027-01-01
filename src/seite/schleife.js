@@ -10,7 +10,7 @@ import { skyTheme } from './himmel/skybox.js';
 import { boardTheme, shockClock, shockUniforms } from './brett/brett.js';
 import { bloomPass, brushPass, composer, finalPass, hemi, keyLight } from './bildschritte.js';
 import { cameraRig, updateCamera } from './kamera.js';
-import { ELEMENT_FACTORIES, MAT } from './brett/elemente.js';
+import { ELEMENT_FACTORIES, MAT, ohnePhasen } from './brett/elemente.js';
 import {
   animateRotations, animateWeigern, boardGroup, cubeView, game, rotateElement, updateTargetGoals, weigernde,
 } from './brett/feld.js';
@@ -197,33 +197,29 @@ window.__prismaDebug = { beamView, shockUniforms, STORY_LEVELS, COLORS, arbeit, 
   } };
 
 /**
- * Elemente des ersten Levels, unsichtbar auf dem Brett: Der Start übersetzt ihre Shader mit, sonst täte es das erste
- * Bild der Welle nach dem Klick (gemessen bis 0,7 s Stillstand). Dazu je eines jeder übrigen Art. Sie bleiben (siehe
- * warmupShaders): Ein späteres Level mit einer neuen Art übersetzte sonst mitten im Fall des Lichts.
+ * Jede Art von Element, fest und drehbar, unsichtbar auf dem Brett: Der Start übersetzt ihre Shader mit, sonst täte es das
+ * erste Bild der Welle nach dem Klick (gemessen bis 0,7 s Stillstand). Sie bleiben (siehe warmupShaders): Ein späteres
+ * Level mit einer neuen Art übersetzte sonst mitten im Fall des Lichts.
  */
 function vorwaermElemente() {
-  const group = new THREE.Group(), types = new Set();
+  const group = new THREE.Group();
   const proxies = game.hitProxies; // läuft im Seitenstart: ein schon geladenes Level behielte seine Trefferzylinder
   game.hitProxies = [];
   group.visible = false;
   // drehbare mit Trefferzylinder, Lichtrand und Leuchtringen (makeInteractive): Deren Shader übersetzte sonst das erste
   // Bild, in dem ein drehbares Element herauswächst (70–140 ms Stillstand beim ersten Level, Review Ticket 07)
   const add = (el) => {
-    if (!ELEMENT_FACTORIES[el.type]) return;
     const obj = ELEMENT_FACTORIES[el.type](el);
     obj.userData.element = el;
     if (isRotatable(el)) makeInteractive(obj);
     group.add(obj);
-    types.add(el.type);
   };
   const random = Math.random;
   Math.random = () => 0.5; // die Zufallsfolge des Spiels nicht verschieben (mit ?t= fest, siehe FIXED_TIME)
   try {
-    createBoard(LEVELS[story.firstIndex()]).elements.forEach(add);
-    for (const level of LEVELS) {
-      if (types.size === Object.keys(ELEMENT_FACTORIES).length) break;
-      for (const el of createBoard(level).elements) if (!types.has(el.type)) add(el);
-    }
+    const elements = Object.keys(ELEMENT_FACTORIES).flatMap((type) => [false, true].map((fixed) => ({ type, fixed })))
+      .map((el, i) => ({ ...el, x: i % 7, z: Math.floor(i / 7), color: el.type === 'source' && el.fixed ? 'red' : 'white' }));
+    ohnePhasen(() => createBoard({ name: 'Vorwärmen', elements }).elements.forEach(add));
   } catch (e) {
     console.error(e); // nur ein Vorwärmen: das Spiel startet auch ohne
   } finally { Math.random = random; }

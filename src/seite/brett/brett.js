@@ -1,13 +1,15 @@
 // Brett mit planarer Spiegelung, die Bretter je Himmel (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { boardCoreUniforms, skyTheme } from '../himmel/skybox.js';
-import { BOARD, CELL, GRID, PLATE, PLATE_THICK, QUALITY, SPIEGEL_ALLE } from '../konfiguration.ts';
+import { BOARD, CELL, FIXED_TIME, GRID, PLATE, PLATE_THICK, QUALITY, SPIEGEL_ALLE } from '../konfiguration.ts';
 import {
   arbeit, compileParallel, NEXT_FRAME, renderer, ruhe, RUHIG, scene, sceneLoop, sceneReady, sliced,
 } from '../szene.js';
 import { boardTextures, createStoneTextures } from '../texturen.js';
 import { CELEBRATE } from '../levelfluss.js';
 import { mulberry32 } from '../../zufall.js';
+import { wuermchenBild, wuermchenPlaetze } from '../../wuermchen.js';
 import { alsGlobal } from '../testschnittstelle.ts';
+import { NACHLESE } from '../../nachlesewerte.js';
 
 /* =====================================================================
    BRETT mit planarer Spiegelung (Spec .scratch/brett-je-himmel/)
@@ -72,6 +74,18 @@ const shockUniforms = {
   uShock: { value: new THREE.Vector3(0, 0, 0.4) },
   uShockColor: { value: new THREE.Color(1, 1, 1) },
   uShockT: { value: 99 },
+};
+/**
+ * Welle des Steinbretts im All: Mit dem Ring läuft ein Band Licht durch Raster und Einlegelinie, dahinter blitzen Sterne
+ * in den Adern, und über den Sternen läuft ein Lichtkreis im Raum weiter (createRaumkreis, levelfluss.js). uSteinGlut:
+ * Stärke, nur die Feier setzt sie (story.shock lässt denselben Ring laufen, ohne das Band). band: s, so lange leuchtet
+ * eine Linie ab der Ankunft des Rings (rund eine Zelle hinter der Front); nach: s, bis dort alles aus ist (Linien, Sterne
+ * und Sternenstaub), so lange bleibt die Feier im All aktiv. verglimmen: s, so lange klingt ab, was beim Abbruch noch
+ * leuchtet.
+ */
+const steinwelle = {
+  band: NACHLESE.band, nach: Math.max(NACHLESE.band, 0.2 + NACHLESE.sterne.dauer, NACHLESE.staub), verglimmen: NACHLESE.verglimmen,
+  uniforms: { uSteinGlut: { value: 0 } },
 };
 const SHOCK_REST_S = 8; // so lange nach dem Start wirkt eine Lichtwelle auf einem Brett höchstens nach
 /**
@@ -301,6 +315,55 @@ function boardBlend(group) {
 }
 
 /**
+ * Licht in den Linien des Steinbretts (steinwelle), vor dem Tonemapping, nach FLOOR_DETAIL_GLSL: nur im Band an der Front
+ * des Rings und höchstens halb so hell wie ein Strahlkern, damit Strahlen und Kristalle das Hellste bleiben. Die
+ * gravierte Linie ist nur einen Bildpunkt breit, darum trägt ein Hof um sie das Leuchten. Die Adern stehen in Farbe und
+ * Rauheit der Textur (stoneData): steinAder rechnet sie heraus.
+ */
+const STEIN_GLUT_DECL = `
+  uniform float uShockT, uSteinGlut, uWeltAll;
+  float steinGlocke(float x) { return exp(-x * x); }
+  vec3 steinHash(vec2 id) {
+    vec3 p = fract(vec3(id.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yxz + 33.33);
+    return fract((p.xxy + p.yzz) * p.zyx);
+  }
+  float steinAder(vec2 uv) {
+    float s = (1.055 * pow(max(texture2D(map, uv).g, 1e-5), 0.41667) - 0.055) * 255.0, ro = texture2D(roughnessMap, uv).g;
+    return (s - 13.0 - 44.0 * (ro - 0.175)) / 20.3;
+  }
+`;
+/** Sternenstaub: Hinter der Front leuchten die Adern selbst auf, körnig wie Sternenstaub, und klingen in staub s ab. */
+const STEIN_STAUB_GLSL = `
+        float gKorn = steinHash(floor(gp / 0.028) + 17.0).x;
+        float gStaub = smoothstep(0.2, 0.75, steinAder(vUv)) * smoothstep(-0.04, 0.02, gt) * pow(1.0 - clamp(gt / ${NACHLESE.staub.toFixed(2)}, 0.0, 1.0), 1.5);
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * gStaub * (0.07 + 0.38 * gKorn * gKorn * gKorn);`;
+const STEIN_GLUT_GLSL = `
+      if (uSteinGlut * uWeltAll > 0.0) {
+        vec2 gp = (vUv - 0.5) * ${PLATE.toFixed(4)};
+        float gWeg = length(gp), gt = uShockT - gWeg / ${SHOCK_SPEED.toFixed(2)};
+        float gHalb = ${(BOARD / 2).toFixed(4)}, gBox = max(abs(gp.x), abs(gp.y));
+        vec2 gq2 = abs(fract((gp + gHalb) / ${CELL.toFixed(4)} + 0.5) - 0.5) * ${CELL.toFixed(4)};
+        float gHof = steinGlocke(min(gq2.x, gq2.y) / 0.035) * (1.0 - smoothstep(gHalb, gHalb + 0.03, gBox));
+        gHof = max(gHof, steinGlocke((gBox - gHalb - 0.16) / 0.04));
+        float gBand = smoothstep(-0.04, 0.0, gt) * (1.0 - smoothstep(0.0, ${steinwelle.band.toFixed(2)}, gt));
+        vec3 gFarbe = uShockColor / max(max(uShockColor.r, uShockColor.g), max(uShockColor.b, 1e-3));
+        float gLinie = max(floorGroove, floorInlay);
+        // nicht auf den Ring drauf, sondern das Hellere von beiden: sonst käme die Linie im Ring an die Strahlen heran
+        vec3 gRing = uShockColor * steinGlocke((gWeg - uShock.x) / uShock.z) * uShock.y;
+        vec3 gLicht = max(gFarbe * (gLinie * 0.05 + gHof * 0.16) * gBand - gRing, 0.0);
+        // einzelne Sterne in den Adern: je Zelle höchstens einer, zwei von fünf Zellen, verschieden gross
+        vec2 sz = gp / 0.15, sid = floor(sz);
+        vec3 sh = steinHash(sid + 50.0), sg = steinHash(sid + 91.0);
+        vec2 sm = (sid + 0.18 + 0.64 * sh.xy) * 0.15, sd2 = abs(gp - sm) / (0.7 + 0.6 * sg.y);
+        float st = (uShockT - length(sm) / ${SHOCK_SPEED.toFixed(2)} - sh.z * 0.2) / ${NACHLESE.sterne.dauer.toFixed(1)};
+        float sAn = st > 0.0 && st < 1.0 ? sin(3.14159 * sqrt(st)) : 0.0;
+        float sForm = exp(-dot(sd2, sd2) / 0.0004) + 0.5 * exp(-sd2.x / 0.02 - sd2.y / 0.004) + 0.5 * exp(-sd2.x / 0.004 - sd2.y / 0.02);
+        gLicht += mix(gFarbe, vec3(1.0), 0.6) * min(sForm, 1.0) * sAn * step(${NACHLESE.sterne.leer.toFixed(1)}, sg.x) * smoothstep(0.25, 0.6, steinAder(sm / ${PLATE.toFixed(4)} + 0.5));${STEIN_STAUB_GLSL}
+        gl_FragColor.rgb += gLicht * uSteinGlut * uWeltAll;
+      }`;
+
+/**
  * Steinbrett (Art stone, ohne Werte): dunkler, fein geäderter Schiefer (Texturen aus dem Hintergrund-Thread,
  * createStoneTextures) mit eingravierten Rasterlinien, heller Einlegelinie und Fase (FLOOR_DETAIL_GLSL), Spiegelung und
  * Lichtwelle auf der Oberfläche, dazu polierte dunkle Seiten und eine schmale Metallkante. Das Brett von Milchstrasse
@@ -319,10 +382,11 @@ function stoneBoard() {
     envMapIntensity: 0.22,
   });
   floorMaterial.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shockUniforms);
+    Object.assign(shader.uniforms, shockUniforms, steinwelle.uniforms, { uWeltAll: weltwerte.uWeltAll });
     addBoardReflection(shader);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uShock;\nuniform vec3 uShockColor;')
+      .replace('void main() {', `${STEIN_GLUT_DECL}\nvoid main() {`)
       .replace('#include <map_fragment>', `#include <map_fragment>
       ${FLOOR_DETAIL_GLSL}
       diffuseColor.rgb *= 1.0 - floorGroove * 0.6;
@@ -339,7 +403,7 @@ function stoneBoard() {
         float ring = exp(-pow((sd - uShock.x) / uShock.z, 2.0));
         float trail = (1.0 - smoothstep(0.0, max(uShock.x, 1e-3), sd)) * 0.04;
         gl_FragColor.rgb += uShockColor * (ring + trail) * uShock.y;
-      }
+      }${STEIN_GLUT_GLSL}
       #include <tonemapping_fragment>`);
     floorMaterial.userData.shader = shader;
   };
@@ -1247,9 +1311,10 @@ function raisedBedBoard(v) {
   flies.frustumCulled = false;
   flies.renderOrder = 6;
   flies.visible = false;
+  const sitzende = wuermchen.punkte(flies.material);
 
   const group = new THREE.Group();
-  group.add(floorTop, box, caps, pegMesh, stalkMesh, blobMesh, flowerMesh, sproutMesh, flies);
+  group.add(floorTop, box, caps, pegMesh, stalkMesh, blobMesh, flowerMesh, sproutMesh, flies, sitzende);
 
   // Überblenden: boardBlend (für alle Arten gleich); die Glühwürmchen blenden mit dem Anteil (uBed.x)
   const all = [floorMaterial, sideMat, capMat, plantMat, sproutMat];
@@ -1270,14 +1335,78 @@ function raisedBedBoard(v) {
       uBed.value.set(k, s.y > 0 && s.x < 0.5 ? Math.min(1, s.y * 3) : 1, renderer.getPixelRatio(), 0);
       sproutMesh.visible = t < BED.sproutsEnd;
       flies.visible = t < BED.fliesEnd;
+      wuermchen.bild(sitzende);
     },
     dispose() {
       group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); });
       for (const m of [...all, flies.material]) m.dispose();
+      sitzende.material.dispose();
       for (const t of textures) t.dispose();
     },
   };
 }
+/**
+ * Zwölf Glühwürmchen bleiben nach der Lichtwelle der ersten gelösten Übung auf dem Hochbeet sitzen
+ * (Plätze, Schweben und Glimmen: src/wuermchen.js), immer gleich viele. Ob sie da sind, sagt die Führung (sitzen); fürs
+ * Hochbeet ein eigenes Netz aus zwölf Punkten. Sie laufen in der Ruhe-Bildrate mit: keine Weckstelle.
+ */
+const wuermchen = {
+  da: false,        // sie sitzen dort (oder kommen gerade)
+  wartet: false,    // auf die Lichtwelle: erst hinter ihr
+  staerke: 0,       // 0 … 1, blendet sie ein
+  zuletzt: 0,
+  abgedunkelt: 0,   // Deckkraft des Abdunkelns der Führung (hinter), unter: wie viel davon schon liegt
+  unter: 0,
+  plaetze: wuermchenPlaetze((BED.herbs[0] + BED.herbs[1]) / 2),
+  /** welle: Sie kommen mit der Lichtwelle, die gleich läuft, sonst gleich. */
+  sitzen(da, welle = false) {
+    if (da === this.da) return;
+    Object.assign(this, { da, wartet: da && welle, staerke: da && !welle ? 1 : 0 });
+  },
+  /**
+   * Die Führung dunkelt die Szene ab (deckkraft; 0: nicht mehr), in 0,5 s (oberflaeche.css, .fz-dunkel). Es liegt über
+   * der ganzen Szene und nähme ihnen die Hälfte; so viel heller leuchten sie darunter, im Bild bleiben sie gleich hell.
+   */
+  hinter(deckkraft) { this.abgedunkelt = deckkraft; },
+  /** Wo sie jetzt sind und wie hell. */
+  jetzt() { const t = FIXED_TIME ?? performance.now() / 1000; return this.plaetze.map((p) => wuermchenBild(p, t)); },
+  /** Das Netz: gemalt wie die der Lichtwelle (material), mit eigenem Ort und eigener Helligkeit je Bild. */
+  punkte(material) {
+    const geo = new THREE.BufferGeometry(), n = this.plaetze.length, mat = material.clone();
+    mat.uniforms.uBed = material.uniforms.uBed;
+    mat.vertexShader = `attribute float aSeed, aHell;
+      uniform vec4 uBed;
+      varying float vA;
+      void main() {
+        vA = aHell * uBed.x;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = vA > 0.01 ? uBed.z * 260.0 * (0.55 + aSeed * 0.6) / -mv.z : 0.0;
+      }`;
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3));
+    geo.setAttribute('aHell', new THREE.Float32BufferAttribute(new Float32Array(n), 1));
+    geo.setAttribute('aSeed', new THREE.Float32BufferAttribute(this.plaetze.map((p) => p.seed), 1));
+    const netz = new THREE.Points(geo, mat);
+    netz.frustumCulled = false;
+    netz.renderOrder = 6;
+    netz.visible = false;
+    return netz;
+  },
+  /** Je Bild (raisedBed, setFade). */
+  bild(netz) {
+    const jetzt = performance.now(), dt = Math.min(0.1, (jetzt - this.zuletzt) / 1000), welle = shockUniforms.uShockT.value;
+    this.zuletzt = jetzt;
+    if (this.wartet && welle > 1.4 && welle < SHOCK_REST_S) this.wartet = false; // die der Welle verlöschen schon
+    if (this.da && !this.wartet) this.staerke = FIXED_TIME !== null ? 1 : Math.min(1, this.staerke + dt / 1.2);
+    const s = FIXED_TIME !== null ? 1 : dt / 0.5 * 0.52;
+    this.unter += Math.max(-s, Math.min(s, this.abgedunkelt - this.unter));
+    netz.visible = this.staerke > 0;
+    if (!netz.visible) return;
+    const { position, aHell } = netz.geometry.attributes;
+    this.jetzt().forEach((p, i) => { position.setXYZ(i, p.x, p.y, p.z); aHell.setX(i, p.hell * this.staerke / (1 - this.unter)); });
+    position.needsUpdate = aHell.needsUpdate = true;
+  },
+};
 
 /* ---------- Moospolster (Art moss): das Brett des Bergwalds (Ticket 07) ---------- */
 
@@ -1983,6 +2112,94 @@ function* boardTextureUpload(t, alive) {
 }
 
 /**
+ * Weltwerte: was die Elemente vom gezeigten Himmel wissen, als Uniforms, die alle Materialien teilen (das Objekt { value }
+ * selbst einsetzen, nicht kopieren; die Werte ändern sich an Ort und Stelle). WELT_SAETZE: je Himmel ein Satz, ein
+ * unbekannter bekommt den neutralen. Beim Überblenden mischt weltwerteFolgen die Sätze mit den Anteilen der Bretter
+ * (boardTheme.render).
+ * - uWeltBoden, uWeltHorizont, uWeltZenit: Farben (linear), Licht, das zum heutigen Raum dazukommt; Schwarz: nichts
+ * - uWeltAnteil: 0 … 1, wie stark die drei Farben wirken; 0: der heutige Raum
+ * - uWeltOben: 0 … 1, Helligkeit der Oberseiten von Teller und Sockel (unter 1: abgedunkelt)
+ * - uWeltHell: 0 … 1, wie hell der Grund ist
+ * - uWeltAll: 0 … 1, Brett im All
+ * Gelesen von den Steinen (elemente.js) und den Strahlen (strahlen.js).
+ */
+const weltSatz = ({ boden = [0, 0, 0], horizont = [0, 0, 0], zenit = [0, 0, 0], anteil = 0, oben = 1, hell = 0, all = 0 } = {}) => ({
+  uWeltBoden: new THREE.Color(...boden), uWeltHorizont: new THREE.Color(...horizont), uWeltZenit: new THREE.Color(...zenit),
+  uWeltAnteil: anteil, uWeltOben: oben, uWeltHell: hell, uWeltAll: all,
+});
+const WELT_NEUTRAL = weltSatz();
+const WELT_SAETZE = {
+  milky: weltSatz({
+    boden: [0.01, 0.01, 0.01], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 1,                                                             // D «Lösung»
+  }),
+  solar: weltSatz({
+    boden: [0.01, 0.01, 0.01], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 1, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 1,                                                             // D «Lösung»
+  }),
+  village: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  forest: weltSatz({
+    boden: [0.03, 0.08, 0.09], horizont: [0.03, 0.6, 0.5], zenit: [0.06, 0.4, 0.42], anteil: 1, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  beach: weltSatz({
+    boden: [0.55, 0.42, 0.28], horizont: [2.1, 1.05, 0.45], zenit: [0.35, 0.45, 0.65], anteil: 1, // A «Steine»
+    hell: 1,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  volcano: weltSatz({
+    boden: [1.6, 0.5, 0.03], horizont: [1.5, 0.5, 0.02], zenit: [0.12, 0.05, 0.02], anteil: 1, oben: 0.4, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  desert: weltSatz({
+    boden: [0.6, 0.4, 0.2], horizont: [2.1, 1.1, 0.35], zenit: [0.45, 0.55, 0.75], anteil: 1, // A «Steine»
+    hell: 1,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+  icecave: weltSatz({
+    boden: [0, 0, 0], horizont: [0, 0, 0], zenit: [0, 0, 0], anteil: 0, // A «Steine»
+    hell: 0,                                                            // B «Licht»
+    all: 0,                                                             // D «Lösung»
+  }),
+};
+/** Ist der Grund unter dem Himmel id hell (Sand, Meer)? Fest je Himmel; uWeltHell folgt dem Überblenden. */
+const hellerHimmel = (id) => Object.hasOwn(WELT_SAETZE, id) && WELT_SAETZE[id].uWeltHell > 0.5;
+const weltwerte = {
+  uWeltBoden: { value: new THREE.Color(0, 0, 0) }, uWeltHorizont: { value: new THREE.Color(0, 0, 0) },
+  uWeltZenit: { value: new THREE.Color(0, 0, 0) },
+  uWeltAnteil: { value: 0 }, uWeltOben: { value: 1 }, uWeltHell: { value: 0 }, uWeltAll: { value: 0 },
+};
+/**
+ * Die Weltwerte dem gezeigten Brett nachführen: to das neue mit anteil, unter die bisherigen von innen nach aussen (wie
+ * boardTheme). Jeder Satz zählt so viel wie das Stück seines Bretts, so ist auch ein umgelenktes Überblenden stetig.
+ * Wächst to aus dem Nichts, gelten gleich seine Werte; steht kein Brett, die des Himmels sky.
+ */
+function weltwerteFolgen(to, anteil, unter, sky) {
+  const mische = (id, k) => {
+    const satz = Object.hasOwn(WELT_SAETZE, id) ? WELT_SAETZE[id] : WELT_NEUTRAL;
+    for (const [name, u] of Object.entries(weltwerte)) {
+      if (u.value.isColor) u.value.lerp(satz[name], k);
+      else u.value += (satz[name] - u.value) * k;
+    }
+  };
+  mische(to ? to.sky : sky, 1);
+  let rand = anteil;
+  for (const l of to ? unter : []) {
+    if (l.bis <= rand) continue;
+    mische(l.sky, (l.bis - rand) / l.bis); // sein Stück gegen alles, was weiter innen liegt
+    rand = l.bis;
+  }
+}
+
+/**
  * Der Brett-Teil (Spec .scratch/brett-je-himmel/). Er baut Bretter aus den Brett-Angaben der Himmel (board im Register:
  * { type, …Werte }; ohne Angabe, unter Milchstrasse und Sonnensystem das Steinbrett) und teilt eines unter allen
  * Himmeln mit gleicher Art und gleichen Werten (so liegt etwa das Steinbrett nur einmal im Grafikspeicher). Der Wechsel
@@ -2242,6 +2459,7 @@ const boardTheme = {
    */
   render() {
     const to = this.to, ganz = this.anteil >= 1 && !this.unter.length;
+    weltwerteFolgen(to, this.anteil, this.unter, skyTheme.current);
     // Stücke von innen nach aussen: to bis anteil, dann jedes bisherige bis zu seinem bis
     const stuecke = [];
     let rand = 0;
@@ -2317,8 +2535,10 @@ skyTheme.set(skyTheme.current, false);
 alsGlobal({
   boardReflection: () => boardReflection, boardTheme: () => boardTheme, reflector: () => reflector,
   shockUniforms: () => shockUniforms, spiegelHimmel: () => spiegelHimmel, stoneBoard: () => stoneBoard,
+  weltwerte: () => weltwerte,
 });
 
 export {
-  boardReflection, boardTheme, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, urlSky,
+  boardReflection, boardTheme, hellerHimmel, reflector, reflLodShift, SHOCK_REST_S, SHOCK_SPEED, shockClock, shockUniforms, steinwelle, urlSky,
+  weltwerte, wuermchen,
 };

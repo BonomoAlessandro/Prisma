@@ -27,15 +27,15 @@
 // Einstiegen und Reisen ihrer Abläufe (halt) und tippt sonst beim Warten darauf wie ein Spieler (until); dazu der
 // gleichmässige Fall danach (pruefeFall), der Stand des Sterns nach dem Erwachen (pruefeErwachen), die Antwort des
 // Polarsterns ohne Schwenk, der Wagen rechts der Mitte (pruefeFinale) und Noas Arm zum Polarstern (pruefeArm; seit
-// Ticket 13 in Epilog 3 im selben Winkel wie in Prolog 4). Seit
+// Ticket 13 in Epilog 3 im selben Winkel wie in Prolog 3). Seit
 // Ticket 12: der Fall gleichmässig im Bild und die Kamera ruhig (pruefeFallImBild, Schnelltest --fall), die Strahlen
 // im Finale laufen aus und der Aufprall der Antwort ist weich (pruefeFinale), kein Text der Bühne rückt, solange er zu
 // sehen ist (pruefeTexteRuhig), und am Ende einer Welt beginnt nichts vor «Weiter» (pruefeWartetAufWeiter).
 // Bilder der wichtigen Momente nach tests/output/geschichte/<bildschirm>-<name>.png. Sie scheitert bei einem falschen
 // Wert oder einer Meldung in der Konsole ([error], Ausnahme, Shader).
 // Aufruf: GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/geschichte-probe.mjs [--handy | --quer]
-//           [--grad leicht,mittel] [--welten 2] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf]
-//           [--dorf-raender] [--ganz] [--wagen] [--fall] [--grenzen] [--groesse 360x640] [--dpr 2.75]
+//           [--grad leicht,mittel] [--welten 2] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt]
+//           [--dorf] [--dorf-raender] [--ganz] [--wagen] [--fall] [--grenzen] [--groesse 360x640] [--dpr 2.75]
 //           [--messwerte <datei.json>] [--vorher <datei.json>]
 //   --handy: 390 × 844, --quer: 844 × 390 (Pixeldichte 2, Touch) statt 1440 × 900; --groesse: ein anderes Handy (mit
 //   --handy, Bilder unter handy-<b>x<h>-…); --dpr: eine andere Pixeldichte für --handy oder --quer (2,75 wie das Poco:
@@ -43,7 +43,8 @@
 //   Grade des Durchgangs
 //   («sehr schwer» als sehr-schwer); --welten: so viele Welten je Durchgang (Vorgabe 2, mit der Reise in die nächste);
 //   --finale: dazu das Finale in diesem Grad; --menue: dazu der Ablauf im Menü; --start: nur das gehaltene Enter;
-//   --uebersicht: dazu Übersicht und Wiederholen; --dorf: dazu «Im Dorf»; --dorf-raender: Randfälle des Dorfs (Review
+//   --uebersicht: dazu Übersicht und Wiederholen; --rueckfahrt: daraus nur die Rückfahrt ins Level (rueckfahrtAblauf,
+//   ohne Bildzeiten, darum als leichter Lauf, gut 1 min); --dorf: dazu «Im Dorf»; --dorf-raender: Randfälle des Dorfs (Review
 //   Ticket 07, etwa 5 min); --ganz: statt der ersten Welten der ganze Durchgang je Grad in einer Sitzung, vom Menü bis
 //   zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder Zwischenszene (Abnahme
 //   Ticket 08, siehe ganzerDurchgang; ohne --grad nur Leicht). Ohne --grad, --finale, --menue, --start, --uebersicht,
@@ -103,7 +104,10 @@ const anfang = (satz) => satz.split(' ').slice(0, 3).join(' ');
 const KAPITEL = (w) => T('geschichte.kapitelKicker', { n: w + 1, titel: WELTEN[w] });
 // Texte der Geschichte vom Kleinen Wagen (Spec .scratch/kleiner-wagen/, «Texte»; Ticket 03): so sieht sie der Spieler
 // (seit Ticket 08 aus der Sprachdatei, src/texte/<sprache>.json)
-const PROLOG_SAETZE = [1, 2, 3, 4, 5, 6].map((n) => T(`geschichte.prolog.${n}`));
+const PROLOG_SAETZE = [1, 2, 3, 4, 5].map((n) => T(`geschichte.prolog.${n}`));
+/** Texte des Angebots nach dem Prolog: Satz und Knöpfe. */
+const ANGEBOT_TEXT = Object.fromEntries([['satz', 'angebot'], ['ueben', 'ueben'], ['los', 'los']]
+  .map(([k, s]) => [k, T(`geschichte.dorf.${s}`)]));
 /** Untertitel bei der Ankunft in einer Welt (Einstieg und Reise), je Welt. */
 const ANKUNFT = STATIONEN.map((k) => T(`geschichte.kapitel.${k}.reise`));
 /** «Gelöst» nach dem letzten Level jeder Welt: Meldung und Knopf. */
@@ -123,6 +127,7 @@ const grad = (x) => x.replace('-', ' ');
 const finaleGrad = wert('--finale') && grad(wert('--finale'));
 const menue = args.includes('--menue');
 const uebersichtProbe = args.includes('--uebersicht');
+const rueckfahrtProbe = args.includes('--rueckfahrt') || uebersichtProbe; // allein ein leichter Lauf
 const dorfProbe = args.includes('--dorf');
 const dorfRaenderProbe = args.includes('--dorf-raender');
 const ganz = args.includes('--ganz');
@@ -134,7 +139,7 @@ const grenzenProbe = args.includes('--grenzen');
 const schrittBilder = args.includes('--schrittbilder');
 const startTaste = args.includes('--start') || menue; // gehaltenes Enter am Startbildschirm (nur Desktop)
 const grade = wert('--grad') ? wert('--grad').split(',').map(grad)
-  : ganz ? ['leicht'] : finaleGrad || startTaste || uebersichtProbe || dorfProbe || dorfRaenderProbe || wagenProbe
+  : ganz ? ['leicht'] : finaleGrad || startTaste || rueckfahrtProbe || dorfProbe || dorfRaenderProbe || wagenProbe
     || fallProbe || grenzenProbe ? []
     : GRADE;
 const welten = +(wert('--welten') ?? 2);
@@ -148,7 +153,7 @@ if ([...grade, finaleGrad].some(g => g && !GRADE.includes(g)) || !(welten >= 1 &
   || dpr !== null && !(dpr >= 1 && dpr <= 4 && (args.includes('--handy') || args.includes('--quer')))
   || args.includes('--messwerte') && !messwerte || args.includes('--vorher') && !vorherDatei) {
   console.error('Aufruf: node tests/geschichte-probe.mjs [--handy [--groesse 360x640] | --quer] [--grad leicht,…] '
-    + '[--welten 1–5 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf] [--dorf-raender] '
+    + '[--welten 1–5 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt] [--dorf] [--dorf-raender] '
     + '[--wagen] [--fall] [--dpr n] [--messwerte <datei.json>] [--vorher <datei.json>] '
     + `[${'--sprache'} de oder en]`); // so liest testschnittstelle.test.mjs es nicht als Code der Seite
   process.exit(1);
@@ -244,6 +249,27 @@ async function halt(was, { station = null, warten = 0, name = null } = {}) {
     await tippe('#story .caption .text', `${was}: Untertitel`);
     await until(`${D}.story.halt === false`, `${was}: weiter nach dem Tippen`, 5);
   } finally { tippeHalt = false; }
+}
+// Ende des Dorfs: Die Glühwürmchen tragen das Licht unter dem Satz «ende» (übersprungen: «endeUebersprungen») hinüber. Er
+// wartet nicht auf Tippen und wechselt von selbst in den Untertitel des Bergwalds; erst dort hält das Licht an (halt), und
+// ein einziger Tipp führt ins Level.
+/** Bis der Satz zum Ende des Dorfs steht. Ab hier zählt die Seite, worunter das Spiel auf Tippen wartet (einTipp). */
+async function dorfEnde(was, sekunden = 20) {
+  await ev(`(() => { const liste = window.__wartet = []; let an = false; (function schau() { if (window.__wartet !== liste) return;
+    const s = ${D}.story, w = s.waitTap !== null;
+    if (w && !an) liste.push(document.querySelector('#story .caption .kicker').textContent);
+    an = w; requestAnimationFrame(schau); })(); return true; })()`);
+  await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .text').textContent === (${D}.story.stand.dorf.ende === 'uebersprungen'
+    ? ${JSON.stringify(T('geschichte.dorf.endeUebersprungen'))} : ${JSON.stringify(T('geschichte.dorf.ende'))})`, was, sekunden);
+  const tap = await ev(`(() => { const t = document.querySelector('#story .caption .tap');
+    return { wartet: ${D}.story.waitTap !== null, sichtbar: !!t.textContent && getComputedStyle(t).visibility === 'visible' }; })()`);
+  pruefe(!tap.wartet && !tap.sichtbar, `${was}: Der Satz zum Ende wartet auf Tippen ${JSON.stringify(tap)}`);
+}
+/** Im Bergwald angekommen: Seit dem Dorf wartete das Spiel genau einmal auf Tippen, über dem Untertitel des Bergwalds. */
+async function einTipp(was) {
+  const wartet = await ev('(() => { const l = window.__wartet; window.__wartet = null; return l; })()');
+  pruefe(wartet.join('|') === KAPITEL(0), `${was}: Vom Dorf in den Bergwald nicht genau ein Tipp, gewartet unter: ${JSON.stringify(wartet)}`);
+  console.log(`  ${was}: ein Tipp vom Dorf in den Bergwald`);
 }
 let fotos = null; // während einer Messung (messe … ende): Zeitfenster der Bilder in der Zeit der Seite
 // Ende des letzten Bilds der Probe (Date.now): Eine Messung beginnt frühestens BILD_NACHLAUF_MS danach (messe). Ein Bild
@@ -637,6 +663,17 @@ async function geste() {
   await sleep(300);
 }
 let reise = null; // STORY_LEVELS aus dem Spiel
+const KNOPFZIEL = "document.querySelector('#menue .menue-wohin').textContent"; // die zweite Zeile des Hauptknopfs im Menü
+/** Was dort steht, wenn er im Grad g in das Level am platz führt («Level 4 · Brandung»), und in Übung n im Dorf. */
+const zielLevel = (g, platz) => T('menue.wohin.level', { n: platz % 10 + 1, titel: TITEL(reise[g].flat()[platz]) });
+const zielUebung = (n) => T('menue.wohin.uebung', { n: n + 1, titel: TITEL(uebungen[n]) });
+/** «Weiter» führte dorthin, wo es laut seiner zweiten Zeile (wohin, vor dem Tippen gelesen) hinführt: Das Level steht auf dem Brett. */
+async function pruefeZiel(wohin, was) {
+  const brett = await ev(`(() => { const i = ${D}.game.levelIndex, titel = levelTitel(LEVELS[i]);
+    const welt = STORY_LEVELS[${D}.story.grade].find((w) => w.includes(LEVELS[i].name));
+    return welt ? t('menue.wohin.level', { n: welt.indexOf(LEVELS[i].name) + 1, titel }) : t('menue.wohin.uebung', { n: i + 1, titel }); })()`);
+  pruefe(wohin === brett, `${was}: Der Knopf nannte «${wohin}», auf dem Brett steht «${brett}»`);
+}
 /** Ein Stand wie nach dem Spielen bis platz (gelöst: alle davor; gesehen: Prolog und die Welten bis welt). */
 const standBis = (g, platz, welt) => ({ platz, geloest: reise[g].flat().slice(0, platz),
   gesehen: ['prolog', ...STATIONEN.slice(0, welt + 1)], geschafft: false });
@@ -701,8 +738,8 @@ async function pruefeSatz(sel, soll, was) {
   pruefe(s?.text === soll, `${was}: Satz «${s?.text}» statt «${soll}»`);
   if (!s) return;
   pruefe(s.drin, `${was}: Satz nicht ganz im Bild`);
-  // auf der Bühne nur ein Hinweis: Prolog 6 ist der längste Satz und braucht eine Zeile mehr als der alte Prolog 2
-  // (Texte vom 13.11.2026); die Zeilen der Bühne wachsen nach oben (.lines), abgeschnitten wird nichts (drin)
+  // auf der Bühne nur ein Hinweis: Der letzte Satz des Prologs ist der längste und braucht eine Zeile mehr als der alte
+  // Prolog 2 (Texte vom 13.11.2026); die Zeilen der Bühne wachsen nach oben (.lines), abgeschnitten wird nichts (drin)
   const mehr = `${was}: ${s.zeilen} Zeilen, mehr als der längste Satz vor dem Wagen (${s.masse})`;
   if (sel === SATZ_BUEHNE && s.zeilen > s.masse) console.log(`  HINWEIS ${mehr}`);
   else pruefe(s.zeilen <= s.masse, mehr);
@@ -715,10 +752,10 @@ async function pruefeSatz(sel, soll, was) {
  */
 /**
  * Noas Arm mit der Lampe zeigt zum Polarstern der Bühne (Abnahme Ticket 11), so wie man beide in der Einstellung mit
- * act sieht (Prolog 4 reach, Epilog 3 answer): der Winkel des Arms (scene.arm, Grad) gegen die Richtung im Bild vom
+ * act sieht (Prolog 3 reach, Epilog 3 answer): der Winkel des Arms (scene.arm, Grad) gegen die Richtung im Bild vom
  * Drehpunkt des Arms (440, 592 in der Ebene von Noa, p = 1) zum Polarstern (scene.starAt); dazu, wie steil Noa
- * hinauf leuchtet (Grad über der Waagrechten). Seit Ticket 13 (Abnahme): In Epilog 3 im selben Winkel wie in Prolog 4,
- * mit derselben Rechnung für die Kamera von Prolog 4 (STORY_PROLOG) gegen den Wagen, wie er jetzt liegt; Toleranz wie
+ * hinauf leuchtet (Grad über der Waagrechten). Seit Ticket 13 (Abnahme): In Epilog 3 im selben Winkel wie in Prolog 3,
+ * mit derselben Rechnung für die Kamera von Prolog 3 (STORY_PROLOG) gegen den Wagen, wie er jetzt liegt; Toleranz wie
  * für den Arm 0,5° (begründet bei WINKEL_TOLERANZ in tests/buehne-messung.mjs). Nach der Einstellung zu prüfen (die
  * Bühne steht noch).
  */
@@ -731,11 +768,11 @@ async function pruefeArm(act, was) {
     return { arm: sc.arm, soll: richtung(sc.folge.find((s) => s.act === '${act}')),
       prolog: richtung(STORY_PROLOG.find((s) => s.act === 'reach')) }; })()`);
   console.log(`  ${was}: Noa leuchtet ${(-r.soll).toFixed(1)}° über der Waagrechten, Arm ${(-r.arm).toFixed(1)}°`
-    + (act === 'reach' ? '' : `, in Prolog 4 ${(-r.prolog).toFixed(1)}°`));
+    + (act === 'reach' ? '' : `, in Prolog 3 ${(-r.prolog).toFixed(1)}°`));
   pruefe(Math.abs(r.arm - r.soll) < 0.5, `${was}: Noas Arm zeigt nicht zum Polarstern (${r.arm.toFixed(1)}° statt `
     + `${r.soll.toFixed(1)}°)`);
   if (act !== 'reach') {
-    pruefe(Math.abs(r.soll - r.prolog) < 0.5, `${was}: Noa leuchtet nicht im selben Winkel wie in Prolog 4 `
+    pruefe(Math.abs(r.soll - r.prolog) < 0.5, `${was}: Noa leuchtet nicht im selben Winkel wie in Prolog 3 `
       + `(${(-r.soll).toFixed(1)}° statt ${(-r.prolog).toFixed(1)}°)`);
   }
 }
@@ -809,7 +846,7 @@ async function buehneDurch(name, { bisKnoepfe = false, saetze = null } = {}) {
       pruefe(!saetze || n > saetze.length, `${name}: zu Ende nach ${n - 1} statt ${saetze?.length} Einstellungen`);
       return;
     }
-    // dazu der letzte Satz mit Tippen (Prolog 6, der längste: Zeilen auf kleinen Handys, Review Ticket 03)
+    // dazu der letzte Satz mit Tippen (im Prolog der längste: Zeilen auf kleinen Handys, Review Ticket 03)
     if (n === 1 || (saetze && n === saetze.length)) { await sleep(800); await bild(`${name}-${n}`); }
     await tippe('#story .scene .lines', 'Bühne');
     await sleep(300);
@@ -818,8 +855,10 @@ async function buehneDurch(name, { bisKnoepfe = false, saetze = null } = {}) {
 
 const ANGEBOT = '#story .scene .actions.angebot button';
 /**
- * Das Angebot nach dem Prolog (Ticket 07): «Im Dorf» über dem Satz, die Knöpfe «Üben» und «Gleich los», der Fokus auf
- * «Üben»; dann wählen wie ein Spieler (mitTaste: Enter bzw. Tab und Enter statt Klick oder Finger).
+ * Das Angebot nach dem Prolog (Ticket 07): «Im Dorf» über dem Satz, die Knöpfe «Mit Noa üben» und «Gleich in
+ * den Wald» (Texte: ANGEBOT_TEXT, Kennung data-wahl; in der Probe kurz «Üben» und «Gleich los»), in dieser Reihenfolge
+ * auch für die Tabulatortaste, der Fokus auf «Üben»; dann wählen wie ein Spieler (mitTaste: Enter bzw. Tab und Enter
+ * statt Klick oder Finger).
  */
 async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
   await until(`document.querySelectorAll('${ANGEBOT}').length === 2`, `${was}: Angebot`, 60);
@@ -827,20 +866,28 @@ async function angebot(was, wahl, { mitTaste = false, name = null } = {}) {
     text: document.querySelector('#story .scene .line.on')?.textContent ?? '',
     knoepfe: [...document.querySelectorAll('${ANGEBOT}')].map((b) => b.textContent).join(),
     fokus: document.activeElement?.textContent ?? null })`);
-  const ueben = T('geschichte.dorf.ueben'), los = T('geschichte.dorf.los');
-  pruefe(a.kicker === T('geschichte.dorf.titel') && a.text.startsWith(anfang(T('geschichte.dorf.angebot')))
+  const { satz, ueben, los } = ANGEBOT_TEXT;
+  pruefe(a.kicker === T('geschichte.dorf.titel') && a.text.startsWith(anfang(satz))
     && a.knoepfe === `${ueben},${los}` && a.fokus === ueben, `${was}: Angebot ${JSON.stringify(a)}`);
   const knopf = wahl === 'Üben' ? ueben : los; // wahl: «Üben» oder «Gleich los» (wie im Deutschen)
   if (name) { await sleep(1800); await bild(name); }
+  // von hier an je Bild, wo der Fokus liegt, bis die Knöpfe weg sind (auch in den Bildern gleich nach der Wahl)
+  await ev(`(() => { const l = window.__fokusWeg = []; (function f() {
+    l.push(document.activeElement?.id || document.activeElement?.tagName || 'nichts');
+    if (document.querySelectorAll('${ANGEBOT}').length) requestAnimationFrame(f); })(); return true; })()`);
   if (mitTaste) {
     if (wahl === 'Gleich los') await taste('Tab');
     pruefe(await ev('document.activeElement?.textContent') === knopf, `${was}: Fokus vor Enter nicht auf ${knopf}`);
     await taste('Enter');
-  } else await tippe(`${ANGEBOT}:nth-child(${wahl === 'Üben' ? 1 : 2})`, wahl);
+  } else await tippe(`${ANGEBOT}[data-wahl="${wahl === 'Üben' ? 'ueben' : 'los'}"]`, wahl);
   await until(`document.querySelectorAll('${ANGEBOT}').length === 0`, `${was}: ${wahl} gewählt`, 5);
-  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08)
-  const fokus = await ev('document.activeElement?.id || document.activeElement?.tagName');
-  pruefe(fokus === 'story', `${was}: Fokus nach «${wahl}» auf ${fokus}`);
+  // die Knöpfe sind weg: der Fokus geht auf die Geschichte, nicht auf body (Ticket 08); aufs Spielfeld, wenn sie schon
+  // ausblendet (die Knöpfe blenden erst aus, scene.knoepfeWeg; dann beginnt der Einstieg)
+  const { fokus, weg, spur } = await ev(`({ fokus: document.activeElement?.id || document.activeElement?.tagName,
+    weg: document.getElementById('story').classList.contains('hidden'), spur: [...new Set(window.__fokusWeg)] })`);
+  pruefe(fokus === 'story' || (weg && fokus === 'CANVAS'), `${was}: Fokus nach «${wahl}» auf ${fokus}`);
+  pruefe(!spur.includes('BODY') && !spur.includes('nichts'), `${was}: Fokus nach «${wahl}» zwischendurch auf body (${spur})`);
+  console.log(`  ${was}: Fokus nach «${wahl}» ${spur.join(' → ')}`);
 }
 
 /** Ein Level spielen: warten, bis es läuft, Kopfzeile prüfen, lösen, warten auf «gelöst», Weiter. */
@@ -853,9 +900,9 @@ async function level(g, platz, { bilder = false, messen = false } = {}) {
   await ev(`${D}.loese()`);
   await until('window.__prisma.solvedPanel()', `${g}: Level ${platz + 1} gelöst`, 30);
   if (bilder || k === 9) { await sleep(600); await bild(`${slug(g)}-${platz + 1}-geloest`); }
-  if (k === 9) { // «Gelöst» nach dem letzten Level der Welt: Meldung und Knopf (bei den Sternen «Der Wagen ist wach»)
+  if (k === 9) { // «Gelöst» nach dem letzten Level der Welt: ihr Satz und der Knopf (bei den Sternen «Der Wagen ist wach»)
     const f = await geloestFeld();
-    pruefe(f.msg === WELT_GELOEST[w][0] && f.knopf === WELT_GELOEST[w][1],
+    pruefe(f.msg === T('geloest.kurz') && f.satz === WELT_GELOEST[w][0] && f.knopf === WELT_GELOEST[w][1],
       `${g} ${platz + 1}: Gelöst ${JSON.stringify(f)}`);
   }
   if (messen) await messe({ abKlick: true }); // die Zwischenszene danach messen, ab «Weiter»
@@ -873,14 +920,18 @@ async function brettDerWelt(was) {
   pruefe(r.sky === r.welt && r.brett.himmel === r.welt && r.brett.art === r.soll && r.brett.bereit && !r.brett.notfall,
     `${was}: Himmel und Brett passen nicht zur Welt ${JSON.stringify(r)}`);
 }
+/** Kopfzeile, wie sie dasteht: titel und der Kicker darüber (null: verborgen). */
+const titelUndKicker = () => ev(`(() => { const k = document.getElementById('hud-kicker');
+  return { titel: document.getElementById('hud-title').textContent, kicker: !k.hidden ? k.textContent : null }; })()`);
 async function kopfzeile(g, platz) {
   const w = Math.floor(platz / 10), k = platz % 10;
-  const titel = await ev("document.getElementById('hud-title').textContent");
+  const { titel, kicker } = await titelUndKicker();
   const z = await ev(`(() => { const grad = document.getElementById('hud-grad');
     return { ziele: document.getElementById('hud-ziele').textContent, grad: grad.hidden ? null : grad.textContent,
       sub: document.getElementById('hud-sub').textContent }; })()`);
   const name = await ev(`levelTitel(LEVELS[${D}.game.levelIndex])`);
-  pruefe(titel === T('kopf.titel', { kapitel: WELTEN[w], titel: name }), `${g} ${platz + 1}: Titel «${titel}»`);
+  pruefe(titel === name && kicker === WELTEN[w],
+    `${g} ${platz + 1}: Titel «${titel}», Kicker «${kicker}»`);
   // der Grad hinter den Zielen, keine Unterzeile (Kapitel, Level und Bedienung seit dem 09.11.2026 nicht mehr); den
   // Platz prüft der Stand der Geschichte
   pruefe(new RegExp('^' + T('kopf.ziele', { n: '\\d+', N: '\\d+' }) + '$').test(z.ziele) && z.grad === GRAD_TEXT[g]
@@ -902,7 +953,7 @@ async function durchgang(g, erster) {
   await until(`${storyMode} === 'scene'`, `${g}: Prolog`);
   if (erster) {
     await buehneDurch(`${slug(g)}-prolog`, { saetze: PROLOG_SAETZE });
-    await pruefeArm('reach', `${g}: Prolog 4`);
+    await pruefeArm('reach', `${g}: Prolog 3`);
   } else {
     await sleep(2500);
     await bild(`${slug(g)}-prolog`);
@@ -946,8 +997,8 @@ async function durchgang(g, erster) {
   await until(`!window.__vorher && window.__prisma?.ticks > 2 && ${menueOffen}`, 'Menü nach dem Neuladen');
   const fokus = await ev('document.activeElement?.dataset.menueFokus ?? null');
   pruefe(fokus === 'weiter', `${g}: Fokus nach dem Neuladen auf ${fokus}`);
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT[g], welt: WELT_MENUE[welten], n: welten * 10, N: 60 }), `${g}: Weiter «${wohin}»`);
+  const wohin = await ev(KNOPFZIEL);
+  pruefe(wohin === zielLevel(g, welten * 10), `${g}: Weiter «${wohin}»`);
   await tippe('#menue .menue-weiter', 'Weiter');
   await sofortZu(`${g}: Weiter`);
   let einstieg = false;
@@ -957,6 +1008,7 @@ async function durchgang(g, erster) {
   }
   pruefe(!einstieg, `${g}: nach dem Neuladen ein Einstieg oder Prolog`);
   pruefe(await ev(`${D}.story.step`) === welten * 10, `${g}: nach dem Neuladen am Platz ${welten * 10}`);
+  await pruefeZiel(wohin, `${g}: Weiter nach dem Neuladen`);
 }
 
 /**
@@ -1016,13 +1068,13 @@ async function finale(g) {
   const menuStand = await ev(`(() => { const q = (s) => [...document.querySelectorAll(s)].map((e) => e.dataset.grad);
     return { geschafft: q('#menue .menue-grad.menue-geschafft'), hervor: q('#menue .menue-grad.menue-hervor'),
       weiter: document.querySelector('#menue .menue-weiter').hidden ? null
-        : document.querySelector('#menue .menue-wohin').textContent,
+        : ${KNOPFZIEL},
       welten: document.querySelectorAll('#menue .menue-welt').length,
       fokus: document.activeElement?.dataset.menueFokus, kamera: ${D}.story.gaze, brett: ${D}.flow.state }; })()`);
   pruefe(JSON.stringify(menuStand.geschafft) === JSON.stringify([g]), `${g}: geschafft im Menü ${menuStand.geschafft}`);
   pruefe(JSON.stringify(menuStand.hervor) === JSON.stringify(naechster ? [naechster] : []),
     `${g}: hervorgehoben ${menuStand.hervor} statt ${naechster}`);
-  pruefe(menuStand.weiter === T('menue.wohin.begonnen', { grad: GRAD_TEXT[anderer], welt: WELT_MENUE[3], n: 33, N: 60 }) && menuStand.welten === 6,
+  pruefe(menuStand.weiter === zielLevel(anderer, 33) && menuStand.welten === 6,
     `${g}: «Weiter» nach dem Epilog ${menuStand.weiter}, ${menuStand.welten} Zeichen der Welten`);
   pruefe(menuStand.fokus === 'weiter', `${g}: Fokus nach dem Epilog auf ${menuStand.fokus}`);
   pruefe(menuStand.kamera === 1, `${g}: Kamera hinter dem Menü nicht im Himmel (${menuStand.kamera})`);
@@ -1139,8 +1191,8 @@ async function neuladenMitten(g) {
   await geste(); // die erste Geste schaltet den Ton frei (gehört zum Start, nicht zum «Weiter»)
   const fokus = await ev('document.activeElement?.dataset.menueFokus ?? null');
   pruefe(fokus === 'weiter', `${g}: Fokus nach dem Neuladen auf ${fokus}`);
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT[g], welt: WELT_MENUE[2], n: 25, N: 60 }), `${g}: Weiter nach dem Neuladen «${wohin}»`);
+  const wohin = await ev(KNOPFZIEL);
+  pruefe(wohin === zielLevel(g, 25), `${g}: Weiter nach dem Neuladen «${wohin}»`);
   await sleep(1500);
   await bild(`${slug(g)}-neuladen-menue`);
   await messe({ abKlick: true });
@@ -1153,6 +1205,7 @@ async function neuladenMitten(g) {
   }
   await ende(`${g}: Neuladen → Weiter (Wüste 26)`, { bis: 'spielt' });
   pruefe(!einstieg, `${g}: nach dem Neuladen ein Einstieg oder Prolog`);
+  await pruefeZiel(wohin, `${g}: Weiter nach dem Neuladen`);
   const s = await stand(g);
   pruefe(s?.platz === 25 && s.geloest.length === 25 && !s.geschafft, `${g}: Stand nach dem Neuladen ${JSON.stringify(s)}`);
 }
@@ -1172,7 +1225,7 @@ async function menueAblauf() {
   await bild('menue-start');
   const start = await ev(`(() => { const t = (g) => document.querySelector('#menue .menue-grad[data-grad="' + g + '"]'
     + ' .menue-stand').textContent; return { leicht: t('leicht'), mittel: t('mittel'), schwer: t('schwer'),
-    sehr: t('sehr schwer'), weiter: document.querySelector('#menue .menue-wohin').textContent,
+    sehr: t('sehr schwer'), weiter: ${KNOPFZIEL},
     fokus: document.activeElement?.dataset.menueFokus, kamera: ${D}.story.gaze,
     hud: document.getElementById('hud').classList.contains('hidden'),
     knoepfe: document.getElementById('controls').inert,
@@ -1180,7 +1233,7 @@ async function menueAblauf() {
   pruefe(start.leicht === `${WELT_MENUE[1]}·12 / 60` && start.mittel === `${WELT_MENUE[2]}·23 / 60`
     && start.schwer === `${WELT_MENUE[0]}·4 / 60` && start.sehr === T('menue.geschafft'),
   `Stand im Menü ${JSON.stringify(start)}`);
-  pruefe(start.weiter === T('menue.wohin.begonnen', { grad: GRAD_TEXT.mittel, welt: WELT_MENUE[2], n: 23, N: 60 }) && start.fokus === 'weiter',
+  pruefe(start.weiter === zielLevel('mittel', 23) && start.fokus === 'weiter',
     `Weiter im Menü ${JSON.stringify(start)}`);
   pruefe(start.kamera === 1 && start.hud && start.knoepfe, `hinter dem Menü ${JSON.stringify(start)}`);
   pruefe(start.vonvorn === 'vonvorn:leicht,vonvorn:mittel,vonvorn:schwer,vonvorn:sehr schwer',
@@ -1208,6 +1261,7 @@ async function menueAblauf() {
   await until(`window.__prisma.playing() && ${D}.story.gaze === 0`, 'Mittel 24 läuft', 30);
   ohneLeeresBrett(await ende('Menü → Spiel (Weiter, gleiche Welt)'), 'desert', 'Weiter');
   pruefe(await ev(`${D}.story.step`) === 23 && await ev(`${D}.story.grade`) === 'mittel', 'Weiter: Platz');
+  await pruefeZiel(start.weiter, 'Weiter im Menü');
   await kopfzeile('mittel', 23);
   await sleep(800);
   await bild('menue-weiter-level');
@@ -1234,8 +1288,8 @@ async function menueAblauf() {
     await taste('ArrowDown');
     const pfeil = await ev(`({ fokus: document.activeElement?.dataset.menueFokus,
       gewaehlt: document.querySelector('#menue .menue-grad.menue-an')?.dataset.grad,
-      knopf: document.querySelector('#menue .menue-wohin').textContent })`);
-    pruefe(pfeil.fokus === 'wahl:leicht' && pfeil.gewaehlt === 'leicht' && pfeil.knopf === T('menue.wohin.begonnen', { grad: GRAD_TEXT.leicht, welt: WELT_MENUE[1], n: 12, N: 60 }),
+      knopf: ${KNOPFZIEL} })`);
+    pruefe(pfeil.fokus === 'wahl:leicht' && pfeil.gewaehlt === 'leicht' && pfeil.knopf === zielLevel('leicht', 12),
       `Pfeil ab im Menü ${JSON.stringify(pfeil)}`);
     await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
     await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'r', code: 'KeyR', windowsVirtualKeyCode: 82 });
@@ -1311,13 +1365,13 @@ async function menueAblauf() {
     mittel: !!localStorage.getItem('prisma.noa.mittel'), leicht: !!localStorage.getItem('prisma.noa.leicht'),
     karte: document.querySelector('#menue .menue-grad[data-grad="schwer"] .menue-stand').textContent,
     offen: ${menueOffen}, fokus: document.activeElement?.dataset.menueFokus,
-    knopf: document.querySelector('#menue .menue-wohin').textContent,
+    knopf: ${KNOPFZIEL},
     weiter: document.querySelector('#menue .menue-grad.menue-zuletzt')?.dataset.grad ?? null,
     welten: document.querySelectorAll('#menue .menue-welt').length })`);
-  // der Reiter Schwer bleibt gewählt; «Weiter» gehört jetzt Mittel (zuletzt gespielt unter den begonnenen)
+  // der Reiter Schwer bleibt gewählt (nicht begonnen: der Knopf nennt kein Level); «Weiter» gehört jetzt Mittel (zuletzt gespielt unter den begonnenen)
   pruefe(vonvorn.schwer === null && vonvorn.mittel && vonvorn.leicht && vonvorn.karte === T('menue.neu')
     && vonvorn.offen && vonvorn.fokus === 'wahl:schwer'
-    && vonvorn.knopf === T('menue.wohin.neu', { grad: GRAD_TEXT.schwer })
+    && vonvorn.knopf === ''
     && vonvorn.weiter === 'mittel' && vonvorn.welten === 6, `Von vorn ${JSON.stringify(vonvorn)}`);
   const neuW = await menueWagen();
   pruefe(neuW.gewaehlt === 'schwer' && neuW.wach === 0 && neuW.linien === 0 && neuW.ring === 0 && neuW.jetzt === null,
@@ -1364,9 +1418,10 @@ const uebStand = () => ev(`(() => { const u = document.getElementById('uebersich
 const kachelWerte = (w, l) => ev(`[...document.querySelectorAll(${JSON.stringify(`${kachel(w, l)} .ueb-wert`)})]`
   + '.map((e) => e.textContent).join(" ")');
 const besteWerte = (g) => ev(`JSON.parse(localStorage.getItem('prisma.noa.${slug(g)}.bestwerte') || 'null')`);
-/** Feld «Gelöst»: Meldung, Bestmarke, hervorgehobene Zahlen, Knopf; sichtbar: die Bestmarke steht im Bild. */
+/** Karte «Gelöst»: Meldung, Satz der Welt am Abschluss, Bestmarke, hervorgehobene Zahlen, Knopf; sichtbar: die Marke im Bild. */
 const geloestFeld = () => ev(`(() => { const b = document.getElementById('solved-best'), r = b.getBoundingClientRect();
   return { msg: document.getElementById('solved-msg').textContent, best: b.textContent,
+    satz: document.getElementById('solved-satz').textContent,
     zahlen: document.querySelectorAll('#solved .num.best').length,
     knopf: document.getElementById('btn-next').textContent,
     sichtbar: r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && getComputedStyle(b).display !== 'none' }; })()`);
@@ -1392,6 +1447,122 @@ async function wische(dx) {
 function ohneZwischenszene(log, was) {
   const z = log.find((e) => e.story || e.traeger);
   pruefe(!z, `${was}: Zwischenszene beim Wiederholen (${JSON.stringify(z)})`);
+}
+
+/**
+ * Rückfahrt aus Menü und Übersicht ins Level (story.resume): Kopfzeile samt Schleier und Knöpfe kommen erst mit dem
+ * Brett (Klasse rueckfahrt auf <html>), und wer dazwischen wieder öffnet, bricht sie ab. Geprüft: 0,3 s nach dem
+ * Schliessen wieder geöffnet (gespielt sind nur die 0,3 s) und im selben Augenblick (der Blick bleibt oben); von dort in
+ * ein Level einer anderen Welt, aus dem Menü in einen anderen Grad; «Menü» auf der zweiten Hälfte der Fahrt; schnell
+ * hintereinander auf und zu; im Dorf «Dorf überspringen» auf der Fahrt, dann «Menü» (öffnet nicht). Danach sind Kopfzeile und Knöpfe jedes Mal wieder da und antippbar (wiederDa), sonst wäre das
+ * Spiel eine Sackgasse. Ohne Bildzeiten, darum auch als leichter Lauf (--rueckfahrt allein).
+ */
+async function rueckfahrtAblauf() {
+  console.log(`${view.name}: Rückfahrt aus Menü und Übersicht`);
+  await laden({ 'prisma.noa.zuletzt': 'mittel', 'prisma.noa.mittel': standBis('mittel', 13, 1), 'prisma.noa.leicht': standBis('leicht', 4, 0) });
+  const oben = (was) => until(`${D}.story.gaze === 1 && !${D}.story.tweens.length`, `${was}: Blick oben`, 15).then(() => sleep(300));
+  const oeffne = () => ev(`${D}.story.toOverview(); true`);
+  const unten = (platz) => `!${D}.story.choosing && !${D}.story.running && window.__prisma.playing() && ${D}.story.gaze === 0 && ${D}.story.step === ${platz}`;
+  const gespielt = `(${D}.story.paused ? ${D}.story.paused.at - ${D}.game.stats.startedAt : null)`;
+  const rueck = `(() => { const trifft = (id) => { const el = document.getElementById(id), r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+    const sicht = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(2); };
+    return { klasse: document.documentElement.classList.contains('rueckfahrt'), running: ${D}.story.running, blick: ${D}.story.gaze,
+      kopf: sicht(document.querySelector('#hud .title')), knoepfe: sicht(document.getElementById('controls')),
+      schleier: +getComputedStyle(document.getElementById('hud'), '::before').opacity,
+      trifft: ['btn-restart', 'btn-overview', 'btn-menu'].every(trifft) }; })()`;
+  /** Im Level am platz angekommen: Kopfzeile und Knöpfe stehen und sind antippbar */
+  const wiederDa = async (platz, was, sek = 40) => {
+    await until(unten(platz), `${was}: im Level`, sek);
+    await until(`(() => { const r = ${rueck}; return !r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9 && r.schleier > 0.9; })()`, `${was}: Kopfzeile und Knöpfe`, 3)
+      .catch(() => {});
+    const r = await ev(rueck);
+    pruefe(!r.klasse && r.trifft && r.kopf > 0.9 && r.knoepfe > 0.9 && r.schleier > 0.9, `${was}: Kopfzeile und Knöpfe fehlen oder sind nicht antippbar ${JSON.stringify(r)}`);
+  };
+  await tippe('#menue .menue-weiter', 'Weiter');
+  await wiederDa(13, 'aus dem Menü nach dem Start');
+
+  // Schliessen und 0,3 s später wieder öffnen: Der Blick hebt sich von dort, wo er ist
+  await ev(`${D}.rotateElement(${D}.game.board.elements.find(isRotatable), 1); true`);
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht');
+  const vorZeit = await ev(gespielt);
+  await sleep(1000);
+  await uebersichtZu();
+  await until(`${D}.story.running`, 'Rückfahrt', 5);
+  await sleep(300);
+  const unterwegs = await ev(rueck);
+  await oeffne();
+  const wieder = await ev(`({ offen: ${uebOffen}, running: ${D}.story.running, zeit: ${gespielt} })`);
+  pruefe(unterwegs.klasse && unterwegs.running && unterwegs.blick > 0.3 && unterwegs.kopf < 0.05 && unterwegs.knoepfe < 0.05
+    && unterwegs.schleier < 0.05, `Rückfahrt nach 0,3 s: Kopfzeile, Schleier und Knöpfe vor leerem Himmel ${JSON.stringify(unterwegs)}`);
+  pruefe(wieder.offen && !wieder.running && wieder.zeit - vorZeit > 200 && wieder.zeit - vorZeit < 1000,
+    `gleich wieder geöffnet ${JSON.stringify({ vorZeit, wieder })}`);
+  await oben('nach der abgebrochenen Rückfahrt');
+  await sleep(1000);
+  await uebersichtZu();
+  await wiederDa(13, 'nach der abgebrochenen Rückfahrt');
+  const zeit = await ev(`performance.now() - ${D}.game.stats.startedAt`);
+  pruefe(zeit - wieder.zeit < 6000, `nach der abgebrochenen Rückfahrt: ${Math.round(zeit - wieder.zeit)} ms gespielt`);
+
+  // im selben Augenblick wieder geöffnet, vor dem ersten Bild der Rückfahrt: Der Blick bleibt oben. Von hier ein
+  // gelöstes Level einer anderen Welt
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht vor der anderen Welt');
+  await ev(`${D}.story.closeOverview(); ${D}.story.toOverview(); true`);
+  await sleep(2200);
+  const steht = await ev(`({ offen: ${uebOffen}, blick: ${D}.story.gaze, running: ${D}.story.running })`);
+  pruefe(steht.offen && steht.blick === 1 && !steht.running, `im selben Augenblick wieder geöffnet ${JSON.stringify(steht)}`);
+  await tippeKachel(0, 3, 'Bergwald 4');
+  await wiederDa(3, 'abgebrochene Rückfahrt, dann ein Level einer anderen Welt');
+
+  // aus dem Menü zurück, 0,3 s später wieder «Menü» (Esc, Zurück-Taste), dann ein anderer Grad
+  await tippe('#btn-menu', 'Menü');
+  await oben('Menü');
+  await sleep(600);
+  await ev(`${D}.story.back(); true`);
+  await sleep(300);
+  await ev(`${D}.story.toMenu(); true`);
+  pruefe(await ev(`${menueOffen} && ${D}.story.choosing`), 'Menü gleich nach dem Schliessen öffnet nicht');
+  await oben('Menü nach der abgebrochenen Rückfahrt');
+  await sleep(600);
+  await waehle('leicht', 'anderer Grad nach der abgebrochenen Rückfahrt');
+  await wiederDa(4, 'abgebrochene Rückfahrt, dann ein anderer Grad');
+
+  // «Menü» auf der zweiten Hälfte der Rückfahrt: Der Knopf steht schon, also wirkt er
+  await tippe('#btn-overview', 'Übersicht');
+  await oben('Übersicht vor «Menü»');
+  await uebersichtZu();
+  await until(`(${rueck}).trifft`, 'Knöpfe auf der Rückfahrt', 5);
+  await ev("document.getElementById('btn-menu').click(); true");
+  pruefe(await ev(`${menueOffen} && ${D}.story.choosing`), '«Menü» steht auf der Rückfahrt schon, wirkt aber nicht');
+  await oben('Menü auf der Rückfahrt');
+  await sleep(600);
+  await tippe('#menue .menue-weiter', 'Weiter');
+  await wiederDa(4, 'nach «Menü» auf der Rückfahrt');
+
+  // fünfmal auf und zu, je 60 ms
+  await ev(`(async () => { for (let i = 0; i < 10; i++) { if (i % 2) ${D}.story.closeOverview(); else ${D}.story.toOverview();
+    await new Promise((r) => setTimeout(r, 60)); } return true; })()`);
+  await wiederDa(4, 'fünfmal schnell auf und zu', 10);
+
+  // im Dorf auf der Rückfahrt «Dorf überspringen»: Es wartet auf ihr Ende (endeWartet), Menü und Übersicht öffnen dann
+  // nicht mehr (sonst bräche sie ab, und das Ende des Dorfs käme erst nach dem Menü). Danach geht es in den Bergwald
+  await laden({ 'prisma.noa.zuletzt': 'leicht', 'prisma.noa.leicht': { platz: 0, geloest: [], gesehen: ['prolog', 'angebot', 'dorf'],
+    geschafft: false, dorf: { ende: null } } });
+  await tippe('#menue .menue-weiter', 'Weiter im Dorf');
+  await until(`${D}.story.inDorf && window.__prisma.playing() && !${D}.story.running && ${D}.story.skipShown`, 'Übung 1', 60);
+  await tippe('#btn-overview', 'Übersicht im Dorf');
+  await oben('Übersicht im Dorf');
+  await uebersichtZu();
+  await until(`${D}.story.rueckfahrt && ${D}.story.skipShown`, '«Dorf überspringen» auf der Rückfahrt', 5);
+  const wartet = await ev(`(() => { const s = ${D}.story; document.querySelector('${SKIP}').click(); const wartet = s.endeWartet;
+    s.toMenu(); const menue = ${menueOffen}; s.toOverview(); return { wartet, menue, uebersicht: ${uebOffen}, running: s.running }; })()`);
+  pruefe(wartet.wartet && !wartet.menue && !wartet.uebersicht && wartet.running,
+    `«Dorf überspringen» auf der Rückfahrt, dann «Menü» ${JSON.stringify(wartet)}`);
+  await dorfEnde('Ende des Dorfs nach der Rückfahrt');
+  await wiederDa(0, 'Bergwald nach «Dorf überspringen» auf der Rückfahrt', 90);
+  await einTipp('Bergwald nach «Dorf überspringen» auf der Rückfahrt');
 }
 
 /**
@@ -1538,7 +1709,7 @@ async function uebersichtAblauf() {
   await until('window.__prisma.solvedPanel()', 'Bergwald 10 gelöst', 30);
   await sleep(700);
   f = await geloestFeld();
-  pruefe(f.msg === WELT_GELOEST[0][0] && f.knopf === WELT_GELOEST[0][1] && f.best === '' && f.zahlen === 0,
+  pruefe(f.msg === T('geloest.kurz') && f.satz === WELT_GELOEST[0][0] && f.knopf === WELT_GELOEST[0][1] && f.best === '' && f.zahlen === 0,
     `Bergwald 10 wiederholt ${JSON.stringify(f)}`);
   await messe();
   await tippe('#btn-next', 'Weiter zum Meer');
@@ -1660,7 +1831,7 @@ async function uebersichtAblauf() {
   await until('window.__prisma.solvedPanel()', 'Sterne 10 gelöst', 30);
   await sleep(700);
   f = await geloestFeld();
-  pruefe(f.msg === WELT_GELOEST[5][0] && f.knopf === T('geloest.zurUebersicht'),
+  pruefe(f.msg === T('geloest.kurz') && f.satz === WELT_GELOEST[5][0] && f.knopf === T('geloest.zurUebersicht'),
     `letztes Level im Wiederholen ${JSON.stringify(f)}`);
   await bild('uebersicht-zur-uebersicht');
   await messe();
@@ -1742,9 +1913,9 @@ const wachsen = (log) => log.filter((e, i) => i > 0 && e.flow === 'in' && log[i 
 const skipUeberdeckt = () => ev(`(() => { const s = document.getElementById('btn-skip').getBoundingClientRect();
   const schnitt = (r) => r.width > 0 && r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top;
   const text = (e) => { const g = document.createRange(); g.selectNodeContents(e); return [...g.getClientRects()]; };
-  const teile = [['Titel', '#hud .title', text], ['Ziele', '#hud .goal', text], ['Unterzeile', '#hud .sub', text],
+  const teile = [['Kicker', '#hud-kicker', text], ['Titel', '#hud .title', text], ['Ziele', '#hud .goal', text], ['Unterzeile', '#hud .sub', text],
     ['Band', '#band:not(.aus) .band-kasten', (e) => [e.getBoundingClientRect()]],
-    ['Gelöst', '#solved .msg', text], ['Bestmarke', '#solved > .best', text], ['Weiter', '#btn-next', (e) => [e.getBoundingClientRect()]],
+    ['Gelöst', '#solved .msg', text], ['Satz', '#solved-satz', text], ['Bestmarke', '#solved > .best', text], ['Weiter', '#btn-next', (e) => [e.getBoundingClientRect()]],
     ['Knöpfe', '#controls', (e) => [e.getBoundingClientRect()]]];
   return teile.filter(([, sel, rects]) => { const e = document.querySelector(sel);
     return e && !e.closest('.hidden') && rects(e).some(schnitt); }).map(([n]) => n); })()`);
@@ -1835,56 +2006,91 @@ const wackelt = (z) => ev(`(() => { const el = ${D}.game.board.elements.find((e)
 /** Bis der laufende Schritt k eingeblendet ist (der Wechsel nach dem vorigen ist vorbei) oder gelöst. */
 const eingeblendet = (k, was) => until(`(${D}.fuehrung.schritt === ${k} && !${D}.fuehrung.wechselt) || ${D}.fuehrung.fertig`,
   was, 10);
+/** Den vorderen Spiegel von «Erstes Licht» (Zelle 2,4) antippen: Schritt 1 ist damit geschafft. */
+async function tippeVorn() {
+  const p = (await fuehrungIn(['2,4'])).orte['2,4'].tippen;
+  await tippeBei(p.x, p.y);
+}
 /**
  * Sperre (seit .scratch/tutorial-neu/): ein Element, das im Schritt nicht reagieren darf, wie ein Spieler antippen. Es
- * dreht sich nicht und wackelt (Weigerung), der Schritt bleibt. Nur wo es im Bild weit genug von den markierten liegt
+ * dreht sich nicht und wackelt (Weigerung), an einer Erklärung (erklaerung) macht stattdessen «Weiter» auf sich
+ * aufmerksam; der Schritt bleibt. Nur wo es im Bild weit genug von den markierten liegt
  * (Toleranz des Fingers, die markierten gewännen); sonst zurück: false.
  */
-async function sperreProbe(z, markiert, was) {
+async function sperreProbe(z, markiert, was, { erklaerung = false } = {}) {
   const f = await fuehrungIn([z, ...markiert]), p = f.orte[z].tippen;
   if (markiert.some((m) => nahe(f.orte[m].tippen, p, 70))) return false;
   const vorher = await stellung(z), schritt = f.schritt;
   await tippeBei(p.x, p.y);
   await sleep(120);
-  const weigert = await wackelt(z);
+  const weigert = await wackelt(z), ruft = await ev(`${D}.fuehrung.weiterRuf?.playState === 'running'`);
   await sleep(380);
   const g = await fuehrungIn([]);
-  pruefe((await stellung(z)) === vorher && weigert && g.schritt === schritt && !g.fertig,
-    `${was}: gesperrtes Element ${z} dreht sich oder wackelt nicht (Stellung ${vorher} → ${await stellung(z)}, `
-    + `wackelt ${weigert}, Schritt ${schritt} → ${g.schritt})`);
+  pruefe((await stellung(z)) === vorher && weigert === !erklaerung && ruft === erklaerung && g.schritt === schritt && !g.fertig,
+    `${was}: gesperrtes Element ${z} dreht sich oder antwortet falsch (Stellung ${vorher} → ${await stellung(z)}, `
+    + `wackelt ${weigert}, «Weiter» ruft ${ruft}, Schritt ${schritt} → ${g.schritt})`);
   return true;
 }
 /**
- * «Erstes Licht» geführt, wie ein Spieler (seit Ticket 01 von .scratch/tutorial-neu/ vier Schritte, strikt): Schritt 1
- * zeigt das Ziel (Lichtkegel auf dem Kristall, «Weiter», keine Hand, das Brett gesperrt); Neustart beginnt wieder bei
- * Schritt 1 (dazu die Hinweise nebenbei über dem Band); «Weiter» → Punkt voll, Wechsel, Schritt 2 (Satz in der
- * Befehlsform des Geräts, Kegel und Hand am vorderen Spiegel, die Hand geht nach dem Vorzeigen; der feste und der
- * hintere Spiegel weigern sich); Menü und zurück behält den Schritt; Tippen schickt das Licht zum festen Spiegel →
- * kein Funkeln, Schritt 3 (den festen antippen: er wackelt) → Schritt 4 (langes Drücken bzw. Rechtsklick auf den hinteren
- * Spiegel, der vordere ist gesperrt): gelöst, Band und Abdunkeln gehen.
+ * Hält fest, wie alt die Schleife des langen Drückens (Ring und Finger) ist, wenn die Hand sie zum ersten Mal zeigt:
+ * window.__schleife = { 'fz-ring': ms, 'fz-finger': ms } gegenüber dem Anflug der Hand, der mit ihrer Form beginnt. Beide
+ * beginnen in derselben Berechnung der Stile, also gleich alt, wie lange das Bild auch dauert: Darum die Uhr des Anflugs
+ * und nicht die Wanduhr. Hinge die Bewegung nicht an .schleife, liefe sie schon in der verborgenen Hand und wäre um
+ * Sekunden älter (so geschehen in Ticket 14 von .scratch/aussehen/); Standbilder und die Node-Tests sehen das nicht.
+ */
+const schleifeBeobachten = () => ev(`(() => { const hand = ${D}.fuehrung.handEl;
+  window.__schleife = null;
+  hand.addEventListener('animationstart', (e) => {
+    if (window.__schleife || e.animationName !== 'fz-hand' || !e.target.matches('.fz-halten')) return;
+    const da = hand.getAnimations({ subtree: true }).filter((a) => e.target.contains(a.effect.target));
+    const anflug = da.find((a) => a.animationName === 'fz-hand');
+    window.__schleife = Object.fromEntries(da.filter((a) => a.effect.getComputedTiming().iterations === Infinity)
+      .map((a) => [a.effect.target.getAttribute('class'), Math.round(a.currentTime - anflug.currentTime)]));
+  });
+  return true; })()`);
+const SCHLEIFE_VERSATZ = 50; // ms, drei Bilder: gemessen 0, ohne .schleife in den Regeln 2499
+/**
+ * «Erstes Licht» geführt, wie ein Spieler (drei Schritte, strikt): Schritt 1 (Satz in der Befehlsform des Geräts, Kegel
+ * und Hand am vorderen Spiegel, die Hand geht nach dem Vorzeigen und kommt nach der Pause wieder; der feste und der
+ * hintere Spiegel weigern sich); Neustart beginnt wieder bei Schritt 1 (dazu der Hinweis nebenbei über dem Band ab
+ * Schritt 2, den die Kamerageste beendet); Tippen schickt das Licht zum festen Spiegel → Punkt voll, Wechsel, kein
+ * Funkeln, Schritt 2 (den festen antippen); Menü und zurück behält den Schritt; er wackelt → Schritt 3 (langes Drücken
+ * bzw. Rechtsklick auf den hinteren Spiegel, der vordere ist gesperrt; am Handy beginnt die Schleife der Hand mit ihrem
+ * Anflug (schleifeBeobachten); Tippen dreht ihn nicht, die Führung zeigt die Geste, ab dem dritten Tipp bleibt die Hand
+ * stehen): gelöst, Band und Abdunkeln gehen.
  */
 async function gefuehrt(g) {
   const was = `${g}, Erstes Licht geführt`;
   await until(`${D}.fuehrung.los && ${D}.fuehrung.level?.name === 'Erstes Licht'`, `${was}: Führung läuft`, 10);
-  await sleep(300);
-  const [ZIEL, VORN, FEST, HINTEN] = ['5,4', '2,4', '2,1', '5,1'];
+  const [VORN, FEST, HINTEN] = ['2,4', '2,1', '5,1'];
   const texte = await ev(`LEVELS[0].schritte.map((s) => t(s.text, { touch: ${view.phone} }))`);
   const schritt1 = async (wann) => {
-    const f = await fuehrungIn([ZIEL]);
-    pruefe(f.schritt === 0 && f.satz === texte[0] && f.knopf && !f.hand && f.dunkel && f.kegel.length === 1
-      && f.kegel[0].zelle === ZIEL && nahe(f.kegel[0], f.orte[ZIEL].mitte, 4) && f.kegel[0].r > 12
-      && f.punkte.n === 4 && f.punkte.voll === 0 && f.punkte.jetzt === 0 && f.lage === 'rechts' && f.imBild
-      && !f.verdeckt.length, `${was} (${wann}): Schritt 1 ${JSON.stringify(f)}`);
+    const f = await fuehrungIn([VORN]);
+    pruefe(f.schritt === 0 && f.satz === texte[0] && !f.knopf && f.dunkel && f.kegel.length === 1
+      && f.kegel[0].zelle === VORN && nahe(f.kegel[0], f.orte[VORN].mitte, 4) && f.kegel[0].r > 12
+      && f.hand?.art === 'tippen' && nahe(f.hand, f.orte[VORN].kuppe, 3)
+      && f.punkte.n === 3 && f.punkte.voll === 0 && f.punkte.jetzt === 0 && f.imBild && !f.verdeckt.length,
+    `${was} (${wann}): Schritt 1 ${JSON.stringify(f)}`);
   };
+  // vor dem ersten Schritt wartete die Probe (Knöpfe, Bild), die Hand hat schon vorgezeigt: noch einmal beginnen
+  await ev(`${D}.fuehrung.beginneSchritt()`);
+  await sleep(300);
   await schritt1('Beginn');
-  // eine Erklärung sperrt das ganze Brett: der vordere Spiegel dreht sich nicht
-  await sperreProbe(VORN, [], `${was}, Schritt 1`);
   await bild(`dorf-${slug(g)}-fuehrung-schritt-1`);
-  await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
-  await until(`${D}.fuehrung.schritt === 1`, `${was}: Schritt 2`, 5);
-  // Neustart: wieder bei Schritt 1. Zur Probe der Anschlüsse bekommt die Übung Hinweise nebenbei (die echten stehen
-  // in anderen Übungen): Die Kamerageste beendet den zur Kamera, der Neustart den zum Neustart, und beim Neustart
-  // derselben Übung kommt keiner wieder
+  // Sperre: der hintere und der feste Spiegel reagieren nicht
+  await sperreProbe(HINTEN, [VORN], `${was}, Schritt 1`);
+  await sperreProbe(FEST, [VORN], `${was}, Schritt 1`);
+  pruefe((await fuehrungIn([])).schritt === 0, `${was}: der feste Spiegel schaltet Schritt 1 weiter`);
+  await sleep(2800); // die Hand zeigt einmal vor und geht
+  let f = await fuehrungIn([VORN]);
+  pruefe(!f.hand && f.kegel.length === 1 && f.dunkel, `${was}: Hand nach dem Vorzeigen ${JSON.stringify(f)}`);
+  // ohne Fortschritt zeigt sie nach der Pause (FUEHRUNG.handPause) wieder vor, am selben Spiegel
+  await until(`!!${D}.fuehrung.hand`, `${was}: Hand nach der Pause wieder da`, 8);
+  f = await fuehrungIn([VORN]);
+  pruefe(f.hand?.art === 'tippen' && nahe(f.hand, f.orte[VORN].kuppe, 3), `${was}: Hand wieder ${JSON.stringify(f)}`);
+  // Neustart: wieder bei Schritt 1. Zur Probe der Anschlüsse bekommt die Übung den Hinweis nebenbei zur Kamera (der
+  // echte steht in der zweiten): Er kommt mit Schritt 2, die Kamerageste beendet ihn, beim Neustart derselben Übung
+  // kommt er nicht wieder
   const neben = () => ev(`(() => { const n = document.querySelector('#band .band-neben');
     return n && !n.hidden ? n.textContent : ''; })()`);
   const neustart = async (wann) => {
@@ -1892,51 +2098,52 @@ async function gefuehrt(g) {
     await until(`${D}.flow.state === 'in'`, `${was}: Neustart wächst`, 10);
     await until(`window.__prisma.playing() && ${D}.fuehrung.los`, `${was}: ${wann}`, 20);
     await sleep(300);
+    await schritt1(wann);
+    const n = await neben();
+    pruefe(n === '', `${was} (${wann}): Hinweis nebenbei schon in Schritt 1 «${n}»`);
   };
-  await ev(`LEVELS[0].nebenbei = ['kamera', 'neustart']`);
+  const zuSchritt2 = async () => {
+    await tippeVorn();
+    await until(`${D}.fuehrung.schritt === 1`, `${was}: Schritt 2`, 5);
+  };
+  await ev(`LEVELS[0].nebenbei = ['kamera']`);
   try {
     await neustart('nach dem Neustart');
-    const [kamera, neu] = await ev(`[NEBENBEI.kamera.text, NEBENBEI.neustart.text].map((k) => t(k, { touch: ${view.phone} }))`);
+    await zuSchritt2();
+    await eingeblendet(1, `${was}: Schritt 2 eingeblendet`);
+    await sleep(250);
+    const kamera = await ev(`t(NEBENBEI.kamera.text, { touch: ${view.phone} })`);
     let n = await neben();
-    pruefe(n === `${kamera} ${neu}`, `${was}: Hinweise nebenbei «${n}»`);
-    const f = await fuehrungIn([]);
-    pruefe(f.imBild && !f.verdeckt.length, `${was}: Hinweise nebenbei über dem Band ${JSON.stringify(f)}`);
+    pruefe(n === kamera, `${was}: Hinweis nebenbei «${n}»`);
+    f = await fuehrungIn([]);
+    pruefe(f.imBild && !f.verdeckt.length, `${was}: Hinweis nebenbei über dem Band ${JSON.stringify(f)}`);
     await bild(`dorf-${slug(g)}-fuehrung-nebenbei`);
     const c = await ev(`(() => { const r = ${D}.renderer.domElement.getBoundingClientRect();
       return { x: r.left + r.width * 0.2, y: r.top + r.height * 0.3 }; })()`);
     await scrolle(c.x, c.y, view.phone ? 120 : 40); // Handy: wischen dreht die Kamera, Desktop: das Mausrad zoomt
     n = await neben();
-    pruefe(n === neu, `${was}: nach der Kamerageste «${n}»`);
+    pruefe(n === '', `${was}: nach der Kamerageste «${n}»`);
     await neustart('nach dem zweiten Neustart');
-    n = await neben();
-    pruefe(n === '', `${was}: nach dem Neustart noch Hinweise nebenbei «${n}»`);
   } finally { await ev('delete LEVELS[0].nebenbei'); }
-  await schritt1('nach dem Neustart');
-  await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
-  await until(`${D}.fuehrung.schritt === 1`, `${was}: Schritt 2`, 5);
+  await zuSchritt2();
   // Rückmeldung: der Punkt füllt sich sofort, der Satz blendet aus, nach FUEHRUNG.wechsel kommt der nächste
-  let f = await fuehrungIn([]);
-  pruefe(f.wechselt && f.punkte.voll === 1 && !f.hand, `${was}: Wechsel nach «Weiter» ${JSON.stringify(f)}`);
+  f = await fuehrungIn([]);
+  pruefe(f.wechselt && f.punkte.voll === 1, `${was}: Wechsel nach Schritt 1 ${JSON.stringify(f)}`);
+  await sleep(200); // die Hand geht weich (FUEHRUNG.handAus)
+  f = await fuehrungIn([]);
+  pruefe(!f.hand || !f.wechselt, `${was}: Hand im Wechsel nach Schritt 1 ${JSON.stringify(f)}`);
+  const funke = await ev(`document.querySelectorAll('#fuehrung .fz-funke, #fuehrung .fz-funken').length`);
+  pruefe(funke === 0, `${was}: Funkeln nach Schritt 1`);
   await eingeblendet(1, `${was}: Schritt 2 eingeblendet`);
   await sleep(250);
-  f = await fuehrungIn([VORN]);
-  pruefe(f.satz === texte[1] && !f.knopf && f.kegel.length === 1 && f.kegel[0].zelle === VORN
-    && nahe(f.kegel[0], f.orte[VORN].mitte, 4) && f.hand?.art === 'tippen' && nahe(f.hand, f.orte[VORN].kuppe, 3)
+  const n = await neben();
+  pruefe(n === '', `${was}: nach dem Neustart noch Hinweis nebenbei «${n}»`);
+  f = await fuehrungIn([FEST]);
+  pruefe(f.satz === texte[1] && !f.knopf && f.kegel.length === 1 && f.kegel[0].zelle === FEST
+    && nahe(f.kegel[0], f.orte[FEST].mitte, 4) && f.hand?.art === 'tippen' && nahe(f.hand, f.orte[FEST].kuppe, 3)
     && f.punkte.voll === 1 && f.punkte.jetzt === 1 && f.imBild && !f.verdeckt.length,
   `${was}: Schritt 2 ${JSON.stringify(f)}`);
   await bild(`dorf-${slug(g)}-fuehrung-schritt-2`);
-  // Sperre: der hintere und der feste Spiegel reagieren nicht
-  await sperreProbe(HINTEN, [VORN], `${was}, Schritt 2`);
-  const vorFest = await fuehrungIn([]);
-  await sperreProbe(FEST, [VORN], `${was}, Schritt 2`);
-  pruefe((await fuehrungIn([])).schritt === vorFest.schritt, `${was}: der feste Spiegel schaltet Schritt 2 weiter`);
-  await sleep(2800); // die Hand zeigt einmal vor und geht
-  f = await fuehrungIn([VORN]);
-  pruefe(!f.hand && f.kegel.length === 1 && f.dunkel, `${was}: Hand nach dem Vorzeigen ${JSON.stringify(f)}`);
-  // ohne Fortschritt zeigt sie nach der Pause (FUEHRUNG.handPause) wieder vor, am selben Spiegel
-  await until(`!!${D}.fuehrung.hand`, `${was}: Hand nach der Pause wieder da`, 8);
-  f = await fuehrungIn([VORN]);
-  pruefe(f.hand?.art === 'tippen' && nahe(f.hand, f.orte[VORN].kuppe, 3), `${was}: Hand wieder ${JSON.stringify(f)}`);
   // Menü und zurück: derselbe Schritt, darunter nichts über dem Brett
   if (view.phone) await tippe('#btn-menu', 'Menü');
   else await taste('Escape');
@@ -1946,34 +2153,40 @@ async function gefuehrt(g) {
   if (view.phone) await tippe('#menue .menue-weiter', 'Weiter');
   else await taste('Escape');
   await until(`window.__prisma.playing() && ${D}.story.gaze === 0 && !${D}.story.running`, `${was}: zurück`, 15);
-  f = await fuehrungIn([VORN]);
-  pruefe(f.schritt === 1 && f.satz === texte[1] && f.kegel.length === 1 && nahe(f.kegel[0], f.orte[VORN].mitte, 4),
-    `${was}: nach dem Menü ${JSON.stringify(f)}`);
-  // den vorderen Spiegel antippen wie ein Spieler: das Licht läuft zum festen, Schritt 3 (ohne Funkeln)
-  await tippeBei(f.orte[VORN].tippen.x, f.orte[VORN].tippen.y);
-  await until(`${D}.fuehrung.schritt === 2`, `${was}: Schritt 3`, 5);
-  const funke = await ev(`document.querySelectorAll('#fuehrung .fz-funke, #fuehrung .fz-funken').length`);
-  pruefe(funke === 0, `${was}: Funkeln nach Schritt 2 (entfernt nach Ticket 01)`);
-  await eingeblendet(2, `${was}: Schritt 3 eingeblendet`);
-  await sleep(250);
   f = await fuehrungIn([FEST]);
-  pruefe(f.satz === texte[2] && f.kegel.length === 1 && f.kegel[0].zelle === FEST && f.hand?.art === 'tippen'
-    && nahe(f.hand, f.orte[FEST].kuppe, 3) && f.punkte.voll === 2 && f.imBild && !f.verdeckt.length,
-  `${was}: Schritt 3 ${JSON.stringify(f)}`);
-  await bild(`dorf-${slug(g)}-fuehrung-schritt-3`);
+  pruefe(f.schritt === 1 && f.satz === texte[1] && f.kegel.length === 1 && nahe(f.kegel[0], f.orte[FEST].mitte, 4),
+    `${was}: nach dem Menü ${JSON.stringify(f)}`);
+  if (view.phone) await schleifeBeobachten();
   await tippeBei(f.orte[FEST].tippen.x, f.orte[FEST].tippen.y);
   await sleep(100);
   pruefe(await wackelt(FEST), `${was}: der feste Spiegel wackelt nicht`);
-  await until(`${D}.fuehrung.schritt === 3`, `${was}: Schritt 4`, 5);
-  await eingeblendet(3, `${was}: Schritt 4 eingeblendet`);
+  await until(`${D}.fuehrung.schritt === 2`, `${was}: Schritt 3`, 5);
+  await eingeblendet(2, `${was}: Schritt 3 eingeblendet`);
   await sleep(250);
   f = await fuehrungIn([HINTEN]);
   const zurueck = view.phone ? 'halten' : 'rechtsklick';
-  pruefe(f.satz === texte[3] && f.kegel.length === 1 && f.kegel[0].zelle === HINTEN && f.hand?.art === zurueck
-    && nahe(f.hand, f.orte[HINTEN].kuppe, 3) && f.punkte.voll === 3 && f.punkte.jetzt === 3 && f.imBild
-    && !f.verdeckt.length, `${was}: Schritt 4 ${JSON.stringify(f)}`);
-  await bild(`dorf-${slug(g)}-fuehrung-schritt-4`);
-  await sperreProbe(VORN, [HINTEN], `${was}, Schritt 4`);
+  pruefe(f.satz === texte[2] && f.kegel.length === 1 && f.kegel[0].zelle === HINTEN && f.hand?.art === zurueck
+    && nahe(f.hand, f.orte[HINTEN].kuppe, 3) && f.punkte.voll === 2 && f.punkte.jetzt === 2 && f.imBild
+    && !f.verdeckt.length, `${was}: Schritt 3 ${JSON.stringify(f)}`);
+  if (view.phone) { // mit der Maus steht die Hand nur da
+    const alter = await ev('window.__schleife');
+    pruefe(['fz-ring', 'fz-finger'].every((k) => Math.abs(alter?.[k] ?? Infinity) <= SCHLEIFE_VERSATZ),
+      `${was}: Die Schleife der Hand beginnt nicht mit ihrem Anflug, sie ist schon ${JSON.stringify(alter)} ms alt`);
+    console.log(`  ${was}: Schleife der Hand beim ersten Bild ${JSON.stringify(alter)} ms alt`);
+  }
+  await bild(`dorf-${slug(g)}-fuehrung-schritt-3`);
+  await sperreProbe(VORN, [HINTEN], `${was}, Schritt 3`);
+  // blosses Tippen dreht hier nicht und weigert sich nicht: Die Hand zeigt die Geste, ab dem dritten Tipp bleibt sie
+  const vorTipp = await stellung(HINTEN);
+  for (let i = 1; i <= 3; i++) {
+    await tippeBei(f.orte[HINTEN].tippen.x, f.orte[HINTEN].tippen.y);
+    await sleep(500);
+    const nach = await fuehrungIn([]), tipps = await ev(`${D}.fuehrung.vergeblich`);
+    pruefe(await stellung(HINTEN) === vorTipp && !(await wackelt(HINTEN)) && nach.schritt === 2 && !nach.fertig
+      && nach.hand?.art === zurueck && tipps === i, `${was}: Tipp ${i} statt langes Drücken ${JSON.stringify({ tipps, nach })}`);
+  }
+  await sleep(4000); // länger als das Vorzeigen (FUEHRUNG.hand.zurueck)
+  pruefe((await fuehrungIn([])).hand?.art === zurueck, `${was}: die Hand bleibt nach dem dritten Tipp nicht stehen`);
   await halteBei(f.orte[HINTEN].tippen.x, f.orte[HINTEN].tippen.y);
   await until(`${D}.game.result.solved`, `${was}: hinterer Spiegel zurückgedreht`, 5);
   f = await fuehrungIn([]);
@@ -2024,9 +2237,11 @@ async function schritteSpielen(g, n) {
   const was = `${g}, Übung ${n + 1} geführt`;
   await until(`${D}.fuehrung.los && ${D}.fuehrung.level === LEVELS[${n}] && ${D}.flow.state === 'play'`,
     `${was}: Führung läuft`, 10);
+  // Hinweis nebenbei zur Kamera ab Schritt 2 (NEBENBEI.ab), wenn die Ansicht noch nie gedreht wurde, nur in der zweiten Übung
+  pruefe(await ev(`!!LEVELS[${n}].nebenbei`) === (n === 1), `${was}: Hinweis nebenbei in den Daten`);
   const { schritte, nebenbei, drehbar, loesung } = await ev(`({ schritte: LEVELS[${n}].schritte.map((s) => ({ ...s,
-    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (LEVELS[${n}].nebenbei ?? [])
-    .map((k) => t(NEBENBEI[k].text, { touch: ${view.phone} })).join(' '), loesung: LEVELS[${n}].solution,
+    text: t(s.text, { touch: ${view.phone} }) })), nebenbei: (${D}.fuehrung.kameraBenutzt ? [] : LEVELS[${n}].nebenbei ?? [])
+    .map((k) => ({ ab: NEBENBEI[k].ab, text: t(NEBENBEI[k].text, { touch: ${view.phone} }) })), loesung: LEVELS[${n}].solution,
     drehbar: ${D}.game.board.elements.filter((e) => isRotatable(e)).map((e) => e.x + ',' + e.z) })`);
   const handArt = (s) => (s.weiter === 'erklaerung' || (s.weiter === 'strahl' && !s.trifft) ? null
     : s.richtung === -1 ? (view.phone ? 'halten' : 'rechtsklick') : 'tippen');
@@ -2044,21 +2259,31 @@ async function schritteSpielen(g, n) {
     if (f.fertig) return;
     // je Element ein Lichtkegel im Bild um seine Mitte
     const beleuchtet = zellen.every((z) => f.kegel.some((u) => u.zelle === z && nahe(u, f.orte[z].mitte, 4)));
-    const art = handArt(s);
+    const art = handArt(s), neben = nebenbei.filter((h) => k >= h.ab).map((h) => h.text).join(' ');
     pruefe(f.satz === s.text && f.knopf === (s.weiter === 'erklaerung') && f.kegel.length === zellen.length
       && beleuchtet && f.dunkel && (art ? f.hand?.art === art && nahe(f.hand, f.orte[zellen[0]].kuppe, 3) : !f.hand)
-      && f.imBild && f.neben === (k === 0 ? nebenbei : f.neben) && !f.verdeckt.length
+      && f.imBild && f.neben === neben && !f.verdeckt.length
       && f.punkte.n === schritte.length && f.punkte.voll === k && f.punkte.jetzt === k,
     `${was}: Schritt ${k + 1} ${JSON.stringify(f)}`);
     pruefe(s.weiter !== 'erklaerung' || f.lage === 'rechts', `${was}: Schritt ${k + 1} «Weiter» ${f.lage} statt rechts`);
-    if (k === 0 && nebenbei) console.log(`  ${was}: Hinweis nebenbei «${f.neben}»`);
+    if (neben) console.log(`  ${was}: Hinweis nebenbei «${f.neben}»`);
     console.log(`  ${was}: Schritt ${k + 1} «${f.satz}» (${f.zeilen} Zeile${f.zeilen === 1 ? '' : 'n'})`);
     if (schrittBilder) await bild(`dorf-${slug(g)}-uebung-${n + 1}-schritt-${k + 1}`);
     // Sperre: ein drehbares Element, das nicht zum Schritt gehört, weigert sich (das erste, das weit genug liegt)
     const markiert = s.weiter === 'erklaerung' ? [] : zellen;
-    for (const z of drehbar.filter((d) => !markiert.includes(d))) if (await sperreProbe(z, markiert, `${was}, Schritt ${k + 1}`)) break;
+    for (const z of drehbar.filter((d) => !markiert.includes(d))) if (await sperreProbe(z, markiert, `${was}, Schritt ${k + 1}`,
+      { erklaerung: s.weiter === 'erklaerung' })) break;
     if (s.weiter === 'erklaerung') {
+      // das Rezept des Kristalls: Hat die Erklärung eines, bleibt es auch nach einem Tippen offen
+      const offen = await ev(`rezept.ziel ? rezept.ziel.x + ',' + rezept.ziel.z : null`);
+      const soll = s.rezept ? zellen[0] : null;
+      pruefe(offen === soll, `${was}: Schritt ${k + 1} Rezept an ${offen} statt ${soll}`);
       await tippe('#band .fuehrung-weiter', `${was}: Weiter`);
+      if (s.rezept) { // mit dem Satz geht auch das Rezept
+        await sleep(100);
+        const noch = await ev(`rezept.ziel ? rezept.ziel.x + ',' + rezept.ziel.z : null`);
+        pruefe(noch === null, `${was}: Schritt ${k + 1} Rezept nach «Weiter» noch offen an ${noch}`);
+      }
     } else if (k < letzter) {
       // die Geste am ersten Element des Schritts, beim Strahl so oft, bis er trifft (höchstens eine Runde)
       for (let i = 0; i < 8; i++) {
@@ -2117,8 +2342,12 @@ async function uebung(g, n, { bilder = false, weiter = true, replay = false, fue
     erster: t(LEVELS[${n}].schritte[0].text, { touch: ${view.phone} }), index: ${D}.game.levelIndex,
     uebersicht: !document.getElementById('btn-overview').hidden,
     skip: !document.getElementById('btn-skip').classList.contains('hidden') })`);
-  pruefe(k.titel === T('kopf.titel', { kapitel: T('geschichte.dorf.titel'), titel: TITEL(uebungen[n]) }) && k.index === n, `${g}, Übung ${n + 1}: Titel «${k.titel}»`);
-  pruefe(k.grad === GRAD_TEXT[g] && k.sub === T('kopf.uebung', { n: n + 1, N: uebungen.length }) && k.hinweis === k.erster,
+  // die Übung steht im Kicker, ohne Grad und ohne dritte Zeile
+  const { kicker } = await titelUndKicker(), zahl = { n: n + 1, N: uebungen.length };
+  pruefe(k.titel === TITEL(uebungen[n]) && k.index === n
+    && kicker === T('kopf.dorfKicker', { kapitel: T('geschichte.dorf.titel'), ...zahl }),
+  `${g}, Übung ${n + 1}: Titel «${k.titel}», Kicker «${kicker}»`);
+  pruefe(k.grad === null && k.sub === '' && k.hinweis === k.erster,
     `${g}, Übung ${n + 1}: Unterzeile «${k.sub}», erster Schritt «${k.erster}»`);
   await brettDerWelt(`${g}, Übung ${n + 1}`);
   // «Dorf überspringen»: nicht beim Wiederholen nach dem Kapitel, nach einem Einstieg erst nach einer Pause
@@ -2131,9 +2360,9 @@ async function uebung(g, n, { bilder = false, weiter = true, replay = false, fue
   else await ev(`${D}.loese()`);
   await until('window.__prisma.solvedPanel()', `${g}: Übung ${n + 1} gelöst`, 30);
   const f = await geloestFeld();
-  const erwartet = n < uebungen.length - 1 ? `${T('geloest.kurz')}/${T('geloest.weiter')}`
+  const erwartet = n < uebungen.length - 1 ? `${T(`geschichte.dorf.geloest.${n + 1}`)}/${T('geloest.weiter')}`
     : `${T('geschichte.dorf.fertig')}/${replay ? T('geloest.zurUebersicht') : T('geschichte.dorf.weiter')}`;
-  pruefe(`${f.msg}/${f.knopf}` === erwartet, `${g}, Übung ${n + 1}: «Gelöst» ${f.msg}/${f.knopf}`);
+  pruefe(`${f.msg}/${f.knopf}` === erwartet && f.satz === '' && f.best === '', `${g}, Übung ${n + 1}: «Gelöst» ${f.msg}/${f.knopf}`);
   if (!replay) {
     const ueber = await skipUeberdeckt();
     pruefe(!ueber.length, `${g}, Übung ${n + 1}: «Überspringen» überdeckt ${ueber.join(', ')}`);
@@ -2201,6 +2430,7 @@ async function einstiegWeg(g, was, moment, { sky } = {}) {
  * zurück in dieselbe Übung und denselben Schritt → Übersicht im Dorf (Reihe «Im Dorf», die zwei gelösten gelöst, die
  * laufende Übung 1) → zu und wieder auf, die offene Übung 3 gewählt: im normalen Ablauf ab ihr → «Überspringen» mitten
  * in der Übung → Satz zum Ende → Glühwürmchen in den Bergwald (dorf.ende uebersprungen) → Übersicht: übrige Übungen frei.
+ * Der Satz zum Ende wartet nicht auf Tippen, bis ins Level ist es ein einziger Tipp (dorfEnde, einTipp).
  * Mittel: Einstieg ins Dorf während des Flugs übersprungen (Esc, einen Knopf gibt es im Einstieg nicht), «Dorf
  * überspringen» während die nächste Übung wächst, dann den Einstieg in den Bergwald während des Falls.
  * Schwer: «Gleich los» (Desktop: Tab und Enter), den Einstieg in den Bergwald gleich zu Beginn übersprungen (Himmel lädt
@@ -2277,9 +2507,9 @@ async function dorfAblauf() {
   await send('Page.reload');
   await until(`!window.__vorher && window.__prisma?.ticks > 2 && ${menueOffen}`, 'Menü nach dem Neuladen');
   await geste();
-  const wohin = await ev("document.querySelector('#menue .menue-wohin').textContent");
+  const wohin = await ev(KNOPFZIEL);
   const karteStand = await ev(`document.querySelector('${karte('leicht')} .menue-stand').textContent`);
-  pruefe(wohin === T('menue.wohin.begonnen', { grad: GRAD_TEXT.leicht, welt: T('welt.dorf'), n: 0, N: 60 }), `Leicht nach dem Neuladen: Weiter «${wohin}», Karte «${karteStand}»`);
+  pruefe(wohin === zielUebung(0) && karteStand === `${T('welt.dorf')}·0 / 60`, `Leicht nach dem Neuladen: Weiter «${wohin}», Karte «${karteStand}»`);
   pruefe(await ev(`${D}.skyTheme.current`) === 'village', 'Leicht: Himmel hinter dem Menü nicht der des Dorfs');
   await messe();
   await tippe('#menue .menue-weiter', 'Weiter');
@@ -2292,12 +2522,13 @@ async function dorfAblauf() {
   await ende('Leicht: Weiter → Übung 1');
   pruefe(!zwischen, 'Leicht: nach dem Neuladen Prolog, Angebot oder Einstieg');
   await uebungLaeuft(0);
+  await pruefeZiel(wohin, 'Leicht: Weiter nach dem Neuladen');
   s = await stand('leicht');
   pruefe(JSON.stringify(s.dorf) === '{"ende":null}' && s.geloest.join() === uebungen.slice(0, 2).join(),
     `Leicht nach dem Neuladen ${JSON.stringify(s)}`);
   // Neuladen beginnt beim ersten Schritt; zum zweiten, den Menü und Übersicht behalten
   await schrittIst(0, 0, 'Leicht, Übung 1 nach dem Neuladen');
-  await tippe('#band .fuehrung-weiter', 'Leicht, Übung 1: Weiter');
+  await tippeVorn();
   await schrittIst(0, 1, 'Leicht, Übung 1');
   // Menü mitten in der Übung und zurück: dieselbe Übung
   if (view.phone) await tippe('#btn-menu', 'Menü');
@@ -2337,16 +2568,15 @@ async function dorfAblauf() {
   // Überspringen mitten in der Übung (und der Führung): Satz zum Ende, dann die Glühwürmchen in den Bergwald
   await messe();
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Leicht: Ende des Dorfs', 20);
+  await dorfEnde('Leicht: Ende des Dorfs');
   const ende1 = await ev("document.querySelector('#story .caption .text').textContent");
   s = await stand('leicht');
-  pruefe(await kicker() === T('geschichte.dorf.titel') && ende1.startsWith(anfang(T('geschichte.dorf.ende'))) && s.dorf?.ende === 'uebersprungen'
+  pruefe(await kicker() === T('geschichte.dorf.titel') && ende1 === T('geschichte.dorf.endeUebersprungen') && s.dorf?.ende === 'uebersprungen'
     && !(await skipSichtbar()), `Leicht: Ende des Dorfs «${ende1}», ${JSON.stringify(s.dorf)}`);
   await sleep(900);
   await bild('dorf-ende');
   await ende('Leicht: Überspringen → Satz zum Ende');
   await messe();
-  await tippe('#story .caption .text', 'Untertitel');
   await until(`${storyMode} === 'caption' && document.querySelector('#story .caption .kicker').textContent === `
     + JSON.stringify(KAPITEL(0)), 'Leicht: Einstieg in den Bergwald', 30);
   pruefe(!(await skipSichtbar()), 'Leicht: «Überspringen» im Einstieg in den Bergwald (Tippen genügt)');
@@ -2355,6 +2585,7 @@ async function dorfAblauf() {
   await halt('Leicht: Einstieg in den Bergwald nach dem Dorf', { station: 1 });
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'Leicht: Bergwald 1', 40);
   await ende('Leicht: Satz zum Ende → Bergwald 1');
+  await einTipp('Leicht');
   await kopfzeile('leicht', 0);
   s = await stand('leicht');
   pruefe(s.gesehen.join() === 'prolog,angebot,dorf,wald' && !(await skipSichtbar()) && !(await ev(`${D}.story.inDorf`)),
@@ -2387,12 +2618,13 @@ async function dorfAblauf() {
   await until(`${D}.flow.state === 'in'`, 'Mittel: Übung 2 wächst', 10);
   await messe();
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Mittel: Ende des Dorfs', 20);
+  await dorfEnde('Mittel: Ende des Dorfs');
   await ende('Mittel: Überspringen beim Herauswachsen → Satz zum Ende');
   pruefe((await stand('mittel')).dorf?.ende === 'uebersprungen', 'Mittel: dorf.ende');
-  await tippe('#story .caption .text', 'Untertitel');
-  await until(`${D}.story.entering && ${D}.story.flare.scale.x < 4.9`, 'Mittel: Fall in den Bergwald', 30);
+  // schon beim Aufsteigen vom Brett ist das Licht kleiner: erst wenn es fällt (im-fall)
+  await until(`${D}.story.entering && ${D}.story.flare.scale.x < 4.9 && document.documentElement.classList.contains('im-fall')`, 'Mittel: Fall in den Bergwald', 30);
   await einstiegWeg('mittel', 'Einstieg in den Bergwald (Fall)', 'wald');
+  await einTipp('Mittel');
   await kopfzeile('mittel', 0);
 
   // Schwer: «Gleich los», Einstieg gleich zu Beginn überspringen
@@ -2416,10 +2648,9 @@ async function dorfAblauf() {
   await prologWeg(g);
   await angebot(g, 'Üben');
   for (let n = 0; n < 4; n++) await uebung(g, n, { bilder: n === 3, fuehren: true }); // jeder Schritt jeder Übung
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Sehr schwer: Ende des Dorfs', 30);
+  await dorfEnde('Sehr schwer: Ende des Dorfs', 30);
   s = await stand(g);
   pruefe(JSON.stringify(s.dorf) === '{"ende":"gespielt"}' && s.geloest.length === 4, `Sehr schwer nach dem Dorf ${JSON.stringify(s)}`);
-  await tippe('#story .caption .text', 'Untertitel');
   // den Einstieg in den Bergwald überspringen, während das Licht über dem Untertitel wartet (Abnahme Ticket 11)
   tippeHalt = true;
   try { await until(`${D}.story.halt === true`, 'Sehr schwer: Licht hält über dem Untertitel an', 60); }
@@ -2428,6 +2659,7 @@ async function dorfAblauf() {
   await einstiegWeg(g, 'Einstieg in den Bergwald (Halt)', 'wald');
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'Sehr schwer: Bergwald 1',
     60);
+  await einTipp('Sehr schwer');
   await tippe('#btn-overview', 'Übersicht');
   await until(`${uebOffen} && !${D}.story.tweens.length`, 'Sehr schwer: Übersicht', 10);
   if (view.phone) { // eine Welt je Seite, offen ist der Bergwald: zur Station des Dorfs blättern
@@ -2461,7 +2693,7 @@ async function dorfAblauf() {
     if (performance.now() < window.__schau) requestAnimationFrame(schau); })(); true`);
   const feier = await ev(`${D}.celebration.active && !${D}.celebration.panelShown`);
   await tippe(SKIP, 'Überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'Leicht: Ende des Dorfs (Feier)', 20);
+  await dorfEnde('Leicht: Ende des Dorfs (Feier)');
   await sleep(2500);
   pruefe(feier && !(await ev('window.__geloestDanach')) && JSON.stringify((await stand('leicht')).dorf) === '{"ende":"uebersprungen"}',
     `Leicht: «Gelöst» nach «Überspringen» in der Feier (Feier ohne «Gelöst» beim Tippen: ${feier})`);
@@ -2569,9 +2801,9 @@ async function dorfRaender() {
   await tippe('#btn-next', 'Weiter');
   await until(`${D}.flow.state === 'out'`, 'e: Übung 1 versinkt', 10);
   await tippe(SKIP, 'Dorf überspringen');
-  await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'e: Satz zum Ende', 20);
-  await tippe('#story .caption .text', 'Untertitel');
+  await dorfEnde('e: Satz zum Ende');
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'e: Bergwald 1', 60);
+  await einTipp('e');
   const logE = await ende('e: Überspringen beim Versinken → Bergwald 1');
   pruefe(wachsen(logE) === 1 && (await stand('schwer')).dorf?.ende === 'uebersprungen',
     `e: ${wachsen(logE)}× Herauswachsen, ${JSON.stringify((await stand('schwer')).dorf)}`);
@@ -2643,7 +2875,7 @@ async function dorfRaender() {
   await waehle('leicht', 'Karte Leicht');
   await uebungLaeuft(0);
   await schrittIst(0, 0, 'g: Übung 1');
-  await tippe('#band .fuehrung-weiter', 'g: Übung 1: Weiter');
+  await tippeVorn();
   await schrittIst(0, 1, 'g: Übung 1');
   await menue('aus dem Dorf');
   await waehle('mittel', 'Karte Mittel');
@@ -2658,22 +2890,22 @@ async function dorfRaender() {
   s = await stand('leicht');
   pruefe(JSON.stringify(s.dorf) === '{"ende":null}' && s.geloest.join() === uebungen[0],
     `g: zurück in Leicht ${JSON.stringify(s)}`);
-  // «Dorf überspringen» gleich nach «Weiter», solange der nächste Schritt noch nicht eingeblendet ist (der Wechsel für
+  // «Dorf überspringen» gleich nach dem ersten Schritt, solange der nächste nicht eingeblendet ist (der Wechsel für
   // die Probe auf 3 s verlängert, damit das Tippen sicher hineinfällt)
   await ev('window.__wechselVorher = FUEHRUNG.wechsel; FUEHRUNG.wechsel = 3; true');
   try {
-    await tippe('#band .fuehrung-weiter', 'g: Übung 1: Weiter');
-    pruefe(await ev(`${D}.fuehrung.wechselt`), 'g: nach «Weiter» kein Wechsel');
+    await tippeVorn();
+    await until(`${D}.fuehrung.wechselt`, 'g: Wechsel nach Schritt 1', 3);
     await tippe(SKIP, 'g: Dorf überspringen');
-    await until(`${storyMode} === 'caption' && ${D}.story.waitTap !== null`, 'g: Satz zum Ende', 20);
+    await dorfEnde('g: Satz zum Ende');
     await sleep(3500); // länger als der Wechsel
     const f = await fuehrungIn([]);
     s = await stand('leicht');
     pruefe(f.satz === null && !f.knopf && !f.kegel.length && !f.hand && s.dorf?.ende === 'uebersprungen',
       `g: Satz zum Ende nach dem Überspringen im Wechsel ${JSON.stringify({ f, dorf: s.dorf })}`);
   } finally { await ev('FUEHRUNG.wechsel = window.__wechselVorher; true'); }
-  await tippe('#story .caption .text', 'Untertitel');
   await until(`window.__prisma.playing() && !${D}.story.running && ${D}.story.step === 0`, 'g: Bergwald 1', 60);
+  await einTipp('g');
   await kopfzeile('leicht', 0);
   await ohneFuehrung('Leicht, Bergwald 1');
 }
@@ -2757,17 +2989,27 @@ async function himmelBild(name, tag) {
  * Erwachen und Vorbeiflug aufzeichnen (Ticket 05 von .scratch/kleiner-wagen/): In der Seite schreibt ein eigener
  * requestAnimationFrame je Bild auf, was der Wagen am Himmel zeigt (wache Sterne, Stern dieser Welt), wie hell jeder
  * Stern gerade aufleuchtet (glanz) und wie weit jede Linie gezogen ist (anteil), dazu den Winkel (Grad) vom Blick der
- * Kamera und vom Lichtpunkt zu jedem Stern; dazu jeden Glockenton eines Sterns (audio.stern). Seit Ticket 06 auch, wo
+ * Kamera und vom Lichtpunkt zu jedem Stern; dazu jeden Glockenton eines Sterns (audio.stern; toene), den Landeton des
+ * Falls (story.aufgluehen, derselbe Glockenton leiser) für sich (landetoene). Seit Ticket 06 auch, wo
  * jeder Stern im Bild steht (bild: x, y von −1 bis 1, y nach oben), der Modus der Geschichte, ob ein Satz auf Tippen
  * wartet, und die Oberkante des Untertitels (unten: Anteil der Bildhöhe). Gelesen über das Objekt der Geschichte
  * (story.himmel) wie pruefeHimmel, keine eigene Schnittstelle; himmelAuswerten beendet die Aufzeichnung.
  */
 async function himmelAufzeichnen() {
   await ev(`(() => { const s = ${D}.story, H = s.himmel, cam = ${D}.camera, a = window.__himmel = { an: true, log: [],
-      toene: [] };
+      toene: [], landetoene: [] };
     if (!audio.__stern) {
       audio.__stern = audio.stern;
-      audio.stern = function (k, ...rest) { window.__himmel?.toene.push(k); return audio.__stern.call(this, k, ...rest); };
+      const gluehen = s.aufgluehen;
+      let landet = false;
+      s.aufgluehen = function (...x) {
+        landet = true;
+        try { return gluehen.apply(this, x); } finally { landet = false; }
+      };
+      audio.stern = function (k, ...rest) {
+        window.__himmel?.[landet ? 'landetoene' : 'toene'].push(k);
+        return audio.__stern.call(this, k, ...rest);
+      };
     }
     const sterne = [1, 2, 3, 4, 5, 6, 7].map((k) => H.richtung(k)), grad = (v, d) => +(v.angleTo(d) * 180 / Math.PI)
       .toFixed(1);
@@ -2902,11 +3144,17 @@ async function pruefeWagenEinmal(was, { aus = true } = {}) {
 /** Linien (Platz in wagen.linien), die sich ziehen, wenn Stern k erwacht: von k − 1 zu ihm, mit Stern 4 dazu 4 → 1. */
 const neueLinien = (k) => WAGEN_LINIEN.map((l, i) => i).filter((i) => WAGEN_LINIEN[i][1] === k
   && WAGEN_LINIEN[i][0] === k - 1 || k === 4 && WAGEN_LINIEN[i].join() === '4,1');
+/** Das Licht landet auf dem Brett der Welt k: einmal ihr Landeton. */
+function pruefeLandeton(a, k, was) {
+  pruefe(JSON.stringify(a.landetoene) === JSON.stringify([k]),
+    `${was}: Landeton ${JSON.stringify(a.landetoene)} statt [${k}]`);
+}
 /**
  * Ende der Welt k (Aufzeichnung a vom Klick auf «Weiter» bis zum nächsten Level): Vor dem Erwachen schläft Stern k noch
  * (k − 1 wach); beim Erwachen schaut die Kamera zu ihm und das Licht steht dort, er blitzt auf, seine Linien ziehen sich
  * von 0 bis ganz, sein Glockenton klingt, einmal; Stern dieser Welt bleibt er, bis das Licht am nächsten (k + 1)
- * vorbeizieht: Dann steht es nah bei ihm, er zuckt auf und wird wieder blass. Am Ende ruht alles.
+ * vorbeizieht: Dann steht es nah bei ihm, er zuckt auf und wird wieder blass. Am Ende des Falls klingt einmal der
+ * Landeton der neuen Welt (k + 1), und alles ruht.
  */
 function pruefeErwachen(a, k, was) {
   const { log } = a, i0 = log.findIndex((e) => e.wach === k), i1 = log.findIndex((e) => e.welt === k + 1);
@@ -2940,6 +3188,7 @@ function pruefeErwachen(a, k, was) {
       `${was}: Linie ${WAGEN_LINIEN[i].join(' → ')} zieht sich nicht (${Math.min(...anteile)} … ${anteile.at(-1)})`);
   }
   pruefe(JSON.stringify(a.toene) === JSON.stringify([k]), `${was}: Glockentöne ${JSON.stringify(a.toene)} statt [${k}]`);
+  pruefeLandeton(a, k + 1, was);
   pruefe(i1 > i0, `${was}: Stern ${k + 1} wird nicht Stern dieser Welt (Vorbeiflug)`);
   if (i1 <= i0) return;
   const naechst = Math.min(...log.slice(i1 - 30, i1 + 30).map((e) => e.licht?.[k] ?? 99));
@@ -2952,13 +3201,15 @@ function pruefeErwachen(a, k, was) {
 }
 /**
  * Einstieg in die Welt k (Aufzeichnung a bis zum ersten Level): Der Wagen bleibt im Stand (wach Sterne wach, Stern k
- * dieser Welt), kein Glockenton; das Licht zieht nah an Stern k vorbei, und er zuckt auf; am Ende ruht er wieder.
+ * dieser Welt), kein Glockenton ausser dem Landeton am Ende des Falls; das Licht zieht nah an Stern k vorbei, und er
+ * zuckt auf; am Ende ruht er wieder.
  */
 function pruefeEinstieg(a, k, wach, was) {
   const { log } = a;
   pruefe(log.every((e) => e.wach === wach && e.welt === k), `${was}: der Wagen ändert sich `
     + JSON.stringify(log.find((e) => e.wach !== wach || e.welt !== k)));
   pruefe(a.toene.length === 0, `${was}: Glockentöne ${JSON.stringify(a.toene)}`);
+  pruefeLandeton(a, k, was);
   const naechst = Math.min(...log.map((e) => e.licht?.[k - 1] ?? 99));
   pruefe(naechst < 2.5, `${was}: Das Licht zieht nicht am Stern ${k} vorbei (am nächsten ${naechst}°)`);
   pruefe(Math.max(...log.map((e) => e.glanz[k - 1])) >= 0.5, `${was}: Stern ${k} zuckt nicht auf`);
@@ -3485,6 +3736,7 @@ try {
   if (startTaste && !view.phone) await gehaltenesEnter();
   if (menue) await menueAblauf();
   if (uebersichtProbe) await uebersichtAblauf();
+  if (rueckfahrtProbe) await rueckfahrtAblauf();
   if (dorfProbe) await dorfAblauf();
   if (dorfRaenderProbe) await dorfRaender();
   if (wagenProbe) await wagenAblauf();

@@ -8,7 +8,7 @@ import { boardReflection, boardTheme, reflector, reflLodShift } from './brett/br
 import { composer, finalPass } from './bildschritte.js';
 import { drag, fitCameraDistance } from './kamera.js';
 import { game } from './brett/feld.js';
-import { beamMaterial } from './brett/strahlen.js';
+import { beamMaterial, STOSS_AUS } from './brett/strahlen.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -132,6 +132,7 @@ const REFLECT_GLOW_DIM = 0.3; // Leuchtkörper erscheinen in der Spiegelung ged�
 const _reflectFrustum = new THREE.Frustum(), _reflectViewProj = new THREE.Matrix4();
 const _reflectPlate = new THREE.Box3(new THREE.Vector3(-PLATE / 2, -0.01, -PLATE / 2), new THREE.Vector3(PLATE / 2, 0.01, PLATE / 2));
 const _reflectDimmed = []; // gedämpfte Ziele (userData) dieses Bilds; ihre Werte in userData.reflectSave (ohne Allokation)
+const _reflectLinsen = []; // ebenso gedämpfte Lampen; ihre Farben in userData.lensSave
 
 /** Zeichnet renderReflection gerade etwas (eingeschaltet und die Platte im Bild)? */
 function reflectionInView() {
@@ -169,36 +170,66 @@ function renderReflection() {
   background.visible = false; // gespiegelt nur ein bläulicher Fleck; ein dunkler Raum spiegelt sich schwarz
   // Gespiegelte Strahlen weich und ohne dünnen Kern: der würde in der niedrig aufgelösten
   // Spiegelung zur Treppenlinie – und auf poliertem Stein ist ein Spiegelbild ohnehin weich.
-  // Ohne Fliessen und Pakete: Ihr Auf und Ab zerfiel in der kleinen, weichgezeichneten Textur zu wandernden Flecken.
+  // Ohne Fliessen, Pakete, Lichtstoss und Einatmen: Ihr Auf und Ab zerfiel in der kleinen, weichgezeichneten Textur zu wandernden Flecken.
   const bu = beamMaterial.uniforms;
   const core = bu.uCore.value, glow = bu.uGlow.value, intensity = bu.uIntensity.value;
+  const atem = bu.uAtem.value, puls = bu.uPuls.value.x;
   bu.uCore.value = 0.045; bu.uGlow.value = 0.09; bu.uIntensity.value = 0.45; bu.uCalm.value = 1;
+  bu.uAtem.value = 1; bu.uPuls.value.x = STOSS_AUS;
   // Leuchtende Edelsteine ebenso gedämpft spiegeln: ihr HDR-Kern würde sonst als harte, weisse Kontur erscheinen
   // (Werte sichern und exakt wiederherstellen – kein Teilen, damit sich nichts aufschaukeln kann)
   for (const obj of game.objects.values()) {
     const u = obj.userData;
     if (u.element.type !== 'target') continue;
-    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0 };
+    const save = u.reflectSave ??= { core: new THREE.Color(), emissive: 0, glanz: 0, innen: 0 };
     save.core.copy(u.core.material.color);
     save.emissive = u.gem.material.emissiveIntensity;
     _reflectDimmed.push(u);
     u.core.material.color.multiplyScalar(REFLECT_GLOW_DIM);
     u.gem.material.emissiveIntensity *= REFLECT_GLOW_DIM;
+    // Getroffen (und an Weiss immer) liegt die Glanzgrenze des Steins höher: Im Spiegelbild blitzte sonst bei jeder
+    // Facette, die das Hauptlicht trifft, ein weisser Fleck vor dem Sockel auf. Dort gilt darum immer die tiefe (der Stein
+    // im Würfel hat keine)
+    const glanz = u.gem.material.userData.uGlanz;
+    if (glanz) { save.glanz = glanz.value.x; glanz.value.x = u.art.glanz[0]; }
+    const innen = u.gem.material.userData.uInnen; // das Licht im Stein ebenso
+    if (innen) { save.innen = innen.value.w; innen.value.w *= REFLECT_GLOW_DIM; }
   }
-  // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
-  // wird nur die Farbe, Kachel-GPUs sparen das Speichern und Kopieren der Tiefe (Ticket 11). Je Bild, weil setSize das
-  // Ziel neu anlegt und dabei die Eigenschaften vergisst
-  renderer.properties.get(reflector.getRenderTarget()).__ignoreDepthValues = true;
-  limitReflectionMips();
-  reflector.onBeforeRender(renderer, scene, camera);
-  for (const u of _reflectDimmed) {
-    u.core.material.color.copy(u.reflectSave.core);
-    u.gem.material.emissiveIntensity = u.reflectSave.emissive;
+  // Ebenso Linse und Kern der Lampen: sonst steht unter jeder ein harter, weisser Balken
+  for (const obj of game.objects.values()) {
+    const u = obj.userData;
+    if (!u.lens) continue;
+    const save = u.lensSave ??= { lens: new THREE.Color(), kern: new THREE.Color() };
+    save.lens.copy(u.lens.material.color);
+    u.lens.material.color.multiplyScalar(REFLECT_GLOW_DIM);
+    if (u.lensKern) { save.kern.copy(u.lensKern.material.color); u.lensKern.material.color.multiplyScalar(REFLECT_GLOW_DIM); }
+    _reflectLinsen.push(u);
   }
-  _reflectDimmed.length = 0;
-  bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
-  background.visible = backgroundVisible;
-  for (const m of mirrors) m.visible = true;
+  try {
+    // Beim Auflösen des MSAA nur die Farbe kopieren, Tiefe und Stencil verwerfen (three: __ignoreDepthValues): Gelesen
+    // wird nur die Farbe, Kachel-GPUs sparen das Speichern und Kopieren der Tiefe (Ticket 11). Je Bild, weil setSize das
+    // Ziel neu anlegt und dabei die Eigenschaften vergisst
+    renderer.properties.get(reflector.getRenderTarget()).__ignoreDepthValues = true;
+    limitReflectionMips();
+    reflector.onBeforeRender(renderer, scene, camera);
+  } finally { // auch nach einem Wurf: sonst würden Kristalle und Linsen mit jedem Bild dunkler
+    for (const u of _reflectDimmed) {
+      u.core.material.color.copy(u.reflectSave.core);
+      u.gem.material.emissiveIntensity = u.reflectSave.emissive;
+      if (u.gem.material.userData.uGlanz) u.gem.material.userData.uGlanz.value.x = u.reflectSave.glanz;
+      if (u.gem.material.userData.uInnen) u.gem.material.userData.uInnen.value.w = u.reflectSave.innen;
+    }
+    _reflectDimmed.length = 0;
+    for (const u of _reflectLinsen) {
+      u.lens.material.color.copy(u.lensSave.lens);
+      u.lensKern?.material.color.copy(u.lensSave.kern);
+    }
+    _reflectLinsen.length = 0;
+    bu.uCore.value = core; bu.uGlow.value = glow; bu.uIntensity.value = intensity; bu.uCalm.value = 0;
+    bu.uAtem.value = atem; bu.uPuls.value.x = puls;
+    background.visible = backgroundVisible;
+    for (const m of mirrors) m.visible = true;
+  }
 }
 
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)

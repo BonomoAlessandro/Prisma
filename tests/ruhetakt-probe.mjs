@@ -1,6 +1,8 @@
 // Probe der Ruhe-Bildrate (Spec .scratch/energie/, Tickets 01 und 02; ADR 0009): Ohne Parameter (Standard seit Ticket
 // 02) zeichnet das ruhende Level 30 Bilder/s, nach einer Eingabe sofort wieder 60; Drehung und Feier bleiben bei 60;
 // auch mit Bewegung im Himmel (Glühwürmchen im Wald) ruht es; mit ?ruhetakt=60 (aus) stetig 60 wie unter ADR 0008.
+// Gemessen wird in Leveln mit Kristallen: Vom 23. bis 28.12.2026 hielt jeder Kristall das Level bei 60. Ruht es nicht,
+// nennt die Probe den Grund (frameRate.bewegt).
 // Gemessen in der Seite: rAF-Zeitstempel (Bildschirmbilder) und gezeichnete Bilder (draw, mit frameRate.ruht). Daraus
 // gezeichnete Bilder/s, übersprungene Bildschirmbilder zwischen zwei gezeichneten, wie viele Bildschirmbilder nach einer
 // Eingabe das erste Bild kam (0 = im nächsten) und wann die Ruhe wieder beginnt.
@@ -75,6 +77,13 @@ const EINRICHTEN = `(() => {
   p.lies = () => { p.an = false; return JSON.stringify({ raf: p.raf, bilder: p.bilder, eingabe: p.eingabe, seq: p.seq }); };
   return true;
 })()`;
+
+/** Was die Schleife gerade wach hält ('' in Ruhe), und wie viele Kristalle auf dem Brett stehen. */
+const WACH = `JSON.stringify({ bewegt: String(frameRate.bewegt() || ''), kristalle: game.targets.length })`;
+function pruefeRuhe(wo, { bewegt, kristalle }) {
+  pruefe(kristalle > 0, `${wo}: das Level hat keinen Kristall, die Probe sähe ihn nicht`);
+  pruefe(bewegt === '', `${wo}: wach wegen «${bewegt}»`);
+}
 
 /** Auswertung eines Mitschnitts: Bilder/s, übersprungene Bildschirmbilder je Abstand (zwischen zwei gezeichneten). */
 function auswerten({ raf, bilder }, von = -Infinity, bis = Infinity) {
@@ -153,11 +162,12 @@ try {
     const hz = 1000 / await ev('frameRate.vsync');
     const k30 = await ev('frameRate.teiler(30)'), k60 = await ev('frameRate.teiler(60)');
     const r = auswerten(await messe(5000));
-    const ziel = await ev('JSON.stringify(perfHud.ziel(1000 / frameRate.vsync))');
+    const ziel = await ev('JSON.stringify(perfHud.ziel(1000 / frameRate.vsync))'), wach = JSON.parse(await ev(WACH));
     const soll = +(hz / k30).toFixed(1);
     ergebnis.ruhe = { hz: +hz.toFixed(1), k30, k60, soll, ...r, luecken: haeufig(r.luecken), ziel: JSON.parse(ziel),
-      ruheFps: await ev('frameRate.ruheFps') };
+      ruheFps: await ev('frameRate.ruheFps'), ...wach };
     console.log('  Ruhe', JSON.stringify(ergebnis.ruhe));
+    pruefeRuhe('Ruhe', wach);
     pruefe(Math.abs(r.bilderJeS - soll) <= 3, `Ruhe: ${r.bilderJeS} Bilder/s statt ${soll} (Takt ${hz.toFixed(1)} Hz)`);
     pruefe(r.ruhend >= r.bilder - 1, `Ruhe: nur ${r.ruhend} von ${r.bilder} Bildern in Ruhe gezeichnet`);
     pruefe(JSON.parse(ziel)[1] === 'Ruhe', `Leistungsanzeige: Grund ${ziel} statt «Ruhe»`);
@@ -236,12 +246,12 @@ try {
     await oeffne('sky=forest');
     const hz = 1000 / await ev('frameRate.vsync'), soll = +(hz / await ev('frameRate.teiler(30)')).toFixed(1);
     const r = auswerten(await messe(4000));
-    ergebnis.wald = { soll, ...r, luecken: haeufig(r.luecken), bewegt: await ev('frameRate.bewegt()'),
+    ergebnis.wald = { soll, ...r, luecken: haeufig(r.luecken), ...JSON.parse(await ev(WACH)),
       ziel: JSON.parse(await ev('JSON.stringify(perfHud.ziel(1000 / frameRate.vsync))')) };
     console.log('  Ruhe', JSON.stringify(ergebnis.wald));
+    pruefeRuhe('Wald', ergebnis.wald);
     pruefe(Math.abs(r.bilderJeS - soll) <= 3 && r.ruhend >= r.bilder - 1 && ergebnis.wald.ziel[1] === 'Ruhe',
-      `Wald: ${r.bilderJeS} Bilder/s statt ${soll}, ${r.ruhend} von ${r.bilder} in Ruhe, Grund ${ergebnis.wald.ziel[1]}, `
-      + `bewegt ${ergebnis.wald.bewegt}`);
+      `Wald: ${r.bilderJeS} Bilder/s statt ${soll}, ${r.ruhend} von ${r.bilder} in Ruhe, Grund ${ergebnis.wald.ziel[1]}`);
   }
 } catch (err) {
   fehler.push(err.message);

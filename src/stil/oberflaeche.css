@@ -1,8 +1,13 @@
 /* Oberfläche im Spiel: Kopfzeile, Band und Bild der Führung, kleine Schaltflächen, «Level gelöst» (Ticket 04 von .scratch/umbau/: aus index.html) */
-/* ---------- Kopfzeile ---------- */
+/* ---------- Kopfzeile ----------
+   In der Geschichte (.geschichte) zweistufig: die Welt klein über dem Namen des Levels, darunter die Ziele als Rauten und
+   der Grad (ui.hudTexte); ausserhalb eine Stufe ohne Kicker. Kicker, Ziele, Grad und der Rand leerer Rauten haben eine
+   Farbe (--kopf-ink): Mit --ink-hinweis und --ink-dim trug die Zeile der Ziele auf Sand nicht. */
 #hud {
+  --kopf-ink: rgba(232, 230, 240, 0.86);
+  --kopf-oben: max(24px, env(safe-area-inset-top));
   position: fixed;
-  top: max(24px, env(safe-area-inset-top));
+  top: var(--kopf-oben);
   left: 0;
   right: 0;
   text-align: center;
@@ -14,6 +19,15 @@
 }
 #hud.hidden { transition-duration: 0.3s; }
 #hud .title { font-size: 13px; font-weight: 300; }
+/* Alle Zeilen der Geschichte mit fester Höhe, keine bricht um: Die Kopfzeile ist in jedem Level gleich hoch (63 px).
+   Die Sperrung steht auch hinter dem letzten Zeichen, darum links derselbe Abstand (mittig) */
+#hud-kicker {
+  padding-left: 0.3em; font-size: 11px; font-weight: 300; line-height: 16px; letter-spacing: 0.3em; white-space: nowrap;
+  color: var(--kopf-ink);
+}
+#hud.geschichte .title {
+  margin-top: 3px; padding-left: 0.24em; font-size: 16px; line-height: 22px; letter-spacing: 0.24em; white-space: nowrap;
+}
 /* Schwierigkeitsgrad: Punkte 1–4 (●○○○ … ●●●●) und Text in der Kopfzeile (in der Geschichte hinter den Zielen; das
    Menü zeichnet sie gleich, .menue-pips). Ohne eigene Farben, weil Rot, Grün und Blau Lichtfarben sind: Den Grad
    trägt die Zahl der vollen Punkte, volle und leere unterscheiden sich in der Form. */
@@ -21,19 +35,17 @@
 .tier .pips { display: inline-flex; gap: 3px; vertical-align: 1px; }
 .tier .pips i { width: 5px; height: 5px; box-sizing: border-box; border: 1px solid currentColor; border-radius: 50%; }
 .tier .pips i.on { background: currentColor; border-color: transparent; } /* Rand und Fläche nicht doppelt deckend */
-#hud .tier { margin-left: 1.2em; vertical-align: 1px; }
+#hud .tier { margin-left: 1.2em; vertical-align: 1px; color: var(--kopf-ink); }
 #hud .tier .pips { margin-right: 0.8em; }
 #hud .tier[hidden] { display: none; }
 @media (max-width: 520px) { /* Handy hochkant: Grad in eigener Zeile unter dem Namen, lange Namen füllen die Zeile */
   #hud .title .tier:not([hidden]) { display: block; margin: 6px 0 0; padding-left: 0.3em; }
 }
-/* Noas Geschichte: der Grad hinter den Zielen («Ziele 0 / 3 · ●●○○ Mittel»); die Unterzeile nur im Dorf mit
-   «Übung 2 / 4» (der Satz des Schritts steht im Band unten, #band) */
+/* Noas Geschichte: der Grad hinter den Zielen («Ziele ◆◇◇ · ●●○○ Mittel») */
 #hud .goal .tier { margin-left: 0; font-size: inherit; letter-spacing: inherit; vertical-align: 0; }
 #hud .goal .tier::before { content: " · "; }
-#hud .sub .teil { white-space: nowrap; }
-/* Übung im Dorf: der Satz ihres Schritts in einer eigenen Zeile. Er ist der Lehrinhalt des Kapitels: in
-   normaler Schreibung, grösser und heller als die Unterzeile darüber (Review Ticket 07) */
+/* Übung im Dorf ohne Führung: der Satz ihres ersten Schritts in einer eigenen Zeile. Er ist der Lehrinhalt des
+   Kapitels: in normaler Schreibung und grösser als die Unterzeile (Review Ticket 07) */
 #hud .sub .hinweis {
   display: block; max-width: 40em; margin: 6px auto 0; font-size: 13.5px; line-height: 1.5; letter-spacing: 0.02em;
   text-transform: none; color: rgba(232, 230, 240, 0.84);
@@ -42,11 +54,11 @@
 /* Band der Führung (fuehrung.zeichneBand, Spec .scratch/tutorial-neu/ «Aussehen»): fest am unteren Rand, immer an
    derselben Stelle, über der Szene und ihrem Abdunkeln. Darin Punkte für den Fortschritt der Übung, der Satz des
    Schritts und an einer Erklärung «Weiter» rechts daneben, mittig zu seiner Höhe; Hinweise nebenbei klein darüber.
-   Es lässt die Knöpfe frei: über der Reihe der Knöpfe unten rechts (und «Dorf überspringen» unten links auf dem Handy
+   Es lässt die Knöpfe frei: 12 px über der Kapsel unten rechts (und «Dorf überspringen» unten links auf dem Handy
    hochkant), auf einem breiten Bildschirm daneben; auf dem Handy quer am unteren Rand, links der Knöpfe rechts in der
    Mitte. Nur «Weiter» nimmt Tippen an, der Rest geht an die Szene. Mit der Kopfzeile aus und ein (Menü, Übersicht) */
 #band {
-  position: fixed; left: 0; right: 0; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 56px);
+  position: fixed; left: 0; right: 0; bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 16px;
   letter-spacing: 0.02em; text-transform: none; text-align: left;
   transition: opacity 0.45s ease, visibility 0s;
@@ -63,25 +75,35 @@
   width: 7px; height: 7px; box-sizing: border-box; border: 1px solid rgba(232, 230, 240, 0.45); border-radius: 50%;
   transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
-#band .band-punkte i.voll { background: #ffd98a; border-color: #ffd98a; }
+#band .band-punkte i.voll { background: #ffd98a; border-color: #ffd98a; animation: band-punkt 0.2s ease-out; } /* er federt */
+@keyframes band-punkt { 50% { transform: scale(1.2); } }
 #band .band-punkte i.jetzt { border-color: #ffd98a; box-shadow: 0 0 0 2px rgba(255, 217, 138, 0.2); }
-/* der Satz blendet beim Wechsel aus und mit dem nächsten Schritt wieder ein (fuehrung.wechselt) */
-#band .band-zeile { display: flex; align-items: center; gap: 14px; min-height: 34px; transition: opacity 0.35s ease; }
-#band .band-zeile.wechsel { opacity: 0; transition-duration: 0.2s; }
-#band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; color: rgba(242, 240, 248, 0.96); }
+/* der Satz blendet beim Wechsel aus, der nächste gleich wieder ein: höchstens 0,25 s ohne Satz (FUEHRUNG.satz) */
+#band .band-zeile { display: flex; align-items: center; gap: 14px; min-height: 34px; transition: opacity 0.13s ease; }
+#band .band-zeile.wechsel { opacity: 0; transition-duration: 0.1s; }
+/* kein Wort allein auf der letzten Zeile: linksbündig über die ganze Breite bekommt nur sie mehr Wörter (pretty), neben
+   «Weiter» (fuehrung.zeichneBand) werden alle gleich lang */
+#band .band-satz { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 15px; line-height: 1.45; text-wrap: pretty; color: rgba(242, 240, 248, 0.96); }
+#band.mit-weiter .band-satz { text-wrap: balance; }
 #band .fuehrung-weiter {
-  pointer-events: auto; flex: none; padding: 9px 16px 9px calc(16px + 0.18em);
-  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #17130a;
-  border-radius: 999px; background: #ffd98a; transition: background-color 0.25s ease;
+  pointer-events: auto; flex: none; min-height: 44px; padding: 0 14px 0 calc(14px + 0.16em);
+  font-size: 13px; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; color: #17130a;
+  border-radius: 22px; background-color: #ffd98a; transition: background-color 0.25s ease;
 }
-#band .fuehrung-weiter:hover { background: #ffe6b0; }
+@media (hover: hover) { #band .fuehrung-weiter:hover { background-color: #ffe6b0; } }
 #band .fuehrung-weiter[hidden] { display: none; }
 #hud.hidden #band .fuehrung-weiter, #band.aus .fuehrung-weiter, #band .wechsel .fuehrung-weiter { pointer-events: none; }
 #band .band-neben {
   box-sizing: border-box; max-width: min(600px, 100%); padding: 4px 12px; border-radius: 10px;
   background: rgba(8, 8, 16, 0.62); font-size: 12px; line-height: 1.4; text-align: center; color: rgba(232, 230, 240, 0.8);
+  animation: band-neben 0.3s ease-out;
 }
+@keyframes band-neben { from { opacity: 0; } }
 #band .band-neben[hidden] { display: none; }
+/* Satz im Bergwald (fuehrung.zeichneWaldsatz), ohne Punkte; oben: unter der Kopfzeile, wo es unten die Platte deckte und
+   oben Platz ist */
+#band.wald .band-punkte { display: none; }
+#band.oben { bottom: auto; top: var(--band-oben); }
 @media (max-width: 520px) {
   #band .band-kasten { padding: 9px 10px 10px 14px; }
   #band .band-satz { font-size: 14px; }
@@ -89,9 +111,10 @@
 @media (max-height: 500px) { /* Handy quer: am unteren Rand, die Knöpfe stehen rechts in der Mitte */
   #band {
     bottom: max(8px, env(safe-area-inset-bottom));
-    padding: 0 calc(max(16px, env(safe-area-inset-right)) + 56px) 0 calc(max(16px, env(safe-area-inset-left)) + 56px);
+    padding: 0 calc(max(16px, env(safe-area-inset-right)) + 60px) 0 calc(max(16px, env(safe-area-inset-left)) + 60px);
     gap: 4px;
   }
+  #band .fuehrung-weiter { min-height: 0; padding: 9px 16px 9px calc(16px + 0.18em); }
   /* flach: die Punkte links in derselben Zeile wie der Satz, breiter (ein Satz meist in einer Zeile), damit das Band
      so wenig wie möglich vom Brett deckt, das hier die ganze Höhe füllt */
   #band .band-kasten { display: flex; align-items: center; gap: 12px; width: min(720px, 100%); padding: 6px 8px 6px 14px; }
@@ -99,6 +122,8 @@
   #band .band-zeile { flex: 1 1 auto; min-width: 0; min-height: 30px; }
   #band .band-satz { font-size: 13.5px; line-height: 1.4; }
   #band .band-neben { font-size: 11px; padding: 3px 10px; }
+  /* im Bergwald nur so breit wie der Satz: In Level 2 stehen vorn rechts Steine */
+  #band.wald .band-kasten { width: fit-content; max-width: 100%; margin-right: auto; padding-right: 14px; }
 }
 /* Abdunkeln, Lichtkegel und Hand über dem Brett (fuehrung.zeichneBild): an der Bildschirmlage der Elemente
    (fuehrung.platziere), unter Kopfzeile und Band (im Dokument davor). Nur sichtbar, solange die Führung etwas zeigt;
@@ -109,8 +134,20 @@
 #fuehrung.dunkel .fz-dunkel { opacity: var(--fz-dunkel); }
 #fuehrung .fz-kegel { transform-origin: 0 0; animation: fz-kegel 0.45s ease-out both; }
 @keyframes fz-kegel { from { opacity: 0; transform: scale(0.35); } }
-#fuehrung .fz-hand { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
-#fuehrung .fz-hand > g { display: none; }
+/* dazu fehlt der Umriss des Steins, wohin das Licht soll (fuehrung.zeigeZiele; Maske: Schwarz spart aus), der Rand ein
+   wenig weich */
+#fuehrung .fz-ziel { fill: #000; stroke: #000; stroke-width: 3; stroke-opacity: 0.5; stroke-linejoin: round; animation: fz-ziel 0.45s ease-out both; }
+@keyframes fz-ziel { from { opacity: 0; } }
+/* Während der Spieler drückt, geht die Hand: Sie läge auf dem echten Ring. Erst nach 120 ms (ein Tipp ist dann vorbei,
+   sie blinkte sonst), weg ist sie, wenn der Ring eben begonnen hat (fuellringAb). Zurück kommt sie erst, wenn klar ist,
+   dass sie nicht ohnehin geht (FUEHRUNG.handAus). Die Regel trifft die ganze Hand, nicht ihre Teile: Sonst begänne deren
+   Anflug neu, sobald die Klasse wechselt (halten.zustand) */
+#fuehrung .fz-hand { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); transition: opacity 0.16s ease 0.2s; }
+#fuehrung.drueckt .fz-hand { opacity: 0; transition: opacity 0.1s ease 0.12s; }
+/* sie fliegt vom Ärmel her an; am Handy hochkant 80 Prozent, um die Fingerspitze (der Ursprung der Zeichnung) */
+#fuehrung .fz-hand > g { display: none; animation: fz-hand 0.25s ease-out; }
+@media (max-width: 520px) { #fuehrung .fz-hand > g { transform: scale(0.8); } }
+@keyframes fz-hand { from { opacity: 0; translate: 3px 9.5px; } }
 #fuehrung .fz-hand[data-art="tippen"] .fz-tippen, #fuehrung .fz-hand[data-art="halten"] .fz-halten,
 #fuehrung .fz-hand[data-art="rechtsklick"] .fz-rechtsklick { display: inline; }
 /* gezeichnete Zeigehand (Ticket 06): die Kontur ist ein dicker Strich unter derselben Form, so bleibt sie aussen */
@@ -120,12 +157,29 @@
 #fuehrung .fz-falte { fill: none; stroke: #b8b2a6; stroke-width: 1.2; stroke-linecap: round; }
 #fuehrung .fz-tippen .fz-finger { animation: fz-tipp 1.3s ease-in-out infinite; }
 @keyframes fz-tipp { 0%, 100% { transform: translate(6px, 9px); } 40%, 55% { transform: scale(0.95); } }
-#fuehrung .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; } /* drückt, solange der Ring läuft */
-@keyframes fz-halt { 0%, 100% { transform: translate(6px, 9px); } 12%, 70% { transform: scale(0.95); } }
+/* das lange Drücken, wie es wirklich ist, in Schleife (1,8 s, aufgesetzt bei 35 %): Mit dem Finger steht in 60 ms die feine
+   Bahn, darauf füllt sich der Ring nach 180 ms in 220 ms gegen den Uhrzeigersinn, so gross wie der Füllring (#halten,
+   Halbmesser 36), steht 50 ms geschlossen, dann (450 ms, INPUT.longPressMs) dreht der Stein, beide gehen in 120 ms, Pause. Die Bewegung hängt an .schleife (fuehrung.zeichneBild), nicht an der Form: In der verborgenen Hand liefe sie
+   schon seit Beginn der Übung, und der Ring wäre halb voll, wenn sie zum ersten Mal kommt */
+#fuehrung .schleife .fz-halten .fz-finger { animation: fz-halt 1.8s ease-in-out infinite; }
+@keyframes fz-halt { 0%, 21%, 74%, 100% { transform: translate(6px, 9px); } 35%, 60% { transform: scale(0.95); } }
 #fuehrung .fz-welle { fill: none; stroke: #fff; stroke-width: 2.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: fz-welle 1.3s ease-out infinite; }
 @keyframes fz-welle { 40% { opacity: 0; transform: scale(0.4); } 50% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.4); } }
-#fuehrung .fz-ring { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100; animation: fz-halten 1.8s linear infinite; }
-@keyframes fz-halten { 0%, 15% { stroke-dashoffset: 100; opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 75%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+#fuehrung .fz-ring { r: 36px; transform: scale(-1, 1) rotate(-90deg); fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100; }
+@media (max-width: 520px) { #fuehrung .fz-ring { r: 45px; } } /* mit 0,8 der Hand: 36 */
+#fuehrung .fz-bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; }
+#fuehrung .schleife .fz-ring { animation: fz-halten 1.8s linear infinite; transition: visibility 0s 0.2s; }
+#fuehrung .schleife .fz-bahn { animation-name: fz-bahn; }
+@keyframes fz-halten {
+  0%, 45% { stroke-dashoffset: 100; opacity: 0; } 48.3% { opacity: 1; } 57.2% { stroke-dashoffset: 0; }
+  60% { stroke-dashoffset: 0; opacity: 1; } 66.7%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes fz-bahn { 0%, 35% { opacity: 0; } 38.3%, 60% { opacity: 0.4; } 66.7%, 100% { opacity: 0; } }
+/* Drückt der Spieler selbst, zählt nur sein Ring; ihrer kommt erst danach wieder, wenn sie nicht ohnehin geht
+   (FUEHRUNG.handAus). Mit «weniger Bewegung» steht er still und geht mit der Hand. Füllt sich der echte nur zum Vorzeigen
+   (halten.zeige), fehlt ihrer solange */
+#fuehrung.drueckt .schleife .fz-ring { visibility: hidden; transition: none; }
+#fuehrung.zeigt .fz-ring { visibility: hidden; }
 #fuehrung .fz-maus { fill: rgba(245, 245, 245, 0.92); stroke: #222; stroke-width: 1.3; }
 #fuehrung .fz-taste { fill: #ffd98a; stroke: #222; stroke-width: 1.3; animation: fz-druck 1.3s ease-in-out infinite; }
 @keyframes fz-druck { 0%, 30%, 100% { fill: rgba(245, 245, 245, 0.92); } 45%, 70% { fill: #ffb347; } }
@@ -133,6 +187,17 @@
   #fuehrung *, #band * { animation: none !important; }
   #fuehrung .fz-welle { opacity: 0.6; }
 }
+/* Füllring beim langen Drücken (eingabe.js, halten: Füllen, Ausblenden, Lage), Form und Schatten wie der Ring der Zeigehand */
+#halten { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; opacity: 0; }
+#halten circle { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 100 200; }
+#halten .bahn { stroke-width: 1.5; stroke-dasharray: none; opacity: 0.4; } /* derselbe Kreis, ganz und fein, ab dem Aufsetzen */
+#halten g { filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55)); }
+/* Weiss allein geht auf Sand unter (höchstens 2,2 zu 1). Auf hellem Grund (.hellgrund, eingabe.js) liegt darum derselbe
+   Kreis dunkel und breiter darunter, und die Bahn deckt mehr. Auch neben dem gefüllten Ring (3 px) muss auf jeder Seite
+   ein ganzes Gerätepixel dunkel bleiben: Schmaler fällt er unter 2,5 zu 1 */
+#halten .begleit { display: none; }
+#halten.hellgrund .begleit { display: inline; stroke: rgb(38, 22, 12); stroke-width: 4.5; stroke-dasharray: none; opacity: 0.5; }
+#halten.hellgrund .bahn { opacity: 0.7; }
 /* Rezept eines Kristalls (rezept.js), neben ihm: dunkler Grund wie das Band, eine kleine Spitze zum Kristall. Es nimmt
    nie Tippen an. Lage (transform) und Ansatz der Spitze (--spitze) setzt rezept.platziere. Ausgeblendet ist es
    display: none: Auch durchsichtig bekäme es in Chrome eine eigene Ebene über dem Canvas. Wo der Browser display nicht
@@ -160,113 +225,235 @@
   #rezept .rezept-schild { gap: 6px; padding: 6px 12px 6px 10px; font-size: 14px; }
   #rezept .farbe { gap: 5px; }
 }
-#rezept-vorlesen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-#hud .goal { margin-top: 6px; font-size: 11px; letter-spacing: 0.22em; color: var(--ink-hinweis); transition: color 0.4s ease; }
+/* nur fürs Vorlesen: das Rezept, «Ziele 0 / 3» (zu sehen sind Rauten), Teile der Karte «Gelöst» */
+#rezept-vorlesen, #hud-ziele, #solved .sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#hud .goal { margin-top: 6px; font-size: 11px; letter-spacing: 0.22em; color: var(--kopf-ink); transition: color 0.4s ease; }
 #hud .goal.done { color: var(--ink); }
-#hud .title, #hud .goal, #hud .sub { text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); } /* lesbar über Strahlen */
-/* weicher dunkler Hof wie hinter der Meldung „gelöst“, breiter für die lange Unterzeile: lesbar vor hellen Hintergründen */
-#hud { isolation: isolate; } /* eigener Stapel: der Hof (z-index -1) bleibt vor der Szene */
+#hud.geschichte .goal { line-height: 16px; white-space: nowrap; }
+/* je Kristall eine Raute (ui.rautenZeigen), auch ausserhalb der Geschichte. Keine Lichtfarbe: Rot, Grün und Blau gehören
+   dem Licht. Kante 6,4 px, über die Ecken 9 px */
+#hud-rauten { white-space: nowrap; }
+#hud-rauten .reihe { /* Abstände von Ecke zu Ecke; hinter dem Wort ist die Sperrung schon da, hinter den Rauten fehlt sie */
+  display: inline-flex; gap: 8.6px; margin: 0 calc(1.3px + 0.22em) 0 calc(8px + 1.3px - 0.22em); vertical-align: 0.5px;
+}
+#hud-rauten i {
+  box-sizing: border-box; width: 6.4px; height: 6.4px; border: 1.5px solid var(--kopf-ink); rotate: 45deg;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+#hud-rauten i.voll { background-color: var(--ink); border-color: var(--ink); }
+#hud-rauten i:not(.voll) { box-shadow: 0 0 0 1.25px rgba(3, 3, 8, 0.75), inset 0 0 0 1px rgba(3, 3, 8, 0.6); }
+#hud-kicker, #hud .title, #hud .goal, #hud .sub { text-shadow: 0 0 10px rgba(3, 3, 8, 0.95), 0 0 3px rgba(3, 3, 8, 0.9); } /* lesbar über Strahlen */
+/* Schleier vom oberen Rand über die ganze Breite: lesbar vor hellen Hintergründen. Er beginnt über dem sicheren Rand und
+   reicht --kopf-auslauf unter die letzte Zeile, auch unter den Hinweis eines Levels ausserhalb der Geschichte. In der
+   Geschichte ist er 164 px hoch, hält bis unter die Zeile der Ziele (85 px) und läuft erst dann aus: 100% - 79px ist die
+   Unterkante der letzten Zeile, was immer dort steht. Auf Sand und Meer (.hell) ist er dort schon dünner, sonst stände
+   ein dunkles Band; auf dem Handy quer ebenso, am Brett läuft er da schon aus (72 px) */
+#hud { isolation: isolate; } /* eigener Stapel: der Schleier (z-index -1) bleibt vor der Szene */
 #hud::before {
+  --kopf-auslauf: 77px;
   content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: 50%; top: 50%; width: min(960px, 100vw / var(--seite) + 120px); height: calc(100% + 90px);
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(3, 3, 8, 0.72), rgba(3, 3, 8, 0.5) 55%, rgba(3, 3, 8, 0));
+  left: 0; top: calc(-1 * var(--kopf-oben)); width: 100%; height: calc(var(--kopf-oben) + 100% + var(--kopf-auslauf));
+  background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.46) 60%, rgba(3, 3, 8, 0));
+}
+@media not all and (max-height: 500px) {
+  #hud:not(.hell)::before {
+    background: linear-gradient(rgba(3, 3, 8, 0.58), rgba(3, 3, 8, 0.58) calc(100% - 79px), rgba(3, 3, 8, 0.49) calc(100% - 62px),
+      rgba(3, 3, 8, 0.25) calc(100% - 34px), rgba(3, 3, 8, 0.07) calc(100% - 12px), rgba(3, 3, 8, 0));
+  }
 }
 @media (max-height: 500px) { /* Handy quer: alles an die Ränder, damit nichts das Feld verdeckt */
-  #hud { top: max(8px, env(safe-area-inset-top)); }
+  #hud { --kopf-oben: max(8px, env(safe-area-inset-top)); }
+  #hud::before { --kopf-auslauf: 24px; }
   #hud .sub { display: none; }
   #hud .goal { margin-top: 2px; }
   #hud.tutorial .sub { display: block; margin-top: 4px; font-size: 11px; letter-spacing: 0.2em; } /* Tutorial: Hinweis bleibt */
-  /* Geschichte (nur im Dorf mit Inhalt): «Übung 2 / 4» klein in einer Zeile, darunter der Hinweis */
+  /* Geschichte: Kicker und Titel in einer Zeile, darunter die Ziele und, in einer Übung ohne Führung, ihr Satz */
+  #hud.geschichte { display: flex; flex-flow: row wrap; justify-content: center; align-items: baseline; column-gap: 1em; }
+  #hud.geschichte .title { margin-top: 0; padding-left: 0; }
+  #hud.geschichte :is(.goal, .sub) { flex: 0 0 100%; }
   #hud.geschichte .sub { display: block; margin-top: 2px; font-size: 11px; line-height: 1.6; letter-spacing: 0.2em; }
   #hud.geschichte .sub .hinweis { max-width: 64em; margin-top: 2px; font-size: 11.5px; line-height: 1.4; }
 }
-#hud .sub { margin-top: 8px; font-size: 11px; line-height: 1.8; color: var(--ink-dim); letter-spacing: 0.22em; }
-/* leer in der Geschichte ausserhalb des Dorfs: kein Abstand unter den Zielen (nach den Regeln oben, die sie zeigen) */
+#hud .sub { margin-top: 8px; font-size: 11px; line-height: 1.8; color: var(--kopf-ink); letter-spacing: 0.22em; }
+/* leer in der Geschichte (der Satz des Schritts steht im Band): kein Abstand unter den Zielen (nach den Regeln oben, die sie zeigen) */
 #hud .sub:empty { display: none; }
 
-/* ---------- Kleine Schaltflächen ---------- */
-#controls {
+/* ---------- Kleine Schaltflächen: vier runde Knöpfe (.k-rund) in einer Kapsel aus Glas (.glas) ---------- */
+#controls { /* 4 px Rand um die Knöpfe */
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
   bottom: max(16px, env(safe-area-inset-bottom));
   display: flex;
   gap: 6px;
+  padding: 4px;
+  border-radius: 26px;
   z-index: 4;
   transition: opacity 0.6s ease;
 }
-#controls button {
-  width: 44px; height: 44px; /* empfohlene Mindestgrösse für Touch */
-  display: grid; place-items: center;
-  border-radius: 50%;
-  color: var(--ink-dim);
-  transition: color 0.25s ease, background-color 0.25s ease;
+#btn-restart { margin-right: 8px; } /* weg von «Ton»: ein Fehltipp löschte den Stand */
+/* «Sicht zurück» (eingabe.js, sicht): links neben der Kapsel, auf dem Handy quer über ihr (dort steht sie als Spalte) */
+#btn-sicht {
+  position: absolute; top: 4px; right: calc(100% + 8px);
+  background-color: var(--glas); box-shadow: inset 0 0 0 1px var(--glas-rand), 0 4px 18px rgba(0, 0, 0, 0.45);
+  opacity: 0; transition: opacity 0.2s ease;
 }
-#controls button:hover { color: var(--ink); background: rgba(255, 255, 255, 0.05); }
-#controls button[hidden] { display: none; } /* «Übersicht» nur in einem Level der Geschichte */
-#controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+#btn-sicht.an { opacity: 1; }
+#controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #btn-sound .off { display: none; }
 #btn-sound.muted .on { display: none; }
 #btn-sound.muted .off { display: inline; }
 
-/* ---------- Level gelöst ---------- */
+/* ---------- «Gelöst» (ui.showSolved): eine Karte aus Glas am Platz des Bands, auf dem Handy quer eine Zeile oben ---------- */
 #solved {
   pointer-events: none; /* nur der Button fängt Klicks – darunter darf weiter gedreht werden */
   position: fixed;
   left: 0; right: 0;
-  bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
-  display: flex; flex-direction: column; align-items: center; gap: 18px;
   z-index: 4;
-  transition: opacity 0.9s ease;
 }
-#solved .msg { font-size: 12px; text-shadow: 0 0 12px rgba(3, 3, 8, 0.9); letter-spacing: 0.6em; text-transform: uppercase; padding-left: 0.6em; }
-/* weicher dunkler Hof hinter Meldung, Statistik und Button: lesbar auch vor hellen Hintergründen (Strand, Wald) */
-#solved::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none;
-  left: 50%; top: 50%; width: min(560px, 100vw / var(--seite)); height: calc(100% + 90px);
-  transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(3, 3, 8, 0.72), rgba(3, 3, 8, 0.5) 55%, rgba(3, 3, 8, 0));
-}
-/* Zahlen gross und hell, die Bezeichnung klein daneben */
-#solved .stats { display: flex; gap: 28px; align-items: baseline; margin-top: -4px; text-shadow: 0 0 12px rgba(3, 3, 8, 0.9); }
-#solved .stats:empty { display: none; }
-#solved .stats .num { font-size: 20px; letter-spacing: 0.08em; color: var(--ink); font-variant-numeric: tabular-nums; }
-#solved .stats .unit { margin-left: 0.35em; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(232, 230, 240, 0.78); }
-#solved button { pointer-events: auto; }
-#solved button {
-  font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase;
-  padding: 13px 28px 13px calc(28px + 0.18em);
-  border: 1px solid rgba(232, 230, 240, 0.45);
-  border-radius: 999px;
-  color: var(--ink);
-  background: rgba(3, 3, 8, 0.55); /* bleibt über hellen Strahlen lesbar */
-  transition: color 0.25s ease, border-color 0.25s ease, background-color 0.25s ease;
-}
-#solved button:hover { border-color: var(--ink-dim); background: rgba(40, 40, 60, 0.6); }
+#btn-next { pointer-events: auto; }
+#solved .msg, #solved-satz { text-transform: uppercase; }
 /* neue Bestmarke (Entscheid 24, Ticket 06): hell unter der Meldung («Neue Bestzeit · Weniger Drehungen»), die Zahl
    dazu leuchtet einmal auf. Nur, wenn es schon einen Wert gab (story.markSolved). «> .best»: nicht die Zahl .num.best
    (sonst bekäme sie Einzug und Sperrung der Meldung) */
-#solved > .best {
-  margin-top: -8px; font-size: 10px; letter-spacing: 0.4em; padding-left: 0.4em; text-transform: uppercase;
-  color: #fff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.9), 0 0 3px rgba(3, 3, 8, 0.9);
-}
+#solved > .best { text-transform: uppercase; font-weight: 400; color: #dfe4ff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.9); }
 #solved > .best:empty { display: none; }
-#solved .stats .num.best {
-  text-shadow: 0 0 10px rgba(170, 180, 255, 0.75), 0 0 12px rgba(3, 3, 8, 0.9); animation: solved-best 1.8s ease-out;
+/* ein kleiner Stern vor der Zeile; am Abschluss einer Welt steht sie nicht (nur vorgelesen), dort vor der besseren Zahl */
+#solved > .best::before, #solved[data-stufe="abschluss"] .num.best::before {
+  content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; background: #fff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
 }
+@media not all and (max-height: 500px) {
+  /* Alle Höhen fest: Mit der Zeilenhöhe der Schrift stiesse der Abschluss einer Welt an die vordere Brettkante */
+  #solved {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+    box-sizing: border-box; width: min(361px, 100% - 32px); margin: 0 auto; padding: 12px 16px; border-radius: 16px;
+    display: grid; grid-template: "wagen wagen" auto "satz satz" auto "msg stats" 24px "best best" auto "knopf knopf" auto / auto 1fr;
+    align-items: baseline;
+  }
+  /* weg, bevor die ersten Elemente des nächsten Levels stehen (src/wechselplan.js) */
+  #solved.hidden { transition: opacity 0.25s ease, translate 0.25s ease; }
+  #solved .msg {
+    grid-area: msg; height: 24px; font-size: 15px; font-weight: 400; line-height: 24px; letter-spacing: 0.16em;
+    white-space: nowrap; color: var(--ink);
+  }
+  /* rechts die Drehungen, dahinter klein die Zeit. Abstände: die Sperrung steht auch hinter dem letzten Zeichen, darum
+     abgezogen */
+  #solved .stats { grid-area: stats; justify-self: end; display: flex; align-items: baseline; height: 24px; line-height: 24px; white-space: nowrap; }
+  #solved .stats:empty { display: none; }
+  #solved .stats > span { display: flex; align-items: baseline; gap: calc(6px - 1.6px); }
+  #solved .stats .num { font-size: 20px; letter-spacing: 0.08em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #solved .stats .unit { font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(232, 230, 240, 0.78); }
+  #solved .stats .zeit { margin-left: calc(12px - 2.2px); }
+  #solved .stats .zeit .num { margin-right: -0.08em; font-size: 13px; color: var(--ink-leise); }
+  #solved .stats .num.best {
+    color: #fff; text-shadow: 0 0 10px rgba(170, 180, 255, 0.75), 0 0 12px rgba(3, 3, 8, 0.9); animation: solved-best 1.8s ease-out;
+  }
+  #solved > .best {
+    grid-area: best; justify-self: start; height: 20px; margin-top: 5px;
+    font-size: 11px; line-height: 20px; letter-spacing: 0.14em; white-space: nowrap;
+  }
+  #btn-next { grid-area: knopf; width: 100%; margin-top: 14px; }
+
+  /* ---------- Abschluss einer Welt: der Kleine Wagen als Sternbild, ihr Satz, die Zahlen in der Mitte ----------
+     Ohne Meldung und Bestmarke: Mit ihnen stiesse die Karte an die vordere Brettkante. Vorgelesen werden sie, die bessere
+     Zahl ist hervorgehoben. position am Satz: nur für die Malreihenfolge, ohne sie rastern die Sterne eine Spur anders */
+  #solved-satz {
+    grid-area: satz; position: relative; margin-bottom: 4px; padding-left: 0.24em; font-size: 16px; font-weight: 300; line-height: 20px;
+    letter-spacing: 0.24em; text-align: center; white-space: nowrap;
+  }
+  #solved-wagen { grid-area: wagen; justify-self: center; margin-bottom: 8px; } /* der Hof des neuen Sterns frei vom Satz */
+  #solved-wagen svg { display: block; overflow: visible; }
+  #solved-wagen circle { fill: var(--ink); opacity: 0.45; transform-box: fill-box; transform-origin: center; }
+  #solved-wagen .wach { opacity: 1; }
+  #solved-wagen .hof { opacity: 0.6; }
+  #solved-wagen line { stroke: var(--ink); stroke-width: 1.3; stroke-dasharray: var(--len) 1000; }
+  #solved-wagen .geist { opacity: 0.2; }
+  #solved[data-stufe="abschluss"] { grid-template-rows: auto auto 20px auto auto; }
+  #solved[data-stufe="abschluss"] .msg, #solved[data-stufe="abschluss"] > .best {
+    position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0);
+  }
+  #solved[data-stufe="abschluss"] .stats { grid-column: 1 / -1; justify-self: center; height: 20px; line-height: 20px; }
+  #solved[data-stufe="abschluss"] .num.best::before { width: 9px; height: 9px; margin-right: 4px; vertical-align: 0.18em; }
+  #solved[data-stufe="abschluss"] #btn-next { margin-top: 8px; }
+
+  /* ---------- Dorf: ein Satz über die ganze Breite statt Meldung und Zahlen ---------- */
+  #solved[data-stufe="dorf"] .msg {
+    grid-column: 1 / -1; letter-spacing: 0.02em; text-align: center; text-transform: none;
+  }
+
+  /* ---------- Auftritt (ui.karteZeigen): nur aus der Feier; beim Abgang bleibt der Weg stehen, wo er ist ---------- */
+  #solved.auftritt:not(.hidden) { animation: karte-auf 420ms cubic-bezier(0.16, 1, 0.3, 1); }
+  #solved.auftritt .stats { animation: karte-da 200ms ease-out 120ms backwards; }
+  /* die Bestmarke erst, wenn die Drehungen gezählt sind; ihr Stern blitzt dabei */
+  #solved.auftritt:not([data-stufe="abschluss"]) > .best { animation: best-da 240ms ease-out 450ms backwards; }
+  #solved.auftritt:not([data-stufe="abschluss"]) > .best::before { animation: best-stern 240ms ease-out 450ms backwards; }
+  /* Abschluss: Satz und «Weiter» stehen ab dem ersten Bild, das schon deutlich zu sehen ist; dann die Zahlen, der Wagen
+     Stern für Stern, zuletzt der neue Stern: Er kommt wie ein schlafender, seine Linie zieht sich, er blitzt einmal, und
+     sein Hof leuchtet auf. Die Zeiten sind ABSCHLUSS in src/oberflaechenplan.js (der Test vergleicht sie), --d je Stern
+     und Linie setzt wagenBild */
+  #solved[data-stufe="abschluss"] { --karte-ab: 0.6; }
+  #solved.auftritt #solved-wagen :is(circle, line) { animation: karte-da 120ms ease-out var(--d) backwards; }
+  #solved.auftritt.blitz #solved-wagen line.neu { animation: karte-linie 400ms ease 900ms backwards; }
+  #solved.auftritt.blitz #solved-wagen circle.neu {
+    animation: karte-schlaf calc(900ms - var(--d)) linear var(--d) backwards, karte-stern 700ms ease-in-out 900ms;
+  }
+  #solved.auftritt.blitz #solved-wagen .hof { animation: karte-hof 1100ms ease-out 900ms backwards; }
+  /* Kapsel und «Dorf überspringen» treten zurück: «Weiter» ist dran, sie wirken weiter (beide blenden in 0,6 s) */
+  body.is-solved :is(#controls, #btn-skip:not(.weicht)) { opacity: 0.55; }
+}
+/* Unter 860 px Höhe (auch das Handy mit Adressleiste) läge die Karte mit dem ganzen Wagen weiter über der vorderen
+   Brettkante: Er wird dort nur so gross, dass sie höchstens 166 px hoch ist */
+@media (min-height: 501px) and (max-height: 860px) {
+  #solved-wagen svg { width: auto; height: 34px; }
+  #solved-wagen circle:not(.wach, .hof) { r: 2px; } /* schlafende Sterne auch hier ab 3 px */
+}
+/* Abschluss auf niedrigen Handys: der Wagen links neben dem Satz, in derselben Zeile. Die Zahlen stehen unter dem Satz,
+   nicht unter dem Wagen: Sein Kasten stiesse sonst an die erste Ziffer. Neben dem Wagen passt bei 360 px Breite auch der
+   längste Satz («The planets are gleaming») nur kleiner und enger */
+@media (min-height: 501px) and (max-height: 699.98px) {
+  #solved[data-stufe="abschluss"] {
+    grid-template: ". wagen satz ." auto "msg stats stats stats" 20px "best best best best" auto "knopf knopf knopf knopf" auto / 1fr auto auto 1fr;
+  }
+  #solved[data-stufe="abschluss"] .stats { grid-column: satz; }
+  #solved-wagen { align-self: center; margin: 0 10px 0 0; }
+  #solved-wagen svg { width: auto; height: 24px; }
+  #solved-satz { padding-left: 0.12em; font-size: 14px; letter-spacing: 0.12em; }
+}
+@keyframes karte-auf { from { opacity: var(--karte-ab, 0); translate: 0 12px; } }
+@keyframes karte-da { from { opacity: 0; } }
+@keyframes karte-linie { from { stroke-dashoffset: var(--len); } }
+@keyframes karte-stern { from { opacity: 0.45; } 34% { opacity: 1; scale: 1.9; } }
+@keyframes karte-schlaf { from { opacity: 0; } 30%, to { opacity: 0.45; } }
+@keyframes karte-hof { from { opacity: 0; scale: 0.3; } 22% { opacity: 1; scale: 1.2; } } /* auch am Scheitel frei von den Buchstaben */
+@keyframes best-da { from { opacity: 0; translate: 0 6px; } }
+@keyframes best-stern { from { scale: 1.6; } }
 @keyframes solved-best { from { color: #fff; text-shadow: 0 0 14px #fff, 0 0 30px rgba(170, 180, 255, 0.95); } }
 @media (prefers-reduced-motion: reduce) { #solved .stats .num.best { animation: none; } }
 
 @media (max-height: 500px) { /* Handy quer: Schaltflächen und Meldung an den Rand (nach den Grundregeln) */
-  #controls { flex-direction: column; bottom: auto; top: 50%; transform: translateY(-50%); }
-  /* Meldung ersetzt oben die Kopfzeile, in einer Zeile – dort ist der Platz ohnehin frei */
-  #solved { top: max(4px, env(safe-area-inset-top)); bottom: auto; flex-direction: row; justify-content: center; gap: 18px; }
-  #solved .msg { font-size: 11px; letter-spacing: 0.35em; padding-left: 0.35em; }
-  #solved > .best { margin-top: 0; font-size: 9px; letter-spacing: 0.25em; padding-left: 0.25em; } /* in der Zeile */
-  #solved .stats { margin-top: 0; gap: 18px; }
-  #solved .stats .num { font-size: 16px; }
-  #solved .stats .unit { letter-spacing: 0.2em; }
-  #solved::before { width: min(900px, 100vw / var(--seite)); height: calc(100% + 90px); }
-  #solved button { padding: 8px 16px 8px calc(16px + 0.18em); }
+  #controls { flex-direction: column; bottom: auto; top: 50%; transform: translateY(-50%); } /* die Kapsel als Spalte */
+  #btn-restart { margin: 0 0 8px; }
+  #btn-sicht { top: auto; right: 4px; bottom: calc(100% + 8px); }
+  /* Meldung ersetzt oben die Kopfzeile, in einer Zeile ohne Glas – dort ist der Platz ohnehin frei */
+  #solved {
+    top: max(4px, env(safe-area-inset-top)); display: flex; justify-content: center; align-items: center; gap: 18px;
+    background: none; box-shadow: none; transition: opacity 0.9s ease;
+  }
+  #solved.hidden { transition-duration: 0.25s; }
+  /* weicher dunkler Hof dahinter: lesbar auch vor hellen Hintergründen (Strand, Wald) */
+  #solved::before {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    left: 50%; top: 50%; width: min(900px, 100vw / var(--seite)); height: calc(100% + 90px);
+    transform: translate(-50%, -50%);
+    background: radial-gradient(closest-side, rgba(3, 3, 8, 0.72), rgba(3, 3, 8, 0.5) 55%, rgba(3, 3, 8, 0));
+  }
+  #solved .msg, #solved-satz { padding-left: 0.35em; font-size: 11px; letter-spacing: 0.35em; text-shadow: 0 0 12px rgba(3, 3, 8, 0.9); }
+  #solved-satz:not([hidden]) ~ .msg { display: none; } /* am Abschluss einer Welt ihr Satz statt der Meldung */
+  #solved > .best { font-size: 9px; letter-spacing: 0.25em; padding-left: 0.25em; }
+  #solved-wagen, #solved .stats { display: none; } /* Platz für die längeren Meldungen („Weiter zu den Sternen“) */
+  #btn-next {
+    height: auto; padding: 8px 16px 8px calc(16px + 0.18em); font-size: 12px; line-height: normal; letter-spacing: 0.18em;
+    border-color: rgba(232, 230, 240, 0.45); background-color: rgba(3, 3, 8, 0.55);
+  }
   body.is-solved #hud { opacity: 0; }
 }

@@ -52,13 +52,13 @@ async function until(expr, what, seconds = 120) {
   }
   throw new Error(`Zeitüberschreitung: ${what}`);
 }
-// die Seite ohne Parameter: dist/ über http, mit datei (--vorher) diese Kopie im Wurzelordner (die Server enden mit
-// process.exit)
+// die Seite mit den Parametern query: dist/ über http, mit datei (--vorher) diese Kopie im Wurzelordner (die
+// Server enden mit process.exit)
 const spiel = await spielServer(), alt = vorher ? await spielServer(seiteAus(join(root, vorher))) : null;
-const seite = (datei) => (datei ? alt : spiel).seite();
+const seite = (datei, query = '') => (datei ? alt : spiel).seite(query);
 
 async function oeffne(query, warte = 7000) {
-  await send('Page.navigate', { url: `${seite()}?nointro&noadapt&${query}` });
+  await send('Page.navigate', { url: seite(null, `nointro&noadapt&${query}`) });
   await until('window.__prisma?.ticks > 2 && window.__prisma.skyReady() && __prismaDebug.story.choosing', 'Menü');
   await ev(`__prismaDebug.zeige(${LEVEL})`);
   await until('window.__prisma.playing() && window.__prisma.skyReady()', 'Level');
@@ -252,7 +252,8 @@ async function bild(url, datei, clip = null) {
 }
 
 // --- pruefe ---------------------------------------------------------------------------------------------------------
-// je gezeichnetes Bild: [Anteil der Spiegelung, Spiegelbilder gerechnet, Himmel blendet, Himmel hält, Platte im Bild,
+// je gezeichnetes Bild: [Anteil der Spiegelung (ungerundet: Im letzten Bild des Ausblendens ist er winzig, aber nicht 0,
+// und das Spiel rechnet noch ein Spiegelbild), Spiegelbilder gerechnet, Himmel blendet, Himmel hält, Platte im Bild,
 // Abstand zum letzten Bild in ms, ein gezeigtes Brett hat eine Spiegelfläche]
 const MITSCHRIFT = `(() => {
   const p = window.__sp = { bilder: [], spiegelbilder: 0, letzt: null };
@@ -262,7 +263,7 @@ const MITSCHRIFT = `(() => {
   draw = function (...a) {
     const vor = p.spiegelbilder, jetzt = performance.now();
     const r = draw0.apply(this, a);
-    p.bilder.push([+boardReflection.uniform.value.toFixed(4), p.spiegelbilder - vor, skyTheme.fading ? 1 : 0,
+    p.bilder.push([boardReflection.uniform.value, p.spiegelbilder - vor, skyTheme.fading ? 1 : 0,
       skyTheme.holding ? 1 : 0, reflectionInView() ? 1 : 0, p.letzt === null ? 0 : Math.round(jetzt - p.letzt),
       boardTheme.mirrors.length ? 1 : 0]);
     p.letzt = jetzt;
@@ -278,7 +279,7 @@ const FOLGE = ['village', 'forest', 'beach', 'desert', 'volcano', 'solar', 'milk
 async function pruefeFolge(alle) {
   const name = alle ? '?spiegel=alle' : 'Standard';
   console.log(`${name}: Himmel ${FOLGE.join(' → ')}`);
-  await send('Page.navigate', { url: `${seite()}?nointro&noadapt&ruhetakt=aus&sky=milky${alle ? '&spiegel=alle' : ''}` });
+  await send('Page.navigate', { url: seite(null, `nointro&noadapt&ruhetakt=aus&sky=milky${alle ? '&spiegel=alle' : ''}`) });
   await until('window.__prisma?.ticks > 2 && window.__prisma.skyReady() && __prismaDebug.story.choosing', 'Menü');
   await ev(MITSCHRIFT);
   // Menü: Blick im Himmel, die Platte nicht im Bild, also keine Spiegelung (auch unter einem Himmel, der spiegelt)
@@ -334,7 +335,7 @@ async function pruefeFolge(alle) {
     ergebnis.push(e);
     console.log(`  ${welt}: Anteil ${e.anteil}, ${spiegelbilder} Spiegelbilder in ${steht.length} Bildern, Spiegeltextur ${info.rt.join('×')}`
       + (vorige ? `; von ${vorige}: ${wechsel.length} Bilder, grösster Schritt ${e.maxSchritt}, längste Lücke ${maxLuecke} ms, `
-        + `Anteil ${verlauf.length > 1 ? `in ${verlauf.length - 1} Schritten ${verlauf[0]} → ${verlauf.at(-1)}` : 'gleich'}` : ''));
+        + `Anteil ${verlauf.length > 1 ? `in ${verlauf.length - 1} Schritten ${+verlauf[0].toFixed(4)} → ${+verlauf.at(-1).toFixed(4)}` : 'gleich'}` : ''));
     pruefe(steht.length > 20, `${name} ${welt}: zu wenige Bilder (${steht.length})`);
     pruefe(e.anteil === soll, `${name} ${welt}: Anteil der Spiegelung ${e.anteil}, soll ${soll}`);
     pruefe(rechnet ? spiegelbilder === steht.length : spiegelbilder === 0, `${name} ${welt}: ${spiegelbilder} Spiegelbilder in ${steht.length} Bildern (soll ${rechnet ? 'jedes' : 'keines'})`);
@@ -391,7 +392,7 @@ try {
   if (modus === 'bilder') {
     mkdirSync(ordner, { recursive: true });
     ergebnis.bilder = {};
-    const url = (datei, welt, extra = '') => `${seite(datei)}?nointro&noadapt&t=12&sky=${welt}${extra}`;
+    const url = (datei, welt, extra = '') => seite(datei, `nointro&noadapt&t=12&sky=${welt}${extra}`);
     for (const welt of welten) {
       const basis = join(ordner, `${welt}-vorher`), datei = join(ordner, `${welt}-neu`);
       const fest = await bild(vorher ? url(vorher, welt) : url(undefined, welt, '&spiegel=alle'), basis, 'brett');

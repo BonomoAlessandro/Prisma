@@ -399,7 +399,7 @@ const ABLAEUFE = [
     await until(`${D}.ui.canStart && document.getElementById('intro').classList.contains('ready')`, 'Startbildschirm');
     await bild('start');
   } },
-  { name: 'dorf', async ablauf() { // neuer Spieler: Prolog, «Üben», die vier Übungen im Dorf
+  { name: 'dorf', async ablauf() { // neuer Spieler: Prolog, «Mit Noa üben», die vier Übungen im Dorf
     await laden('nointro');
     await until(`${D}.menu.offen`, 'Menü');
     await klick('#menue .menue-weiter'); // «Leicht» mit dem Prolog
@@ -408,7 +408,7 @@ const ABLAEUFE = [
     await bild('prolog', { buehne: true });
     await klick('#story .scene .skip');
     await until(`document.querySelectorAll('#story .scene .actions.angebot button').length === 2`, 'Angebot');
-    await klick('#story .scene .actions.angebot button:nth-child(1)'); // «Üben»
+    await klick('#story .scene .actions.angebot button[data-wahl="ueben"]'); // «Mit Noa üben»
     for (let n = 0; n < 4; n++) {
       await untilTippen(`${levelSteht(0)} && ${D}.story.inDorf && ${D}.story.uebung === ${n} && ${D}.fuehrung.los`,
         `Übung ${n + 1}`);

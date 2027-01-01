@@ -6,14 +6,15 @@
 // früheren Skripte: Jedes importiert zuerst das vorherige (auch nur dafür), src/main.ts das letzte. Beim Laden ruft ein
 // Modul nichts aus einem späteren auf.
 import { keyLight } from './bildschritte.js';
-import { CELL, PLATE } from './konfiguration.ts';
-import { camera, markShadowsDirty, renderer } from './szene.js';
+import { CELL, PLATE, wenigerBewegung } from './konfiguration.ts';
+import { camera, markShadowsDirty, renderer, sceneLoop } from './szene.js';
 import { updateSky } from './himmel/sterne.js';
 import { skyTheme } from './himmel/skybox.js';
 import { CUBE } from './brett/feld.js';
-import { phiLimits } from './eingabe.js';
+import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
+import { auslauf, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -98,6 +99,7 @@ function fitCameraDistance() {
   cameraRig.goalPhi = clampPhi(cameraRig.goalPhi);
   cameraRig.userPhi = clampPhi(cameraRig.userPhi);
   if (cameraRig.homing) cameraRig.homing.phi = clampPhi(cameraRig.homing.phi);
+  sicht.pruefe();
   updateSky(wide);
 }
 
@@ -122,20 +124,75 @@ function orbitKeyLight(theta) {
  */
 function cameraGoHome() {
   const theta = cameraRig.goalTheta, phi = cameraRig.goalPhi;
-  if (Math.abs(theta) + Math.abs(phi) < 1e-3) return;
-  cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  schwung = null; // auch einer, der gerade über die Ausgangsansicht läuft
+  // Zieht gerade ein Finger, auch aus der Ausgangsansicht: Sonst gäbe er dem neuen Brett beim Loslassen noch Schwung
+  // (kameraLos)
+  if (drag.active || Math.abs(theta) + Math.abs(phi) >= 1e-3) {
+    cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  }
+  sicht.pruefe();
+}
+
+/** Der Schwung, der nach dem Loslassen gerade frei ausläuft (src/kamerawerte.js), sonst null. */
+let schwung = null;
+sceneLoop.weckstelle('Schwung', () => schwung !== null);
+const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
+/** Wo die Sicht zur Ruhe kommt: wo sie ist, im Schwung dort, wo er ausläuft. Danach richtet sich «Sicht zurück». */
+const ruhelage = () => (schwung ? auslauf(schwung, lage(), phiLimits()) : lage());
+/**
+ * Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. War er
+ * dabei in Bewegung, läuft sie im Schwung aus, sonst und mit «weniger Bewegung» bleibt sie, wo sie ist. Im Rückflug (neues
+ * Brett) gibt es keinen: Er liefe neben ihm her, und überdauerte er ihn, stände das neue Brett verdreht.
+ */
+function kameraLos(spur, jetzt) {
+  if (wenigerBewegung() || cameraRig.homing) return;
+  schwung = schwungAb(tempoAus(spur, jetzt));
+  sicht.pruefe();
+}
+/** So viel vom Abstand zum Ziel bleibt der Kamera nach 1 s (Zeitkonstante ≈ 0.09 s: weich, aber nicht träge). */
+const NACHLAUF = 0.00002;
+/**
+ * Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s: sein Abstand zum
+ * Ziel mal die Rate des Folgefilters in updateCamera), 0, wenn kein Schwung lief.
+ */
+function haltSchwung() {
+  if (!schwung) return 0;
+  const c = cameraRig, tempo = -Math.log(NACHLAUF) * Math.hypot(c.goalTheta - c.userTheta, c.goalPhi - c.userPhi);
+  schwung = null;
+  c.goalTheta = c.userTheta;
+  c.goalPhi = c.userPhi;
+  wickleTheta(); // gleich nach der Naht liegt das Bild noch vor ihr
+  sicht.pruefe();
+  return tempo;
+}
+/**
+ * Nach einer ganzen Runde beide Winkel um 2π zurücknehmen (gleiches Bild): Der Rückflug beim Levelwechsel
+ * nimmt so den kürzesten Weg, statt alle Runden zurückzudrehen.
+ */
+function wickleTheta() {
+  const wrap = Math.round(cameraRig.goalTheta / (2 * Math.PI)) * 2 * Math.PI;
+  cameraRig.goalTheta -= wrap;
+  cameraRig.userTheta -= wrap;
 }
 
 function updateCamera(t, dt) {
+  if (schwung) {
+    const { lage: neu, s } = schwungBild(schwung, lage(), dt, phiLimits());
+    cameraRig.goalTheta = neu.theta;
+    cameraRig.goalPhi = neu.phi;
+    schwung = s;
+    wickleTheta();
+    if (!schwung) sicht.pruefe();
+  }
   const h = cameraRig.homing;
   if (h) {
     h.t = Math.min(1, h.t + dt / h.duration);
     const e = h.t < 0.5 ? 4 * h.t ** 3 : 1 - (2 - 2 * h.t) ** 3 / 2; // ease-in-out
     cameraRig.goalTheta = h.theta * (1 - e);
     cameraRig.goalPhi = h.phi * (1 - e);
-    if (h.t >= 1) cameraRig.homing = null;
+    if (h.t >= 1) { cameraRig.homing = null; sicht.pruefe(); }
   }
-  const k = 1 - Math.pow(0.00002, dt); // Zeitkonstante ≈ 0.09 s: weich, aber nicht träge
+  const k = 1 - Math.pow(NACHLAUF, dt);
   cameraRig.userTheta += (cameraRig.goalTheta - cameraRig.userTheta) * k;
   cameraRig.userPhi += (cameraRig.goalPhi - cameraRig.userPhi) * k;
   cameraRig.userZoom += (cameraRig.goalZoom - cameraRig.userZoom) * k;
@@ -203,4 +260,7 @@ alsGlobal({
   cameraRig: () => cameraRig,
 });
 
-export { _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, updateCamera, Y_AXIS };
+export {
+  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, haltSchwung, kameraLos, ruhelage, updateCamera, wickleTheta,
+  Y_AXIS,
+};

@@ -35,7 +35,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `texte/`, die Übersetzungsschicht (Ticket 07 des Umbaus): Jeder Text, den der Spieler sieht, steht in einer
     JSON-Datei je Sprache (`de.json`; eine neue Sprache ist nur eine neue Datei `<kürzel>.json`, das Spiel findet sie
     mit `import.meta.glob`). Der Code nennt Schlüssel: `t('menue.aktion.weiter')`, mit Werten
-    `t('kopf.uebung', { n, N })` («Übung {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
+    `t('kopf.ziele', { n, N })` («Ziele {n} / {N}»); ein Blatt kann je Gerät verschieden sein (`{ touch, maus }`,
     «Tippen»/«Klicken»), und die Platzhalter `{Tippe}` und `{Drücke lang}` holen die Befehlsform je Gerät aus dem
     Bereich `geraet`. Fehlt ein Schlüssel in einer Sprache, gilt der deutsche Text. Die Titel der Level stehen im
     Bereich `titel` unter ihrem Namen (`levelTitel`; ohne Eintrag, etwa ein Kandidat der KI-Tester, der Name), die
@@ -62,15 +62,23 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `skybox.js` Skyboxen aus Blender und `skyTheme`), `brett/brett.js` (Bretter je Himmel, Spiegelung),
     `bildschritte.js` (Licht, Bloom, Pinsel, letzter Schritt), `kamera.js`, `brett/elemente.js` (3D-Modelle der
     Elemente), `brett/feld.js` (`game`: Logik und Darstellung verbunden, Laden, Drehen, Würfel), `brett/strahlen.js`,
-    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt),
-    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf), `rezept.js` (Rezept eines angetippten Kristalls, sein
+    `eingabe.js` (Maus, Finger, Mausrad), `ton.js`, `haptik.js` (Stösse des Geräts, nur in der App; still, bis `@capacitor/haptics` eingebunden ist), `levelfluss.js` (Lösungsmoment, Übergänge, Fortschritt),
+    `oberflaeche/dom.ts`, `fuehrung.js` (Führung im Dorf; `brett/feld.js` meldet ihr mit `fuehrung.licht`, sobald das
+    Licht sichtbar an einem Kristall ankommt), `rezept.js` (Rezept eines angetippten Kristalls, sein
     Platz in `src/rezeptlage.js`), `oberflaeche/` (`ui.js` Kopfzeile, Knöpfe, «Gelöst»,
     Startbildschirm; `sprachliste.js` Liste der Sprachen am Schalter im Menü; `menue.js`; `uebersicht.js`),
     `geschichte/` (`daten.js` Kapitel und Texte, `buehne.js` Bühne von Prolog und Epilog, `geschichte.js` Ablauf
     `story`), `aufloesung.js` (Grösse, Uhr, adaptive Auflösung, Spiegelung je Bild),
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
-    `testschnittstelle.ts`.
+    `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
+    (Drehung), `kamerawerte.js` (Schwung der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
+    Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
+    Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
+    den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
+    des Lichts am Brett), `waldhilfe.js` (je ein Satz in den ersten zwei Leveln des Bergwalds und wann der nächste Satz im
+    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug) und `klangwerte.js` (Glockentöne der
+    Sterne, Töne des Levelwechsels, Zeiten der Ticks; die Knoten baut `ton.js`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf
@@ -206,8 +214,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
-    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
     Reviewer: Nach einer Änderung laufen nur die Prüfungen, die sie betrifft, als leichte Läufe. Das sind die
@@ -238,7 +246,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Chrome nie zusammenstossen, und meldet Deutsch als Sprache des Geräts (`--lang=de`, Option `sprache`; seit Ticket
     07 des Umbaus wählt das Spiel danach seine Sprache, Headless-Chrome meldete sonst die des Rechners). Der
     Bildvergleich prüft, dass er das deutsche Spiel sieht (`navigator.language`, `lang` des Dokuments).
-    `PRISMA_OHNE_BAU=1` nimmt das vorhandene `dist/`, `PRISMA_SPIEL=<url>` eine laufende Adresse (etwa den Dev-Server). `--seite`/`--vorher` der Messproben liefern eine Kopie einer früheren
+    `PRISMA_OHNE_BAU=1` nimmt das vorhandene `dist/`, `PRISMA_SPIEL=<url>` eine laufende Adresse (etwa den Dev-Server). `PRISMA_SCHALTER='spiegel=alle'` hängt diese Schalter an jede Adresse, die `seite()` aus `tools/spielserver.mjs` bildet (alle Proben, der Bildvergleich, die Aufnahmewerkzeuge), damit sie mit einer Variante hinter einem Schalter laufen; `tests/offline.mjs` kennt sie nicht. `--seite`/`--vorher` der Messproben liefern eine Kopie einer früheren
     `index.html` ungebaut aus ihrem Ordner (eine Fassung ab Ticket 03 braucht den Build). Bei `npm test` prüft
     `tests/typecheck.mjs` auch die Typen (`npm run typecheck`). Spiellogik und Hall
     importieren die Tests als Module aus `src/`; die Level und die Reise stehen seit Ticket 06 in den Leveldaten
@@ -254,6 +262,13 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Dateien (kein Worker aus einem Blob) und Source-Map auf die Module, der gebaute Worker des Halls rechnet
     bitgleich) und den Dev-Server (Version, Module einzeln, Worker übersetzt, kein Service Worker, `vendor/` und
     `backgrounds/` roh); braucht `npm install`.
+    Im Block „Führung im Dorf (Schritte)“ prüft er die Schritte der Übungen und die Führung des Spiels
+    (`src/seite/fuehrung.js`, `rezept.js`). Ein Test sucht alle Stände ab, die man mit Tippen, langem Drücken und
+    «Weiter» erreicht: überall dieselben wie nach der Regel der Schritte und ohne Sackgasse. Er kennt nur die Regeln,
+    gezeichnet wird nichts, und die Uhren laufen nicht. Ein zweiter spielt jede Übung einmal durch, mit einem falschen Stein vor jedem Schritt, mit laufenden Uhren und dem Code,
+    der zeichnet, auf einem Dokument aus Attrappen: Nichts wirft, Lichtkegel, Ziele und Rezept stehen je Schritt richtig,
+    mit «Weiter» ist das Rezept zu, nach dem Lösen bleibt nichts übrig. Aussehen, Stil und Eingabe im Browser prüft
+    `geschichte-probe.mjs --dorf`.
   - `node tests/golden.mjs` vergleicht die Strahlbilder aller flachen Level (Start- und Lösungsstellung) mit
     `tests/golden.json`, dazu den Löser für eine Stichprobe aus Spiel und Vorrat: das Tutorial, je Grad der Geschichte
     jedes 10. Level (das erste jeder Welt), jedes 10. flache Level des Vorrats und jedes 10. Würfel-Level (seit Ticket
@@ -307,9 +322,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Referenzen neu, aber nur bei einer bewussten Änderung des Aussehens (im Umbau nie; auch nach einer neuen Fassung von
     Chrome, wenn der Vergleich davon rot wird, und dann begründet). `--diag` gibt
     je Bild den Zustand aus (Kamera, Uhren, Ziele), wenn zwei Läufe voneinander abweichen. Das Spiel kommt seit den Tickets
-    03 und 13 des Umbaus aus `dist/` über http (`tools/spielserver.mjs`, wie die Proben); die Referenzen stammen noch aus der
-    `index.html` über file:// und gelten unverändert (erster Lauf gegen `dist/`: alle 66 Bilder grün, grösste
-    Abweichung 3).
+    03 und 13 des Umbaus aus `dist/` über http (`tools/spielserver.mjs`, wie die Proben); die Referenzen sind von
+    diesem Weg aufgenommen. Vorerst wird nur fürs Handy geprüft (Entscheid des Nutzers vom 23.12.2026): Die deutschen
+    Referenzen der Grössen `handy`, `quer` und `poco` zeigen das Aussehen nach Welle 3 samt Nachlese (31.12.2026,
+    `.scratch/aussehen/`), die der Grösse `desktop` und die englischen sind nicht nachgeführt und zeigen noch das vor
+    Welle 1. Geprüft wird darum mit `--sprache de --groesse handy,quer,poco`.
   - `node tests/hall.test.mjs` prüft die Impulsantwort des Halls (`hallImpulse` im Modul `src/hall.js`; Ticket 05 von
     `.scratch/leistung/`): Für 44,1, 48 und 96 kHz ist sie bitgleich mit der alten Berechnung beim ersten Klick
     (Prüfsumme und Stichproben aus dem Stand `963177d`; das Rauschen kommt aus `mulberry32` mit festem Samen),
@@ -347,7 +364,57 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     der Wechsel ohne Neuladen (`sprachSchicht`: Übersetzer und Titel folgen der neuen Sprache, die Abonnenten hören
     davon in ihrer Reihenfolge, auch wenn einer wirft; gleiche oder unbekannte Sprache tut nichts).
   - `node tests/rezept.test.mjs` prüft den Platz für das Rezept eines angetippten Kristalls (`src/rezeptlage.js`;
-    unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus.
+    unter 1 s): ganz im Feld, nie über dem Kristall, weicht Elementen und Strahlen aus. Dazu den Umriss eines Steins, den
+    das Abdunkeln der Führung ausspart (`src/umriss.js`).
+  - `node tests/drehkurve.test.mjs` prüft «Drehen mit Gewicht» (`src/drehkurve.js`, `src/drehwerte.js`; unter 1 s): die
+    Feder der Drehung gegen ihre Zeitleiste, auch in Schritten von 50 ms und bei Folgeklicks, den Ringblitz, die
+    Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
+    langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle), dazu den Aufsetzring auf hellem Grund
+    (Kontrast gegen Sand aus den Werten im Stil).
+  - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; rund 1 s): ab wann es «Sicht
+    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung).
+    Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Die Sicht bleibt, wo der Finger sie lässt, in jedem
+    Winkel, und nach dem Schwung, wo er frei ausläuft, auch über 180 Grad hinweg; ein Tipp, der einen schnellen Schwung
+    anhält, dreht nichts, ein Tipp in Ruhe dreht den Stein und nie die Sicht; zwei Finger (danach dreht und tippt der
+    verbliebene nicht), Abbruch (auch wenn das Fenster den Fokus verliert) und «weniger Bewegung»; die Grenzen der
+    Neigung von Hand und im Schwung; ein neues Brett im Wisch und unter dem Finger; wann der Knopf steht. Zuletzt 300
+    Zufallsfolgen aus alldem (`FOLGEN=20000` für mehr).
+  - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
+    Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
+    neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
+    Einheiten je Sekunde, für keinen Weg länger als 0,4 s).
+  - `node tests/loesungsplan.test.mjs` prüft den Zeitplan des Lösungsmoments (`src/loesungsplan.js`; unter 1 s): Akkord
+    spätestens 0,77 s und «Gelöst» 1,67 s nach dem letzten Strahl, jeder Kristall antwortet zur Ankunft des
+    Lichtstosses, Töne mindestens 80 ms auseinander, höchstens 90 Funken, dazu «weniger Bewegung».
+  - `node tests/wechselplan.test.mjs` prüft den Zeitplan des Levelwechsels (`src/wechselplan.js`; unter 1 s): in jedem
+    flachen Level von «Weiter» bis spielbar höchstens 1,4 s, die Rollen der Reihe nach (Lampen und Blocker, Spiegel,
+    Prismen, Filter, Kombinatoren, Kristalle), Versinken, Wachsen und Fall enden genau, bei der Landung des Lichts
+    von der Mitte nach aussen.
+  - `node tests/klangwerte.test.mjs` prüft die Töne der Feier und des Levelwechsels (`src/klangwerte.js`, `ton.js`; rund 1 s):
+    kein Ton des Wechsels und der Sterne unter 400 Hz, A-Dur; Ticks in jedem flachen Level steigend und mindestens 40 ms
+    auseinander; die Feier baut in jeder Welt, im Dorf und im Würfel nur die Töne der Ziele und den Akkord; alles über den
+    Ausgang der Feier bzw. des Wechsels, stumm kein Knoten, im Würfel und in der Geschichte keine Töne des Wechsels. Wie
+    etwas klingt, prüft kein Test.
+  - `node tests/nachlesewerte.test.mjs` prüft die Masse feiner Teile und die Werte des Lichts am Brett
+    (`src/nachlesewerte.js`; unter 1 s): die Werte stehen fest, keine Linie unter 0,03, auch der Pfeil des Kombinators, und
+    die Welle des Steinbretts ist vor den Sternen fertig.
+  - `node tests/uebergabe.test.mjs` prüft den Weg vom Dorf in den Bergwald (`story.dorfEnde` bis zum Brett, mit eigener
+    Uhr und Attrappen für die übrige Seite; rund 2 s): genau ein Tipp; wann der Satz zum Ende beginnt, wie lange er
+    steht und dass er den Bergwald nicht aufhält, wann der Himmel fehlen darf, Esc zu jeder Zeit, das gedrehte Brett,
+    «weniger Bewegung»; kein Punkt des Schwarms springt.
+  - `node tests/startbild.test.mjs` prüft das Startbild (Sternbild über Noas Dorf) am gebauten Spiel (baut in einen Ordner
+    im Temp, rund 1 s): Sein Markup steht fest in `index.html`, der Hinweis «Tippen zum Starten» hängt daran, dass ein
+    Tipp gilt, und nach der Enthüllung laufen höchstens 14 Elemente endlos.
+  - `node tests/oberflaechenplan.test.mjs` prüft die Masse und Takte der Oberfläche (`src/oberflaechenplan.js`; unter
+    1 s): In der Sternkarte des Menüs bleibt der Name am Stern der laufenden Welt frei von ihrem Ring, am Abschluss
+    einer Welt folgen Zahlen, Wagen und Blitz des neuen Sterns aufeinander, und der Stil trägt dieselben Zahlen. Am
+    Himmel der Übersicht rechnet die Grundlinie der Namen in jedem Format mit der Schrift, die der Stil setzt.
+  - `node tests/reise.test.mjs` prüft Reise und Schrift (unter 1 s) an den Methoden aus dem Quelltext der Geschichte und
+    an `src/stil/geschichte.css`: Der Untertitel der Ankunft geht mit dem Tippen, das den Halt
+    beendet, und fängt bis zum Fall weiter die Finger, das Licht bleibt bis zum Brett, landet
+    mit einem Lichtkreis und einem Ton und lässt das Level aus der Mitte wachsen, ohne dass es später spielbar ist;
+    Schleier, Kicker und Scheiben tragen ihre Werte. Dazu die kräftigere Schrift über hellem Himmel (Meer, Wüste) und der
+    Umbruch ohne einzelnes Wort in der letzten Zeile (Untertitel, Tafeln, Band).
   - `node tests/beurteilung.test.mjs` prüft die Beurteilung (unter `leise.sh` etwa 40 s, auf einem Thread 90–130 s je
     nach Last): den Einstieg, die Feldform und je Regel eine Datei in `tests/beurteilung/` (einzeln aufrufbar, eine neue
     Datei läuft ohne Eintrag mit). Jede Regel wird an kleinen, von Hand gebauten Leveln geprüft und an den 150 heutigen
@@ -460,7 +527,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `geschichte.mjs spiel` ändert danach nichts und bringt an Kopien der Texte ein Level der Wahl aus dem Vorrat zurück
     und ein anderes hin (ohne Titel), byte-gleich.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/geschichte-probe.mjs [--handy | --quer]
-    [--grad leicht,mittel,…] [--welten 2 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--dorf] [--dorf-raender]
+    [--grad leicht,mittel,…] [--welten 2 | --ganz] [--finale <grad>] [--menue] [--start] [--uebersicht] [--rueckfahrt]
+    [--dorf] [--dorf-raender]
     [--groesse 360x640] [--sprache en]` spielt Noas
     Geschichte in Headless-Chrome über das Menü (Tickets 04 bis 07; etwa 3 min je Grad; der Zeitrahmen läuft erst, wenn `leise.sh`
     die Sperre hat): je Grad ein Durchgang durch die ersten Welten (Karte im Menü, Prolog, Einstieg, je 10 Level,
@@ -474,22 +542,25 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Drehungen», «Weiter» über eine Weltgrenze, wo nur der Himmel blendet, zurück in den normalen Ablauf beim ersten
     ungelösten Level, aus dem Menü die Übersicht eines geschafften Grads bis zum letzten Level und «Zur Übersicht»,
     «Von vorn» lässt die Bestwerte stehen; auf dem Handy Wischen, Stationen und Pfeile; auf dem Desktop dazu die Reise
-    nach dem Wiederholen); `--dorf` das Kapitel «Im Dorf» (Ticket 07, seit PLAN 1a.3 mit den 4 Übungen, etwa 6 min:
-    Angebot nach dem Prolog mit Fokus auf «Üben», Einstieg ins Dorf, Übungen mit Kopfzeile und Führung (jeder Schritt
-    jeder Übung wie ein Spieler: Satz und Punkte im Band, «Weiter», Lichtkegel und Abdunkeln, Hand, Sperre der übrigen
-    Elemente, Text ganz im Bild, das Band verdeckt weder Knöpfe noch Elemente; in «Erstes Licht» Neustart, Hinweise
-    nebenbei und Menü), mitten in der Führung von «Farbenlehre» Neuladen: «Weiter» beginnt bei Übung 1 (kein Stand im
-    Dorf), Menü und Übersicht behalten Übung und Schritt, die offene Übung aus der Übersicht läuft im Ablauf weiter,
-    «Überspringen» mitten in einer Übung (danach bleibt von der Führung nichts stehen) und beim Herauswachsen, «Gleich
-    los», alle 4 Übungen bis zum Bergwald, Wiederholen einer Übung aus der Übersicht, Einstiege mit Esc übersprungen
-    (ohne Knopf «Überspringen») im Flug, im Fall und gleich zu Beginn: genau ein Level wächst, kein leeres Brett, Tempo
-    des Einstiegs, Drehung der Kamera je Bild); `--dorf-raender` Randfälle des Dorfs (etwa 6 min: Wiederholen im
-    laufenden Kapitel, Bergwald 1 aus der Übersicht mitten im Dorf, Neuladen im Einstieg, «Dorf überspringen» beim
-    Versinken, Einstieg überspringen, während er aufs Versinken wartet, ein altes gespieltes Dorf mit `platz` 8 bleibt
-    beendet, mitten in der Führung in einen anderen Grad und zurück zu Übung 1, «Dorf überspringen» im Wechsel zwischen
-    zwei Schritten). Nach dem Prolog wählen die übrigen Abläufe «Gleich los».
-    `--ganz` (Abnahme Ticket 08; etwa 7 min je Grad, Zeitrahmen 14 min je Grad): der ganze Durchgang je Grad in einer
-    Sitzung vom Menü bis zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder
+    nach dem Wiederholen; darin die Rückfahrt ins Level, `--rueckfahrt` allein gut 1 min: Menü und Übersicht gleich
+    wieder geöffnet, von dort in ein anderes Level oder einen anderen Grad, danach sind Kopfzeile und Knöpfe jedes Mal
+    wieder da und antippbar); `--dorf` das Kapitel «Im Dorf» (Ticket 07, seit PLAN 1a.3 mit den 4 Übungen, etwa 6 min:
+    Angebot nach dem Prolog mit Fokus auf «Mit Noa üben», Einstieg ins Dorf, Übungen mit Kopfzeile und Führung (jeder
+    Schritt jeder Übung wie ein Spieler: Satz und Punkte im Band, «Weiter», Lichtkegel und Abdunkeln, Hand, Sperre der
+    übrigen Elemente, Text ganz im Bild, das Band verdeckt weder Knöpfe noch Elemente; in «Erstes Licht» Neustart,
+    Hinweis nebenbei, Menü und Tippen, wo nur langes Drücken dreht), mitten in der Führung von «Farbenlehre» Neuladen:
+    «Weiter» beginnt bei Übung 1 (kein Stand im Dorf), Menü und Übersicht behalten Übung und Schritt, die offene Übung
+    aus der Übersicht läuft im Ablauf weiter, «Überspringen» mitten in einer Übung (danach bleibt von der Führung nichts
+    stehen) und beim Herauswachsen, «Gleich in den Wald», alle 4 Übungen bis zum Bergwald, Wiederholen einer Übung aus
+    der Übersicht, Einstiege mit Esc übersprungen (ohne Knopf «Überspringen») im Flug, im Fall und gleich zu Beginn:
+    genau ein Level wächst, kein leeres Brett, Tempo des Einstiegs, Drehung der Kamera je Bild); `--dorf-raender`
+    Randfälle des Dorfs (etwa 6 min: Wiederholen im laufenden Kapitel, Bergwald 1 aus der Übersicht mitten im Dorf,
+    Neuladen im Einstieg, «Dorf überspringen» beim Versinken, Einstieg überspringen, während er aufs Versinken wartet,
+    ein altes gespieltes Dorf mit `platz` 8 bleibt beendet, mitten in der Führung in einen anderen Grad und zurück zu
+    Übung 1, «Dorf überspringen» im Wechsel zwischen zwei Schritten). Nach dem Prolog wählen die übrigen Abläufe «Gleich
+    in den
+    Wald». `--ganz` (Abnahme Ticket 08; etwa 7 min je Grad, Zeitrahmen 14 min je Grad): der ganze Durchgang je Grad in
+    einer Sitzung vom Menü bis zum Epilog und zurück ins Menü, mit Neuladen mitten in der Wüste und den Bildzeiten jeder
     Zwischenszene (Prolog, Einstieg, fünf Reisen, Finale, Epilog). `--handy` 390 × 844 (mit `--groesse` ein anderes
     Handy, etwa 360x640), `--quer` 844 × 390, beide mit Touch (`Input.dispatchTouchEvent`),
     sonst 1440 × 900 mit der Maus. `--sprache en` (Ticket 08): Chrome meldet Englisch, die erwarteten Texte kommen aus
@@ -526,10 +597,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     entstehen Messwerte, ungedrosselt und mit `--handy --drossel 4` (393 × 873, Pixeldichte 2,75, Touch, CPU 4×
     langsamer) wie in der Spec verlangt.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/start-probe.mjs [--fenster] [--handy]
-    [--drossel 4] [--laeufe 2] [--nur neu|weiter] [--seite datei]` misst den Start (Ticket 03 der Leistung), je Lauf
+    [--drossel 4] [--laeufe 2] [--nur neu|weiter|grund] [--seite datei]` misst den Start (Ticket 03 der Leistung), je Lauf
     ein frischer Chrome mit `?perf`: frischer Stand (Zeit bis zur Enthüllung, bis «Klicken zum Starten» und bis der
     Himmel steht, längste Lücken im Startbildschirm) und Stand mitten in der ersten Welt («Weiter» im Menü ohne Prolog:
-    Abschnitte des Messwerkzeugs mit dem markierten Laden, Zeit bis Himmel und Level). Ergebnis nach
+    Abschnitte des Messwerkzeugs mit dem markierten Laden, Zeit bis Himmel und Level); dazu `grund`: Der Grund hinter dem
+    Menü ist nach einem Tipp, sobald er gilt, derselbe wie bei stehendem Himmel (Bildvergleich, keine Zeiten). Ergebnis nach
     `tests/output/leistung/start-*.json`; `--seite` misst eine andere Fassung (Vorher-Werte).
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/leerlauf-probe.mjs [--fenster] [--handy]
     [--drossel 4] [--sky forest] [--seite <index.html>] [--still]` misst den Leerlauf (Ticket 06 der Leistung, etwa
@@ -544,7 +616,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     nach einem Tippen aufs leere Brett das erste Bild im nächsten Bildschirmbild, danach jedes, nach etwa 1,5 s wieder
     Ruhe; Drehen und Lösen mit Feier (`__prismaDebug.loese`) im vollen Takt; die Auflösung sinkt dabei nicht. `aus`
     (`?ruhetakt=60`): stetig voller Takt, Grund «Spiel (Ruhe aus)». `wald` (ohne Parameter): auch mit den
-    Glühwürmchen Ruhe. Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
+    Glühwürmchen Ruhe. Beide Level müssen Kristalle haben; ruht eines nicht, nennt die Probe, was die Schleife wach
+    hält (`frameRate.bewegt`). Gemessen in der Seite über rAF und `draw` (auch headless brauchbar); Ergebnis nach
     `tests/output/energie/ruhetakt-*.json`.
   - `node tests/app.test.mjs` prüft die Android-App ohne Android (Ticket 10 des Umbaus; etwa 3 s, in `npm test`): Build
     der App (ohne Source-Maps, `sw.js`, Manifeste; `PRISMA_APP`; Zurück-Taste nur dort), Browser-Fassung ohne Capacitor,
@@ -575,10 +648,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `?spiegel=alle`.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/brett-probe.mjs [--nur mechanik|netz|menue|reise|formen]`
     prüft das Brett je Himmel (Spec `.scratch/brett-je-himmel/`, Ticket 02; etwa 3 min) über `__prisma.brett()`, ohne
-    Bilder zu vergleichen. `mechanik` legt nur in der Seite eigene Arten an (ein Steinbrett, dessen Berechnen die Probe
-    freigibt, und eines, das scheitert): Halten, bis das Brett bereit ist, Überblenden gleichzeitig und gleich lang wie
-    der Himmel, nie ein drittes Brett im Bild, Vorladen, Freigeben (Handy sofort, Desktop nach der Frist), Steinbrett
-    als Notfall (Berechnen gescheitert; nach 8 s ohne früheres Brett), Lücken unter 100 ms. `netz`: Handy, Netz und
+    Bilder zu vergleichen. `mechanik` prüft zuerst den Start (neuer Spieler: gleich das Dorf und ausser dem
+    Steinbrett nur sein Brett; mit einem Stand im Bergwald: ebenso der Wald) und legt dann nur in der Seite eigene
+    Arten an (ein Steinbrett, dessen Berechnen die Probe freigibt, und eines, das scheitert): Halten, bis das
+    Brett bereit ist, Überblenden gleichzeitig und gleich lang wie der Himmel, nie ein drittes Brett im Bild, Vorladen,
+    Freigeben (Handy sofort, Desktop nach der Frist), Steinbrett als Notfall (Berechnen gescheitert; nach 8 s ohne
+    früheres Brett), Lücken unter 100 ms. `netz`: Handy, Netz und
     CPU gedrosselt, über den Startbildschirm und «Weiter» in die Wüste: Der Kleine Wagen wartet, bis Himmel und Brett
     bereit sind. `menue`: Unter dem Menü zählt die Frist des Notfalls nicht (dort lädt kein Brett), nach 10 s ohne
     bereites Brett also kein Steinbrett als Notfall und keine Warnung. `reise`: vom Ende des Bergwalds ans Meer, ohne
@@ -601,22 +676,33 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
-    Rechtsklick, Ziehen und Hover.
+    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
+    die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht
+    weder gleich danach noch nach «Gelöst»). Als Handy: `MOBILE=1 DPR=3 node tests/screenshot.mjs interaction 393 852 800
+    …` (Finger statt Maus, langes Drücken statt Rechtsklick, ohne Hover).
+  - `node tests/screenshot.mjs wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"` prüft die Weigerung: Ein festes
+    Element wackelt, nur sein Rand blitzt, Züge, Strahlen und Speicherstand bleiben; ein drehbares daneben dreht
+    weiterhin, ein Levelwechsel mitten im Wackeln räumt auf. Als Handy (`MOBILE=1 DPR=3`, `393 852`) dazu die roten
+    Wellen unter dem Finger und die Toleranz beim Tippen.
   - `node tests/screenshot.mjs cube-click 1440 900 500 "$(cat tests/cube-click-probe.js)"` klickt im Würfel-Level
     „Zahnbürste“ jedes drehbare Element an und meldet, welches sich gedreht hat. `tests/cube-probe.js` stellt ein
     Würfel-Level für Screenshots ein (Aufruf im Kopf der Datei und in [3D-WUERFEL.md](3D-WUERFEL.md)). Seit Ticket 04
     liegen die Würfel-Level im Vorrat: vorher zurückholen (`tools/vorrat.mjs`); die Proben zeigen Level über die
     Testschnittstelle (`__prismaDebug.zeige(index)`, ausserhalb der Geschichte), die Probe der Bedienung das erste
     Tutorial-Level.
-- **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück, Ziehen dreht die Kamera rund ums Feld.
-  Schaltflächen unten rechts: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der Geschichte), Menü.
-  Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in der Übersicht
-  schliesst L sie wieder), Enter weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab, Pfeile, Pos1/Ende und
-  Enter, mit Finger oder Stift Wischen über Karte, Reiter und Stand zum Nachbargrad; in der Übersicht Pfeile (auch
-  über die Grenze einer Welt), Pos1/Ende (mit Strg: der ganze Grad), Bild↑/↓, Tab, Enter und Esc; in den
-  Zwischenszenen Enter oder Leertaste weiter, Esc überspringt den Prolog. Level und Hintergrund wählt die Geschichte
-  (Entscheide 21 und 26 der Spec `.scratch/noa-geschichte/`): Der Hintergrund-Knopf und die Tasten N, P und H sind
-  mit Ticket 04 weggefallen, die Levelauswahl ersetzt die Übersicht (Ticket 06).
+- **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
+  sich dabei ein Ring um das Element, auf hellem Grund mit einem dunklen Strich darunter), Ziehen dreht die Kamera rund
+  ums Feld, ganz frei (die Neigung in Grenzen): Sie bleibt stehen, wo der Finger sie lässt; lässt er in Bewegung los,
+  läuft sie mit Schwung aus (`src/kamerawerte.js`; nicht mit «weniger Bewegung»). Steht sie deutlich verdreht, steht
+  neben der Kapsel «Sicht zurück». Mit jedem neuen Brett fliegt sie in die Ausgangsansicht.
+  Schaltflächen unten rechts in einer Kapsel aus Glas: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der
+  Geschichte), Menü. Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in
+  der Übersicht schliesst L sie wieder), Enter oder Leertaste weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab,
+  Pfeile, Pos1/Ende und Enter, mit Finger oder Stift Wischen über Karte, Reiter und Stand zum Nachbargrad; in der
+  Übersicht Pfeile (auch über die Grenze einer Welt), Pos1/Ende (mit Strg: der ganze Grad), Bild↑/↓, Tab, Enter und Esc;
+  in den Zwischenszenen Enter oder Leertaste weiter, Esc überspringt den Prolog. Level und Hintergrund wählt die
+  Geschichte (Entscheide 21 und 26 der Spec `.scratch/noa-geschichte/`): Der Hintergrund-Knopf und die Tasten N, P und H
+  sind mit Ticket 04 weggefallen, die Levelauswahl ersetzt die Übersicht (Ticket 06).
 - **Würfel-Level (Prototyp, Branch `feature/3d-wuerfel`):** Level in einem 7×7×7-Würfel (`LEVELS_3D`, `dim: 3`), seit
   Noas Geschichte (Ticket 04) alle im Vorrat (`tools/vorrat/wuerfel.js`, zurückzuholen mit `tools/vorrat.mjs`). Jedes
   Element dreht um eine feste Achse in einem Ring (Achszapfen zeigen sie) und wirkt in der Ebene senkrecht dazu wie im
@@ -630,7 +716,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 - **Ablauf:** Noas Geschichte «Ein Lichtsignal an die Sterne» ist das Spiel (Spec `.scratch/noa-geschichte/`,
   Tickets 04 und 05): Startbildschirm (Klick startet und schaltet den Ton frei), dann das Menü «Lichtwege zum
   Polarstern» (`createMenu`): je Grad sein Stand («Wüste · 23 / 60», «noch nicht begonnen», geschafft mit dem
-  Polarstern), «Weiter» zum zuletzt gespielten unter den begonnenen, nicht geschafften Graden, «Von vorn» mit
+  Polarstern), «Weiter» zum zuletzt gespielten unter den begonnenen, nicht geschafften Graden (der Knopf nennt das
+  Level, in das er führt), «Von vorn» mit
   Rückfrage (löscht nur den Stand dieses Grads, seine Bestwerte bleiben), ein geschaffter Grad öffnet seine Übersicht;
   hinter dem Menü schaut die Kamera in den Himmel. Je Grad ein Durchgang: Prolog
   im Dorf, dann 6 Welten (Bergwald, Meer, Wüste, Vulkan, Planeten, Sterne) zu je 10 Leveln, beim ersten Betreten einer
@@ -644,7 +731,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   ohne Einstieg, Reise und Untertitel, «Weiter» zum nächsten Level der Reihe, beim Wechsel der Welt blendet nur der
   Himmel; beim nächsten ungelösten Level gilt wieder der normale Ablauf, nach dem letzten eines geschafften Grads
   kommt die Übersicht. Der Platz im Speicherstand fällt dabei nie zurück, und das Wiederholen eines geschafften Grads
-  ändert den zuletzt gespielten Grad nicht. Eine neue Bestmarke meldet das Feld «Gelöst» («Neue Bestzeit», «Weniger
+  ändert den zuletzt gespielten Grad nicht. Eine neue Bestmarke meldet die Karte «Gelöst» («Neue Bestzeit», «Weniger
   Drehungen»), aber nur, wenn es schon einen Wert gab. Die Level je Grad und Welt stehen im Datenblock
   `STORY_LEVELS` (`REISE` in `src/daten/level.js`, geschrieben von `tools/geschichte.mjs spiel`). Speicherstand je Grad unter
   `prisma.noa.<grad>` (`sehr schwer` als `sehr-schwer`; Platz in der Reise, gelöste Level nach Namen, gesehene
@@ -653,20 +740,29 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   gewählte Grad unter `prisma.noa.zuletzt`; Neuladen setzt dort fort. Die alten Schlüssel (`prisma.solvedLevels`,
   `prisma.current`, `prisma.sky`, `prisma.signal`, `prisma.signal.seen`) liest das Spiel nicht mehr. Das Tutorial
   steht im Spiel, kommt im Ablauf aber erst mit dem Kapitel «Im Dorf» (Ticket 07).
-  **Ladezeichen** (`ladeZeichen`, `#lade`): Wartet die Geschichte auf den Himmel einer Welt (Einstieg nach «Üben»,
-  «Weiter» in eine Welt, deren Himmel noch fehlt, «Gleich los», solange der Wald lädt), zeichnet sich nach 0,4 s der
+  **Ladezeichen** (`ladeZeichen`, `#lade`): Wartet die Geschichte auf den Himmel einer Welt (Einstieg nach «Mit Noa
+  üben», «Weiter» in eine Welt, deren Himmel noch fehlt, «Gleich in den Wald», solange der Wald lädt), zeichnet sich
+  nach 0,4 s der
   Kleine Wagen Stern für Stern, etwas über der Mitte, über der Bühne oben im Himmel (auf dem Handy rund 135 px breit, auf grossen Bildschirmen bis
   2,2-mal so gross, `?wagen=<faktor>` setzt die Grösse fest zum Ausprobieren); steht der Himmel, blendet er aus. Unter Menü und Übersicht nicht,
-  und nicht, solange ein Satz auf Tippen wartet (am Ende des Dorfs lädt der Wald schon, während man liest).
+  und nicht, solange ein Satz auf Tippen wartet (der Wald lädt schon ab der Karte der letzten Übung).
   Nur Deckkraft und Transform in CSS, damit er auch läuft, während das Laden den Hauptthread anhält. Gewählt aus dem
   Prototyp mit sechs Varianten (Branch `prototyp/ladeindikator`, `.scratch/ladeindikator/prototyp.html`).
-  Kopfzeile: «Das Meer – Sandbank» (Welt und Titel des Levels, `levelTitel`), darunter in einer Zeile die
-  Ziele, die schon in ihrer Farbe leuchten, und der Grad («Ziele 1 / 3 · ●○○○ Leicht»; Kapitel, Level und Bedienung
-  stehen seit dem 09.11.2026 nicht mehr da). Der Ring am Ziel hat einen festen Platz je Grundfarbe
+  Kopfzeile in zwei Stufen vor einem dunklen Schleier: klein der Kicker, die Welt («Das Meer»), darunter der Titel des
+  Levels (`levelTitel`), dann in einer Zeile die Ziele, je Kristall eine Raute (voll: er leuchtet in seiner Farbe), und
+  der Grad («Ziele ◆◇◇ · ●○○○ Leicht»; vorgelesen «Ziele 1 / 3»). Im Dorf steht im Kicker die Übung («Im Dorf · Übung 2
+  von 4»), ohne Grad. Der Ring am Ziel hat einen festen Platz je Grundfarbe
   (Rot links, Grün rechts, Blau vorne) und zeigt, aus welchen die gesuchte Farbe besteht. Kommt eine gebrauchte
   Grundfarbe an, wird ihr Bogen heller; kommt eine an, die das Ziel nicht braucht, flackert sie in ihrem leeren
-  Platz. Beim Lösen leuchten die Ziele nacheinander auf, ein Akkord erklingt, eine Lichtwelle läuft über die
-  Platte und es regnen Funken; danach "Level gelöst" mit Weiter-Button. Ton komplett per Web Audio erzeugt.
+  Platz. Ist der letzte Strahl angekommen, folgt der Lösungsmoment (Zeiten in `src/loesungsplan.js`): Strahlen und
+  Bloom atmen 0,25 s ein, dann läuft ein Lichtstoss von den Lampen die Strahlen entlang, und jeder Kristall antwortet mit
+  Ton und Funken seiner Farbe, wenn er ihn erreicht (im Dorf ohne Funken). Spätestens nach 0,77 s erklingt der Akkord,
+  und eine Lichtwelle läuft aus der Brettmitte über die Platte; 0,9 s danach kommt die Karte «Gelöst» mit Drehungen,
+  Zeit und «Weiter», nach dem letzten Level einer Welt mit ihrem Satz und dem Kleinen Wagen, im Dorf mit einem Satz ohne
+  Zahlen. Von der lösenden Drehung bis «Weiter» oder Neustart lässt sich nichts verdrehen. Beim Wechsel versinkt das
+  alte Feld, das neue wächst in Rollen heraus, zuerst die Lampen, zuletzt die Kristalle, die in ihre Schwebe fallen; ein
+  Element ist bedienbar, sobald es steht, im Dorf erst, wenn alles steht (`src/wechselplan.js`; in der Geschichte
+  zwischen den Welten eine ruhigere Welle). Ton komplett per Web Audio erzeugt.
   `?nointro` überspringt den Startbildschirm (nutzen die Screenshot-Tests; `INTRO=1` zeigt ihn), `?sky=<id>` zeigt
   einen Hintergrund statt dem der Welt (Tests). Testschnittstelle für Werkzeuge und Proben (`__prismaDebug`, das Spiel
   ruft sie nie auf): `zeige(index)` zeigt ein Level ausserhalb der Geschichte (ohne Speicherstand), `loese()` löst das
@@ -1328,12 +1424,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nie ändern (Schlüssel des Speicherstands). Die Übungen im Dorf schreibt kein Werkzeug; sie ändert man von Hand.
 - **Levels:** in `LEVELS` (Spiellogik, Daten in `src/daten/level.js`): zuerst das Tutorial (`tutorial: true`; seit PLAN 1a.3 «Tutorial neu» 4 Level
   mit je höchstens vier geführten Schritten `schritte` mit je einem oder zwei kurzen Sätzen im Band unten, Lichtkegel
-  und Hand am Element, strikt: nur das markierte Element reagiert; dazu Hinweise nebenbei `nebenbei` zu Kamera und
-  Neustart in «Brechung»; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Ziel, Spiegel, rund
-  gegen eckig, Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall;
-  Mischung: Rezept am Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04
-  (Noas Geschichte) genau die 240 Level der Geschichte (ihr Titel in der Übersetzungsschicht, die Reise in
-  `STORY_LEVELS`), in der
+  und Hand am Element, strikt: nur das markierte Element reagiert; dazu in «Brechung» ein Hinweis nebenbei `nebenbei`
+  zur Kamera; geführt nur im Dorf, siehe «Führung» in `CONTEXT.md`. Erstes Licht: Spiegel, rund gegen eckig,
+  Zurückdrehen; Brechung: Block und Prisma; Farbenlehre: Filter, farbige Lampe, Ring am Kristall; Mischung: Rezept am
+  Kristall antippen, Mischen am Kristall und Kombinator), danach seit Ticket 04 (Noas Geschichte) genau die 240 Level
+  der Geschichte (ihr Titel in der Übersetzungsschicht, die Reise in `STORY_LEVELS`), in der
   Reihenfolge der Reihe; die übrigen der 538 flachen Level (500, die 15 neuen sehr schweren aus Ticket 01 und die 23
   aus Ticket 09, über `ordne-level.mjs --ausbau` in die Reihe eingefügt) liegen im Vorrat. Die Reihe: 150 Level, seit
   Ticket 15 nach der Schwierigkeit der Beurteilung geordnet (`tools/ordne-level.mjs`): Ohne die KI-Tester wandert kein
@@ -1357,7 +1452,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   nicht versioniert); die Namen wandern mit ihren Leveln, umbenannt wurde nichts. Jede Lösung steht als Kommentar und
   im Feld `solution`. Jedes Level nach dem Tutorial trägt seinen Grad im Feld `grad` (leicht 1–31, mittel 32–105,
   schwer 106–137, sehr schwer 138–150). Das Spiel zeigt ihn (Ticket 17, `GRAD_ANZEIGE`) als Punkte von leicht ●○○○
-  bis sehr schwer ●●●● mit dem Text dazu: in Noas Geschichte in der Unterzeile der Kopfzeile und auf den Karten des
+  bis sehr schwer ●●●● mit dem Text dazu: in Noas Geschichte in der Kopfzeile hinter den Zielen und auf den Karten des
   Menüs, bei einem Level ausserhalb der Geschichte (Testschnittstelle) hinter dem Namen (auf dem Handy
   hochkant in einer eigenen Zeile darunter). Das Tutorial hat keinen Grad. Eigene Farben haben die Grade nicht, weil
   Rot, Grün und Blau Lichtfarben sind: Volle und leere Punkte unterscheiden sich in der Form, und Screenreader lesen den

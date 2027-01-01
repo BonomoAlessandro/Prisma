@@ -3,20 +3,25 @@
 import {
   COLOR_RGB, cubeToWorld, ELEMENT_FACTORIES, FIXED_EDGE, fixedBase, gridToWorld, MAT, placeInCube,
 } from './elemente.js';
-import { CELL, FIXED_TIME } from '../konfiguration.ts';
-import { arbeit, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
+import { CELL, FIXED_TIME, wenigerBewegung } from '../konfiguration.ts';
+import { arbeit, camera, LAYER_NO_REFLECT, markShadowsDirty, scene, sceneLoop, sliced } from '../szene.js';
 import { shockUniforms } from './brett.js';
 import { cameraRig } from '../kamera.js';
 import { beamView } from './strahlen.js';
 import {
-  hitProxyGeometry, hitProxyMaterial, input, makeInteractive, setHovered, SHARED_GEOMETRIES,
+  animateEingabe, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, rasteEin, roteWelle, setHovered,
+  SHARED_GEOMETRIES,
 } from '../eingabe.js';
 import { audio } from '../ton.js';
-import { flow } from '../levelfluss.js';
+import { haptik } from '../haptik.js';
+import { flow, sprueh } from '../levelfluss.js';
 import { fuehrung } from '../fuehrung.js';
 import { ui } from '../oberflaeche/ui.js';
 import { adaptiveResolution, sceneTime } from '../aufloesung.js';
 import { createBoard, isRotatable, LEVELS, mod8, traceBeams } from '../../logik.js';
+import { drehKurve, drehLage } from '../../drehkurve.js';
+import { DREHWERTE } from '../../drehwerte.js';
+import { EINSCHLAG, einschlagFrei } from '../../strahlzeit.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -157,7 +162,10 @@ function dropPreparedLevel() {
   Object.assign(levelPrep, { level: null, board: null, objects: null, proxies: null, steps: null });
 }
 
-/** Baut ein Level auf; beamDelay = Sekunden, bis die Strahlen von den Quellen aus loswachsen. */
+/**
+ * Baut ein Level auf; beamDelay = Sekunden, bis die Strahlen von den Quellen aus loswachsen, oder eine Funktion, die sie
+ * aus dem neuen Brett rechnet (enterLevel).
+ */
 function loadLevel(index, beamDelay = 0) {
   game.levelIndex = index;
   // vorab gebaut (prepareLevel): den Rest jetzt; sonst alles jetzt
@@ -194,7 +202,7 @@ function loadLevel(index, beamDelay = 0) {
   // Schonfrist für die adaptive Auflösung (neue Shader kompilieren beim ersten Frame)
   requestAnimationFrame(() => adaptiveResolution.hold()); // im nächsten Frame: beim ersten Aufruf noch nicht definiert
   beamView.reset(); // Strahlen des alten Felds nicht über dem neuen ausblenden
-  recomputeBeams(false, beamDelay);
+  recomputeBeams(false, typeof beamDelay === 'function' ? beamDelay(board) : beamDelay);
 }
 
 function recomputeBeams(instant = false, delay = 0) {
@@ -205,12 +213,21 @@ function recomputeBeams(instant = false, delay = 0) {
   if (sceneLoop.started && sceneLoop.last === null && FIXED_TIME === null) beamView.time = sceneTime.at();
   game.result = traceBeams(game.board);
   beamView.update(game.result, instant, delay);
+  // Was noch abfliesst, hält Kristall und Elemente am Leuchten, bis sein Ende sie verlässt (revealed)
+  const nochDa = beamView.dyingEvents.filter(r => r.tempo !== undefined);
   // Ein Ziel leuchtet erst auf, wenn der letzte seiner Strahlen sichtbar angekommen ist.
   for (const el of game.board.elements) {
     if (el.type !== 'target') continue;
     const u = game.objects.get(el.id).userData;
     u.satisfied = game.result.satisfied.has(el.id);
     u.arrivals = beamView.eventRecords.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id);
+    abfliessende.set(u, nochDa.filter(r => r.ev.kind === 'hit' && r.ev.target === el.id));
+    // Altes Licht hält den Kristall hell, löst aber nie: Gelöst (updateFlow, u.hit über 0,85, noch vor updateTargetGoals)
+    // zählt erst mit der Ankunft des neuen
+    if (game.result.solved && !u.arrivals.every(r => beamView.revealed(r, r.worldDist))) {
+      u.hitGoal = 0;
+      u.hit = Math.min(u.hit, 0.85);
+    }
     // falsches Licht: eine Farbe, die das Ziel nicht enthält (0 = nichts Falsches). Eine erst halb fertige Mischung
     // (z. B. nur Rot auf Magenta) ist der richtige Weg und zählt nicht.
     const mix = game.result.hits.get(el.id) || 0;
@@ -221,9 +238,26 @@ function recomputeBeams(instant = false, delay = 0) {
     if (el.type !== 'prism' && el.type !== 'filter' && el.type !== 'combiner') continue;
     const u = game.objects.get(el.id).userData;
     // nur Ereignisse, bei denen Licht weitergeht (ein Prisma ohne Austritt bleibt dunkel)
-    u.events = beamView.eventRecords.filter(r => r.ev.element === el.id && r.ev.kind !== 'absorb');
+    u.events = beamView.eventRecords.concat(nochDa).filter(r => r.ev.element === el.id && r.ev.kind !== 'absorb');
     if (el.type === 'combiner') u.mix = game.result.mixes.get(el.id) || 0;
   }
+}
+
+const abfliessende = new WeakMap(); // userData eines Kristalls -> Treffer, deren Licht noch abfliesst (recomputeBeams)
+const einschlaege = new WeakMap(); // Modell eines Kristalls -> Zeit seines letzten Einschlags (beamView.time)
+/**
+ * Einschlag: Der Kristall antwortet, wenn das richtige Licht sichtbar ankommt. Er federt mit einem Ring auf
+ * dem Sockel (u.stoss, unter der Führung ohne Ring), Funken fliegen in Richtung des Strahls weiter, der ihn zuletzt
+ * erreichte (ob sie dürfen, entscheidet sprueh).
+ */
+function einschlag(obj) {
+  const u = obj.userData, jetzt = beamView.time;
+  if (!einschlagFrei(einschlaege.get(obj), jetzt)) return;
+  einschlaege.set(obj, jetzt);
+  if (fuehrung.fuehrt(game.levelIndex)) u.stoss(1, { ring: false });
+  else u.stoss(1);
+  const letzter = u.arrivals.reduce((a, b) => (beamView.ankunft(b) > beamView.ankunft(a) ? b : a));
+  if (letzter.dir) sprueh(letzter.pos.clone(), letzter.dir.clone(), u.element.color, EINSCHLAG.funken, 0);
 }
 
 function updateTargetGoals() {
@@ -232,15 +266,27 @@ function updateTargetGoals() {
     const u = obj.userData;
     if (u.element.type !== 'target') continue;
     const arrived = u.arrivals.length > 0 && u.arrivals.every(r => beamView.revealed(r, r.worldDist));
-    const goal = u.satisfied && arrived ? 1 : 0;
-    if (goal && !u.hitGoal) audio.hit(u.element.color); // Ton, sobald das Licht sichtbar ankommt
-    u.hitGoal = goal;
-    u.wrongGoal = u.wrongMix && arrived ? 1 : 0;
-    if (u.wrongGoal) u.wrongColor.copy(COLOR_RGB[u.wrongMix]); // erst wenn das Licht sichtbar ankommt
-    // Farbring: je Strahl, sobald er sichtbar ankommt (ein schon liegender Bogen blendet nicht ab, während ein
-    // weiterer Strahl noch wächst)
     let seen = 0;
     for (const r of u.arrivals) if (beamView.revealed(r, r.worldDist)) seen |= r.ev.color;
+    // Abfliessendes Licht (ohne tempo blendet es nur noch aus) hält den Zustand nur, es löst nichts aus; ab der Lösung
+    // nicht mehr, sonst begänne die Feier vor dem letzten Treffer
+    let alt = 0;
+    for (const r of abfliessende.get(u) ?? []) if (r.tempo !== undefined && beamView.revealed(r, r.worldDist)) alt |= r.ev.color;
+    if (alt && game.result.solved) alt = 0;
+    seen |= alt;
+    const goal = (u.satisfied && arrived) || (alt && u.hitGoal && seen === u.element.color) ? 1 : 0;
+    if (goal && !u.hitGoal) { // sobald das Licht sichtbar ankommt
+      audio.hit(u.element.color);
+      haptik.treffer();
+      einschlag(obj);
+      fuehrung.licht(u.element);
+    }
+    u.hitGoal = goal;
+    const falsch = u.wrongMix && arrived;
+    u.wrongGoal = falsch || (alt && u.wrongGoal && seen & ~u.element.color) ? 1 : 0;
+    if (falsch) u.wrongColor.copy(COLOR_RGB[u.wrongMix]); // erst wenn das Licht sichtbar ankommt
+    // Farbring: je Strahl, sobald er sichtbar ankommt (ein schon liegender Bogen blendet nicht ab, während ein
+    // weiterer Strahl noch wächst)
     for (const seg of u.ringSegs) seg.userData.arriveGoal = seen & seg.userData.primary ? 1 : 0;
     total++;
     lit += goal;
@@ -248,21 +294,51 @@ function updateTargetGoals() {
   if (flow.state === 'play' || flow.state === 'in') ui.showGoal(lit, total);
 }
 
+/**
+ * Schutz des Lösungsmoments: gesperrt ab der Drehung, mit der die Logik gelöst meldet, bis «Weiter» oder Neustart. Ein
+ * Zustand, keine Zeit, und ohne eigenen Speicher.
+ */
+const geschuetzt = () => !!game.result?.solved;
+
+/**
+ * Was das Feld mit einer Eingabe tut, mit el für dieses Element: 'frei' (Drehen, Weigerung), 'antwortet' (ein drehbares
+ * zeigt nur den Druckzustand: im gelösten Level, und im Aufbau, sobald es zu wachsen begonnen hat) oder 'zu'
+ * (Levelwechsel, Geschichte). Ohne el: das Beste, was irgendein Element tut. Die eine Stelle für diese Sperre; die der
+ * Führung (fuehrung.darf) gilt zusätzlich. Neustart, Menü und «Überspringen» fragen hier nicht.
+ */
+function eingabeStand(el) {
+  if (flow.bedienbar(el)) return el && isRotatable(el) && geschuetzt() ? 'antwortet' : 'frei';
+  if (flow.state !== 'in') return 'zu';
+  if (!el) return 'antwortet';
+  return isRotatable(el) && game.objects.get(el.id)?.scale.x > 2e-3 ? 'antwortet' : 'zu'; // 1e-3: wächst noch nicht
+}
+/** Nimmt das Feld Eingaben an (Drehen, Weigerung), mit el für dieses Element? */
+const eingabeFrei = (el) => eingabeStand(el) === 'frei';
+
+// Drehung in Würfel-Leveln; die flachen Level drehen mit Gewicht (DREHWERTE in src/drehwerte.js)
 const ROTATE = {
   duration: 0.26,   // Sekunden
   beamDelay: 0.17,  // neuer Strahl wächst, wenn die Drehung fast fertig ist
 };
+const stoesse = []; // s bis zum Stoss des Geräts (Haptik), je Klick einer: u.einrasten ersetzt ein Folgeklick
 const easeOutCubic = (x) => 1 - Math.pow(1 - x, 3);
+/** Dreht das Brett mit Gewicht (drehKurve)? Würfel-Level nicht: Sie drehen mit ROTATE, ohne Akzent beim Einrasten. */
+const mitFeder = () => game.board.dim !== 3;
 
 /**
  * Dreht ein Element um ±45°: die Logik sofort, das Modell weich (Easing). Mehrere schnelle
  * Klicks addieren sich zum Zielwinkel, ohne Sprung. Alle drei drehbaren Typen drehen bei +1
  * ihren Pivot um −π/4 (siehe orient: Spiegel/Kombinator −a, Prisma −π/2 − a).
+ * Mit Gewicht (mitFeder) nach der Zeitleiste in .scratch/aussehen/spec.md: Ein Folgeklick übernimmt Winkel und
+ * Geschwindigkeit der laufenden Drehung, so schwingt nur das Ende einer Folge über. zeiger: pointerType der Eingabe
+ * (unter dem Finger läuft der Ring weiter aus). Ohne Angabe (__prismaDebug.loese, Proben) wie die Maus, und der Schutz des
+ * Lösungsmoments gilt nicht: Er sperrt nur die Eingabe.
  */
-function rotateElement(el, delta) {
+function rotateElement(el, delta, zeiger = null) {
   if (!el || !isRotatable(el) || game.board.elements[el.id] !== el) return; // z. B. Element eines alten Levels
-  if (flow.state !== 'play') return; // während eines Levelwechsels nicht drehen
-  audio.rotate();
+  if (!(zeiger ? eingabeFrei(el) : flow.bedienbar(el))) return; // während eines Levelwechsels nicht drehen
+  const feder = mitFeder(), rast = feder ? DREHWERTE.einrasten : ROTATE.beamDelay; // rast: s bis zum Einrasten
+  audio.drehpaar(delta > 0, rast, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1);
   const now = performance.now();
   game.stats.turns++;
   game.stats.startedAt ??= now;
@@ -273,21 +349,50 @@ function rotateElement(el, delta) {
   const u = game.objects.get(el.id).userData;
   const current = u.pivot.rotation.y;
   const goal = (u.rotation ? u.rotation.to : current) - delta * Math.PI / 4;
-  u.rotation = { from: current, to: goal, t: 0 };
+  // t: Anteil der Dauer (0 … 1), mit kurve Sekunden seit dem Klick
+  const kurve = feder ? drehKurve(current, goal, {
+    tempo: u.rotation?.kurve ? drehLage(u.rotation.kurve, u.rotation.t).tempo : 0,
+    ueber: wenigerBewegung() ? 0 : DREHWERTE.ueberschwingen * Math.PI / 180,
+  }) : null;
+  u.rotation = { from: current, to: goal, t: 0, kurve };
+  if (feder) u.einrasten = { in: rast, zeiger: zeiger ?? 'mouse' };
+  stoesse.push(rast);
   sceneLoop.wake(); // auch ohne Eingabe (__prismaDebug.loese)
-  recomputeBeams(false, ROTATE.beamDelay);
+  const verzug = flow.strahlVerzug(); // dreht es schon im Aufbau: die Strahlen wachsen erst, wenn das Brett steht
+  if (verzug > 0) beamView.reset();
+  recomputeBeams(false, verzug > 0 ? verzug : rast);
   fuehrung.gedreht(el, delta);
 }
 
-/** Weiche Drehungen fortschreiben (pro Frame). */
+/** Einrasten: der eine Lichtakzent einer Drehung (rasteEin), sobald das Drehteil zum ersten Mal im Ziel ist. */
+function animateEinrasten(obj, dt) {
+  const u = obj.userData, e = u.einrasten;
+  e.in -= dt;
+  if (e.in > 1e-9) return;
+  u.einrasten = null;
+  rasteEin(obj, e.zeiger, fuehrung.fuehrt(game.levelIndex) ? DREHWERTE.dorf : 1, dt, -e.in);
+}
+
+/** Weiche Drehungen fortschreiben (pro Frame), samt Einrasten und auslaufenden Ringen. */
 function animateRotations(dt) {
+  animateEingabe(dt);
+  for (let i = stoesse.length - 1; i >= 0; i--) {
+    if ((stoesse[i] -= dt) <= 1e-9) { stoesse.splice(i, 1); haptik.einrasten(); }
+  }
   for (const obj of game.objects.values()) {
     const u = obj.userData;
+    if (u.einrasten) animateEinrasten(obj, dt);
     if (!u.rotation) continue;
     const r = u.rotation;
+    markShadowsDirty();
+    if (r.kurve) {
+      r.t += dt;
+      u.pivot.rotation.y = drehLage(r.kurve, r.t).winkel;
+      if (r.t >= r.kurve.ende) u.rotation = null;
+      continue;
+    }
     r.t = Math.min(1, r.t + dt / ROTATE.duration);
     u.pivot.rotation.y = r.from + (r.to - r.from) * easeOutCubic(r.t);
-    markShadowsDirty();
     if (r.t >= 1) u.rotation = null;
   }
 }
@@ -296,9 +401,11 @@ function animateRotations(dt) {
  * Weigerung (Ticket 02 von .scratch/tutorial-fuehrung/): Ein festes Element mit eckigem Sockel wackelt beim Antippen
  * kurz um die senkrechte Achse, sein roter Rand blitzt auf. Ohne Text, ohne Zug, Strahlen und Speicherstand bleiben,
  * wie sie sind. dauer in s, winkel in rad, schwingungen: ganze Hin-und-her-Bewegungen, blitz: Faktor der Helligkeit
- * des Rands auf dem Höhepunkt.
+ * des Rands auf dem Höhepunkt. Dazu ein Schlag und unter dem Finger zwei rote Wellen am Boden (roteWelle). Unter der
+ * Führung klingt der Schlag nur am Stein der Lektion, die Wellen zeigt nur, was fest steht, und der Rand blitzt dort nur auf das Doppelte
+ * (blitzDorf): Im hellen Lichtkegel würde er sonst blassrosa. Mit «weniger Bewegung» steht das Modell still, der Rest bleibt.
  */
-const WEIGERN = { dauer: 0.42, winkel: 0.1, schwingungen: 2, blitz: 4 };
+const WEIGERN = { dauer: 0.42, winkel: 0.22, schwingungen: 2, blitz: 4, blitzDorf: 1 };
 const weigernde = new Set(); // Modelle, die gerade wackeln (leer: keine Arbeit je Bild)
 
 /** Rüstet ein festes Element mit Sockel mit einem Trefferzylinder aus (ohne Sockel: nichts, es reagiert nicht). */
@@ -318,18 +425,33 @@ function makeRefusing(obj) {
  * Das feste Element el weigert sich (erneut angetippt: von vorn). Unter der Sperre der Führung (fuehrung.darf) auch
  * ein drehbares: Es wackelt ebenso, ohne Blitz (sein runder Sockel hat keinen roten Rand). blitz false: Ein Kristall
  * antwortet mit seinem Rezept (rezept.js); er wackelt, weil er fest steht, aber der rote Rand hiesse «geht nicht».
+ * Ebenso ohne Rot antwortet unter der Führung ein drehbarer Stein oder ein Kristall, der bloss nicht dran ist.
+ * zeiger: pointerType der Eingabe.
  */
-function weigern(el, blitz = true) {
+function weigern(el, blitz = true, zeiger = 'mouse') {
   if (!el || (isRotatable(el) && fuehrung.darf(el)) || game.board.elements[el.id] !== el) return; // z. B. altes Level
-  if (flow.state !== 'play') return;
+  if (!eingabeFrei(el)) return;
   const obj = game.objects.get(el.id), u = obj?.userData;
   if (!u || (!u.sockelRand && !isRotatable(el))) return;
-  fuehrung.angetippt(el); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
+  // vor angetippt: gilt für den Schritt, in dem getippt wurde
+  const ohneRot = !fuehrung.darf(el) && (isRotatable(el) || el.type === 'target');
+  const nichtDran = fuehrung.nichtDran(el);
+  const dorf = fuehrung.fuehrt(game.levelIndex), fest = dorf && blitz && !!el.fixed;
+  // Auch die Lektion «steht fest» klingt nach «Nein», der Ton des geschafften Schritts wartet, bis es ausgewackelt hat
+  const schlag = fest && fuehrung.darf(el);
+  if (schlag) audio.weigern();
+  fuehrung.angetippt(el, schlag ? WEIGERN.dauer : 0); // ein Schritt kann auf die Weigerung warten (festes Element antippen)
+  if (blitz && !dorf) {
+    audio.weigern();
+    haptik.weigerung();
+    if (zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color);
+  } else if ((fest || (nichtDran && !ohneRot)) && zeiger !== 'mouse') roteWelle(obj, FIXED_EDGE.color); // unter der Führung ohne weiteren Ton
   if (u.weigern) { u.weigern.t = 0; return; }
   // eigenes Material nur für die Dauer: das geteilte (edgeMat) liesse alle Sockel aufblitzen
-  const mat = (blitz && u.sockelRand?.material.clone()) || null;
+  const mat = (blitz && !ohneRot && u.sockelRand?.material.clone()) || null;
   if (mat) u.sockelRand.material = mat;
-  u.weigern = { t: 0, mat, rotY: obj.rotation.y };
+  u.weigern = { t: 0, mat, rotY: obj.rotation.y, winkel: wenigerBewegung() ? 0 : WEIGERN.winkel,
+    blitz: dorf ? WEIGERN.blitzDorf : WEIGERN.blitz };
   weigernde.add(obj);
   sceneLoop.wake();
 }
@@ -339,9 +461,9 @@ function animateWeigern(dt) {
   for (const obj of weigernde) {
     const u = obj.userData, w = u.weigern;
     w.t = Math.min(1, w.t + dt / WEIGERN.dauer);
-    obj.rotation.y = w.rotY + WEIGERN.winkel * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
+    obj.rotation.y = w.rotY + w.winkel * Math.sin(2 * Math.PI * WEIGERN.schwingungen * w.t) * (1 - w.t);
     // Blitz: schnell hell (Höhepunkt bei einem Viertel), langsam zurück
-    w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + WEIGERN.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
+    w.mat?.color.copy(FIXED_EDGE.color).multiplyScalar(1 + w.blitz * Math.sin(Math.PI * Math.sqrt(w.t)));
     markShadowsDirty();
     if (w.t >= 1 || !obj.parent) { // fertig oder das Level ist gewechselt
       obj.rotation.y = w.rotY;
@@ -359,6 +481,6 @@ alsGlobal({
 });
 
 export {
-  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, game, loadLevel, prepareLevel, recomputeBeams,
-  rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
+  animateRotations, animateWeigern, boardGroup, CUBE, cubeView, eingabeFrei, eingabeStand, game, loadLevel,
+  prepareLevel, recomputeBeams, rotateElement, SHARED_MATERIALS, updateTargetGoals, weigern, weigernde,
 };

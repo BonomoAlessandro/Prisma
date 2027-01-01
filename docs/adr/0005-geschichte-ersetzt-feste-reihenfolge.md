@@ -20,9 +20,9 @@ Nutzer wollte den Prototyp als Spiel, mit einer wählbaren Schwierigkeit statt e
   löscht nur den Stand eines Grads.
 - Ein Durchgang: Prolog, auf Wunsch «Im Dorf» (das Tutorial), sechs Welten mit je genau 10 Leveln (Bergwald, Meer,
   Wüste, Vulkan, Planeten, Sterne), Finale, Epilog. Also 60 Level je Grad und 240 im Spiel, dazu das Tutorial.
-- «Im Dorf» ist ein Kapitel der Geschichte, aber keine Welt: Nach dem Prolog wählt der Spieler einmal je Grad «Üben»
-  oder «Gleich los»; die Übungen (die Level des Tutorials, bis PLAN 1a.3 neun, seither vier) zählen nicht zu den
-  60 Leveln des Grads. Hintergrund vorerst die Milchstrasse.
+- «Im Dorf» ist ein Kapitel der Geschichte, aber keine Welt: Nach dem Prolog wählt der Spieler einmal je Grad «Mit Noa
+  üben» oder «Gleich in den Wald»; die Übungen (die Level des Tutorials, bis PLAN 1a.3 neun, seither vier) zählen nicht
+  zu den 60 Leveln des Grads. Hintergrund vorerst die Milchstrasse.
 - Die Wahl rechnet ein Werkzeug nachbaubar: kein abgelehntes Level (von den KI-Testern oder der Beurteilung), dann nach
   der Bewertung, aber die Vielfalt geht vor (dieselbe Haupt-Kernidee höchstens zweimal je 10 aufeinanderfolgende
   Level, auch über die Weltgrenzen; keine zwei Level zu ähnlich). Die Schwierigkeit steigt über die Welten und in der
@@ -49,10 +49,10 @@ vom Koordinator entschieden:
   gespielten Grad nicht, und nach seinem letzten Level kommt die Übersicht, kein Finale (Ticket 06).
 - Die Übersicht ist auch aus dem Spiel zu öffnen; das Level wartet darunter wie unter dem Menü, mit Blick in den
   Himmel, und die Zeit zählt nicht (Ticket 05 und 06).
-- Das Angebot «Üben» / «Gleich los» kommt auch nach dem Überspringen des Prologs. Der Einstieg ins Dorf kommt ohne
-  Träger, das Licht ist schon bei Noa. Die Übersicht zeigt «Im Dorf», sobald es gespielt wurde, ist auch im Dorf
-  erreichbar, und nach dem Überspringen sind alle Übungen frei; eine Übung aus der Übersicht führt nach der 9. zurück
-  in die Übersicht (Ticket 06 und 07).
+- Das Angebot «Mit Noa üben» / «Gleich in den Wald» kommt auch nach dem Überspringen des Prologs. Der Einstieg ins
+  Dorf kommt ohne Träger, das Licht ist schon bei Noa. Die Übersicht zeigt «Im Dorf», sobald es gespielt wurde, ist auch
+  im Dorf erreichbar, und nach dem Überspringen sind alle Übungen frei; eine Übung aus der Übersicht führt nach der 9.
+  zurück in die Übersicht (Ticket 06 und 07).
 
 ## Folgen
 

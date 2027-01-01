@@ -43,12 +43,16 @@
     "menue": {
       "titel": "Menu (Esc)",
       "name": "Menu"
+    },
+    "sicht": {
+      "titel": "Reset view",
+      "name": "Reset view"
     }
   },
   "kopf": {
-    "titel": "{kapitel} – {titel}",
-    "uebung": "Lesson {n} / {N}",
+    "dorfKicker": "{kapitel} · Lesson {n} of {N}",
     "ziele": "Goals {n} / {N}",
+    "zieleWort": "Goals",
     "wuerfel": "Cube {n} / {N} – {titel}",
     "tutorial": "Tutorial {n} / {N} – {titel}"
   },
@@ -106,9 +110,8 @@
       "vonvorn": "Start {grad} over"
     },
     "wohin": {
-      "neu": "{grad} · not started yet",
-      "geschafft": "{grad} · completed",
-      "begonnen": "{grad} · {welt} {n} / {N}"
+      "level": "Level {n} · {titel}",
+      "uebung": "Lesson {n} · {titel}"
     },
     "fein": {
       "geschafft": "All seven stars are awake",
@@ -181,22 +184,31 @@
     "kapitelKicker": "Chapter {n} · {titel}",
     "prolog": {
       "1": "High up in the mountains there is a little village. Smoke rises from the chimneys, and the stars twinkle above the roofs.",
-      "2": "Every evening Noa climbs the hill behind the houses and looks up at the North Star. It is the only star that always stays in the same place.",
-      "3": "In the village, people say the North Star sees every light. Tonight Noa wants to find out and switches on the flashlight.",
-      "4": "But the light doesn’t get far. The way to the North Star leads across the stars of the Little Dipper, and they are still asleep.",
-      "5": "Then something blinks at the edge of the forest. A swarm of fireflies comes flying over and catches the light.",
-      "6": "Each star in the Dipper belongs to a faraway place and only wakes up when light gets there. Help carry the light to each place. The fireflies go first."
+      "2": "Every evening Noa climbs the hill and looks up at the North Star. In the village, people say it sees every light. Tonight Noa has brought the flashlight.",
+      "3": "But the light doesn’t get far. The way to the North Star leads across the stars of the Little Dipper, and they are still asleep.",
+      "4": "Then something blinks at the edge of the forest. A swarm of fireflies comes flying over and catches the light.",
+      "5": "Each star in the Dipper belongs to a faraway place and only wakes up when light gets there. Help carry the light to each place. The fireflies go first.",
+      "lampe": {
+        "touch": "Tap to switch on Noa’s flashlight",
+        "maus": "Click to switch on Noa’s flashlight"
+      }
     },
     "dorf": {
       "titel": "Village",
-      "ueben": "Practice",
-      "los": "Let’s go",
-      "angebot": "The fireflies want to fly off to the forest right away. Would you like to practice with Noa in the village first?",
+      "ueben": "Practice with Noa",
+      "los": "Straight to the forest",
+      "angebot": "Before heading into the forest, Noa practices behind the house. Want to come along?",
       "einstiegKicker": "Village · First Light",
       "einstieg": "Behind the house, Noa is practicing with the flashlight. With an old mirror and a piece of colored glass, you can send the light anywhere.",
-      "ende": "Noa has the hang of it now. The fireflies are already waiting at the edge of the forest.",
+      "ende": "Noa has the hang of it now. The fireflies take the light with them.",
+      "endeUebersprungen": "The fireflies take the light with them.",
       "fertig": "The village is glowing",
-      "weiter": "Into the forest"
+      "weiter": "Into the forest",
+      "geloest": {
+        "1": "The light has arrived.",
+        "2": "Three colors from one beam.",
+        "3": "Every color in its place."
+      }
     },
     "kapitel": {
       "wald": {
@@ -251,39 +263,35 @@
     "weiter": "Next",
     "schritt": {
       "erstesLicht": {
-        "1": "Bring the light to the crystal. It goes straight ahead, and mirrors send it another way.",
-        "2": "{Tippe} the mirror. It turns and sends the light on.",
-        "3": "{Tippe} the mirror on the square base and see what happens.",
-        "4": "Square bases stay put, round ones turn. {Drücke lang} this mirror to turn it back."
+        "1": "The light has to reach the crystal. {Tippe} the mirror, and it sends the light on.",
+        "2": "{Tippe} the mirror on the square base and see what happens.",
+        "3": "Square bases stay put, round ones turn. {Drücke lang} this mirror to turn it back."
       },
       "brechung": {
-        "1": "No light gets through a block. It swallows everything that hits it.",
-        "2": "{Tippe} the mirror until the light reaches the prism.",
-        "3": "A prism splits white light into red, green and blue.",
-        "4": "{Tippe} the prism until each color hits the crystal of the same color."
+        "1": "{Tippe} the mirror until the light reaches the prism. The block just swallows it.",
+        "2": "The prism splits white light into red, green and blue. {Tippe} it until each color hits its crystal."
       },
       "farbenlehre": {
-        "1": "A filter only lets its own color through. Here the white light turns green.",
-        "2": "The ring shows which color a crystal needs. A wrong color flickers in it.",
-        "3": "{Tippe} the mirror until the green reaches the green crystal.",
-        "4": "The other lamp shines red all by itself. {Tippe} its mirror until red reaches the red crystal."
+        "1": "The red crystal is getting green light. Its ring flickers because the color is wrong.",
+        "2": "The filter only lets green through. {Tippe} the mirror until the green reaches its crystal.",
+        "3": "The other lamp shines red. {Tippe} its mirror until red reaches the red crystal."
       },
       "mischung": {
-        "1": "{Tippe} the crystal. This shows you which colors any crystal needs.",
-        "2": "{Tippe} the mirror until red and green reach the crystal together.",
-        "3": "The combiner mixes all the light that falls into it and sends it on as one beam.",
-        "4": "{Tippe} the combiner until its yellow reaches the second crystal."
+        "1": "{Tippe} the crystal. It shows you which colors it needs.",
+        "2": "Green is already there. {Tippe} the mirror until the red arrives too.",
+        "3": "Red and green make yellow. Light mixes differently from paint.",
+        "4": "The combiner mixes too, so its beam is yellow. {Tippe} it until the beam hits the second crystal."
       }
     },
     "nebenbei": {
       "kamera": {
-        "touch": "Swipe with one finger and the view turns. Use two fingers to zoom.",
-        "maus": "Drag with the mouse and the view turns. Use the mouse wheel to zoom."
-      },
-      "neustart": {
-        "touch": "Tap the circular arrow to start the lesson over.",
-        "maus": "Click the circular arrow or press R to start the lesson over."
+        "touch": "One finger turns the view, two fingers zoom.",
+        "maus": "Drag to turn the view, scroll to zoom."
       }
+    },
+    "wald": {
+      "1": "Your turn now. Bring each color to its crystal.",
+      "2": "Forgot what a crystal needs? {Tippe} it."
     }
   },
   "rezept": {
@@ -301,8 +309,8 @@
   },
   "titel": {
     "Erstes Licht": "First Light",
-    "Brechung": "Refraction",
-    "Farbenlehre": "Color Theory",
+    "Brechung": "Three Colors",
+    "Farbenlehre": "Colored Glass",
     "Mischung": "Mixing",
     "Wasserfarbe": "Moss Cushion",
     "Lichtblick": "Fern Frond",

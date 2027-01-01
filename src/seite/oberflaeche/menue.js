@@ -1,6 +1,7 @@
 // Menü der Geschichte (Sternkarte mit Reitern) (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import { createSprachliste } from './sprachliste.js';
-import { beiSprachwechsel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
+import { beiSprachwechsel, levelTitel, setzeSprache, sprache, spracheName, t, VORHANDEN } from '../../texte/sprache.js';
+import { etikettAbstand, ringRadius } from '../../oberflaechenplan.js';
 
 /* =====================================================================
    MENÜ DER GESCHICHTE (Ticket 05; seit Ticket 08 von .scratch/kleiner-wagen/ «Sternkarte mit Reitern», Variante F des
@@ -28,10 +29,11 @@ import { beiSprachwechsel, setzeSprache, sprache, spracheName, t, VORHANDEN } fr
      menu.vorwaermen(stand); // einmal unsichtbar zeichnen, solange es zu ist (Startbildschirm)
      menu.keydown(e);    // aus dem Tastatur-Handler des Spiels: true, wenn das Menü die Taste genommen hat
 
-   stand = { grade: { leicht: { stand: 'neu' | 'begonnen' | 'geschafft', welt, geloest, wach }, mittel, schwer,
+   stand = { grade: { leicht: { stand: 'neu' | 'begonnen' | 'geschafft', welt, geloest, wach, ziel }, mittel, schwer,
              'sehr schwer' }, zuletzt: 'mittel', hervorheben: false }   (das Spiel: story.menuStand)
    wach: so viele Sterne des Wagens sind in diesem Grad wach (0 … 7 mit dem Polarstern; das Spiel: wagen.stand); ohne
-   Angabe aus den gelösten Leveln.
+   Angabe aus den gelösten Leveln. ziel: das Level, in das «Weiter» bzw. «Fortsetzen» führt, { name, n, uebung }, oder
+   null (begonnene Grade; das Spiel: story.weiterZiel).
    wagen: Form und Linien des Kleinen Wagens { form, linien, polarstern } (im Spiel das Modul wagen).
    onAction({ aktion, grad }): 'weiter' | 'beginnen' | 'fortsetzen' | 'uebersicht' | 'vonvorn' (nach der Rückfrage).
    Bedienung: Ein Reiter wählt seinen Grad (Klick, Tippen, Fokus); der Knopf und Enter auf einem Reiter führen die
@@ -136,7 +138,7 @@ const createMenu = (() => {
         : clamp(Math.floor(Number.isFinite(+s.wach) ? +s.wach : geloest / JE_WELT), 0, WELTEN.length);
       const naechster = art === 'begonnen' && wach < WELTEN.length ? wach + 1 : 0; // Stern der Welt, in der das Licht ist
       const aktion = art === 'geschafft' ? (uebersicht ? 'uebersicht' : 'vonvorn') : art === 'neu' ? 'beginnen' : 'fortsetzen';
-      return { ...g, i, art, geloest, welt, dorf, wach, naechster, aktion };
+      return { ...g, i, art, geloest, welt, dorf, wach, naechster, aktion, ziel: art === 'begonnen' ? s.ziel ?? null : null };
     });
     const zuletzt = grade.find((g) => g.id === stand?.zuletzt) ?? null;
     const weiter = zuletzt?.art === 'begonnen' ? zuletzt : null;
@@ -149,9 +151,11 @@ const createMenu = (() => {
   const weltName = (g) => (g.dorf ? t('welt.dorf') : WELTEN[g.welt].name);
   const ariaStand = (g) => (g.art === 'geschafft' ? t('menue.aria.geschafft') : g.art === 'neu' ? t('menue.neu')
     : t('menue.aria.begonnen', { wo: g.dorf ? t('menue.imDorf') : weltName(g), n: g.geloest, N: LEVEL }));
-  const wohin = (g) => (g.art === 'neu' ? t('menue.wohin.neu', { grad: g.name })
-    : g.art === 'geschafft' ? t('menue.wohin.geschafft', { grad: g.name })
-      : t('menue.wohin.begonnen', { grad: g.name, welt: weltName(g), n: g.geloest, N: LEVEL }));
+  /**
+   * Zweite Zeile des Knopfs. Name und Zahlen des Grads stehen schon über ihm (Handy quer: in seinem Reiter), er nennt
+   * darum das Level, in das er führt (ziel, auch beim Wiederholen und im Dorf); sonst nichts.
+   */
+  const wohin = ({ ziel }) => (ziel ? t(ziel.uebung ? 'menue.wohin.uebung' : 'menue.wohin.level', { n: ziel.n, titel: levelTitel(ziel) }) : '');
   /** Was als Nächstes am Himmel des Grads geschieht (Handy hoch, unter der Karte). */
   const fein = (g) => (g.art === 'geschafft' ? t('menue.fein.geschafft') : g.art === 'neu' ? t('menue.fein.neu')
     : g.naechster ? t('menue.fein.naechster', { n: g.naechster, welt: WELTEN[g.naechster - 1].name })
@@ -384,8 +388,8 @@ const createMenu = (() => {
       const da = ([a, b]) => wach(a) && wach(b);
       const warVorher = (k) => (k === polar ? ab > WELTEN.length : k <= ab);
 
-      const kern = clamp(0.45 * s, 1.4, 2.7), ring = Math.max(7, 2.2 * s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
-      const abstand = clamp(2 * s + 8, 11, 20);
+      const kern = clamp(0.45 * s, 1.4, 2.7), ring = ringRadius(s), breite = clamp(0.45 + 0.24 * s, 0.8, 1.7);
+      const abstand = etikettAbstand(s);
       // Netz der Sternkarte: Kreise um den Pol, Stundenlinien, in der Karte
       const [px, py] = P(polar), weit = Math.hypot(W, H) + Math.hypot(px, py);
       let netz = '';

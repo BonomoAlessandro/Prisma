@@ -36,20 +36,26 @@ import { beiSprachwechsel, sprache, t } from '../../texte/sprache.js';
 function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, onClose = () => {} }) {
   /** Handy hoch (Liste unter dem Himmel; gleich wie im CSS der Übersicht) */
   const HOCH = '(max-width: 600px) and (orientation: portrait)';
+  /** Handy quer (Himmel links, Liste rechts; gleich wie im CSS der Übersicht) */
+  const QUER = '(max-height: 500px)';
   /**
    * Himmel der Übersicht: echte Helligkeit (mag) der Sterne 1 … 7 für die Grösse der Punkte (wie die Sternkarte im
-   * Menü), wohin ihre Namen stehen (hoch steht der von Stern 1 darüber); dorf: Lage des Haufens «Im Dorf» in Einheiten
-   * der Form (unter der Deichsel, wo der Wagen frei lässt); rand: Platz (px) um den Wagen für Haufen und Namen;
-   * gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der Level (Einheiten der Form).
+   * Menü), wohin ihre Namen stehen (richtungKlein: am Handy, auch quer; sonst stiesse «Bergwald» an die Kacheln); dorf:
+   * Lage des Haufens «Im Dorf» in Einheiten der Form (unter der Deichsel, wo der Wagen frei lässt); rand: Platz (px) um
+   * den Wagen für Haufen und Namen; gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der
+   * Level (Einheiten der Form); luft: so viele px halten die Namen zu jedem Ring, den ihr Haufen je trägt, auch zum
+   * Wahlkreis; luftDorf: ebenso «Im Dorf» rechts neben seinem Kreis; zeile: Stehen «Polarstern» und der Name des
+   * Sterns davor weniger px auseinander, kommen beide auf eine Grundlinie; schrift, schriftQuer: ihre Schrift
+   * in px wie im CSS (.ueb-h-name), sonst und am Handy quer.
    */
   const HIMMEL = {
     mag: [2.1, 3.0, 4.9, 4.3, 4.2, 4.3, 2.0],
     richtung: [[1, -0.15], [0.3, 1], [-0.35, 1], [0.35, -1], [0.3, -1], [0.3, -1], [0, -1]],
-    richtungHoch: { 1: [0.25, -1] },
+    richtungKlein: { 1: [0.1, -1], 6: [0.6, -1] },
     dorf: [-50, 21],
     rand: { links: 46, rechts: 132, oben: 74, unten: 70 },
-    randKlein: { links: 22, rechts: 52, oben: 42, unten: 40 },
-    gross: 6.3, haufen: 5.4,
+    randKlein: { links: 22, rechts: 46, oben: 48, unten: 54 },
+    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8, zeile: 4.4, schrift: 11, schriftQuer: 10,
   };
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
@@ -69,6 +75,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     links: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
     rechts: '<path d="M9.5 5.5l6.5 6.5-6.5 6.5"/>',
     zu: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    haken: '<path d="M5 12.8l4.4 4.4L19 7.4"/>',
   };
 
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -167,7 +174,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     </div>
     <p class="ueb-hinweis" role="status"></p>`;
   const $ = (sel) => root.querySelector(sel);
-  const rahmen = $('.ueb-rahmen'), gradEl = $('.ueb-grad'), stationen = $('.ueb-stationen'), seitentitel = $('.ueb-seitentitel');
+  const rahmen = $('.ueb-rahmen'), pager = $('.ueb-pager'), gradEl = $('.ueb-grad'), stationen = $('.ueb-stationen'), seitentitel = $('.ueb-seitentitel');
   const fenster = $('.ueb-fenster'), spur = $('.ueb-spur'), hinweis = $('.ueb-hinweis');
   const schritte = [...root.querySelectorAll('.ueb-schritt')];
 
@@ -202,7 +209,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       }
     }
     for (const re of r) {
-      const mitZeit = re.level.filter((l) => l.geloest && wert(l.bestzeit));
+      re.ohneWerte = re.art === 'dorf'; // die Übungen ohne Zeit und Drehungen (gespeichert bleiben sie)
+      const mitZeit = re.ohneWerte ? [] : re.level.filter((l) => l.geloest && wert(l.bestzeit));
       re.geloest = re.zustand.filter((z) => z === 'geloest').length;
       re.mitZeit = mitZeit.length;
       re.summe = mitZeit.reduce((s, l) => s + Math.floor(l.bestzeit), 0);
@@ -221,11 +229,12 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   function kachelHtml(re, l) {
     const lvl = re.level[l], z = re.zustand[l], titel = lvl.titel ?? lvl.name ?? '';
     const dorf = re.art === 'dorf';
-    const mitZeit = z === 'geloest' && wert(lvl.bestzeit), mitDr = z === 'geloest' && wert(lvl.drehungen);
+    const werte = z === 'geloest' && !re.ohneWerte, mitZeit = werte && wert(lvl.bestzeit), mitDr = werte && wert(lvl.drehungen);
     const aktuell = daten.aktuell && daten.aktuell.welt === re.schluessel && daten.aktuell.level === l;
     let unten = '';
     if (z === 'gesperrt') unten = `<span class="ueb-schloss">${ico(Z.schloss)}</span>`;
     else if (z === 'offen' || z === 'frei') unten = `<span class="ueb-los">${esc(t(dorf ? 'uebersicht.ueben' : 'uebersicht.weiter'))}${ico(Z.rechts)}</span>`;
+    else if (dorf) unten = ico(Z.haken, 'ueb-haken');
     else unten = (mitZeit ? `<span class="ueb-wert">${ico(Z.uhr)}${zeit(lvl.bestzeit)}</span>` : '<span></span>') +
       (mitDr ? `<span class="ueb-wert">${ico(Z.drehung)}${Math.round(lvl.drehungen)}</span>` : '');
     const zustand = z === 'offen' ? (dorf ? 'offenUeben' : 'offenSpielen') : z;
@@ -241,7 +250,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   }
 
   function reiheHtml(re, r) {
-    return `<section class="ueb-welt ueb-${re.lage}" data-reihe="${r}" role="group" aria-label="${esc(standText(re))}">
+    return `<section class="ueb-welt ueb-${re.lage}" data-art="${re.art}" data-reihe="${r}" role="group" aria-label="${esc(standText(re))}">
       <div class="ueb-welt-kopf" aria-hidden="true">
         <span class="ueb-welt-text"><span class="ueb-welt-name">${esc(re.name)}</span><span class="ueb-welt-stand">${standHtml(re)}</span></span>
         <span class="ueb-station">${ico(icons[re.icon])}</span>
@@ -292,7 +301,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     const was = [W, H, root.classList.contains('ueb-geschafft'), ...reihen.map((re) => `${re.name}:${re.zustand.join()}:${re.summe}`)].join('|');
     if (was === himmelWas) return false;
     himmelWas = was;
-    const klein = W < 640 || H < 420, rand = klein ? HIMMEL.randKlein : HIMMEL.rand, hoch = matchMedia(seiteMedia(HOCH)).matches;
+    const klein = W < 640 || H < 420, rand = klein ? HIMMEL.randKlein : HIMMEL.rand;
     const xs = form.map((p) => p[0]), ys = form.map((p) => p[1]);
     const x0 = Math.min(...xs), y0 = Math.min(...ys), bw = Math.max(...xs) - x0, bh = Math.max(...ys) - y0;
     const s = Math.max(0.8, Math.min((W - rand.links - rand.rechts) / bw, (H - rand.oben - rand.unten) / bh, HIMMEL.gross));
@@ -312,27 +321,44 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       else if (z === 'offen') haufen += `<circle class="ueb-l ueb-l-offen" cx="${x}" cy="${y}" r="${f(punkt * 0.8)}"/><circle class="ueb-l-ring" cx="${x}" cy="${y}" r="${f(punkt * 2.2)}"/>`;
       else haufen += `<circle class="ueb-l ueb-l-${z}" cx="${x}" cy="${y}" r="${f(punkt * (z === 'frei' ? 0.8 : 0.6))}"/>`;
     });
-    const name = (x, y, dir, ab, text, zahl, cls) => {
-      const n = Math.hypot(dir[0], dir[1]), dx = dir[0] / n, dy = dir[1] / n, tx = f(x + dx * ab), ty = f(y + dy * ab);
-      const seit = Math.abs(dx) > Math.abs(dy), anker = seit ? (dx > 0 ? 'start' : 'end') : 'middle';
+    const name = (x, y, dir, ab, text, zahl, cls, amRand = false) => { // amRand: linksbündig am linken Rand des Himmels
+      const n = Math.hypot(dir[0], dir[1]), dx = dir[0] / n, dy = dir[1] / n, tx = amRand ? '0' : f(x + dx * ab), ty = f(y + dy * ab);
+      const seit = Math.abs(dx) > Math.abs(dy), anker = amRand || seit && dx > 0 ? 'start' : seit ? 'end' : 'middle';
       const lage = seit ? 'central' : dy > 0 ? 'hanging' : 'auto';
       const [d1, d2] = !zahl ? ['0', '0'] : seit ? ['-0.6em', '1.25em'] : dy > 0 ? ['0', '1.3em'] : ['-1.15em', '1.3em'];
       namen += `<text class="ueb-h-name ${cls}" x="${tx}" y="${ty}" text-anchor="${anker}" dominant-baseline="${lage}">`
         + `<tspan x="${tx}" dy="${d1}">${esc(text)}</tspan>${zahl ? `<tspan class="ueb-h-zahl" x="${tx}" dy="${d2}">${zahl}</tspan>` : ''}</text>`;
     };
     const ziele = []; // je Reihe ihre Station, in der Reihenfolge der Reihen (Tab und Pfeile)
+    const weite = (rr) => Math.max(44, 2 * (rr + punkt * 3) + 4);
     const ziel = (re, x, y, rr) => {
-      const d = Math.max(44, 2 * (rr + punkt * 3) + 4);
+      const d = weite(rr);
       ziele[reihen.indexOf(re)] = `<button class="ueb-tab ueb-${re.lage}" data-reihe="${reihen.indexOf(re)}" aria-label="${esc(standText(re))}"`
         + ` style="left:${f(x - d / 2)}px;top:${f(y - d / 2)}px;width:${f(d)}px;height:${f(d)}px"></button>`;
     };
+    /** So weit auf dir hinaus, dass die nächste Kante des Namens ab px vom Stern weg ist (über und unter ihm 1,5 px mehr: die Zahl reicht tiefer, das Ü höher) */
+    const frei = ([dx, dy], ab) => Math.hypot(dx, dy) / Math.max(Math.abs(dx), Math.abs(dy)) * (ab + (Math.abs(dy) >= Math.abs(dx) ? 1.5 : 0));
+    /** Name am Stern k: [Richtung, Abstand] */
+    const wohin = (k) => {
+      const dir = (klein && HIMMEL.richtungKlein[k]) || HIMMEL.richtung[k - 1];
+      return [dir, k === polar ? Math.max(12, 4 * s) : frei(dir, Math.max(weite(r) / 2, r + 6) + HIMMEL.luft)];
+    };
+    // «Polarstern» und der Name des Sterns davor stehen beide über ihrem Stern, dieser mit der Zahl darunter (name:
+    // 1,15 em höher). Fast auf einer Höhe sähe verrutscht aus: Der tiefere rückt auf die Grundlinie des höheren
+    const schrift = matchMedia(seiteMedia(QUER)).matches ? HIMMEL.schriftQuer : HIMMEL.schrift;
+    const grund = (k) => {
+      const [[dx, dy], ab] = wohin(k);
+      return P(k)[1] + dy / Math.hypot(dx, dy) * ab - (k === polar ? 0 : 1.15 * schrift);
+    };
+    const tiefer = grund(polar) - grund(polar - 1);
+    const hebe = (k) => (Math.abs(tiefer) < HIMMEL.zeile ? Math.max(0, k === polar ? tiefer : k === polar - 1 ? -tiefer : 0) : 0);
     welten.forEach((re, i) => {
       const k = i + 1;
       if (k >= polar) return;
       const [x, y] = P(k);
       kreis(x, y, re, r);
       ziel(re, x, y, r);
-      name(x, y, (hoch && HIMMEL.richtungHoch[k]) || HIMMEL.richtung[k - 1], r + Math.max(9, 3 * s), re.name,
+      name(x, y - hebe(k), ...wohin(k), re.name,
         `${re.geloest} / ${re.level.length}`, wach(k) ? 'ueb-an' : k === naechster ? 'ueb-jetzt' : '');
     });
     if (dorf) {
@@ -340,7 +366,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       kreis(x, y, dorf, rr);
       ziel(dorf, x, y, rr);
       haufen += `<svg class="ueb-h-dorf" x="${f(x - z / 2)}" y="${f(y - z / 2)}" width="${f(z)}" height="${f(z)}" viewBox="0 0 24 24">${icons[dorf.icon] ?? ''}</svg>`;
-      name(x, y, [1, 0], rr + Math.max(9, 3 * s), dorf.name, `${dorf.geloest} / ${dorf.level.length}`, dorf.lage === 'fertig' ? 'ueb-an' : '');
+      name(x, y, [1, 0], weite(rr) / 2 + HIMMEL.luftDorf, dorf.name, `${dorf.geloest} / ${dorf.level.length}`, dorf.lage === 'fertig' ? 'ueb-an' : '');
     }
     for (const l of linien) {
       const [ax, ay] = P(l[0]), [bx, by] = P(l[1]), xy = `x1="${f(ax)}" y1="${f(ay)}" x2="${f(bx)}" y2="${f(by)}"`;
@@ -353,7 +379,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       if (k === naechster) wagenTeil += `<circle class="ueb-h-ring" cx="${f(x)}" cy="${f(y)}" r="${f(r + 6)}"/>`;
     }
     const [px, py] = P(polar);
-    name(px, py, HIMMEL.richtung[polar - 1], Math.max(12, 4 * s), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '');
+    name(px, py - hebe(polar), ...wohin(polar), t('welt.polarstern'), '', geschafft ? 'ueb-an' : '', klein);
     stationen.innerHTML = `<svg class="ueb-himmel" viewBox="0 0 ${f(W)} ${f(H)}" aria-hidden="true" focusable="false">`
       + `<defs><radialGradient id="${uid}-schein"><stop offset="0" stop-color="#fff" stop-opacity="0.8"/>`
       + `<stop offset="0.22" stop-color="#dfe3ff" stop-opacity="0.32"/><stop offset="1" stop-color="#aab4ff" stop-opacity="0"/>`
@@ -465,6 +491,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   function zeigeSeitenkopf() {
     const re = reihen[seite];
     if (!re) return;
+    root.dataset.art = re.art;
     seitentitel.innerHTML = `<span class="ueb-seitenname" aria-hidden="true">${ico(icons[re.icon])}<span class="ueb-welt-name">${esc(re.name)}</span></span>` +
       `<span class="ueb-welt-stand" aria-hidden="true">${standHtml(re)}</span><span class="ueb-sr">${esc(standText(re))}</span>`;
     const weg = document.activeElement;
@@ -602,8 +629,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
   }
 
   /**
-   * Wischen über die Kacheln (Finger oder Stift, nicht die Maus; Kopf, Stationen und Pfeile blättern nicht), wie in
-   * der bisherigen Levelauswahl: Die Kacheln folgen dem Finger, die Nachbarwelt fährt daneben herein; beim Loslassen
+   * Wischen über die Kacheln und die Zeile mit den Pfeilen (greift; Finger oder Stift, nicht die Maus; Kopf und
+   * Stationen blättern nicht): Die Kacheln folgen dem Finger, die Nachbarwelt fährt daneben herein; beim Loslassen
    * blättert es weiter oder federt zurück. Ein zweiter Finger bricht ab; senkrechtes Ziehen übernimmt der Browser
    * (touch-action: pan-y) und meldet dann pointercancel.
    */
@@ -613,6 +640,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     if (!w.waagrecht) return;
     gewischtUm = performance.now();
     const dx = (e.clientX - w.x) / SEITE, schritt = dx < 0 ? 1 : -1; // Pixel der Oberfläche
+    if (w.pfeil && Math.abs(dx) < WISCH.min) gewischtUm = -Infinity; // ein verrutschter Tipp auf einen Pfeil: sein Klick gilt
     if (!abgebrochen && Math.abs(dx) >= WISCH.min && reihen[seite + schritt]) blaettere(seite + schritt, { von: w.gezeigt });
     else if (w.gezeigt) zurueck(w.gezeigt);
   }
@@ -620,10 +648,16 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     gewischtUm = -Infinity; // neues Drücken: sein Klick gilt wieder
     if (!e.isPrimary && wisch) loslassen(e, true);
   });
-  fenster.addEventListener('pointerdown', (e) => {
-    if (modus !== 'seiten' || e.pointerType === 'mouse' || !e.isPrimary || !e.target.closest('.ueb-kacheln')) return;
-    beendeFahrt();
-    wisch = { id: e.pointerId, x: e.clientX, y: e.clientY, griff: 0, waagrecht: false, gezeigt: 0 };
+  /** Wo Wischen greift: überall ab der Zeile mit den Pfeilen (quer: in ihrer Spalte) */
+  const greift = (e) => {
+    if (e.target.closest('.ueb-kacheln')) return true;
+    const p = pager.getBoundingClientRect();
+    return e.clientY >= p.top && (matchMedia(seiteMedia(HOCH)).matches || e.clientX >= p.left);
+  };
+  root.addEventListener('pointerdown', (e) => {
+    if (modus !== 'seiten' || e.pointerType === 'mouse' || !e.isPrimary || !greift(e)) return;
+    if (e.target.closest('.ueb-kacheln')) beendeFahrt();
+    wisch = { id: e.pointerId, x: e.clientX, y: e.clientY, griff: 0, waagrecht: false, gezeigt: 0, pfeil: schritte.some((b) => b.contains(e.target)) };
   });
   root.addEventListener('pointermove', (e) => {
     const w = wisch;
@@ -633,6 +667,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
       if (Math.hypot(dx, dy) < WISCH.schwelle) return;
       if (Math.abs(dy) > Math.abs(dx) * WISCH.steigung) { wisch = null; return; } // senkrecht: kein Wischen
       w.waagrecht = true;
+      beendeFahrt(); // ausserhalb der Kacheln begonnen: eine laufende Bewegung ist gleich fertig
       w.griff = e.clientX; // ab hier folgen die Kacheln dem Finger, ohne Sprung
       return;
     }
@@ -662,6 +697,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     zeichne();
     offen = true;
     root.inert = false;
+    root.classList.toggle('ueb-aus-spiel', !!d.aktuell); // ihr Kopf wartet, bis der des Levels weg ist (CSS)
     root.classList.remove('ueb-zu');
     removeEventListener('keydown', taste, true);
     addEventListener('keydown', taste, true);

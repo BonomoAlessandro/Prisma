@@ -6,6 +6,7 @@ import { ui } from './oberflaeche/ui.js';
 import { wagen } from './geschichte/daten.js';
 import { HALL_SECONDS, hallImpulse } from '../hall.js';
 import { einstellungen } from '../spielstand.js';
+import { STERN_HZ, tickzeiten, WECHSELTON } from '../klangwerte.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -28,9 +29,6 @@ const TONE_HZ = {
 };
 const GLASS_HZ = [1760, 1975.5, 2217.5, 2637.0, 2960.0]; // A6 … F#7 (Pentatonik)
 const SHIMMER_HZ = [1318.5, 1480.0, 1760, 1975.5, 2217.5]; // E6 … C#7: Hintergrund-Glitzern, etwas tiefer und weicher
-// Glockentöne der Sterne 1–6 des Kleinen Wagens (audio.stern, Ticket 05 von .scratch/kleiner-wagen/): A4 … A5 in der
-// Pentatonik der Zieltöne, Stern 1 der tiefste; über dem Akkord der Strahlen, unter dem Glitzern
-const STERN_HZ = [440, 493.88, 554.37, 659.26, 739.99, 880];
 // Schlusston des Polarsterns im Finale (audio.stern(7), Ticket 06): das A des sechsten Sterns, darunter Quinte und
 // Oktave, die die steigende Reihe auflösen ([Hz, Anteil der Lautstärke])
 const POLAR_HZ = [[880, 1], [659.26, 0.45], [440, 0.6]];
@@ -82,6 +80,8 @@ const audio = {
   muted: false,
   _ctx: null,    // vorab angelegt (prepare)
   _shimmerOn: false, _shimmerTimer: 0, // Hintergrund-Glitzern läuft (ab unlock); sein Zeitgeber (0: ruht)
+  _wechsel: null,  // Ausgang der Töne des laufenden Levelwechsels (abbau, aufbau)
+  gespielt: {},    // wie oft Abbautöne und Ticks gebaut wurden, je Name (Proben)
 
   /**
    * Vorab, ohne Geste: Kontext angehalten anlegen, Knoten aufbauen und die Impulsantwort des Halls (hallData, seit dem
@@ -97,6 +97,23 @@ const audio = {
     if (!AC) return;
     const ctx = this._ctx = new AC();
     if (ctx.state === 'running') ctx.suspend(); // darf er ohne Geste laufen: bis zum ersten Klick trotzdem ruhen
+    const reverb = this._kette(ctx);
+    // der Puffer des Convolvers kostet für sich mehr als die ganze Berechnung
+    hallData(ctx.sampleRate).then((data) => this._quiet(() => {
+      const buf = ctx.createBuffer(2, data[0].length, ctx.sampleRate);
+      data.forEach((d, ch) => buf.getChannelData(ch).set(d)); // copyToChannel fehlt dem alten webkitAudioContext
+      reverb.buffer = buf;
+      // Klick vor dem Hall: weich dazublenden (Töne, die schon klingen, kommen allmählich in den Hall)
+      if (ctx.state === 'running') this.wet.gain.setTargetAtTime(HALL_WET, ctx.currentTime, 0.4);
+      else this.wet.gain.value = HALL_WET;
+    }));
+  },
+
+  /**
+   * Die Kette von den Klängen zum Ausgang des Kontexts ctx: trocken und über den Hall in den Kompressor. Zurück: der
+   * Convolver, noch ohne Puffer. Für einen OfflineAudioContext (Messung der Klänge) an einer Ableitung von audio.
+   */
+  _kette(ctx) {
     const comp = ctx.createDynamicsCompressor(); // fängt Spitzen ab, wenn viele Töne zusammenkommen
     comp.threshold.value = -14; comp.ratio.value = 3;
     comp.connect(ctx.destination);
@@ -110,15 +127,7 @@ const audio = {
     this.wet.gain.value = 0; // bis der Hall da ist (ein Convolver ohne Puffer schweigt)
     this.wet.connect(reverb);
     reverb.connect(this.master);
-    // der Puffer des Convolvers kostet für sich mehr als die ganze Berechnung
-    hallData(ctx.sampleRate).then((data) => this._quiet(() => {
-      const buf = ctx.createBuffer(2, data[0].length, ctx.sampleRate);
-      data.forEach((d, ch) => buf.getChannelData(ch).set(d)); // copyToChannel fehlt dem alten webkitAudioContext
-      reverb.buffer = buf;
-      // Klick vor dem Hall: weich dazublenden (Töne, die schon klingen, kommen allmählich in den Hall)
-      if (ctx.state === 'running') this.wet.gain.setTargetAtTime(HALL_WET, ctx.currentTime, 0.4);
-      else this.wet.gain.value = HALL_WET;
-    }));
+    return reverb;
   },
 
   /** Beim ersten Klick/Tastendruck: den vorbereiteten Kontext wecken und das Hintergrund-Glitzern starten. */
@@ -235,10 +244,68 @@ const audio = {
     }
   },
 
+  /** Zählt einen Klang (gespielt); falsch, wenn gerade nichts klingt. */
+  _zaehle(name) {
+    if (!this.ctx || this.muted) return false;
+    this.gespielt[name] = (this.gespielt[name] ?? 0) + 1;
+    return true;
+  },
+
+  /** Drei absteigende Töne: Das alte Brett versinkt. */
+  abbautoene({ when = 0, out = null } = {}) {
+    if (!this._zaehle('abbautoene')) return;
+    const { toene, glocke } = WECHSELTON.abbau;
+    for (const [zeit, hz] of toene) this._bell(hz, { ...glocke, when: when + zeit, out });
+  },
+  /** Ein Tick je Art von Stein im Aufbau plan (tickzeiten); ab: s, die der Aufbau schon läuft. */
+  ticks(plan, { ab = 0, out = null } = {}) {
+    const { glocke } = WECHSELTON.ticks;
+    for (const { zeit, hz, pegel } of tickzeiten(plan)) {
+      if (zeit < ab) continue; // schon vorbei (aufbau: das nächste Bild kam sehr spät)
+      if (!this._zaehle('ticks')) return;
+      this._bell(hz, { ...glocke, gain: pegel, when: zeit - ab, out });
+    }
+  },
+  /** Ein Brett versinkt: Die Töne des vorigen Wechsels verstummen. abschied: «Weiter» oder die nächste Übung (abbautoene) */
+  abbau(abschied) {
+    this._wechsel?.fadeOut();
+    this._wechsel = null;
+    if (!abschied || !this.ctx || this.muted) return;
+    this.abbautoene({ out: this._wechsel = this.bus() });
+  },
+  /**
+   * Das neue Brett wächst nach plan, seit ab s. Die Ticks entstehen erst im nächsten Bild: In diesem stellt
+   * enterLevel das ganze Brett auf, und der erste klingt frühestens nach 0,23 s. Ihre Zeiten zählen auf der Uhr des
+   * Kontexts ab diesem Aufruf. Kommt vorher der nächste Wechsel, entstehen sie nicht.
+   */
+  aufbau(plan, ab) {
+    if (!this.ctx || this.muted) return;
+    const out = this._wechsel ??= this.bus(), von = this.ctx.currentTime - ab;
+    requestAnimationFrame(() => { if (this._wechsel === out) this.ticks(plan, { ab: this.ctx.currentTime - von, out }); });
+  },
+
   /** Drehen: kurzer, glasiger Klang (unharmonische Teiltöne wie bei angeschlagenem Glas). */
   rotate() {
     const hz = GLASS_HZ[Math.floor(Math.random() * GLASS_HZ.length)];
     this._bell(hz, { gain: 0.035, decay: 0.45, partials: [[1, 1], [2.76, 0.3], [5.4, 0.1]], wet: 0.8 });
+  },
+
+  /**
+   * Drehen mit Gewicht: zwei Glastöne im Klang von rotate, der zweite beim Einrasten (rast s später),
+   * eine Stufe höher (vorwärts) oder tiefer (rückwärts). zweiter: Anteil der Lautstärke des zweiten (im Dorf leiser).
+   */
+  drehpaar(vorwaerts, rast, zweiter = 1) {
+    const schritt = vorwaerts ? 1 : -1, i = Math.floor(Math.random() * (GLASS_HZ.length - 1)) + (vorwaerts ? 0 : 1);
+    const glas = { gain: 0.035, decay: 0.45, partials: [[1, 1], [2.76, 0.3], [5.4, 0.1]], wet: 0.8 };
+    this._bell(GLASS_HZ[i], glas);
+    this._bell(GLASS_HZ[i + schritt], { ...glas, when: rast, gain: glas.gain * zweiter });
+  },
+
+  /** Ein Element weigert sich: ein trockener Doppelschlag wie auf Holz, fast ohne Hall. */
+  weigern() {
+    const schlag = { gain: 0.05, attack: 0.002, decay: 0.058, partials: [[1, 1], [2.42, 0.22]], wet: 0.04 };
+    this._bell(640, schlag);
+    this._bell(540, { ...schlag, when: 0.09 });
   },
 
   /** Ein Schritt der Führung ist geschafft (fuehrung.geschafft): zwei leise, helle Glockentöne aufwärts. */
@@ -246,6 +313,13 @@ const audio = {
     const glocke = [[1, 1], [2, 0.14]];
     this._bell(STERN_HZ[3], { gain: 0.026, attack: 0.004, decay: 1.1, partials: glocke, wet: 0.7 });
     this._bell(STERN_HZ[5], { when: 0.09, gain: 0.02, attack: 0.004, decay: 1.4, partials: glocke, wet: 0.8 });
+  },
+
+  /**
+   * Ein Knopf ist angetippt (knopfwerk.taste): ein kurzer, weicher Ton; hoeher: eine Terz höher, für die Hauptknöpfe.
+   */
+  taste(hoeher = false) {
+    this._bell(STERN_HZ[hoeher ? 3 : 2], { gain: 0.018, attack: 0.002, decay: 0.16, partials: [[1, 1], [2, 0.14]], wet: 0.3 });
   },
 
   /** Ziel getroffen: Ton passend zur Farbe. */

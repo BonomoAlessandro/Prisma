@@ -12,6 +12,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
@@ -23,6 +24,9 @@ import * as L from '../src/logik.js';
 import { REISE as REISE_DATEN, UEBUNGEN as UEBUNGEN_DATEN } from '../src/daten/level.js';
 import { sprachen } from '../tools/texte.mjs';
 import { uebersetzer } from '../src/texte/uebersetzung.js';
+import { huelle, stuetzpunkte } from '../src/umriss.js';
+import * as WALD from '../src/waldhilfe.js';
+import * as WUERMCHEN from '../src/wuermchen.js';
 
 /** Deutsche Texte der Übersetzungsschicht (Schritte der Führung sind seit Ticket 07 Schlüssel). */
 const deutsch = uebersetzer(sprachen(), 'de');
@@ -671,7 +675,26 @@ console.log('Führung im Dorf (Schritte)');
           assert.ok(['combiner', 'target'].includes(am(l, z).type), `${l.name}: farbe an ${z} (${am(l, z).type})`);
         }
       }
+      // ziel: wohin das Licht nach dem Satz soll, nie das Element im Lichtkegel
+      for (const z of L.schrittZiele(s)) {
+        assert.ok(['target', 'prism'].includes(am(l, z)?.type) && !zellen.includes(z), `${l.name}: ziel ${z}`);
+      }
+      // rezept: eine Erklärung an einem Kristall
+      if (s.rezept !== undefined) {
+        assert.ok(s.rezept === true && s.weiter === 'erklaerung' && zellen.length === 1 && am(l, zellen[0]).type === 'target', `${l.name}: rezept`);
+      }
     }
+  });
+  test('Schritte: ein Ziel nennt der Satz, und wartet er auf den Strahl zu einem Kristall oder Prisma, ist es das', () => {
+    assert.deepEqual(gefuehrt.map(l => l.schritte.map(s => L.schrittZiele(s).join(' '))),
+      [['5,4', '', ''], ['4,4', '4,1 6,2 6,4'], ['', '4,0', '4,4'], ['', '3,3', '', '6,2']]);
+    for (const l of gefuehrt) for (const s of l.schritte.filter(q => q.trifft)) {
+      if (['target', 'prism'].includes(am(l, s.trifft).type)) assert.deepEqual(L.schrittZiele(s), [s.trifft], l.name);
+    }
+    for (const l of gefuehrt) { // im letzten Schritt alle Kristalle, die noch auf ihr Licht warten könnten, sonst keiner doppelt
+      for (const s of l.schritte) assert.equal(new Set(L.schrittZiele(s)).size, L.schrittZiele(s).length, l.name);
+    }
+    assert.deepEqual(gefuehrt.flatMap(l => l.schritte.filter(s => s.rezept).map(s => s.text)), ['fuehrung.schritt.mischung.3']);
   });
   test('Schritte: ein festes Element zum Antippen hat kein drehbares im Nachbarfeld (Handy: das drehbare gewönne)', () => {
     for (const l of gefuehrt) for (const s of l.schritte.filter(q => q.weiter === 'antippen')) {
@@ -691,50 +714,44 @@ console.log('Führung im Dorf (Schritte)');
     const typ = (n, z) => am(u(n), z).type, zelle = (q) => `${q.x},${q.z}`;
     assert.deepEqual(L.LEVELS.slice(0, L.TUTORIAL_COUNT).map(q => q.name),
       ['Erstes Licht', 'Brechung', 'Farbenlehre', 'Mischung']);
-    // Erstes Licht (neu mit Ticket 01 von .scratch/tutorial-neu/): das Ziel (Erklärung mit Lichtkegel auf dem
-    // Kristall), Tippen dreht (bis das Licht den festen Spiegel trifft), den festen Spiegel antippen (er wackelt),
+    // Erstes Licht: Tippen dreht (bis das Licht den festen Spiegel trifft), den festen Spiegel antippen (er wackelt),
     // rund gegen eckig und zurückdrehen: Der hintere Spiegel steht eine Stufe zu weit, einmal zurück löst die Übung
     const e = u('Erstes Licht'), es = e.schritte;
-    assert.equal(art('Erstes Licht'), 'erklaerung strahl antippen drehen-zurück');
-    assert.equal(am(e, es[0].bei).type, 'target');
-    assert.ok(am(e, es[1].bei).type === 'mirror' && L.isRotatable(am(e, es[1].bei)) && es[1].trifft === es[2].bei);
-    assert.ok(am(e, es[2].bei).type === 'mirror' && am(e, es[2].bei).fixed, 'fester Spiegel zum Antippen');
-    assert.ok(/eckig/.test(deutsch(es[2].text)) && /[Ee]ckige.*runde/.test(deutsch(es[3].text)), 'rund gegen eckig');
-    assert.equal(L.mod8(am(e, es[3].bei).rot - 1) % 4, e.solution[es[3].bei] % 4, 'eine Stufe zu weit');
-    assert.deepEqual(Object.keys(e.solution).sort(), [es[1].bei, es[3].bei].sort(), 'genau die beiden runden Spiegel');
-    // Brechung: der Block (Erklärung, zu Beginn fällt das Licht auf ihn), den Spiegel drehen, bis das Licht das Prisma
-    // trifft, das Prisma (Erklärung), es drehen bis zur Lösung
-    const b = u('Brechung'), bs = b.schritte;
-    assert.equal(art('Brechung'), 'erklaerung strahl erklaerung drehen');
-    assert.ok(typ('Brechung', bs[0].bei) === 'blocker' && L.strahlTrifft(L.traceBeams(L.createBoard(b)),
-      L.createBoard(b).elements.find(q => zelle(q) === bs[0].bei)), 'zu Beginn fällt das Licht auf den Block');
-    assert.ok(typ('Brechung', bs[1].bei) === 'mirror' && typ('Brechung', bs[1].trifft) === 'prism');
-    assert.ok(bs[2].bei === bs[1].trifft && bs[3].bei === bs[1].trifft, 'Erklärung und Drehung am Prisma');
-    // Farbenlehre: der Filter, der Ring an den Kristallen (zu Beginn flackert dort eine falsche Farbe), das Grün an
-    // seinen Platz, dann der Spiegel der roten Lampe
-    const f = u('Farbenlehre'), fs = f.schritte, fr = L.traceBeams(L.createBoard(f)), fb = L.createBoard(f);
-    assert.equal(art('Farbenlehre'), 'erklaerung erklaerung strahl drehen');
-    assert.equal(typ('Farbenlehre', fs[0].bei), 'filter');
-    assert.ok([].concat(fs[1].bei).every(z => typ('Farbenlehre', z) === 'target'), 'Ring: die Kristalle');
-    assert.ok([].concat(fs[1].bei).some(z => {
-      const t = fb.elements.find(q => zelle(q) === z), hit = fr.hits.get(t.id) ?? 0;
-      return hit && hit !== t.color;
-    }), 'zu Beginn eine falsche Farbe in einem Ring');
+    assert.equal(art('Erstes Licht'), 'strahl antippen drehen-zurück');
+    assert.ok(/Kristall/.test(deutsch(es[0].text)), 'der erste Satz nennt das Ziel');
+    assert.ok(am(e, es[0].bei).type === 'mirror' && L.isRotatable(am(e, es[0].bei)) && es[0].trifft === es[1].bei);
+    assert.ok(am(e, es[1].bei).type === 'mirror' && am(e, es[1].bei).fixed, 'fester Spiegel zum Antippen');
+    assert.ok(/eckig/.test(deutsch(es[1].text)) && /[Ee]ckige.*runde/.test(deutsch(es[2].text)), 'rund gegen eckig');
+    assert.equal(L.mod8(am(e, es[2].bei).rot - 1) % 4, e.solution[es[2].bei] % 4, 'eine Stufe zu weit');
+    assert.deepEqual(Object.keys(e.solution).sort(), [es[0].bei, es[2].bei].sort(), 'genau die beiden runden Spiegel');
+    // Brechung: den Spiegel drehen, bis das Licht das Prisma trifft (zu Beginn fällt es auf den Block, der Satz nennt
+    // ihn), dann das Prisma bis zur Lösung
+    const b = u('Brechung'), bs = b.schritte, bb = L.createBoard(b);
+    assert.equal(art('Brechung'), 'strahl drehen');
+    assert.ok(L.strahlTrifft(L.traceBeams(bb), bb.elements.find(q => q.type === 'blocker')) && /Block/.test(deutsch(bs[0].text)),
+      'zu Beginn fällt das Licht auf den Block');
+    assert.ok(typ('Brechung', bs[0].bei) === 'mirror' && typ('Brechung', bs[0].trifft) === 'prism');
+    assert.ok(bs[1].bei === bs[0].trifft && /Prisma/.test(deutsch(bs[1].text)), 'Drehung am Prisma');
+    // Farbenlehre: der Ring am Kristall (zu Beginn flackert dort eine falsche Farbe), das Grün aus dem Filter an seinen
+    // Platz, dann der Spiegel der roten Lampe
+    const f = u('Farbenlehre'), fs = f.schritte, fb = L.createBoard(f), fr = L.traceBeams(fb);
+    assert.equal(art('Farbenlehre'), 'erklaerung strahl drehen');
+    const ring = fb.elements.find(q => zelle(q) === fs[0].bei), hit = fr.hits.get(ring.id) ?? 0;
+    assert.ok(ring.type === 'target' && hit && hit !== ring.color, 'zu Beginn eine falsche Farbe in seinem Ring');
+    assert.ok(f.elements.some(q => q.type === 'filter') && /Filter/.test(deutsch(fs[1].text)), 'der Filter');
     assert.ok(f.elements.some(q => q.type === 'source' && q.color && q.color !== 'white'), 'farbige Lampe');
-    assert.ok(typ('Farbenlehre', fs[2].bei) === 'mirror' && typ('Farbenlehre', fs[3].bei) === 'mirror');
-    // Mischung: den Kristall antippen (er zeigt sein Rezept), der Spiegel, bis Rot und Grün ihn zusammen treffen, der
-    // Kombinator (Erklärung), ihn drehen bis zur Lösung
+    assert.ok(typ('Farbenlehre', fs[1].bei) === 'mirror' && typ('Farbenlehre', fs[2].bei) === 'mirror');
+    // Mischung: den Kristall antippen (er zeigt sein Rezept), der Spiegel, bis Rot und Grün ihn zusammen treffen, eine
+    // Erklärung dazu, der Kombinator bis zur Lösung
     const m = u('Mischung'), ms = m.schritte;
     assert.equal(art('Mischung'), 'antippen strahl erklaerung drehen');
     assert.ok(typ('Mischung', ms[0].bei) === 'target' && ms[1].trifft === ms[0].bei && ms[1].farbe === 'yellow');
-    assert.ok(typ('Mischung', ms[2].bei) === 'combiner' && ms[3].bei === ms[2].bei);
-    // Hinweise nebenbei: Kamera und Neustart in «Brechung», sonst keine
-    assert.deepEqual(Object.fromEntries(L.LEVELS.slice(0, L.TUTORIAL_COUNT).filter(q => q.nebenbei).map(q => [q.name, q.nebenbei])),
-      { Brechung: ['kamera', 'neustart'] });
+    assert.ok(ms[2].bei === ms[0].bei && typ('Mischung', ms[3].bei) === 'combiner');
+    // Hinweise nebenbei: die Kamera nur in «Brechung», bis man sie einmal gedreht hat (fuehrung.kameraBenutzt)
+    assert.deepEqual(gefuehrt.map(q => q.nebenbei), [undefined, ['kamera'], undefined, undefined]);
     // die Elemente der Lehrinhalte stehen im Lichtkegel eines Schritts
     const beleuchtet = (n, t) => u(n).schritte.some(s => [].concat(s.bei ?? []).some(z => typ(n, z) === t));
-    for (const [n, t] of [['Brechung', 'blocker'], ['Brechung', 'prism'], ['Farbenlehre', 'filter'],
-      ['Farbenlehre', 'target'], ['Mischung', 'target'], ['Mischung', 'combiner']]) {
+    for (const [n, t] of [['Brechung', 'prism'], ['Farbenlehre', 'target'], ['Mischung', 'target'], ['Mischung', 'combiner']]) {
       assert.ok(beleuchtet(n, t), `${n}: ${t}`);
     }
   });
@@ -813,7 +830,15 @@ console.log('Führung im Dorf (Schritte)');
   // Review Ticket 01 von .scratch/tutorial-neu/: Der Test davor folgt nur dem kürzesten Weg. Ein Spieler darf die
   // markierten Elemente aber beliebig drehen (zurück statt vor, mehrmals) und schaltet damit weiter; danach sind sie
   // gesperrt. Kein so erreichbarer Stand darf eine Sackgasse sein, aus der nur noch der Neustart hilft
-  test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
+  // Im Schritt «langes Drücken» dreht nur zurück (fuehrung.nurLang). Ein blosser Tipp zählt nur mit, ab dem dritten
+  // bleibt die Hand in der Schleife stehen; auch aus ihr heraus bringt langes Drücken weiter. Neustart, Verlassen und
+  // Wiederkommen führen auf den Anfang oder denselben Stand
+  // (mit Zähler 0), brauchen also keine eigenen Kanten
+  // schritt(rots, k, tipps): die Stände, in die eine Handlung führt, statt der Rechnung hier (die Führung des Spiels, der
+  // nächste Test); zurück: je Übung ihr Graph
+  const ohneSackgasse = (nachfolger = null) => {
+    let staende = 0, schleifen = 0;
+    const graphen = new Map();
     for (const l of gefuehrt) {
       const s = l.schritte, letzter = s.length - 1, b0 = L.createBoard(l);
       const drehbar = b0.elements.map((e, i) => i).filter(i => L.isRotatable(b0.elements[i]));
@@ -828,28 +853,39 @@ console.log('Führung im Dorf (Schritte)');
         while (k < letzter && s[k].weiter === 'strahl' && L.schrittErfuellt(s[k], { art: 'strahl', board: b, result: r })) k++;
         return k;
       };
-      const schluessel = ([rots, k]) => rots.join() + '|' + k;
-      // alle erreichbaren Stände (Stellungen, Schritt) mit ihren Nachfolgern; geloest: eine Handlung löst
-      const graph = new Map(), start = [drehbar.map(i => stell(b0.elements[i])), ueberspringe(b0, 0)], offen = [start];
+      const schluessel = ([rots, k, tipps]) => rots.join() + '|' + k + '|' + tipps;
+      // alle erreichbaren Stände (Stellungen, Schritt, vergebliche Tipps) mit ihren Nachfolgern; geloest: eine Handlung löst
+      const graph = new Map(), start = [drehbar.map(i => stell(b0.elements[i])), ueberspringe(b0, 0), 0], offen = [start];
       graph.set(schluessel(start), null);
       while (offen.length) {
-        const [rots, k] = offen.pop(), b = brett(rots), nach = [];
-        let geloest = false;
-        if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1)]);
+        const [rots, k, tipps] = offen.pop(), b = brett(rots), nach = [], schleife = L.schrittHandBleibt(s[k], tipps);
+        let geloest = false, lang = false; // lang: langes Drücken löst oder schaltet weiter
+        if (nachfolger) ({ geloest, lang } = nachfolger(l, b, k, tipps, (z) => nach.push([drehbar.map(j => stell(z.board.elements[j])), z.schritt, Math.min(z.vergeblich, L.SCHRITT_GEDULD)])));
+        else if (s[k].weiter === 'erklaerung') nach.push([rots, ueberspringe(b, k + 1), 0]);
         else for (const [i, el] of b.elements.entries()) {
           if (!L.schrittErlaubt(s[k], el)) continue;
           for (const d of L.isRotatable(el) ? [1, -1] : el.fixed || el.type === 'target' ? [0] : []) {
+            if (d && !L.schrittRichtungErlaubt(s[k], d)) {
+              nach.push([rots, k, Math.min(tipps + 1, L.SCHRITT_GEDULD)]);
+              continue;
+            }
             const nb = brett(rots), ne = nb.elements[i];
             if (d) { if (ne.type === 'combiner') ne.dir = L.mod8(ne.dir + d); else ne.rot = L.mod8(ne.rot + d); }
             const r = L.traceBeams(nb);
-            if (d && r.solved) { geloest = true; continue; }
+            if (d && r.solved) { geloest = true; lang ||= d < 0; continue; }
             const e = d ? { art: 'gedreht', el: ne, delta: d } : { art: 'angetippt', el: ne };
             const weiter = k < letzter && (L.schrittErfuellt(s[k], e) || L.schrittErfuellt(s[k], { art: 'strahl', board: nb, result: r }));
-            nach.push([drehbar.map(j => stell(nb.elements[j])), weiter ? ueberspringe(nb, k + 1) : k]);
+            lang ||= weiter && d < 0;
+            nach.push([drehbar.map(j => stell(nb.elements[j])), weiter ? ueberspringe(nb, k + 1) : k, 0]);
           }
         }
-        graph.set(schluessel([rots, k]), { geloest, nach: nach.map(schluessel) });
+        if (schleife) {
+          assert.ok(lang, `${l.name}, Schritt ${k + 1}: Aus der Schleife der Hand heraus bringt langes Drücken nicht weiter`);
+          schleifen++;
+        }
+        graph.set(schluessel([rots, k, tipps]), { geloest, nach: nach.map(schluessel) });
         for (const n of nach) if (!graph.has(schluessel(n))) { graph.set(schluessel(n), null); offen.push(n); }
+        assert.ok(graph.size <= 200, `${l.name}: mehr als 200 Stände, die Suche läuft davon (zuletzt ${schluessel(nach.at(-1))})`); // es sind höchstens einige Dutzend
       }
       // rückwärts: von wo aus lässt sich die Übung noch lösen?
       const gut = new Set();
@@ -860,8 +896,496 @@ console.log('Führung im Dorf (Schritte)');
         }
       }
       const sackgassen = [...graph.keys()].filter(key => !gut.has(key));
-      assert.deepEqual(sackgassen, [], `${l.name}: Sackgassen (Stellungen | Schritt)`);
+      assert.deepEqual(sackgassen, [], `${l.name}: Sackgassen (Stellungen | Schritt | vergebliche Tipps)`);
+      staende += graph.size;
+      graphen.set(l.name, graph);
     }
+    assert.ok(schleifen > 0, 'die Schleife der Hand kommt vor');
+    return { graphen, staende, schleifen };
+  };
+  test('Schritte: unter der Sperre führt keine erlaubte Handlung in eine Sackgasse', () => {
+    const { graphen, staende, schleifen } = ohneSackgasse();
+    for (const [name, graph] of graphen) console.log(`    ${name}: ${graph.size} Stände`);
+    console.log(`    zusammen ${staende} Stände, keine Sackgasse; ${schleifen} davon in der Schleife der Hand`);
+  });
+  // Die Führung des Spiels (src/seite/fuehrung.js) und das Rezept (rezept.js) in Node, für die beiden nächsten Tests. Von
+  // Attrappen kommt, was sie von der übrigen Seite brauchen; das Band und die Grösse des Rezepts fehlen ganz
+  const nichts = () => {};
+  const code = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8')
+    .replace(/^import [^;]*;/gm, '').replace(/^export (?=const)/gm, '').replace(/^export \{[^}]*\};/gm, '');
+  const werte = (p, name, umwelt) => new Function(...Object.keys(umwelt), `${code(p)}\nreturn ${name};`)(...Object.values(umwelt));
+  const baueFuehrung = (dazu) => {
+    const game = { board: null, result: null, objects: new Map() };
+    const umwelt = { ...L, ...WALD, game, huelle, stuetzpunkte, IS_TOUCH: true, FIXED_TIME: null, flow: { state: 'play', solved: false },
+      story: { drives: () => true, inDorf: true, choosing: false, running: false }, sceneLoop: { wake: nichts }, wenigerBewegung: () => false,
+      halten: { zeige: nichts, vorbei: nichts }, wuermchen: { da: false, sitzen: nichts, hinter: nichts }, audio: { schritt: nichts }, beiSprachwechsel: nichts, alsGlobal: nichts, t: (x) => x,
+      ...dazu };
+    let f;
+    const rezept = werte('src/seite/rezept.js', 'rezept', { ...umwelt, fuehrung: { darf: (el) => f.darf(el) } });
+    Object.assign(rezept, { texte: nichts, messe: nichts, platziere: nichts });
+    f = werte('src/seite/fuehrung.js', 'fuehrung', { ...umwelt, rezept });
+    Object.assign(f, { zeichneBand: nichts, zeigeWeiter: nichts, bandTeile: () => ({ satz: { getAnimations: () => [], animate: nichts } }) });
+    // weigern aus feld.js: rot sammelt, was dabei rot wird
+    const rot = [], feld = code('src/seite/brett/feld.js'), stueck = (re) => feld.match(re)?.[0] ?? assert.fail(`${re} nicht gefunden`);
+    const weigern = new Function('fuehrung', 'game', 'isRotatable', 'rot', 'umwelt', `const { audio, haptik, sceneLoop, wenigerBewegung } = umwelt;
+      const eingabeFrei = () => true, weigernde = new Set(), FIXED_EDGE = { color: 'rot' }, roteWelle = (obj) => rot.push(['Welle', obj.zelle]);
+      ${stueck(/^const WEIGERN = .*$/m)}
+      ${stueck(/^function weigern\([\s\S]*?^\}/m)}
+      return (el) => {
+        const u = { sockelRand: isRotatable(el) ? null : { material: { clone: () => 'rot' } } }, obj = { userData: u, rotation: { y: 0 }, zelle: el.x + ',' + el.z };
+        const echt = game.objects;
+        game.objects = { get: (id) => (id === el.id ? obj : echt.get(id)) };
+        weigern(el, true, 'touch');
+        game.objects = echt;
+        if (u.weigern?.mat) rot.push(['Rand', obj.zelle, u.weigern.blitz]);
+      };`)(f, game, L.isRotatable, rot, { ...umwelt, audio: { schritt: nichts, weigern: nichts, ...umwelt.audio }, haptik: { weigerung: nichts } });
+    return { f, game, rezept, weigern, rot };
+  };
+  // Dieselbe Suche mit den Regeln der Führung des Spiels (Sperre, Weiterschalten, vergebliche Tipps) und denen der Eingabe
+  // (eingabe.js, pointerup und langes Drücken): in jedem Stand jedes Element antippen, die freien lang drücken, «Weiter».
+  // Nur die Regeln: Es wird nichts gezeichnet (zeichneBild, pulse, gibFrei tun nichts), und die Uhren laufen nie; das prüft
+  // der nächste Test
+  test('Schritte: die Regeln der Führung im Spiel (ohne Bild und Uhren) führen in genau dieselben Stände, ohne Sackgasse', () => {
+    const ohne = ohneSackgasse();
+    let antworten = 0;
+    const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts });
+    Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: () => { antworten++; }, handEl: { getAnimations: () => [] } });
+    const nachfolger = (l, brett, k, tipps, neu) => {
+      const erg = { geloest: false, lang: false };
+      const handle = (tun) => { // eine Handlung im Stand (Stellungen, Schritt k, vergebliche Tipps)
+        const board = { ...brett, elements: brett.elements.map(e => ({ ...e })) }; // eigene Kopie, das Raster dazu
+        board.grid = new Array(board.size * board.size).fill(null);
+        for (const e of board.elements) board.grid[e.z * board.size + e.x] = e;
+        Object.assign(game, { board, result: L.traceBeams(board), levelIndex: L.LEVELS.indexOf(l) });
+        f.neu(game.levelIndex);
+        f.los = f.sichtbar = true;
+        Object.assign(f, { schritt: k, vergeblich: tipps });
+        tun(board);
+        if (f.fertig) { erg.geloest = true; return 'geloest'; }
+        assert.ok(f.schritt < l.schritte.length, `${l.name}, Schritt ${k + 1}: Die Führung schaltet über den letzten Schritt hinaus`);
+        neu(f);
+        return f.schritt > k ? 'weiter' : 'bleibt';
+      };
+      const drehe = (el, d) => { // rotateElement
+        if (el.type === 'combiner') el.dir = L.mod8(el.dir + d); else el.rot = L.mod8(el.rot + d);
+        game.result = L.traceBeams(game.board);
+        f.gedreht(el, d);
+      };
+      for (const i of brett.elements.keys()) {
+        handle((b) => { // antippen (pointerup)
+          const el = b.elements[i];
+          if (f.beantworte(el, 1)) return;
+          if (L.isRotatable(el) && f.darf(el)) drehe(el, 1);
+          else weigern(el);
+        });
+        if (!L.isRotatable(brett.elements[i])) continue;
+        const lang = handle((b) => { // lang drücken: nur, was frei ist; sonst ist das Loslassen ein Antippen
+          const el = b.elements[i];
+          if (f.darf(el)) { if (!f.beantworte(el, -1)) drehe(el, -1); } else if (!f.beantworte(el, 1)) weigern(el);
+        });
+        erg.lang ||= lang !== 'bleibt';
+      }
+      handle(() => f.beantworte(null, 1)); // daneben
+      handle(() => f.weiter());
+      assert.equal(handle(() => f.kamera()), 'bleibt', 'die Sicht drehen');
+      return erg;
+    };
+    const mit = ohneSackgasse(nachfolger);
+    for (const [name, graph] of ohne.graphen) {
+      assert.deepEqual([...mit.graphen.get(name).keys()].sort(), [...graph.keys()].sort(), `${name}: andere Stände`);
+      for (const [key, v] of graph) {
+        const g = mit.graphen.get(name).get(key), anders = (q) => [...new Set(q.nach.filter(n => n !== key))].sort(); // ohne die Handlungen, die nichts ändern
+        assert.deepEqual([g.geloest, anders(g)], [v.geloest, anders(v)], `${name}: anders weiter ab ${key}`);
+      }
+    }
+    assert.ok(antworten > 0, 'die Antwort auf einen Stein, der nicht dran ist');
+    // der Hinweis zur Kamera nur in der zweiten Übung, und ob die Hand das lange Drücken von Anfang an in Schleife zeigt
+    const kamera = gefuehrt.map(l => { f.neu(L.LEVELS.indexOf(l)); return f.nebenbei.length; });
+    assert.deepEqual(kamera, [0, 1, 0, 0], 'Hinweis zur Kamera');
+    const schleife = [0, 2].map((k) => { f.neu(0); Object.assign(f, { schritt: k, hand: true }); return f.schleift(); });
+    assert.deepEqual(schleife, [false, true], 'Schleife der Hand');
+    console.log(`    ${ohne.staende} Stände`);
+  });
+  // Und jede Übung einmal von vorn bis zum Lösen, wie ein Spieler, der vor jedem Schritt noch einen falschen Stein antippt:
+  // hier mit dem Code, der zeichnet (Lichtkegel, Ziele, Puls, Hand, Rezept offen halten), und mit laufenden Uhren, auf
+  // einem Dokument aus Attrappen und Modellen aus Kästen (three rechnet echt). Geprüft: Nichts wirft; je Schritt stehen
+  // Kegel, Ziele und Rezept, wo sie sollen; das Licht holt den Kegel sofort an den Kristall; mit «Weiter» ist das Rezept
+  // zu; nach dem Lösen bleibt nichts übrig. Wie es aussieht, prüft der Test nicht (geschichte-probe.mjs --dorf)
+  test('Schritte: die Führung des Spiels zeichnet jede Übung bis zum Lösen durch (Dokument aus Attrappen)', () => {
+    const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
+    const zelle = (el) => `${el.x},${el.z}`;
+    // Uhren: setTimeout und das Ende der Animationen, in der Reihenfolge ihrer Zeit
+    let jetzt = 0, nummer = 0;
+    const uhren = new Map(), setze = (tun, ms = 0) => { uhren.set(++nummer, { wann: jetzt + ms, tun }); return nummer; };
+    const loesche = (id) => uhren.delete(id);
+    class Teil { // ein Element im Dokument
+      constructor(klasse = '') {
+        Object.assign(this, { kinder: [], oben: null, attr: { class: klasse }, style: {}, dataset: {} });
+        const klassen = (tun) => { const k = new Set(this.attr.class.split(' ').filter(Boolean)); tun(k); this.attr.class = [...k].join(' '); };
+        this.classList = { contains: (k) => this.attr.class.split(' ').includes(k), add: (...n) => klassen((k) => n.forEach((q) => k.add(q))),
+          remove: (...n) => klassen((k) => n.forEach((q) => k.delete(q))),
+          toggle: (n, an = !this.classList.contains(n)) => klassen((k) => (an ? k.add(n) : k.delete(n))) };
+      }
+      get children() { return this.kinder; }
+      get firstElementChild() { return this.kinder[0] ?? null; }
+      append(...teile) { for (const q of teile) { q.remove(); q.oben = this; this.kinder.push(q); } }
+      remove() { if (this.oben) this.oben.kinder = this.oben.kinder.filter((q) => q !== this); this.oben = null; }
+      querySelector(s) { for (const q of this.kinder) { const da = q.classList.contains(s.slice(1)) ? q : q.querySelector(s); if (da) return da; } return null; }
+      setAttribute(n, wert) { this.attr[n] = String(wert); }
+      getAttribute(n) { return this.attr[n] ?? null; }
+      getBoundingClientRect() { return {}; }
+      cloneNode(tief) {
+        const q = new Teil();
+        Object.assign(q, { attr: { ...this.attr }, style: { ...this.style }, dataset: { ...this.dataset } });
+        if (tief) q.append(...this.kinder.map((k) => k.cloneNode(true)));
+        return q;
+      }
+      getAnimations() { return []; }
+      animate(bilder, zeit) { const a = {}, id = setze(() => a.onfinish?.(), zeit.duration ?? zeit); a.cancel = () => loesche(id); return a; }
+    }
+    const camera = new THREE.PerspectiveCamera(40, 393 / 873, 0.1, 100);
+    camera.position.set(0, 14, 9);
+    camera.lookAt(0, 0, 0);
+    const { f, game, rezept } = baueFuehrung({ THREE, camera, canvasEl: { clientWidth: 393, clientHeight: 873 },
+      document: { createElementNS: () => new Teil() }, getComputedStyle: () => ({ opacity: '1' }), setTimeout: setze, clearTimeout: loesche });
+    Object.assign(rezept, { el: new Teil(), vorlesen: {} });
+    f.baueBild = function () { // im Spiel aus HTML
+      const teile = ['fz-loecher', 'fz-scheine', 'fz-hand'].map((k) => new Teil(k));
+      this.bild = new Teil();
+      this.bild.append(...teile);
+      this.handEl = teile[2];
+      this.handEl.style.display = 'none';
+      const hand = new Teil('fz-tippen');
+      hand.append(new Teil('fz-welle'), new Teil('fz-finger'));
+      this.handEl.append(hand);
+    };
+    const kasten = (b, h) => new THREE.Mesh(new THREE.BoxGeometry(b, h, b), new THREE.MeshBasicMaterial());
+    let antworten = 0;
+    for (const l of gefuehrt) {
+      const board = L.createBoard(l), hell = new Set();
+      Object.assign(game, { board, result: L.traceBeams(board), levelIndex: L.LEVELS.indexOf(l), objects: new Map(board.elements.map((element) => {
+        const obj = new THREE.Group(), pivot = new THREE.Group(), gem = element.type === 'target' ? kasten(0.4, 0.5) : null;
+        pivot.add(kasten(0.6, 0.6));
+        obj.add(kasten(0.8, 0.2), pivot, ...(gem ? [gem] : []));
+        obj.position.set((element.x - 3) * 1.2, 0, (element.z - 3) * 1.2);
+        obj.userData = { element, pivot, gem };
+        return [element.id, obj];
+      })) });
+      const wo = (was) => `${l.name}, Schritt ${f.schritt + 1}: ${was}`;
+      const laufe = (ms) => { // die Schleife des Spiels: Uhren, dann platziere
+        for (const ende = jetzt + ms; jetzt < ende;) {
+          jetzt += 50;
+          for (let dran; (dran = [...uhren].filter(([, u]) => u.wann <= jetzt).sort(([, a], [, b]) => a.wann - b.wann)[0]);) { uhren.delete(dran[0]); dran[1].tun(); }
+          if (f.sichtbar) f.platziere();
+        }
+      };
+      const licht = () => { // updateTargetGoals: Das Licht ist angekommen
+        for (const el of board.elements.filter((e) => e.type === 'target')) {
+          if (game.result.hits.get(el.id) !== el.color) hell.delete(el);
+          else if (!hell.has(el)) { hell.add(el); f.licht(el); }
+        }
+      };
+      const tippe = (el, d = 1) => { // pointerup, langes Drücken
+        rezept.getippt(d > 0 ? el : null);
+        if (f.beantworte(el, d) || !el) return;
+        if (!L.isRotatable(el) || !f.darf(el)) { antworten += f.nichtDran(el); f.angetippt(el); return; }
+        if (el.type === 'combiner') el.dir = L.mod8(el.dir + d); else el.rot = L.mod8(el.rot + d);
+        game.result = L.traceBeams(board);
+        f.gedreht(el, d);
+      };
+      f.neu(game.levelIndex);
+      licht();
+      f.start();
+      for (let n = 0; !f.fertig; n++) {
+        assert.ok(n < 30, wo('kommt nicht weiter'));
+        laufe(1000);
+        const s = f.aktuell(), k = f.schritt, zellen = L.schrittZellen(s), offen = () => (rezept.ziel ? zelle(rezept.ziel) : null);
+        assert.deepEqual(f.kegel.map((q) => zelle(q.el)), zellen, wo('Lichtkegel'));
+        const ziele = [...L.schrittZiele(s), ...L.schrittZiele(l.schritte[k - 1]).filter((z) => zellen.includes(z))];
+        assert.deepEqual(f.ziele.map((q) => zelle(q.el)), ziele, wo('Ziele'));
+        assert.ok(f.ziele.every((q) => /^M.*Z$/.test(q.loch.firstElementChild.getAttribute('d'))), wo('Umriss der Ziele'));
+        // Die Bewegung des langen Drückens hängt an .schleife: Ohne die Klasse käme die Hand mitten im Füllen des Rings
+        const geste = L.schrittGeste(s), hand = [f.handEl.dataset.art, f.handEl.classList.contains('schleife')];
+        if (geste) assert.deepEqual(hand, geste === 'tippen' ? ['tippen', false] : ['halten', true], wo('Hand'));
+        tippe(board.elements.find((el) => !f.darf(el) && (L.isRotatable(el) || el.fixed)));
+        assert.equal(f.schritt, k, wo('Ein falscher Stein schaltet weiter'));
+        assert.ok(f.bild.classList.contains('dunkel'), wo('Abdunkeln'));
+        if (s.weiter === 'erklaerung') {
+          laufe(6000);
+          assert.equal(offen(), s.rezept ? zellen[0] : null, wo('Rezept zur Erklärung'));
+          f.weiter();
+          assert.equal(offen(), null, wo('Rezept nach «Weiter»'));
+        } else {
+          const erster = l.name === 'Mischung' && k === 1; // gleich nach dem Antippen des Kristalls
+          laufe(erster ? 5000 : 100);
+          if (erster) assert.equal(offen(), null, wo('Das Rezept ist von selbst zugegangen'));
+          if (erster) { f.vorzeigen = true; f.zeigeHand(); f.zeichneBild(); } // sie ging inzwischen in ihre Pause
+          tippe(board.elements.find((el) => zelle(el) === zellen[0]), s.richtung ?? 1);
+          laufe(150);
+          licht();
+          const am = f.aktuell() && L.schrittZellen(f.aktuell()), kristall = [...hell].map(zelle).includes(am?.[0]);
+          if (f.schritt > k && kristall) assert.deepEqual([f.wechselt, zelle(f.kegel[0].el)], [false, am[0]], wo('Der Kegel wandert mit dem Licht'));
+        }
+      }
+      laufe(2000);
+      const reste = ['.fz-loecher', '.fz-scheine'].map((q) => f.bild.querySelector(q).children.length);
+      assert.deepEqual([reste, f.gehende.length, f.handEl.style.display, f.bild.style.display, rezept.gehalten], [[0, 0], 0, 'none', 'none', null], wo('Reste nach dem Lösen'));
+    }
+    assert.ok(antworten > 0, 'Antwort auf einen Stein, der nicht dran ist');
+  });
+  // Rot im Dorf (weigern in feld.js): was beim Antippen jedes Steins rot wird, Schritt für Schritt
+  test('«Nein» im Dorf: rot antwortet nur, was fest steht, auch in der Lektion, und der Rand blitzt dort schwächer als in den Welten', () => {
+    const rotIn = (uebung, schritt) => {
+      const { f, game, weigern, rot } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts });
+      const board = L.createBoard(L.LEVELS[uebung]);
+      Object.assign(game, { board, result: L.traceBeams(board), levelIndex: uebung });
+      Object.assign(f, { zeichneBild: nichts, pulse: nichts, gibFrei: nichts, nimmSchein: nichts, handEl: { getAnimations: () => [] } });
+      const art = (el) => `${{ mirror: el.fixed ? 'fester Spiegel' : 'Spiegel', target: 'Kristall', source: 'Lampe' }[el.type] ?? el.type}`, aus = {};
+      for (const el of board.elements) {
+        f.neu(uebung);
+        Object.assign(f, { los: true, sichtbar: true, schritt });
+        if (L.isRotatable(el) && f.darf(el)) continue; // er dreht
+        rot.length = 0;
+        weigern(el);
+        aus[art(el)] = rot.map(([was, , blitz]) => was + (blitz ? ` ${blitz}` : '')).join(', ') || '–';
+      }
+      return aus;
+    };
+    // Schritt 1: der vordere Spiegel ist dran, der hintere nicht; Schritt 2 (die Lektion): der feste Spiegel ist dran
+    for (const k of [0, 1]) assert.deepEqual(rotIn(0, k), { Lampe: 'Welle, Rand 1', Spiegel: '–', 'fester Spiegel': 'Welle, Rand 1', Kristall: '–' }, `Schritt ${k + 1}`);
+    const wald = L.LEVELS.findIndex((l) => !l.tutorial && !l.dim && ['mirror', 'target'].every((art) => l.elements.some((e) => e.type === art && (e.fixed || art === 'target'))));
+    const drueben = rotIn(wald, 0);
+    assert.ok(drueben.Kristall && drueben['fester Spiegel'] && drueben.Lampe);
+    assert.deepEqual([...new Set(Object.values(drueben))], ['Welle, Rand 4'], 'ausserhalb des Dorfs');
+  });
+  test('Töne der Lektion: zuerst der Schlag des festen Spiegels, der des geschafften Schritts 0,42 s später', () => {
+    const toene = () => {
+      const folge = [];
+      let jetzt = 0;
+      const { f, game, weigern } = baueFuehrung({ THREE: { Vector3: class {} }, clearTimeout: nichts,
+        setTimeout: (tun, ms) => { const alt = jetzt; jetzt = ms / 1000; tun(); jetzt = alt; return 0; },
+        audio: { schritt: () => folge.push(['Schritt', jetzt]), weigern: () => folge.push(['Schlag', jetzt]) } });
+      const board = L.createBoard(L.LEVELS[0]);
+      Object.assign(game, { board, result: L.traceBeams(board), levelIndex: 0 });
+      f.neu(0);
+      Object.assign(f, { zeichneBild: nichts, beginneSchritt: nichts, nimmSchein: nichts, los: true, sichtbar: true, schritt: 1 });
+      weigern(board.elements.find((el) => el.fixed));
+      return folge;
+    };
+    assert.deepEqual(toene(), [['Schlag', 0], ['Schritt', 0.42]]);
+  });
+  // Jedes Mal, wenn die Hand kommt, beginnen ihr Anflug und ihre Bewegung von vorn
+  test('Hand: wer geht, verliert zuerst seine Form, der Stil wird gerechnet, dann erst ist er verborgen; ihr Anflug wartet auf die Ebene', () => {
+    const { f } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts }), log = [], stil = { display: '' }, daten = { art: 'tippen' };
+    f.handEl = { getBoundingClientRect: () => log.push('Stil'),
+      style: { get display() { return stil.display; }, set display(v) { stil.display = v; log.push(`display ${v}`); } },
+      dataset: { get art() { return daten.art; }, set art(v) { daten.art = v; log.push(`Form ${v}`); } } };
+    f.wechsleHand(null, '', true);
+    assert.deepEqual(log.splice(0), ['Form ', 'Stil', 'display none'], 'sonst liefe die alte Bewegung unter der verborgenen Hand weiter');
+    f.wechsleHand(null, '', true);
+    assert.ok(!log.splice(0).includes('Stil'), 'schon weg: nichts zu rechnen');
+    f.wechsleHand({}, 'tippen', false);
+    assert.deepEqual(log.splice(0), ['Form tippen', 'display ']);
+    const ebene = (delay, currentTime = 0, id = 'ebene') => ({ id, currentTime, effect: { getTiming: () => ({ delay }) } });
+    const anflug = (hand, ...animationen) => {
+      const zeiten = [{ currentTime: 40 }, { currentTime: 40 }];
+      f.handEl.getAnimations = () => zeiten;
+      Object.assign(f, { hand, bild: { getAnimations: () => animationen } });
+      f.anflugMitEbene();
+      return zeiten.map((a) => a.currentTime);
+    };
+    assert.deepEqual([anflug(true, ebene(200)), anflug(true), anflug(false, ebene(200))], [[-200, -200], [40, 40], [40, 40]]);
+    assert.deepEqual([anflug(true, ebene(200, 150)), anflug(true, ebene(200, 260))], [[-50, -50], [40, 40]], 'nur der Rest des Verzugs; blendet die Ebene schon ein, läuft die Hand weiter');
+    assert.deepEqual([anflug(true, ebene(900, 0, '')), anflug(true, ebene(900, 0, ''), ebene(200)), anflug(true, ebene(200, 260), ebene(200))],
+      [[40, 40], [-200, -200], [-200, -200]], 'nur die Animation aus imFall, die letzte gilt');
+    // Menü oder Übersicht zu, die Kopfzeile ist wieder da (zeigen): erst kommt die Hand, dann wartet ihr Anflug auf die Ebene
+    const kommt = [{ currentTime: 40 }];
+    f.handEl.getAnimations = () => [];
+    Object.assign(f, { hand: false, bild: { getAnimations: () => [ebene(200)] },
+      zeigeHand() { this.hand = true; }, zeichneBild() { if (this.hand) this.handEl.getAnimations = () => kommt; } });
+    f.zeigen();
+    assert.equal(kommt[0].currentTime, -200, 'zeigen: der Anflug beginnt mit der Ebene');
+    const imFall = code('src/seite/geschichte/geschichte.js').match(/^  imFall\([\s\S]*?^  \},/m)[0];
+    assert.match(imFall, /#fuehrung'[\s\S]*id: 'ebene', duration: 300, delay: 200[\s\S]*fuehrung\.anflugMitEbene\(\);/, 'nach dem Fall auch, sobald die Ebene ihren Verzug hat');
+  });
+  // Der Satz nach dem festen Spiegel wartet, bis dieser ausgewackelt hat
+  test('Satz im Band: nach dem festen Spiegel erst nach dem Wackeln (480 ms, nur in «Erstes Licht», Schritt 2), sonst nach 120 ms', () => {
+    const sek = +code('src/seite/brett/feld.js').match(/^const WEIGERN = \{ dauer: ([\d.]+),/m)[1];
+    // je Schritt ausser dem letzten: ihn schaffen, dann die Zeiten (ms), zu denen das Band den alten Satz ausblendet (aus),
+    // den neuen zeigt (satz) und der Schritt gewechselt ist (kegel)
+    const zeiten = gefuehrt.map((l) => l.schritte.slice(0, -1).map((s, k) => {
+      let jetzt = 0;
+      const uhren = [], { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
+        setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) });
+      const board = L.createBoard(l), el = board.elements.find((e) => `${e.x},${e.z}` === L.schrittZellen(s)[0]), aus = {};
+      Object.assign(game, { board, result: L.traceBeams(board), levelIndex: L.LEVELS.indexOf(l) });
+      f.neu(game.levelIndex);
+      Object.assign(f, { los: true, sichtbar: true, schritt: k, zeichneBild: nichts, nimmSchein: nichts, zeigeHand: nichts });
+      f.zeichneBand = () => {
+        if (f.satzWechselt && !f.satzHaelt) aus.aus ??= jetzt;
+        if (aus.aus !== undefined && !f.satzWechselt) aus.satz ??= jetzt;
+        if (!f.wechselt) aus.kegel ??= jetzt;
+      };
+      const e = { erklaerung: { art: 'weiter' }, antippen: { art: 'angetippt', el } }[s.weiter] ?? { art: 'strahl', board, result: { solved: false } };
+      if (e.art === 'strahl') f.geschafft(s), f.schritt++, f.beginneSchritt(true); // der Strahl traf
+      else assert.ok(f.ereignis(e), `${l.name}, Schritt ${k + 1}`);
+      for (; jetzt <= 700; jetzt += 10) uhren.forEach((u, i) => { if (u?.wann <= jetzt) { uhren[i] = null; u.tun(); } });
+      return [aus.aus, aus.satz, aus.kegel].join(' ');
+    }));
+    const immer = '0 120 600', nach = `${sek * 1000 - 60} ${sek * 1000 + 60} 600`;
+    assert.deepEqual(zeiten, [[immer, nach], [immer], [immer, immer], [immer, immer, immer]]);
+  });
+  // wuermchen: das Objekt aus brett.js mit einer Uhr der Lichtwelle (uShockT, 99: Ruhe)
+  test('wuermchen: zwölf über den Kräutern hinten und an den Seiten, die langsam schweben und glimmen', () => {
+    const { WUERMCHEN: w, wuermchenPlaetze, wuermchenBild } = WUERMCHEN, halb = 4.2, innen = halb + 0.2, aussen = halb + 0.7 - 0.13;
+    const plaetze = wuermchenPlaetze((innen + aussen) / 2), streifen = (x) => Math.abs(x) >= innen - 0.05 && Math.abs(x) <= aussen + 0.05;
+    assert.equal(plaetze.length, 12);
+    const seiten = { hinten: 0, links: 0, rechts: 0 };
+    for (const p of plaetze) {
+      const hinten = p.z < 0 && streifen(p.z);
+      seiten[hinten ? 'hinten' : p.x < 0 ? 'links' : 'rechts']++;
+      assert.ok(hinten ? Math.abs(p.x) < aussen : streifen(p.x) && p.z < halb / 2, `nicht über dem Feld und nicht vorn: ${p.x}, ${p.z}`);
+      assert.ok(p.y >= 0.25 && p.y <= 0.6);
+      let weit = 0, hell = [], hoch = [];
+      for (let t = 0; t < 40; t += 0.05) {
+        const a = wuermchenBild(p, t), b = wuermchenBild(p, t + 0.05), c = wuermchenBild(p, t + 0.1);
+        weit = Math.max(weit, Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 0.05);
+        hell.push(a.hell);
+        if (b.hell > a.hell && b.hell >= c.hell) hoch.push(t);
+        assert.ok(Math.hypot(a.x - p.x, a.y - p.y, a.z - p.z) < 0.1, 'bleibt an seinem Platz');
+      }
+      const takt = (hoch.at(-1) - hoch[0]) / (hoch.length - 1);
+      assert.ok(weit > 0.02 && weit <= 0.05, `${weit} je Sekunde`);
+      assert.ok(takt >= 2.35 && takt <= 4.05, `glimmt alle ${takt} s`);
+      assert.ok(Math.max(...hell) <= w.hell && Math.max(...hell) > 0.4 && Math.min(...hell) > 0.08);
+    }
+    assert.deepEqual(seiten, { hinten: 6, links: 3, rechts: 3 });
+    assert.deepEqual(wuermchenPlaetze(4.585), wuermchenPlaetze(4.585), 'immer dieselben');
+  });
+  test('wuermchen: vor der ersten gelösten Übung keine, nach ihrer Lichtwelle bleiben sie bis zum Bergwald; das Dorf von vorn: wieder keine', () => {
+    const text = code('src/seite/brett/brett.js').match(/^const wuermchen = [\s\S]*?^\};/m)[0], shockUniforms = { uShockT: { value: 99 } };
+    let jetzt = 0;
+    const da = new Function('shockUniforms', 'SHOCK_REST_S', 'BED', 'FIXED_TIME', 'performance', 'wuermchenPlaetze', 'wuermchenBild',
+      `${text}\nreturn wuermchen;`);
+    const baue = (fest = null) => da(shockUniforms, 8, { herbs: [4.4, 4.77] }, fest, { now: () => jetzt },
+      WUERMCHEN.wuermchenPlaetze, WUERMCHEN.wuermchenBild);
+    const wuermchen = baue(), feld = () => ({ setXYZ: nichts, setX: nichts }), netz = { geometry: { attributes: { position: feld(), aHell: feld() } } };
+    const story = { drives: () => true, inDorf: true, choosing: false, running: false, grade: 'leicht', steps: [{ c: 0 }], step: 0, stand: { geloest: [], gesehen: [] } };
+    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, setTimeout: () => 0, clearTimeout: nichts, wuermchen, story });
+    f.zeichneBild = nichts;
+    const neu = (i) => { Object.assign(game, { board: L.createBoard(L.LEVELS[i]), levelIndex: i }); f.neu(i); };
+    const bild = (ms, welle = 99) => { shockUniforms.uShockT.value = welle; for (const bis = jetzt + ms; jetzt < bis;) { jetzt += 20; wuermchen.bild(netz); } return +wuermchen.staerke.toFixed(2); };
+    neu(0);
+    assert.deepEqual([bild(3000), netz.visible], [0, false]);
+    f.neustart();
+    neu(0);
+    assert.equal(bild(1000), 0, 'Neustart vor dem Lösen');
+    f.beenden();
+    assert.deepEqual([bild(1000), bild(500, 0.5), bild(500, 1.3)], [0, 0, 0], 'vor und mit der Lichtwelle noch nicht');
+    const halb = bild(600, 1.5);
+    assert.ok(halb > 0.4 && halb < 0.6 && netz.visible, `dahinter blenden sie ein (${halb})`);
+    assert.equal(bild(1000), 1);
+    f.neustart();
+    neu(0);
+    assert.equal(bild(20), 1, 'Neustart der gelösten Übung');
+    neu(1);
+    assert.equal(bild(20), 1);
+    f.beenden();
+    assert.equal(bild(20, 0.3), 1, 'die nächste Lichtwelle lässt sie sitzen');
+    neu(3);
+    assert.equal(bild(20), 1);
+    neu(0);
+    assert.deepEqual([bild(2000), netz.visible], [0, false], 'von vorn');
+    neu(2);
+    assert.equal(bild(20), 1, 'aus der Übersicht');
+    story.inDorf = false;
+    neu(L.TUTORIAL_COUNT);
+    assert.equal(bild(20), 0, 'im Bergwald');
+    const fest = baue(4);
+    assert.deepEqual(fest.jetzt(), fest.jetzt(), '?t=');
+    // Unter dem Abdunkeln der Führung bleiben sie im Bild so hell wie ohne
+    const hell = [], ort = { setXYZ: nichts }, imBild = (w, deckt) => { hell.length = 0; w.bild({ geometry: { attributes: { position: ort, aHell: { setX: (i, h) => hell.push(h) } } } });
+      return hell.map((h) => h * (1 - deckt)); };
+    fest.sitzen(true);
+    const ohne = imBild(fest, 0);
+    fest.hinter(0.52);
+    imBild(fest, 0.52).forEach((h, i) => assert.ok(Math.abs(h - ohne[i]) < 1e-9 && hell[i] < 1.2, `${h} statt ${ohne[i]}`));
+    wuermchen.sitzen(true);
+    wuermchen.hinter(0.52);
+    bild(240);
+    assert.ok(wuermchen.unter > 0.2 && wuermchen.unter < 0.32, `mit der Ebene, in 0,5 s (${wuermchen.unter})`);
+    bild(300);
+    assert.ok(Math.abs(wuermchen.unter - 0.52) < 1e-9);
+    assert.ok(code('src/stil/oberflaeche.css').includes('#fuehrung .fz-dunkel { fill: rgb(3, 3, 8); opacity: 0; transition: opacity 0.5s ease; }'), 'die Ebene blendet in 0,5 s');
+  });
+  // Hilfe in den ersten Leveln des Bergwalds. Ein Durchgang im Grad grad, beim Level platz; das Band
+  // selbst fehlt (wald.steht: der Satz ist zu sehen), die Uhren laufen mit laufe
+  const imWald = ({ grad = 'leicht', platz = 0, geloest = [], gesehen = ['prolog', 'angebot', 'wald'], dorf, replay = false } = {}) => {
+    let jetzt = 0;
+    const uhren = [], byName = new Map(L.LEVELS.map((l, i) => [l.name, i])), gesagt = [];
+    const steps = L.STORY_LEVELS[grad].flatMap((namen, c) => namen.map((n) => ({ c, index: byName.get(n) })));
+    const story = { drives: (i) => steps[platz].index === i, inDorf: false, choosing: false, running: false, grade: grad, steps, step: platz, replay,
+      stand: { geloest, gesehen: [...gesehen], dorf }, see(m) { this.stand.gesehen.push(m); } };
+    const flow = { state: 'in', solved: false };
+    const { f, game } = baueFuehrung({ THREE: { Vector3: class {} }, story, flow, clearTimeout: (id) => { if (id) uhren[id - 1] = null; },
+      setTimeout: (tun, ms) => uhren.push({ wann: jetzt + ms, tun }) });
+    Object.assign(f, { nimmSchein: nichts, zeichneBand() { gesagt.push(this.wald?.steht ? this.wald.satz.text : null); }, bild: { style: {}, getAnimations: () => [] }, zeichneBild: nichts });
+    const index = steps[platz].index, board = L.createBoard(L.LEVELS[index]);
+    Object.assign(game, { board, result: L.traceBeams(board), levelIndex: index });
+    f.neu(index);
+    const laufe = (ms) => { for (const ende = jetzt + ms; jetzt < ende;) { jetzt += 10; uhren.forEach((u, i) => { if (u?.wann <= jetzt) { uhren[i] = null; u.tun(); } }); } };
+    return { f, story, flow, board, laufe, satz: () => (f.wald?.steht ? f.wald.satz.text : null), gesagt, steht: () => { flow.state = 'play'; f.start(); } };
+  };
+  test('waldsatz: je ein Satz in den ersten zwei Leveln von «Leicht», im Durchgang und nur bis zum Lösen', () => {
+    const namen = L.STORY_LEVELS.leicht.flat(), nach = (o) => { const w = imWald(o); w.steht(); w.laufe(1000); return w.satz(); };
+    assert.deepEqual([0, 1, 2, 10].map((platz) => nach({ platz })), ['fuehrung.wald.1', 'fuehrung.wald.2', null, null]);
+    assert.deepEqual(namen.slice(0, 2), ['Wasserfarbe', 'Lichtblick']);
+    for (const o of [{ replay: true }, { geloest: ['Wasserfarbe'] }, { grad: 'mittel' }, { grad: 'schwer' }]) assert.equal(nach(o), null, JSON.stringify(o));
+    assert.equal(nach({ platz: 1, geloest: ['Wasserfarbe'] }), 'fuehrung.wald.2');
+  });
+  test('waldsatz: unten; deckte er die Platte, oben, aber nie über den hinteren Steinen (quer bleibt er unten)', () => {
+    const lage = (kasten, oben, unten, kopf = 60) => WALD.satzLage({ kasten: { oben: kasten, hoehe: 44 }, platte: { oben, unten }, kopf, abstand: 8 });
+    assert.equal(lage(500, 200, 480), 'unten', '20 px unter der Platte');
+    assert.deepEqual([lage(488, 200, 480), lage(487, 200, 480)], ['unten', 'oben'], 'unter 8 px Abstand');
+    assert.deepEqual([lage(338, 120, 398), lage(338, 119, 398)], ['oben', 'unten'], 'oben mit 8 px Luft zu beiden Seiten');
+    assert.equal(lage(338, 62, 398, 48), 'unten', 'quer');
+  });
+  test('waldsatz: 0,6 s nachdem das Brett steht, ohne Sperre; weg mit der ersten Drehung, der zweite auch mit dem ersten Kristall', () => {
+    for (const platz of [0, 1]) {
+      const w = imWald({ platz }), dreh = w.board.elements.find((e) => L.isRotatable(e)), kristall = w.board.elements.find((e) => e.type === 'target');
+      w.laufe(2000);
+      assert.equal(w.satz(), null, 'das Brett wächst noch');
+      w.steht();
+      w.laufe(590);
+      assert.equal(w.satz(), null);
+      w.laufe(10);
+      assert.equal(w.satz(), `fuehrung.wald.${platz + 1}`);
+      assert.ok(!w.f.aktiv() && !w.f.hand && w.board.elements.every((e) => w.f.darf(e)) && !w.f.beantworte(kristall, 1), 'nichts ist gesperrt');
+      w.f.angetippt(w.board.elements.find((e) => e.type === 'source'));
+      assert.ok(w.satz(), 'eine Lampe antippen: er bleibt');
+      w.f.angetippt(kristall);
+      assert.equal(w.satz(), platz ? null : 'fuehrung.wald.1', 'ein Kristall');
+      w.f.gedreht(dreh, 1);
+      assert.deepEqual([w.satz(), w.gesagt.at(-1)], [null, null], 'gedreht');
+      w.f.zeigen();
+      w.laufe(3000);
+      assert.equal(w.satz(), null, 'er kommt auf diesem Brett nicht wieder');
+    }
+    // schon im Aufbau gedreht: kein Satz mehr; unter dem Menü wartet er
+    const w = imWald();
+    w.f.gedreht(w.board.elements.find((e) => L.isRotatable(e)), 1);
+    w.steht();
+    w.laufe(2000);
+    assert.equal(w.satz(), null);
+    const m = imWald();
+    m.story.choosing = true;
+    m.steht();
+    m.laufe(2000);
+    assert.equal(m.satz(), null, 'unter dem Menü');
+    m.story.choosing = false;
+    m.f.zeigen();
+    m.laufe(600);
+    assert.equal(m.satz(), 'fuehrung.wald.1');
   });
   test('Schritte: Hinweise nebenbei nur aus NEBENBEI, einmal je Übung', () => {
     for (const l of gefuehrt) {
@@ -870,6 +1394,38 @@ console.log('Führung im Dorf (Schritte)');
     }
     // der Satz: ein Schlüssel der Übersetzungsschicht (Länge je Sprache: tests/texte.test.mjs)
     for (const [k, { text }] of Object.entries(L.NEBENBEI)) assert.ok(deutsch(text) !== text, `${k}: ${text}`);
+  });
+  test('Schritte: 3, 2, 3 und 4, zwei mit «Weiter», einer mit langem Drücken, Zahl der Tipps je Schritt', () => {
+    assert.deepEqual(gefuehrt.map(l => l.schritte.length), [3, 2, 3, 4]);
+    const alle = gefuehrt.flatMap(l => l.schritte);
+    assert.equal(alle.filter(s => s.weiter === 'erklaerung').length, 2);
+    assert.deepEqual(alle.filter(s => s.richtung === -1).map(s => s.text), ['fuehrung.schritt.erstesLicht.3']);
+    // wie ein Spieler, der jedem Satz folgt: so oft tippen (bzw. lang drücken), bis der Schritt weiterschaltet oder löst
+    const tipps = gefuehrt.map(l => {
+      const b = L.createBoard(l);
+      return l.schritte.map((s, k) => {
+        if (s.weiter === 'erklaerung' || s.weiter === 'antippen') return 1;
+        const el = b.elements.find(e => `${e.x},${e.z}` === s.bei), letzter = k === l.schritte.length - 1;
+        for (let n = 1; n <= 8; n++) {
+          if (el.type === 'combiner') el.dir = L.mod8(el.dir + (s.richtung ?? 1)); else el.rot = L.mod8(el.rot + (s.richtung ?? 1));
+          const result = L.traceBeams(b);
+          assert.ok(!result.solved || letzter, `${l.name}: gelöst in Schritt ${k + 1}`);
+          if (letzter ? result.solved : L.schrittErfuellt(s, { art: 'strahl', board: b, result })) return n;
+        }
+        return Infinity;
+      });
+    });
+    assert.deepEqual(tipps, [[1, 1, 1], [2, 1], [1, 2, 2], [1, 2, 1, 1]]);
+  });
+  test('schrittHandBleibt: ab dem dritten vergeblichen Tipp, nur in einem Schritt mit richtung', () => {
+    const s = { weiter: 'drehen', bei: '5,1', richtung: -1 };
+    assert.deepEqual([0, 1, 2, 3, 4].map(n => L.schrittHandBleibt(s, n)), [false, false, false, true, true]);
+    assert.ok(!L.schrittHandBleibt({ weiter: 'drehen', bei: '5,1' }, 9) && !L.schrittHandBleibt(null, 9));
+  });
+  test('schrittRichtungErlaubt: nur ein Schritt mit richtung schränkt ein', () => {
+    const s = { weiter: 'drehen', bei: '5,1', richtung: -1 };
+    assert.ok(L.schrittRichtungErlaubt(s, -1) && !L.schrittRichtungErlaubt(s, 1));
+    for (const frei of [null, { weiter: 'drehen', bei: '5,1' }]) for (const d of [1, -1]) assert.ok(L.schrittRichtungErlaubt(frei, d));
   });
   test('Was weiterschaltet: Erklärung nur «Weiter», antippen auch fest, drehen mit Richtung, Strahl', () => {
     const l = L.LEVELS.find(q => q.name === 'Erstes Licht'), b = L.createBoard(l);
@@ -1278,6 +1834,34 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
     assert.equal(kette[0], 'src/seite/konfiguration.ts');
     for (const h of hilfen) assert.ok(!/^import /m.test(lies(h)), `${h} importiert etwas (darf nur importiert werden)`);
   });
+  test('hudText (Kopfzeile in zwei Stufen): in einer Welt ihr Name, im Dorf dazu die Übung', () => {
+    const methode = html.match(/^  hudText\(index\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('hudText nicht gefunden');
+    const teile = (stand, index) => Object.assign(new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't', 'levelTitel', 'LEVELS',
+      `return { ${methode} };`)({ title: 'Dorf' }, [{ title: 'Welt 0' }, { title: 'Welt 1' }], 4,
+      (k, w) => `${k} ${w.kapitel} ${w.n}/${w.N}`, (l) => `Titel ${l}`, ['a', 'b', 'c']), stand).hudText(index);
+    assert.deepEqual(teile({ inDorf: false, step: 1, steps: [{ c: 0 }, { c: 1 }] }, 2), { kicker: 'Welt 1', titel: 'Titel c' });
+    assert.deepEqual(teile({ inDorf: true, uebung: 1 }, 1), { kicker: 'kopf.dorfKicker Dorf 2/4', titel: 'Titel b' });
+  });
+  test('solvedText (Karte «Gelöst»): Level, Abschluss mit und ohne neuen Stern, letzte Welt, Dorf', () => {
+    const methode = html.match(/^  solvedText\(\) \{[\s\S]*?^  \},/m)?.[0] ?? assert.fail('solvedText nicht gefunden');
+    const stufe = (stand) => {
+      const story = new Function('STORY_DORF', 'STORY_CHAPTERS', 'TUTORIAL_COUNT', 't',
+        `return { ${methode} };`)({ done: 'Dorf fertig', next: 'In den Wald' },
+        [0, 1].map((c) => ({ done: `Welt ${c} fertig`, next: `weiter ${c}` })), 4, (k) => k);
+      return Object.assign(story, { inDorf: false, replay: false, dorfLaeuft: () => true, stand: { geschafft: false },
+        steps: [{ c: 0 }, { c: 0 }, { c: 1 }], wagenStand: () => ({ wach: [1], linien: [], naechster: 2 }) }, stand).solvedText();
+    };
+    const wagen = (neu) => ({ wach: [1], linien: [], neu });
+    assert.deepEqual(stufe({ step: 0 }), { stufe: 'level', satz: 'geloest.kurz', weiter: 'geloest.weiter', wagen: null });
+    assert.deepEqual(stufe({ step: 1 }), { stufe: 'abschluss', satz: 'Welt 0 fertig', weiter: 'weiter 0', wagen: wagen(1) });
+    assert.deepEqual(stufe({ step: 1, replay: true }).wagen, wagen(null), 'beim Wiederholen kein neuer Stern');
+    assert.deepEqual(stufe({ step: 2 }), { stufe: 'abschluss', satz: 'Welt 1 fertig', weiter: 'weiter 1', wagen: wagen(2) });
+    assert.equal(stufe({ step: 2, replay: true, stand: { geschafft: true } }).weiter, 'geloest.zurUebersicht');
+    const dorf = (uebung, stand) => { const s = stufe({ inDorf: true, uebung, ...stand }); return [s.stufe, s.satz, s.weiter, s.wagen]; };
+    for (const n of [1, 2, 3]) assert.deepEqual(dorf(n - 1), ['dorf', `geschichte.dorf.geloest.${n}`, 'geloest.weiter', null]);
+    assert.deepEqual(dorf(3), ['dorf', 'Dorf fertig', 'In den Wald', null]);
+    assert.deepEqual(dorf(3, { replay: true, dorfLaeuft: () => false }), ['dorf', 'Dorf fertig', 'geloest.zurUebersicht', null]);
+  });
   const feste = ['src/zufall.js', 'src/logik.js', 'src/hall.js', 'src/daten/level.js'];
   for (const pfad of feste) {
     test(`${pfad}: der export-Block nennt genau die Deklarationen auf oberster Ebene`, () => {
@@ -1337,6 +1921,72 @@ console.log('Module (Tickets 03 und 04 von .scratch/umbau/)');
       ['const A = { b: () => 1 };', 'ArrowFunctionExpression'], ['const A = [...B];', 'SpreadElement']]) {
       assert.ok(fremd(`${code}\nexport { A };\n`).includes(art), code);
     }
+  });
+}
+
+console.log('Schnittstellen für Welle 1 (Ticket 01 von .scratch/aussehen/)');
+{
+  const fn = (name) => html.match(new RegExp(`^function ${name}\\([\\s\\S]*?^\\}`, 'm'))?.[0] ?? assert.fail(`${name} nicht gefunden`);
+  test('Register der Weckstellen: der Name der ersten, bei der etwas ansteht, mit ihrem Text; sonst false', () => {
+    const anstehend = new Function(`${fn('anstehendeWeckstelle')}\nreturn anstehendeWeckstelle;`)();
+    const stelle = (name, wert) => ({ name, pruef: () => wert });
+    assert.equal(anstehend([]), false);
+    assert.equal(anstehend([stelle('A', false), stelle('B', 0), stelle('C', undefined)]), false);
+    assert.equal(anstehend([stelle('A', false), stelle('B', true), stelle('C', true)]), 'B');
+    assert.equal(anstehend([stelle('A', 'Puls'), stelle('B', true)]), 'A (Puls)');
+  });
+  // u.stoss heisst zweierlei: am Kristall die Funktion, die ihn anstösst (elemente.js), am drehbaren Stein der laufende
+  // Grössenstoss beim Einrasten (eingabe.js). Vom 23. bis 28.12.2026 hielt so jeder Kristall, also jedes Level, 60 Bilder/s
+  test('Ruhe-Bildrate mit Kristallen: Steht alles, ruht das Level; ein laufender Stoss (Stein oder Kristall) hält es wach', () => {
+    const lies = (p) => readFileSync(new URL(`../src/seite/${p}`, import.meta.url), 'utf8');
+    const elemente = lies('brett/elemente.js'), stellen = [], game = { objects: new Map(), targets: [] };
+    const code = [lies('eingabe.js'), elemente].flatMap((s) => s.match(/^sceneLoop\.weckstelle\((?:.*\);$|[\s\S]*?^\}\);)/gm));
+    new Function('sceneLoop', 'game', 'input', 'ringe', code.join('\n'))({ weckstelle: (name, pruef) => stellen.push({ name, pruef }) },
+      game, { zeigt: null }, [{ t: null }]);
+    assert.deepEqual(stellen.map((s) => s.name).sort(), ['Druck', 'Einrasten', 'Stoss', 'Zeigt']);
+    const anfang = elemente.match(/^ *root\.userData\.stoss\w* = .*$/gm).join('\n');
+    const kristall = () => { const root = { userData: { element: {}, zeigt: 0 } }; new Function('root', 'stosse', anfang)(root, () => {}); return root; };
+    const stein = { userData: { element: {}, einrasten: null, blitze: [], akzente: { wartet: null }, druckLaeuft: () => false } };
+    const ruht = () => L.ruhtJetzt({ ruheFps: 30, spiel: true, seitAnstoss: L.RUHE_NACH_MS, bewegt: steht(stellen) });
+    const steht = new Function(`${fn('anstehendeWeckstelle')}\nreturn anstehendeWeckstelle;`)();
+    for (const l of L.LEVELS) {
+      game.targets = l.elements.filter((el) => el.type === 'target').map(kristall);
+      assert.ok(game.targets.length > 0 && game.targets.every((o) => typeof o.userData.stoss === 'function'), l.name);
+      game.objects = new Map([stein, ...game.targets].map((o, i) => [i, o]));
+      assert.ok(ruht(), `${l.name}: ${steht(stellen)}`);
+    }
+    stein.userData.stoss = { t: -0.01, staerke: 1 }; // im Bild des Einrastens beginnt er vor 0
+    assert.deepEqual([steht(stellen), ruht()], ['Einrasten (Blitz)', false]);
+    stein.userData.stoss = null;
+    game.targets[0].userData.stossT = 0;
+    assert.deepEqual([steht(stellen), ruht()], ['Stoss', false]);
+    game.targets[0].userData.stossT = -1;
+    assert.ok(ruht());
+  });
+  test('Weltwerte: gemischt nach den Stücken der Bretter, auch umgelenkt, aus dem Nichts und ohne Brett', () => {
+    class Color {
+      constructor(r, g, b) { Object.assign(this, { r, g, b, isColor: true }); }
+      lerp(c, k) { for (const x of 'rgb') this[x] += (c[x] - this[x]) * k; return this; }
+    }
+    const src = html.match(/^const weltSatz = [\s\S]*?^const weltwerte = \{[\s\S]*?^\};/m)?.[0] ?? assert.fail('Weltwerte nicht gefunden');
+    const { folge, saetze, werte, satz } = new Function('THREE', `${src}\n${fn('weltwerteFolgen')}
+      return { folge: weltwerteFolgen, saetze: WELT_SAETZE, werte: weltwerte, satz: weltSatz };`)({ Color });
+    for (const k of Object.keys(saetze)) delete saetze[k];
+    Object.assign(saetze, { a: satz(), b: satz({ boden: [1, 0, 0], hell: 1, all: 1 }), c: satz({ hell: 0.5, anteil: 1 }) });
+    const pruefe = (hell, boden, ...args) => {
+      folge(...args);
+      assert.ok(Math.abs(werte.uWeltHell.value - hell) < 1e-9, `hell ${werte.uWeltHell.value} statt ${hell}`);
+      assert.ok(Math.abs(werte.uWeltBoden.value.r - boden) < 1e-9, `boden ${werte.uWeltBoden.value.r} statt ${boden}`);
+    };
+    const b = { sky: 'b', bis: 0.4 }, a = { sky: 'a', bis: 1 };
+    pruefe(0.4, 0.4, { sky: 'b' }, 0.4, [a], 'b');
+    pruefe(0.4, 0.4, { sky: 'c' }, 0, [b, a], 'c'); // umgelenkt: beginnt, wo das vorige stand
+    pruefe(0.3, 0.2, { sky: 'c' }, 0.2, [b, a], 'c');
+    assert.ok(Math.abs(werte.uWeltAnteil.value - 0.2) < 1e-9 && Math.abs(werte.uWeltAll.value - 0.2) < 1e-9, 'Anteil und All');
+    pruefe(0.5, 0, { sky: 'c' }, 1, [], 'c');
+    pruefe(1, 1, { sky: 'b' }, 0, [], 'b');
+    pruefe(0.5, 0, null, 1, [], 'c');
+    pruefe(0, 0, { sky: 'unbekannt' }, 1, [], 'unbekannt'); // neutral
   });
 }
 

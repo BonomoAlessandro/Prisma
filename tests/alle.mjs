@@ -18,8 +18,12 @@ const ALLE = {
   testschnittstelle: 'testschnittstelle.test.mjs',
   texte: 'texte.test.mjs',
   rezept: 'rezept.test.mjs',
+  drehkurve: 'drehkurve.test.mjs',
+  kamerawerte: 'kamerawerte.test.mjs',
+  strahlzeit: 'strahlzeit.test.mjs',
   vorrat: 'vorrat.test.mjs',
   geschichte: 'geschichte.test.mjs',
+  uebergabe: 'uebergabe.test.mjs',
   levelliste: 'levelliste.test.mjs',
   wuerfelliste: 'wuerfelliste.test.mjs',
   'ki-tester': 'ki-tester.test.mjs',
@@ -28,6 +32,13 @@ const ALLE = {
   typecheck: 'typecheck.mjs',
   leise: 'leise.test.mjs',
   app: 'app.test.mjs',
+  wechselplan: 'wechselplan.test.mjs',
+  loesungsplan: 'loesungsplan.test.mjs',
+  klangwerte: 'klangwerte.test.mjs',
+  nachlesewerte: 'nachlesewerte.test.mjs',
+  startbild: 'startbild.test.mjs',
+  oberflaechenplan: 'oberflaechenplan.test.mjs',
+  reise: 'reise.test.mjs',
 };
 const wahl = process.argv.slice(2);
 const unbekannt = wahl.filter((n) => !ALLE[n]);

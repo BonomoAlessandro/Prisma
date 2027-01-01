@@ -1,14 +1,22 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
-import { camera, LAYER_NO_REFLECT, renderer, sceneLoop } from './szene.js';
-import { cameraRig, drag } from './kamera.js';
+import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
+import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, ruhelage, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
-import { CUBE, game, rotateElement, weigern } from './brett/feld.js';
-import { flow } from './levelfluss.js';
+import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
 import { rezept } from './rezept.js';
+import { flow } from './levelfluss.js';
+import { wenigerBewegung } from './konfiguration.ts';
+import { haptik } from './haptik.js';
+import { ui } from './oberflaeche/ui.js';
+import { weltwerte } from './brett/brett.js';
 import { adaptiveResolution } from './aufloesung.js';
 import { isRotatable, pickTapped } from '../logik.js';
+import { DREHWERTE } from '../drehwerte.js';
+import { KAMERAWERTE, verdreht } from '../kamerawerte.js';
+import { beiSprachwechsel, t } from '../texte/sprache.js';
+import { akzentRast, akzentTakt, akzentWeiter, blitzHelle, ringHelle, stossGroesse } from '../drehkurve.js';
 import { alsGlobal } from './testschnittstelle.ts';
 
 /* =====================================================================
@@ -30,7 +38,8 @@ const INPUT = {
 const raycaster = new THREE.Raycaster();
 const pointerNdc = new THREE.Vector2();
 // pinch: zweiter Finger, solange zwei Finger zoomen ({ id, x, y, d: letzter Abstand der Finger })
-const input = { pointer: null, pinch: null, hovered: null, longPressTimer: 0 };
+// schwebtMaus: über hovered schwebt eine Maus; zeigt: der Kristall unter der Maus, der sein Rezept zeigen würde
+const input = { pointer: null, pinch: null, hovered: null, longPressTimer: 0, schwebtMaus: false, zeigt: null };
 
 const _pickPos = new THREE.Vector3();
 /**
@@ -39,7 +48,7 @@ const _pickPos = new THREE.Vector3();
  * dessen Mitte höchstens so weit entfernt liegt (Finger sind ungenau).
  */
 function pickElement(clientX, clientY, slop = 0) {
-  if (flow.state !== 'play') return null; // während eines Levelwechsels nichts anwählen
+  if (eingabeStand() === 'zu') return null; // während eines Levelwechsels nichts anwählen
   const rect = renderer.domElement.getBoundingClientRect();
   pointerNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
   raycaster.setFromCamera(pointerNdc, camera);
@@ -53,7 +62,7 @@ function pickElement(clientX, clientY, slop = 0) {
       cands.push({ el: proxy.userData.element, hit: null, px });
     }
   }
-  return pickTapped(cands, slop * SEITE, fuehrung.vorrang());
+  return pickTapped(cands.filter((c) => eingabeStand(c.el) !== 'zu'), slop * SEITE, fuehrung.vorrang());
 }
 
 /**
@@ -62,11 +71,43 @@ function pickElement(clientX, clientY, slop = 0) {
  */
 const rotatableOnly = (el) => (el && isRotatable(el) && fuehrung.darf(el) ? el : null);
 
-function setHovered(el) {
+/** maus: der Zeiger ist eine Maus, die schwebt (Heben des Tellers; ein Finger hebt nichts). */
+function setHovered(el, maus = false) {
+  input.schwebtMaus = maus && !!el;
   if (input.hovered === el) return;
   input.hovered = el;
   sceneLoop.wake(); // Hover blendet weich ein und aus
-  renderer.domElement.style.cursor = el ? 'pointer' : '';
+  renderer.domElement.style.cursor = el || input.zeigt ? 'pointer' : '';
+}
+
+/** Antwortete der Kristall el auf ein Tippen mit seinem Rezept (dieselben Bedingungen wie rezept.getippt)? */
+const zeigtRezept = (el) => el?.type === 'target' && flow.state === 'play' && !flow.solved
+  && game.board.elements[el.id] === el && fuehrung.darf(el);
+
+/** Der Kristall unter der Maus (u.zeigt), mit der Hand als Mauszeiger. */
+function setZeigt(el) {
+  if (input.zeigt === el) return;
+  input.zeigt = el;
+  sceneLoop.wake();
+  renderer.domElement.style.cursor = el || input.hovered ? 'pointer' : '';
+}
+
+/** Die Maus schwebt an diesem Punkt über dem Brett: Drehbares hebt sich, ein Kristall zeigt, dass er antwortet. */
+function schwebe(e) {
+  const picked = flow.state === 'play' ? pickElement(e.clientX, e.clientY) : null; // nicht im Aufbau
+  setHovered(rotatableOnly(picked), true);
+  setZeigt(zeigtRezept(picked) ? picked : null);
+}
+
+/**
+ * Druckzustand (Ticket 04 von .scratch/aussehen/): Liegt der Zeiger gerade auf el und hat noch nichts
+ * ausgelöst? Aus dem Zeiger gelesen statt gemerkt: So endet er von selbst beim Loslassen, beim Auslösen des langen
+ * Drückens und bei jedem Abbruch (Ziehen, zweiter Finger, Abbruch durch den Browser, Levelwechsel). nur: ein Element,
+ * das gerade bloss antwortet (eingabeStand).
+ */
+function gedrueckt(el) {
+  const p = input.pointer;
+  return !!p && !p.moved && !p.consumed && (p.el === el || (p.nur === el && eingabeStand(el) !== 'zu'));
 }
 
 /** Fresnel-Lichtrand: additiv über den Flächen eines Elements, nur wenn es gehovert wird. */
@@ -89,6 +130,7 @@ const RIM_FRAGMENT = `
     gl_FragColor = vec4(uColor * f * uIntensity, 1.0);
   }`;
 
+const RING_HELL = 0.74; // hellster Kreis der Ringtextur, als Anteil ihres Halbmessers
 function createHoverRingTexture(size) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
@@ -97,7 +139,7 @@ function createHoverRingTexture(size) {
   const g = ctx.createRadialGradient(h, h, 0, h, h, h);
   g.addColorStop(0.0, 'rgba(255,255,255,0)');
   g.addColorStop(0.55, 'rgba(255,255,255,0.02)');
-  g.addColorStop(0.74, 'rgba(255,255,255,0.55)');
+  g.addColorStop(RING_HELL, 'rgba(255,255,255,0.55)');
   g.addColorStop(0.8, 'rgba(255,255,255,0.18)');
   g.addColorStop(1.0, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
@@ -145,6 +187,239 @@ function mergeGeometries(parts) {
   return out;
 }
 
+/**
+ * Ringe, die am Boden auslaufen: Antwort auf einen angenommenen Zug (rasteEin), in Rot auf
+ * eine Weigerung unter dem Finger (roteWelle). Netze an der Szene, nicht am Element (disposeTree gäbe sie beim
+ * Levelwechsel frei), mit der Materialart des Lichtkreises, also ohne neues Programm; sichtbar nur, solange sie laufen.
+ */
+const LICHTKREIS = { farbe: new THREE.Color(0.55, 0.62, 0.85), hell: 1.3, radius: RING_HELL * 1.15 / 2 }; // radius: sein hellster Kreis
+const ringe = []; // { mesh, t, form, farbe, obj }; t null: frei, negativ: wartet
+function neuerRing() {
+  const mesh = new THREE.Mesh(hoverRingGeometry, new THREE.MeshBasicMaterial({
+    map: hoverRingTexture, transparent: true, blending: THREE.AdditiveBlending,
+    depthWrite: false, fog: false, color: new THREE.Color(0, 0, 0),
+  }));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.006;
+  mesh.raycast = () => {};
+  mesh.visible = false;
+  mesh.layers.set(LAYER_NO_REFLECT);
+  mesh.userData.auslauf = true;
+  scene.add(mesh);
+  const ring = { mesh, t: null, form: null, farbe: new THREE.Color(), obj: null };
+  ringe.push(ring);
+  return ring;
+}
+for (let i = 0; i < 3; i++) neuerRing(); // vorgewärmt; mehr zugleich nur, wenn viele auf einmal drehen
+
+function zeichneRing(r) {
+  const { von, bis, dauer } = r.form, k = Math.min(1, r.t / dauer), rest = 1 - k;
+  const wartet = r.t < -1e-6;
+  r.mesh.visible = k < 1 && !wartet;
+  if (wartet) return;
+  if (k >= 1) { r.t = null; return; }
+  r.mesh.scale.setScalar((von + (bis - von) * (1 - rest * rest * rest)) / LICHTKREIS.radius);
+  if (r.form.deckt) {
+    r.mesh.material.color.copy(r.farbe);
+    r.mesh.material.opacity = r.form.deckt * ringHelle(r.t, r.form);
+  } else r.mesh.material.color.copy(r.farbe).multiplyScalar(rest);
+}
+/** Liegt das Brett auf hellem Grund (Sand)? Additives Licht geht dort unter. */
+const hellerGrund = () => weltwerte.uWeltHell.value > 0.5;
+/**
+ * Ein Ring läuft um das Modell obj aus: form { von, bis, dauer }, farbe am Anfang (Color), seit t Sekunden. Mit form.deckt
+ * liegt er als Farbe auf dem Grund (so deckend), statt als Licht dazuzukommen, und steht form.voll Sekunden ganz da.
+ */
+function starteRing(obj, form, farbe, hell, t = 0) {
+  const r = ringe.find((q) => q.t === null) ?? neuerRing();
+  Object.assign(r, { t, form });
+  r.mesh.material.blending = form.deckt ? THREE.NormalBlending : THREE.AdditiveBlending;
+  r.mesh.material.opacity = 1;
+  r.farbe.copy(farbe).multiplyScalar(hell);
+  r.obj = obj;
+  r.mesh.position.x = obj.position.x;
+  r.mesh.position.z = obj.position.z;
+  zeichneRing(r);
+}
+/**
+ * Weigerung unter dem Finger: zwei kurze Ringe in Rot nacheinander, so hell wie der Lichtkreis, je Element höchstens alle
+ * folgeAbstand s. So ist «Nein» auch ohne die Farbe nicht das «Ja» (ein Ring). Auf hellem Grund liegen sie als dunkles Rot
+ * auf dem Sand (WEIGERN_HELL), sonst gingen sie dort unter.
+ */
+function roteWelle(obj, farbe) {
+  if (ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
+  const hell = hellerGrund();
+  for (const form of hell ? DREHWERTE.ringeNeinHell : DREHWERTE.ringeNein) {
+    starteRing(obj, form, hell ? WEIGERN_HELL : farbe, hell ? 1 : LICHTKREIS.hell * LICHTKREIS.farbe.b / farbe.r, -form.ab);
+  }
+}
+const WEIGERN_HELL = new THREE.Color(0.42, 0.004, 0.004);
+/** Antwort auf ein Tippen am gelösten Brett: ein heller Ring um das Element, ohne Zug, Rot und Wackeln. */
+const GELOEST = { hell: new THREE.Color(1.8, 1.6, 1.2), dunkel: new THREE.Color(1.7, 1.3, 0.7) };
+function geloestRing(el) {
+  const obj = game.objects.get(el.id);
+  if (!obj || ringe.some((r) => r.t !== null && r.obj === obj && r.t < DREHWERTE.folgeAbstand)) return;
+  const hell = hellerGrund();
+  starteRing(obj, hell ? DREHWERTE.ringGeloestHell : DREHWERTE.ringGeloest, hell ? GELOEST.hell : GELOEST.dunkel, 1);
+  obj.userData.ringblitz();
+}
+/**
+ * Füllring beim langen Drücken (Finger, Stift): Ein Ring um das Element füllt sich gegen den
+ * Uhrzeigersinn; ist er voll, steht er noch kurz geschlossen (fuellringZu), dann dreht es zurück. Eine Ebene über dem
+ * Canvas wie #fuehrung (#halten). Er geht mit dem Druckzustand, also auch bei jedem Abbruch, und blendet so aus, wie
+ * weit er war.
+ */
+const halten = {
+  svg: null, kreis: null, ring: null, // Ebene, Gruppe mit dem Ring, er selbst
+  bahn: null, // der ganze feine Kreis, auf dem er sich füllt; er steht ab dem Aufsetzen
+  begleit: null, // derselbe Kreis dunkel und breiter darunter, nur auf hellem Grund (.hellgrund, im Stil)
+  lauf: null, ein: null, blende: null, // Animationen: Füllen, Einblenden (am Ring), Ausblenden (an der Ebene)
+  obj: null, // das Modell, um das er gerade läuft
+  vor: null, // die Animation, solange er sich nur zum Vorzeigen füllt (zeige), ohne Finger
+  an(el) {
+    this.vor = null;
+    this.zustand('drueckt'); // die Hand der Führung weicht solange, ihr Ring gleich (CSS)
+    this.obj = game.objects.get(el.id);
+    this.blende?.cancel();
+    this.lauf?.cancel();
+    this.ein?.cancel();
+    const ab = DREHWERTE.fuellringAb * 1000, { ring } = this;
+    this.lauf = ring.animate([{ strokeDashoffset: 100 }, { strokeDashoffset: 0 }],
+      { delay: ab, duration: INPUT.longPressMs - DREHWERTE.fuellringZu * 1000 - ab, fill: 'both' });
+    this.ein = ring.animate([{ opacity: 0 }, { opacity: 1 }],
+      { delay: ab, duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out', fill: 'both' });
+    this.svg.classList.toggle('hellgrund', hellerGrund());
+    const bahnEin = [this.bahn, this.begleit].map((k) => k.animate([{ opacity: 0 }, {}], { duration: DREHWERTE.fuellringEin * 1000, easing: 'ease-in-out' }));
+    // gezählt ab jetzt wie der Zeitgeber des langen Drückens: Von selbst begönnen sie erst mit dem nächsten Bild
+    for (const a of [this.lauf, this.ein, ...bahnEin]) a.startTime = performance.now();
+    this.svg.style.opacity = 1;
+    this.platziere();
+  },
+  /** Vorzeigen (die Antwort der Führung auf blosses Tippen): Er füllt sich einmal um el, so lange wie das lange Drücken. */
+  zeige(el) {
+    this.an(el);
+    this.zustand('zeigt'); // die Hand der Führung bleibt, nur ihr Ring fehlt solange (CSS)
+    const lauf = this.vor = this.lauf;
+    lauf.effect.updateTiming({ endDelay: DREHWERTE.fuellringZu * 1000 }); // so, wie er wirklich läuft
+    lauf.finished.then(() => { if (this.vor === lauf && this.obj) this.aus(); }, () => {}); // abgebrochen: neu begonnen
+  },
+  aus() {
+    this.obj = this.vor = null;
+    this.zustand(null);
+    this.lauf.pause();
+    this.ein.pause();
+    this.svg.style.opacity = 0;
+    this.blende = this.svg.animate([{ opacity: 1 }, { opacity: 0 }], DREHWERTE.fuellringAus * 1000);
+  },
+  /** drueckt, zeigt oder null als Klasse, auch an der Ebene der Führung (sie liegt darunter, steht also davor im Dokument). */
+  zustand(name) {
+    for (const el of [this.svg, fuehrung.bild]) for (const k of ['drueckt', 'zeigt']) el?.classList.toggle(k, k === name);
+  },
+  /** Das Vorzeigen bricht ab (Menü, Neustart, «Dorf überspringen»). Drückt gerade ein Finger, bleibt es bei seinem Ring. */
+  vorbei() { if (this.vor) this.aus(); },
+  baue() {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = `<svg id="halten" aria-hidden="true"><g><circle r="${DREHWERTE.fuellringPx}" pathLength="100" transform="scale(-1 1) rotate(-90)"/></g></svg>`;
+    this.svg = tmp.firstElementChild;
+    this.kreis = this.svg.firstElementChild;
+    this.ring = this.kreis.firstElementChild;
+    this.bahn = this.ring.cloneNode();
+    this.bahn.setAttribute('class', 'bahn');
+    this.kreis.append(this.bahn);
+    this.begleit = this.ring.cloneNode();
+    this.begleit.setAttribute('class', 'begleit');
+    this.kreis.prepend(this.begleit);
+    document.body.insertBefore(this.svg, document.getElementById('hud')); // unter Kopfzeile, Band, Knöpfen und Tafel
+  },
+  /** Je Bild an die Bildschirmlage des Elements, nicht des Fingers (die Kamera schwebt oder schwingt noch aus). */
+  platziere() {
+    if (!this.obj) return;
+    if (this.vor ? game.objects.get(this.obj.userData.element.id) !== this.obj : !gedrueckt(this.obj.userData.element)) { this.aus(); return; }
+    const p = fuehrung.bildpunkt(this.obj, 0.3);
+    this.kreis.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+  },
+};
+
+// Schon beim Laden einmal zeichnen, fast durchsichtig: Ebene und Schatten kosteten sonst beim ersten Drücken zwei Bilder
+halten.baue();
+halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
+
+/**
+ * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera dort, wo sie zur Ruhe kommt, von Hand
+ * verdreht ist (ruhelage; kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen und
+ * Loslassen, beim Aufsetzen im Schwung (haltSchwung), am Ende von Schwung und Rückflug, nicht je Bild. Im Dorf stösst
+ * er am Handy an «Dorf überspringen»: Der weicht solange.
+ */
+const sicht = {
+  knopf: null,
+  an: false, // die Kamera ist verdreht, er ist zu sehen
+  baue() {
+    this.knopf = document.createElement('button');
+    Object.assign(this.knopf, { id: 'btn-sicht', type: 'button', className: 'k-rund glas', inert: true,
+      innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.75v2.5M12 17.75v2.5M3.75 12h2.5M17.75 12h2.5"/></svg>' });
+    this.knopf.addEventListener('click', () => { cameraGoHome(); this.pruefe(); });
+    document.getElementById('controls').prepend(this.knopf); // ui gibt es beim Laden noch nicht
+    this.beschrifte();
+    beiSprachwechsel(() => this.beschrifte());
+    // «Dorf überspringen» kommt und geht von selbst (story.update), im Hoch- und Querformat steht es woanders
+    new MutationObserver(() => this.ordne()).observe(document.getElementById('btn-skip'), { attributeFilter: ['class', 'inert'] });
+    window.addEventListener('resize', () => this.ordne());
+  },
+  beschrifte() {
+    this.knopf.title = t('steuerung.sicht.titel');
+    this.knopf.setAttribute('aria-label', t('steuerung.sicht.name'));
+  },
+  /** Zeigen oder verbergen, je nach der Lage, zu der die Kamera unterwegs ist. */
+  pruefe() {
+    const an = !cameraRig.homing && verdreht(ruhelage());
+    if (an === this.an) return;
+    this.an = an;
+    this.knopf.classList.toggle('an', an);
+    this.knopf.inert = !an;
+    this.ordne();
+  },
+  /** «Dorf überspringen» weicht, solange der Knopf darauf läge. */
+  ordne() {
+    const skip = document.getElementById('btn-skip'), verborgen = skip.classList.contains('hidden');
+    const a = this.knopf.getBoundingClientRect(), b = skip.getBoundingClientRect();
+    const weicht = !verborgen && this.an && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    if (weicht !== skip.classList.contains('weicht')) skip.classList.toggle('weicht', weicht);
+    if (skip.inert !== (weicht || verborgen)) skip.inert = weicht || verborgen;
+  },
+};
+sicht.baue();
+
+/** Antworten der Eingabe fortschreiben, die nicht an einem drehbaren Element hängen (pro Frame, animateRotations). */
+function animateEingabe(dt) {
+  if (input.zeigt && !zeigtRezept(input.zeigt)) setZeigt(null); // gelöst, anderes Brett, Schritt der Führung
+  for (const { userData: u } of game.targets) {
+    const ziel = input.zeigt === u.element ? 1 : 0;
+    if (u.zeigt === ziel) continue;
+    u.zeigt += (ziel - u.zeigt) * (1 - Math.pow(INPUT.hoverFade, dt));
+    if (Math.abs(ziel - u.zeigt) < 0.002) u.zeigt = ziel;
+  }
+  for (const r of ringe) if (r.t !== null) { r.t += dt; zeichneRing(r); }
+  halten.platziere();
+}
+
+/**
+ * Das Drehteil von obj rastet ein: Der Strichring blitzt, am Boden läuft ein Ring aus, beides je Element höchstens alle
+ * folgeAbstand Sekunden; der letzte einer schnellen Folge kommt sonst nach (akzentTakt). staerke: im Dorf halb. seit: so
+ * lange ist es her (Bruchteil des Bilds), dt: das Bild dazu. Ohne «weniger Bewegung» wird das Element dabei kurz grösser
+ * (u.stoss, stossGroesse).
+ */
+function rasteEin(obj, zeiger, staerke, dt, seit) {
+  if (akzentRast(obj.userData.akzente, { zeiger, staerke })) zeigeAkzent(obj, zeiger, staerke, dt, seit);
+}
+function zeigeAkzent(obj, zeiger, staerke, dt, seit) {
+  const u = obj.userData, W = DREHWERTE;
+  u.blitze.push({ t: seit - dt, stufe: W.stufeRuhe + (W.stufeEinrasten - W.stufeRuhe) * staerke }); // updateHover zählt dt noch dazu
+  starteRing(obj, zeiger === 'mouse' ? W.ringMaus : W.ringFinger, LICHTKREIS.farbe, LICHTKREIS.hell * staerke, seit);
+  if (!wenigerBewegung()) u.stoss = { t: seit - dt, staerke };
+}
+
+const RING_RUHE = 0.85; // Helligkeit des Strichrings in Ruhe: Stufe 1 der Leiter (DREHWERTE.stufe…)
+
 /** Rüstet ein drehbares Element mit Trefferzylinder, Lichtrand, Boden-Lichtkreis und Leuchtring aus. */
 function makeInteractive(obj) {
   const u = obj.userData;
@@ -170,6 +445,7 @@ function makeInteractive(obj) {
   const solids = [];
   obj.traverse((m) => {
     if (!m.isMesh || m === proxy || !m.material || m.material.blending === THREE.AdditiveBlending) return;
+    if (m.material.side === THREE.BackSide) return; // Rückseite eines Glaskörpers (Prisma): Der Rand der Vorderseite genügt
     solids.push(m);
   });
   for (const m of solids) {
@@ -197,8 +473,7 @@ function makeInteractive(obj) {
   // Leuchtring auf dem Drehteller: dauerhaftes Zeichen "drehbar" (alles Feste steht auf einem eckigen Sockel
   // mit rotem Leuchtrand, siehe makeFixedBase).
   // Grundhelligkeit unter der Bloom-Schwelle, damit er ruhig bleibt; zu Levelbeginn pulsiert er einmal.
-  const pedestalDisk = obj.children[0]?.children[0];
-  const turnR = inCube() ? CUBE_MOUNT.ring : (pedestalDisk?.geometry?.parameters?.radiusTop ?? 0.38) - 0.03;
+  const turnR = inCube() ? CUBE_MOUNT.ring : u.tellerRadius - 0.03;
   const turnMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   // gestrichelt (6 grobe Striche, halbe Lücken): Filter haben einen durchgehenden Ring in ihrer Farbe, Ziele drei
   // farbige Bögen auf eckigem Sockel – so ist "drehbar" eine eigene Form. Alle Striche in einer Geometrie
@@ -210,9 +485,31 @@ function makeInteractive(obj) {
   turnRing.layers.set(LAYER_NO_REFLECT);
   obj.add(turnRing);
 
+  const W = DREHWERTE;
+  // Heben unter der Maus, Senken beim Drücken: Teller, Drehteil und Strichring gemeinsam um dieselbe Höhe über ihrer Lage
+  // vom Bau. Eigene Kurve mit festem Ende (u.hover braucht fast 1 s bis zur Ruhe)
+  const gehoben = u.teller ? [u.teller, u.pivot, turnRing].map((o) => ({ o, y: o.position.y })) : null;
+  const heben = { h: 0, von: 0, nach: 0, t: 1, dauer: 1 };
+  const hebeZiel = () => (input.schwebtMaus && input.hovered === u.element && !gedrueckt(u.element) ? W.hebenHoehe : 0);
+  const hebe = (dt) => {
+    const ziel = hebeZiel();
+    if (ziel !== heben.nach) {
+      Object.assign(heben, { von: heben.h, nach: ziel, t: 0,
+        dauer: ziel ? W.hebenDauer : gedrueckt(u.element) ? W.senkenDauer : W.abbruchDauer });
+    }
+    if (heben.t >= 1) return;
+    heben.t = Math.min(1, heben.t + dt / heben.dauer);
+    heben.h = heben.t < 1 ? heben.nach + (heben.von - heben.nach) * Math.pow(1 - heben.t, 3) : heben.nach;
+    for (const { o, y } of gehoben) o.position.y = y + heben.h;
+    markShadowsDirty();
+  };
   u.hover = 0;
+  u.druck = 0; // 1: gedrückt (im selben Bild), danach in abbruchDauer auf 0
   u.pulseT = -1000; // Zeit seit Beginn des Pulses (negativ: Verzögerung; -1000: kein Puls)
   u.startPulse = (delay = 0) => { u.pulseT = -delay; sceneLoop.wake(); };
+  u.blitze = [];         // laufende und wartende Blitze des Strichrings { t: s seit Beginn (negativ: wartet), stufe }
+  u.akzente = akzentTakt(); // Lichtakzente des Einrastens
+  u.ringblitz = (verzug = 0) => { u.blitze.push({ t: -verzug, stufe: W.stufePuls }); sceneLoop.wake(); };
   u.updateHover = (dt) => {
     const goal = input.hovered === u.element ? 1 : 0;
     u.hover += (goal - u.hover) * (1 - Math.pow(INPUT.hoverFade, dt));
@@ -229,26 +526,63 @@ function makeInteractive(obj) {
     for (const o of overlays) o.visible = on;
     ring.visible = u.hover > 0;
     ringMat.color.setRGB(0.55, 0.62, 0.85).multiplyScalar(u.hover * 1.3);
-    turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(0.85 + u.hover * 0.4 + pulse * 2.2); // kühles Weiss, so hell wie zuvor das Eisblau
+    if (gehoben) hebe(dt);
+    u.druck = gedrueckt(u.element) ? 1 : Math.max(0, u.druck - dt / W.abbruchDauer);
+    let stufe = RING_RUHE * (W.stufeRuhe + u.hover * (W.stufeSchweben - W.stufeRuhe)) + pulse * 2.2;
+    stufe += Math.max(0, RING_RUHE * W.stufeDruecken - stufe) * u.druck;
+    const nach = akzentWeiter(u.akzente, dt, !!u.einrasten);
+    if (nach) zeigeAkzent(obj, nach.zeiger, nach.staerke, dt, 0);
+    if (u.blitze.length) {
+      for (const b of u.blitze) {
+        b.t += dt;
+        stufe += Math.max(0, RING_RUHE * b.stufe - stufe) * blitzHelle(b.t);
+      }
+      u.blitze = u.blitze.filter((b) => b.t < W.blitzDauer);
+    }
+    turnMat.color.setRGB(0.66, 0.7, 0.8).multiplyScalar(stufe); // kühles Weiss, so hell wie zuvor das Eisblau
+    if (u.stoss) {
+      u.stoss.t += dt;
+      const g = 1 + (stossGroesse(u.stoss.t) - 1) * u.stoss.staerke;
+      for (const { o } of gehoben ?? []) o.scale.setScalar(g);
+      markShadowsDirty();
+      if (g === 1) u.stoss = null;
+    }
   };
+  /** Steht noch eine Antwort auf den Druck aus (Weckstelle «Druck»)? */
+  u.druckLaeuft = () => u.druck !== (gedrueckt(u.element) ? 1 : 0)
+    || (!!gehoben && (heben.t < 1 || heben.nach !== hebeZiel()));
   u.warmup = (on) => { for (const o of overlays) o.visible = on; ring.visible = on; }; // siehe warmupShaders
 }
 
+sceneLoop.weckstelle('Druck', () => {
+  for (const obj of game.objects.values()) if (obj.userData.druckLaeuft?.()) return true;
+  return false;
+});
+
+sceneLoop.weckstelle('Zeigt', () => game.targets.some(({ userData: u }) => u.zeigt !== (input.zeigt === u.element ? 1 : 0)));
+sceneLoop.weckstelle('Einrasten', () => {
+  if (ringe.some((r) => r.t !== null)) return 'Ring';
+  for (const { userData: u } of game.objects.values()) {
+    // u.stoss.t: Am Kristall ist u.stoss die Funktion, die ihn anstösst (elemente.js), kein laufender Stoss. Seinen meldet
+    // die Weckstelle «Stoss»
+    if (u.einrasten || u.blitze?.length || u.akzente?.wartet || u.stoss?.t !== undefined) return 'Blitz';
+  }
+  return false;
+});
+
 /* ---------- Zeiger-Ereignisse ---------- */
 
-/** dx, dy in Pixeln der Oberfläche (SEITE) */
+/** dx, dy in Pixeln der Oberfläche (SEITE). Zurück der Weg { theta, phi }, den die Kamera davon nimmt. */
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
-  fuehrung.kamera();
   cameraRig.goalTheta -= dx * s;
-  // Nach einer ganzen Runde beide Winkel um 2π zurücknehmen (gleiches Bild): Der Rückflug beim Levelwechsel
-  // nimmt so den kürzesten Weg, statt alle Runden zurückzudrehen.
-  const wrap = Math.round(cameraRig.goalTheta / (2 * Math.PI)) * 2 * Math.PI;
-  cameraRig.goalTheta -= wrap;
-  cameraRig.userTheta -= wrap;
-  const { up, down } = phiLimits();
+  wickleTheta();
+  const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
   cameraRig.goalPhi = THREE.MathUtils.clamp(cameraRig.goalPhi - dy * s, -up, down);
+  sicht.pruefe();
+  fuehrung.kamera();
+  return { theta: -dx * s, phi: cameraRig.goalPhi - phi };
 }
 
 /**
@@ -261,17 +595,22 @@ function phiLimits() {
     : { up: cameraRig.limitsPhiUp, down: cameraRig.phiMax - cameraRig.basePhi };
 }
 
-/** Zoom um den Faktor f (> 1: weiter weg), in den Grenzen von cameraRig. */
+/**
+ * Zoom um den Faktor f (> 1: weiter weg), in den Grenzen von cameraRig. Einen Rückflug bricht er nicht ab: Der fliegt nur
+ * Drehung und Neigung heim und lässt den Zoom (cameraGoHome); bräche er ab, stände ein neues Brett schräg, sobald man
+ * beim Wechsel zoomt.
+ */
 function zoomCamera(f) {
-  cameraRig.homing = null;
   fuehrung.kamera();
   cameraRig.goalZoom = THREE.MathUtils.clamp(cameraRig.goalZoom * f, cameraRig.zoomMin, cameraRig.zoomMax);
 }
 
 function endPointer() {
   clearTimeout(input.longPressTimer);
+  if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
+  halten.platziere(); // der Füllring hält sofort an, nicht erst im nächsten Bild
   input.pinch = null;
   if (drag.active) {
     drag.active = false;
@@ -292,6 +631,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     // Zweiter Finger: zoomen statt tippen oder drehen
     clearTimeout(input.longPressTimer);
     first.consumed = true;
+    halten.platziere(); // der Füllring hält sofort an
     input.pinch = { id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.hypot(e.clientX - first.cx, e.clientY - first.cy) };
     try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
     drag.active = true;
@@ -299,28 +639,37 @@ canvasEl.addEventListener('pointerdown', (e) => {
     return;
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
-  const picked = pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
-  const el = rotatableOnly(picked);
+  // Läuft noch ein Schwung, hält das Aufsetzen ihn an. Dreht das Bild dabei noch schnell, nur das, wie beim Scrollen: kein
+  // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp
+  const nurHalt = haltSchwung() > KAMERAWERTE.tippBis;
+  const picked = nurHalt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
+  const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
+  const el = nur ? null : rotatableOnly(picked);
   // x, y: zuletzt fürs Drehen ausgewertet; cx, cy: wo der Zeiger gerade ist (für den Abstand beim Zoomen);
   // done: nach dem Zoomen mit zwei Fingern dreht der verbliebene nicht mehr (ein neuer zweiter zoomt wieder);
   // fest: angetipptes festes Element, es weigert sich beim Loslassen
   input.pointer = {
     id: e.pointerId, type: e.pointerType, button: e.button,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
-    el, fest: el ? null : picked, moved: false, consumed: false, done: false,
+    el, nur, fest: el || nur ? null : picked, moved: false, consumed: nurHalt, done: false,
+    spur: [{ t: e.timeStamp, theta: 0, phi: 0 }], // Wege der gezogenen Kamera (kameraLos)
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
-  if (el) setHovered(el);
-  // Langes Drücken (v. a. Touch): Gegenrichtung
-  if (el && e.button === 0 && e.pointerType !== 'mouse') {
+  if (el) setHovered(el, e.pointerType === 'mouse');
+  if (el || nur) sceneLoop.wake(); // wecken: Mit der Maus schwebt der Zeiger schon darauf
+  // Langes Drücken (v. a. Touch): Gegenrichtung. Dreht im Schritt der Führung nur das (nurLang), gilt es auch mit der
+  // linken Maustaste: Auf einem Tablet mit Maus sagt das Band «Drücke lang»
+  if (el && e.button === 0 && (e.pointerType !== 'mouse' || fuehrung.nurLang())) {
+    halten.an(el);
     input.longPressTimer = setTimeout(() => {
       const p = input.pointer;
       if (!p || p.moved || p.consumed) return;
       p.consumed = true;
-      rezept.aus();
-      if (!fuehrung.darf(p.el)) { weigern(p.el); return; } // der Schritt wechselte während des Drückens
-      rotateElement(p.el, -1);
-      if (navigator.vibrate) navigator.vibrate(12);
+      rezept.getippt(null); // es geht, ausser die Führung hält es offen
+      if (fuehrung.beantworte(p.el, -1)) return;
+      if (!fuehrung.darf(p.el)) { weigern(p.el, true, p.type); return; } // der Schritt wechselte während des Drückens
+      rotateElement(p.el, -1, p.type);
+      if (!haptik.geraet && navigator.vibrate) navigator.vibrate(12); // im Browser; in der App stösst das Einrasten (haptik.js)
     }, INPUT.longPressMs);
   }
 });
@@ -328,7 +677,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
 canvasEl.addEventListener('pointermove', (e) => {
   const p = input.pointer;
   if (!p) {
-    if (e.pointerType === 'mouse') setHovered(rotatableOnly(pickElement(e.clientX, e.clientY)));
+    if (e.pointerType === 'mouse') schwebe(e);
     return;
   }
   const q = input.pinch;
@@ -346,11 +695,14 @@ canvasEl.addEventListener('pointermove', (e) => {
     const threshold = p.type === 'mouse' ? INPUT.dragThresholdMouse : INPUT.dragThresholdTouch;
     if (Math.hypot(e.clientX - p.x0, e.clientY - p.y0) / SEITE < threshold) return;
     p.moved = true;
+    halten.platziere(); // der Füllring hält sofort an
     clearTimeout(input.longPressTimer);
     drag.active = true;
     setHovered(null);
+    setZeigt(null);
   }
-  dragCamera((e.clientX - p.x) / SEITE, (e.clientY - p.y) / SEITE);
+  p.spur.push({ t: e.timeStamp, ...dragCamera((e.clientX - p.x) / SEITE, (e.clientY - p.y) / SEITE) });
+  if (p.spur.length > 40) p.spur.splice(0, 20); // mehr als das Fenster des Schwungs, auch bei 240 Hz
   p.x = e.clientX;
   p.y = e.clientY;
 });
@@ -370,11 +722,15 @@ canvasEl.addEventListener('pointerup', (e) => {
   if (!p.moved && !p.consumed) {
     const el = p.fest ?? p.el, antwort = rezept.getippt(el); // ein Kristall zeigt sein Rezept, jedes andere Tippen beendet es
     // die Sperre noch einmal: Zwischen Drücken und Loslassen kann der Schritt gewechselt haben
-    if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1);
-    else if (el) weigern(el, !antwort);
+    if (fuehrung.beantworte(el, p.button === 2 ? -1 : 1)) { /* die Führung hat geantwortet */ }
+    else if (p.el && fuehrung.darf(p.el)) rotateElement(p.el, p.button === 2 ? -1 : 1, p.type);
+    else if (el) weigern(el, !antwort, p.type);
+    else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
+    ui.weiterLeuchte(); // nur, solange «Gelöst» steht
   }
+  if (p.moved && !p.done && !input.pinch) kameraLos(p.spur, e.timeStamp); // nach dem Zoomen mit zwei Fingern kein Schwung
   endPointer();
-  if (e.pointerType === 'mouse') setHovered(rotatableOnly(pickElement(e.clientX, e.clientY)));
+  if (e.pointerType === 'mouse') schwebe(e);
 });
 canvasEl.addEventListener('pointercancel', (e) => { if (!endPinch(e) && input.pointer && e.pointerId === input.pointer.id) endPointer(); });
 canvasEl.addEventListener('lostpointercapture', (e) => { if (!endPinch(e) && input.pointer && e.pointerId === input.pointer.id) endPointer(); });
@@ -389,14 +745,14 @@ canvasEl.addEventListener('wheel', (e) => {
 window.addEventListener('blur', () => { if (input.pointer) endPointer(); });
 // Mittelklick: kein Autoscroll
 canvasEl.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
-canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.pointerType === 'mouse') setHovered(null); });
+canvasEl.addEventListener('pointerleave', (e) => { if (!input.pointer && e.pointerType === 'mouse') { setHovered(null); setZeigt(null); } });
 
 // Testschnittstelle: Diese Namen lesen Proben als globale Namen (src/seite/testschnittstelle.ts)
 alsGlobal({
-  input: () => input, INPUT: () => INPUT, phiLimits: () => phiLimits,
+  DREHWERTE: () => DREHWERTE, input: () => input, INPUT: () => INPUT, phiLimits: () => phiLimits,
 });
 
 export {
-  canvasEl, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits, setHovered,
-  SHARED_GEOMETRIES,
+  animateEingabe, canvasEl, halten, hitProxyGeometry, hitProxyMaterial, input, makeInteractive, mergeGeometries, phiLimits,
+  rasteEin, roteWelle, setHovered, SHARED_GEOMETRIES, sicht, starteRing,
 };

@@ -11,8 +11,11 @@
 //             und Brett blenden ohne Halten über. Wüste mit einem Brett, dessen Berechnen scheitert: vom Dorf ins
 //             Steinbrett als Notfall, Warnung, kein Fehler. Vulkan ohne Überblenden (kein früheres Brett zum Halten):
 //             erst keines, nach 8 s das Steinbrett, dann gleitet es ins richtige.
-//             Der Wald zeigt beim Laden sein Moospolster (Ticket 07); danach nimmt die Mechanik ihm die Brett-Angabe,
-//             damit nur das Steinbrett und die Bretter der Probe gebaut sind.
+//             Davor der Start: Ein neuer Spieler hat gleich Himmel und Brett des Dorfs (Prolog und Angebot stehen
+//             bevor, der Wald lädt erst mit der Wahl; seit Welle 2 von .scratch/aussehen/), und nur sein Brett ist
+//             gebaut (dazu das Steinbrett, es bleibt immer gebaut); wer im Bergwald steht, den Wald mit seinem
+//             Moospolster (Ticket 07). Danach nimmt die Mechanik ihm die Brett-Angabe, damit nur das Steinbrett und die
+//             Bretter der Probe gebaut sind.
 //   netz:     Handy-Ansicht über einen lokalen Server, Netz gedrosselt (300 KB/s, 150 ms) und CPU 4× langsamer, Stand
 //             mitten in der Wüste, wie im Spiel über den Startbildschirm: «Tippen zum Starten» und «Weiter» je sofort.
 //             Der Kleine Wagen wartet, der Blick senkt sich erst, wenn Himmel und Brett der Wüste bereit sind (oder
@@ -21,8 +24,9 @@
 // Die Prüfung «unter einem Himmel aus Blender nur sein Brett» (brettPasst) vergleicht auch die Art mit der Brett-Angabe
 // des Himmels im Register.
 //   menue:    Desktop über den Startbildschirm (ohne ?nointro, unter dem Menü lädt nichts Grosses). Im Menü springt der
-//             Himmel zum Dorf mit einem eigenen Brett, das nicht bereit wird: Die Frist des Notfalls zählt dort nicht,
-//             nach 10 s steht weder ein Steinbrett als Notfall da noch eine Warnung in der Konsole.
+//             Himmel vom Dorf (dem ersten eines neuen Spielers) zum Wald mit einem eigenen Brett, das nicht bereit
+//             wird: Die Frist des Notfalls zählt dort nicht, nach 10 s steht weder ein Steinbrett als Notfall da noch
+//             eine Warnung in der Konsole.
 //   reise:    Desktop, Stand am Ende des Bergwalds, ohne Vorladen (wie «Weiter» gleich nach dem Lösen): Auf der Reise ans
 //             Meer wird das echte Brett des Strands (Gezeitenbecken) berechnet und hochgeladen, während skyTheme.quiet
 //             gilt. Der Blick senkt sich auf dieses Brett, bereit und ohne Notfall, und die Reise hat keine Lücke über
@@ -119,11 +123,22 @@ async function mechanik() {
   const b = await browser({ width: 1280, height: 800, dpr: 1, phone: false });
   const { ev, until, logs } = b;
   try {
+    // Der erste Himmel samt Brett: neuer Spieler im Dorf, mit einem Stand im Bergwald der Wald (geschichte.js, init)
+    const pruefeStart = async (himmel, wer) => {
+      await until('!window.__alt && window.__prisma?.ticks > 2 && window.__prisma.skyReady()', `${wer}: ${himmel} bereit`, 120);
+      const start = await ev('__prisma.brett()'), art = await ev(`__prismaDebug.skyTheme.byId.get('${himmel}').board?.type`);
+      const gebaut = await ev('[...__prismaDebug.boardTheme.built.values()].map((e) => e.type)');
+      pruefe(!!art && start.himmel === himmel && start.art === art && start.bereit && start.anteil === 1 && start.von === null
+        && !start.notfall && gebaut.sort().join() === [art, 'stone'].sort().join(), `Start, ${wer}: Brett von ${himmel} `
+        + `(${art}), sonst nur das Steinbrett gebaut (${gebaut.join(' ')}) ${JSON.stringify(start)}`);
+    };
     await b.send('Page.navigate', { url: spiel.seite('noadapt&nointro') });
-    await until('window.__prisma?.ticks > 2 && window.__prisma.skyReady()', 'Wald bereit', 120);
-    const start = await ev('__prisma.brett()'), wald = await ev(`__prismaDebug.skyTheme.byId.get('forest').board?.type`);
-    pruefe(start.himmel === 'forest' && start.art === wald && start.bereit && start.anteil === 1 && start.von === null
-      && !start.notfall, `Start: Brett des Waldes (${wald}) ${JSON.stringify(start)}`);
+    await pruefeStart('village', 'neuer Spieler');
+    await ev(`(() => { window.__alt = true; localStorage.setItem('prisma.noa.zuletzt', 'leicht');
+      localStorage.setItem('prisma.noa.leicht', JSON.stringify({ platz: 1, geloest: STORY_LEVELS.leicht.flat().slice(0, 1),
+        gesehen: ['prolog', 'angebot', 'wald'], geschafft: false })); return true; })()`);
+    await b.send('Page.navigate', { url: spiel.seite('noadapt&nointro') });
+    await pruefeStart('forest', 'im Bergwald');
     // Die Mechanik rechnet mit dem Steinbrett im Wald (nur das Steinbrett und das der Probe gebaut): Der Wald bekommt
     // hier keine Brett-Angabe mehr, sein Moospolster wird frei (seit Ticket 07)
     await ev(`(() => { const B = __prismaDebug.boardTheme; __prismaDebug.skyTheme.byId.get('forest').board = undefined;
@@ -358,15 +373,17 @@ async function menue() {
       await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     }
     await until('window.__prismaDebug?.menu.offen', 'Menü', 30);
-    // eigene Art, deren Berechnen nie fertig wird: Das Dorf hat kein bereites Brett, und der Himmel springt
+    // eigene Art, deren Berechnen nie fertig wird: Der Wald hat kein bereites Brett, und der Himmel springt (er zeigt
+    // schon das Dorf, den ersten Himmel eines neuen Spielers)
+    const vorher = await ev('__prisma.brett().himmel');
     await ev(`(() => { const B = __prismaDebug.boardTheme, k = __prismaDebug.skyTheme;
       B.types.probe = { core: B.types.stone.core, build() { const s = stoneBoard();
         s.computed = Promise.all([s.computed, new Promise(() => {})]); return s; } };
-      k.byId.get('village').board = { type: 'probe' }; k.set('village', false); return true; })()`);
+      k.byId.get('forest').board = { type: 'probe' }; k.set('forest', false); return true; })()`);
     const sofort = await ev('__prisma.brett()');
     await sleep(10000);
     const r = await ev('({ brett: __prisma.brett(), menu: __prismaDebug.menu.offen })');
-    pruefe(sofort.himmel === null && r.menu && r.brett.himmel === null && !r.brett.notfall,
+    pruefe(vorher === 'village' && sofort.himmel === null && r.menu && r.brett.himmel === null && !r.brett.notfall,
       `Menü: 10 s ohne bereites Brett unter dem Menü, kein Steinbrett als Notfall ${JSON.stringify(r)}`);
   } catch (e) {
     pruefe(false, `Menü: ${e.message}`);

@@ -4,8 +4,9 @@
 // src/seite/geschichte/geschichte.js, in der App vom Hörer auf backButton gerufen): Startbildschirm → App schliesst,
 // offene Liste der Sprachen → nur sie zu, ein Wechsel der Sprache ohne Neuladen führt den Link nach (Text, #en),
 // Menü nach dem Start → App schliesst, Prolog → überspringen, Level → Menü, Menü aus dem Level → zurück ins Level,
-// Übersicht → zu. Die Taste selbst, Vollbild, Drehen und den Spielstand nach Neustart und Update prüft der Nutzer auf
-// dem Handy (Prüfliste im Ticket). Leichter Lauf (keine Zeitmessung, etwa 2 min in SwiftShader):
+// Übersicht → zu. Dazu das Ziel von «Weiter» im Menü (story.weiterZiel). Die Taste selbst, Vollbild, Drehen und den
+// Spielstand nach Neustart und Update prüft der Nutzer auf dem Handy (Prüfliste im Ticket). Leichter Lauf (keine
+// Zeitmessung, etwa 3 min in SwiftShader):
 //   LEISE_ART=leicht LEISE_MAX_CPU=100 LEISE_CPU=100 sh tools/leise.sh timeout -k 30 900 node tests/app-probe.mjs [--gpu]
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -76,9 +77,9 @@ try {
   await bis(`flow.state === 'story' || !document.querySelector('#story').classList.contains('hidden')`, 'Prolog');
   assert.equal(await ev('zurueckTaste()'), true);
   schritt('Prolog: Zurück überspringt');
-  // das Angebot «Üben» / «Gleich los»: gleich los in den Bergwald
+  // das Angebot «Mit Noa üben» / «Gleich in den Wald»: gleich in den Bergwald
   await bis(`document.querySelectorAll('#story .scene .actions.angebot button').length === 2`, 'Angebot');
-  await ev(`document.querySelector('#story .scene .actions.angebot button:nth-child(2)').click()`);
+  await ev(`document.querySelector('#story .scene .actions.angebot button[data-wahl="los"]').click()`);
   // der Einstieg des Kapitels wartet auf Tippen (wie im Bildvergleich: tippen, bis das Level steht)
   await bis(`(!story.el.classList.contains('hidden') && story.tap(), flow.state === 'play' && !menu.offen && !story.running)`,
     'erstes Level', 180).catch(async (e) => {
@@ -99,6 +100,36 @@ try {
   assert.equal(await ev('zurueckTaste()'), true);
   await bis('!uebersicht.offen', 'Übersicht zu');
   schritt('Übersicht: Zurück schliesst sie');
+
+  // Menü aus dem Spiel: Das Ziel des Knopfs (story.weiterZiel, seine zweite Zeile) ist das Level, in das
+  // «Weiter» führt, auch beim Wiederholen (Übersicht, gelöste Kachel) und in einer Übung nach dem Dorf
+  await ev(`(() => { const n = STORY_LEVELS.leicht.flat();
+    localStorage.setItem('prisma.noa.leicht', JSON.stringify({ platz: 12, geloest: [...LEVELS.slice(0, TUTORIAL_COUNT).map((l) => l.name), ...n.slice(0, 12)],
+      gesehen: ['prolog', 'angebot', 'dorf', 'wald', 'meer'], geschafft: false, dorf: { ende: 'gespielt' } }));
+    localStorage.setItem('prisma.noa.zuletzt', 'leicht'); window.vorher = true; return true; })()`);
+  await chrome.send('Page.navigate', { url: spiel.seite('noadapt&nointro') });
+  await bis('!window.vorher && menu.offen && story.choosing', 'Menü nach dem Neuladen');
+  const spielt = `!menu.offen && !uebersicht.offen && flow.state === 'play' && !story.running`;
+  const weiter = async (was, soll) => {
+    assert.deepEqual(await ev('story.menuStand().grade.leicht.ziel'), soll, `Ziel, ${was}`);
+    assert.equal(await ev(`document.querySelector('#menue .menue-wohin').textContent`),
+      await ev(`t('menue.wohin.${soll.uebung ? 'uebung' : 'level'}', { n: ${soll.n}, titel: levelTitel({ name: ${JSON.stringify(soll.name)} }) })`), `Knopf, ${was}`);
+    await ev(`document.querySelector('#menue .menue-weiter').click()`);
+    await bis(spielt, `Level, ${was}`, 180);
+    assert.equal(await ev('LEVELS[game.levelIndex].name'), soll.name, `auf dem Brett, ${was}`);
+  };
+  const [offen, geloest, uebung] = await ev(`[STORY_LEVELS.leicht[1][2], STORY_LEVELS.leicht[1][0], LEVELS[1].name]`);
+  await weiter('Neuladen', { name: offen, n: 3, uebung: false });
+  for (const [was, soll, kachel] of [['Wiederholen', { name: geloest, n: 1, uebung: false }, { welt: 1, level: 0 }],
+    ['Übung nach dem Dorf', { name: uebung, n: 2, uebung: true }, { welt: 'dorf', level: 1 }]]) {
+    await bis('(story.toOverview(), uebersicht.offen)', 'Übersicht');
+    await ev(`story.playFromOverview({ ...${JSON.stringify(kachel)}, eintrag: { name: ${JSON.stringify(soll.name)} }, wiederholen: true })`);
+    await bis(`${spielt} && LEVELS[game.levelIndex].name === ${JSON.stringify(soll.name)}`, was, 180);
+    await sleep(500);
+    await bis('(story.toMenu(), menu.offen)', `Menü, ${was}`);
+    await weiter(was, soll);
+  }
+  schritt('Menü: «Weiter» nennt das Level, in das es führt (Neuladen, Wiederholen, Übung nach dem Dorf)');
 
   await bis('navigator.serviceWorker.getRegistrations().then((r) => r.length === 0)', 'keine Registrierung', 5);
   assert.equal(await ev('navigator.serviceWorker.getRegistrations().then((r) => r.length)'), 0);
