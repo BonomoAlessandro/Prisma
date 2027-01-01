@@ -252,7 +252,8 @@ async function bild(url, datei, clip = null) {
 }
 
 // --- pruefe ---------------------------------------------------------------------------------------------------------
-// je gezeichnetes Bild: [Anteil der Spiegelung, Spiegelbilder gerechnet, Himmel blendet, Himmel hält, Platte im Bild,
+// je gezeichnetes Bild: [Anteil der Spiegelung (ungerundet: Im letzten Bild des Ausblendens ist er winzig, aber nicht 0,
+// und das Spiel rechnet noch ein Spiegelbild), Spiegelbilder gerechnet, Himmel blendet, Himmel hält, Platte im Bild,
 // Abstand zum letzten Bild in ms, ein gezeigtes Brett hat eine Spiegelfläche]
 const MITSCHRIFT = `(() => {
   const p = window.__sp = { bilder: [], spiegelbilder: 0, letzt: null };
@@ -262,7 +263,7 @@ const MITSCHRIFT = `(() => {
   draw = function (...a) {
     const vor = p.spiegelbilder, jetzt = performance.now();
     const r = draw0.apply(this, a);
-    p.bilder.push([+boardReflection.uniform.value.toFixed(4), p.spiegelbilder - vor, skyTheme.fading ? 1 : 0,
+    p.bilder.push([boardReflection.uniform.value, p.spiegelbilder - vor, skyTheme.fading ? 1 : 0,
       skyTheme.holding ? 1 : 0, reflectionInView() ? 1 : 0, p.letzt === null ? 0 : Math.round(jetzt - p.letzt),
       boardTheme.mirrors.length ? 1 : 0]);
     p.letzt = jetzt;
@@ -334,7 +335,7 @@ async function pruefeFolge(alle) {
     ergebnis.push(e);
     console.log(`  ${welt}: Anteil ${e.anteil}, ${spiegelbilder} Spiegelbilder in ${steht.length} Bildern, Spiegeltextur ${info.rt.join('×')}`
       + (vorige ? `; von ${vorige}: ${wechsel.length} Bilder, grösster Schritt ${e.maxSchritt}, längste Lücke ${maxLuecke} ms, `
-        + `Anteil ${verlauf.length > 1 ? `in ${verlauf.length - 1} Schritten ${verlauf[0]} → ${verlauf.at(-1)}` : 'gleich'}` : ''));
+        + `Anteil ${verlauf.length > 1 ? `in ${verlauf.length - 1} Schritten ${+verlauf[0].toFixed(4)} → ${+verlauf.at(-1).toFixed(4)}` : 'gleich'}` : ''));
     pruefe(steht.length > 20, `${name} ${welt}: zu wenige Bilder (${steht.length})`);
     pruefe(e.anteil === soll, `${name} ${welt}: Anteil der Spiegelung ${e.anteil}, soll ${soll}`);
     pruefe(rechnet ? spiegelbilder === steht.length : spiegelbilder === 0, `${name} ${welt}: ${spiegelbilder} Spiegelbilder in ${steht.length} Bildern (soll ${rechnet ? 'jedes' : 'keines'})`);
