@@ -42,6 +42,21 @@ STILE = {
         'glut': (0.85, 0.95, 1.0),
         'himmel': 'mondnacht',
     },
+    # Bergwald in der Mondnacht, gemalt wie der Strand (Neubau von 'anime', .scratch/skybox-wald): Farben der Szene statt
+    # eines Verlaufs nach Helligkeit, mintkühles Mondlicht, Schatten indigo bis violett
+    'forest': {
+        'belichtung': 5.0,
+        'saettigung': 1.25,
+        'schatten': (0.020, 0.024, 0.085),
+        'glut': (0.80, 0.95, 1.0),
+        'himmel': 'mondnacht',
+        'knie': 0.75,
+        'spitze': 0.88,
+        'rauschen': 0.006,
+        'volumen': 1,
+        'jpeg': 88,
+        'pinsel': 0.22,   # Fichtenwipfel und Felskanten sind feiner als Palmwedel
+    },
     # Abend am Meer wie bei Ghibli: satte Farben, warmes Licht, Schatten bläulich-violett statt schwarz
     'beach': {
         'belichtung': 1.1,

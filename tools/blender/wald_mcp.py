@@ -10,6 +10,7 @@
 # start() ist für alles, was länger als die 300 s eines MCP-Aufrufs dauert: Der Aufruf kehrt sofort zurück, danach
 # arbeitet Blender die Schritte der Reihe nach ab (die Oberfläche steht so lange still, auch der MCP antwortet erst
 # danach wieder). Fortschritt in out/<stil>/mcp.log (START/FERTIG/FEHLER je Schritt, am Ende ALLES FERTIG).
+# Ohne MCP (headless, -b): kopflos.py.
 # stil: wie WALD_STIL ('anime' oder '' für die realistische Fassung). wald_scene.py selbst nie mit run() ausführen: Es
 # setzt Blender zurück (und damit auch das MCP-Add-on); dafür gibt es neu().
 import os, sys, time, importlib, importlib.util, runpy, contextlib, traceback
@@ -77,16 +78,9 @@ ANIME = ([('wald_export.py', 'depth', 2048), ('wald_export.py', 'depthcode', 102
          + [('anime.py', 'bands', 3), ('anime.py', 'json', 3)])
 
 
-def skybox(stil='anime'):
-    """Alles für backgrounds/ aus der offenen Szene: ANIME, dann die Daten der Ebenen (Wald: die Fichten,
-    sky/anime/trees.json; andere: export() der Szene, sky/<stil>/ebenen.json)"""
-    def layers():
-        if stil == 'anime':
-            import wald_spielbaum
-            print(wald_spielbaum.export('anime'), flush=True)
-        else:
-            print(scene(stil).export(stil), flush=True)
-
+def plan(stil='anime'):
+    """Schritte der ganzen Skybox einer Szene (ANIME, angepasst an ihren Stil), ohne die Daten der Ebenen; auch für
+    kopflos.py"""
     from stile import stil as style
     todo = [s for s in ANIME if s[1] != 'mask' or style(stil).get('himmel') in ('mondnacht', 'sterne')]   # Masken nur für gemalte Himmel
     if style(stil).get('wasser') is not None:   # Wassermaske so fein wie das ganze Bild: Tiefe in dessen Breite
@@ -95,7 +89,20 @@ def skybox(stil='anime'):
     if spp:
         todo = [s[:3] + (spp[0],) if s[:2] == ('wald_export.py', 'full')
                 else s[:5] + (spp[1],) if s[:2] == ('wald_export.py', 'band') else s for s in todo]
-    steps = [(' '.join(map(str, s)), lambda s=s: run(*s, stil=stil)) for s in todo]
+    return todo
+
+
+def skybox(stil='anime'):
+    """Alles für backgrounds/ aus der offenen Szene: plan(), dann die Daten der Ebenen (Wald: die Fichten,
+    sky/anime/trees.json; andere: export() der Szene, sky/<stil>/ebenen.json)"""
+    def layers():
+        if stil == 'anime':
+            import wald_spielbaum
+            print(wald_spielbaum.export('anime'), flush=True)
+        else:
+            print(scene(stil).export(stil), flush=True)
+
+    steps = [(' '.join(map(str, s)), lambda s=s: run(*s, stil=stil)) for s in plan(stil)]
     return _later(stil, steps + [('export ' + stil, layers)])
 
 
