@@ -72,7 +72,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `leistung.js` (Messwerkzeug, Leistungsanzeige `?perf`, Bildrate), `schleife.js` (Hauptschleife, Testschnittstelle
     `window.__prisma`/`__prismaDebug`, Seitenstart). Dazu `aufgabe.ts` (eine neue Aufgabe abwarten) und
     `testschnittstelle.ts`. Reine Zeitrechnung ohne Szene liegt daneben in `src/`: `drehkurve.js` und `drehwerte.js`
-    (Drehung), `kamerawerte.js` (Schwung, Raste und Gleiten der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
+    (Drehung), `kamerawerte.js` (Schwung der Kamera), `strahlzeit.js` (Front, Abfliessen und Lichtstoss der
     Strahlen), `loesungsplan.js` (Lösungsmoment), `wechselplan.js` (Levelwechsel), `oberflaechenplan.js` (Abstände in der
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
@@ -371,12 +371,13 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Lichtakzente des Einrastens (höchstens einer je 200 ms, der letzte einer Folge kommt immer) und den Füllring des
     langen Drückens (nie bei einem kurzen Tipp, voll vor der Schwelle), dazu den Aufsetzring auf hellem Grund
     (Kontrast gegen Sand aus den Werten im Stil).
-  - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; unter 1 s): ab wann es «Sicht
-    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (an der nächsten Vierteldrehung, bei jeder Bildrate
-    gleich weit, Grenzen der Neigung). Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Nach jedem
-    Loslassen steht die Sicht gerade, weich angelaufen; ein Tipp, der den Schwung anhält, dreht nichts, im Gleiten zählt
-    er, sobald das Bild fast steht; ein Aufsetzen im Schwung kehrt ihn nicht um; ein neues Brett beendet ihn; wann der
-    Knopf steht; «weniger Bewegung».
+  - `node tests/kamerawerte.test.mjs` prüft die Kamera von Hand (`src/kamerawerte.js`; rund 1 s): ab wann es «Sicht
+    zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung).
+    Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Die Sicht bleibt, wo der Finger sie lässt, in jedem
+    Winkel, und nach dem Schwung, wo er frei ausläuft, auch über 180 Grad hinweg; ein Tipp, der einen schnellen Schwung
+    anhält, dreht nichts, ein Tipp in Ruhe dreht den Stein und nie die Sicht; zwei Finger, Abbruch und «weniger
+    Bewegung»; ein neues Brett im Wisch und unter dem Finger; wann der Knopf steht. Zuletzt 300 Zufallsfolgen aus alldem
+    (`FOLGEN=20000` für mehr).
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
@@ -671,9 +672,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
-    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks und
-    den Schutz des gelösten Levels (dreht weder gleich danach noch nach «Gelöst»). Als Handy: `MOBILE=1 DPR=3 node
-    tests/screenshot.mjs interaction 393 852 800 …` (Finger statt Maus, langes Drücken statt Rechtsklick, ohne Hover).
+    Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
+    die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht
+    weder gleich danach noch nach «Gelöst»). Als Handy: `MOBILE=1 DPR=3 node tests/screenshot.mjs interaction 393 852 800
+    …` (Finger statt Maus, langes Drücken statt Rechtsklick, ohne Hover).
   - `node tests/screenshot.mjs wackeln 1440 900 300 "$(cat tests/wackel-probe.js)"` prüft die Weigerung: Ein festes
     Element wackelt, nur sein Rand blitzt, Züge, Strahlen und Speicherstand bleiben; ein drehbares daneben dreht
     weiterhin, ein Levelwechsel mitten im Wackeln räumt auf. Als Handy (`MOBILE=1 DPR=3`, `393 852`) dazu die roten
@@ -686,9 +688,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Tutorial-Level.
 - **Steuerung:** Klick/Tap dreht ein Element um 45°, Rechtsklick oder langes Drücken zurück (unter dem Finger füllt
   sich dabei ein Ring um das Element, auf hellem Grund mit einem dunklen Strich darunter), Ziehen dreht die Kamera rund
-  ums Feld. Nach dem Loslassen steht sie immer gerade: Mit Schwung läuft sie an einer Vierteldrehung aus, sonst gleitet
-  sie zur nächsten (`src/kamerawerte.js`); im Gleiten zählt ein Tipp, sobald das Bild fast steht. Bleibt sie deutlich
-  verdreht, steht neben der Kapsel «Sicht zurück».
+  ums Feld, ganz frei (die Neigung in Grenzen): Sie bleibt stehen, wo der Finger sie lässt; lässt er in Bewegung los,
+  läuft sie mit Schwung aus (`src/kamerawerte.js`; nicht mit «weniger Bewegung»). Steht sie deutlich verdreht, steht
+  neben der Kapsel «Sicht zurück». Mit jedem neuen Brett fliegt sie in die Ausgangsansicht.
   Schaltflächen unten rechts in einer Kapsel aus Glas: Level neu starten, Ton an/aus, Übersicht (nur in einem Level der
   Geschichte), Menü. Tasten: R neu starten, M Ton, Esc Menü (im Menü, das aus dem Spiel kam, zurück), L Übersicht (in
   der Übersicht schliesst L sie wieder), Enter oder Leertaste weiter (nach dem Lösen), F Leistungsanzeige; im Menü Tab,
