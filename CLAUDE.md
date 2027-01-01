@@ -32,23 +32,22 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-**«Aussehen auf Studio-Niveau»** (seit 21.12.2026, Branch `feature/aussehen`): Alle drei Wellen sind gebaut, vom Nutzer
-an Vorschauseiten gewählt und fest im Code (Welle 1 am 23.12.2026 mit elf Punkten Nacharbeit; Welle 2 am 25.12.2026 mit
-zwölf Punkten Nacharbeit am 26.12.2026; Welle 3 am 30.12.2026, die Töne hat der Nutzer der Leitung überlassen; es gibt
-keinen Schalter `?w2=`, `?nach=`, `?w3=` oder `?n3=` mehr; nach der Neubenotung vom 30.12.2026 kamen Fehlerbehebungen und
-die Nachlese zu Welle 3 dazu, sechs gewählte Punkte, fest seit 31.12.2026). Am 1.1.2027 vom Nutzer am Poco abgenommen und nach `main`. Massgeblich ist
-das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die Referenzen des Bildvergleichs stehen fürs Handy
-wieder auf dem heutigen Stand** (seit 31.12.2026: nur Deutsch, Grössen `handy`, `quer`, `poco`, also
-`--sprache de --groesse handy,quer,poco`; `desktop` und Englisch zeigen weiter das Aussehen vor Welle 1 und sind kein
-Massstab. Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen nicht, wann eine
-Animation beginnt). Nach dem Test am Poco hat der Nutzer zwei gewählte Punkte wieder verworfen: Der Stoffklang ist entfernt
-(31.12.2026), und die Sicht dreht wieder frei, nichts rastet ein, der Schwung bleibt (1.1.2027; es gibt keine «Raste» der
-Kamera mehr, das Einrasten meint nur noch die Steine). Der ganze Testsatz fürs Handy ist am 1.1.2027 gelaufen und grün.
-Offen: Aufräumen (Arbeitskopien, Hilfs-Branches, Rohdaten; Liste in STAND.md, vor dem Löschen dem Nutzer zeigen).
-**Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide, nächste Schritte, Aufräumliste); das Konzept ist
-`.scratch/aussehen/spec.md`.
+Zurzeit keines.
 
-Zuletzt abgeschlossen: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
+Zuletzt abgeschlossen: **«Aussehen auf Studio-Niveau»** (21.12.2026 bis 1.1.2027, am 1.1.2027 vom Nutzer am Poco
+abgenommen und nach `main`, 688d2fe; Konzept `.scratch/aussehen/spec.md`, Verlauf und Entscheide
+`.scratch/aussehen/STAND.md`). Drei Wellen mit Nacharbeiten, alles vom Nutzer an Vorschauseiten gewählt und fest im
+Code; es gibt keinen Schalter `?w2=`, `?nach=`, `?w3=` oder `?n3=` mehr. Was davon weiter gilt:
+- **Massgeblich ist das Handy.** Die Referenzen des Bildvergleichs sind nur für Deutsch und die Grössen `handy`, `quer`,
+  `poco` aktuell (`--sprache de --groesse handy,quer,poco`); `desktop` und Englisch zeigen das Aussehen vor dem Vorhaben
+  und sind kein Massstab, bis jemand sie neu schreibt. Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder
+  mit fester Uhr sehen nicht, wann eine Animation beginnt.
+- **Am Gerät verworfen, obwohl an der Vorschau gewählt:** der Stoffklang (entfernt) und die Raste der Kamera (die Sicht
+  dreht frei, der Schwung bleibt; «Einrasten» meint nur noch die Steine). Wie sich Steuerung anfühlt und wie etwas klingt,
+  entscheidet der Nutzer am Gerät, nicht an Filmen.
+- Zurückgestellt: Zusatzpaket «Kristall und Glas», Test mit einer fremden Person; die Haptik ist ungeprüft.
+
+Davor: PLAN 3a.3 «Sprachwahl» (18.11.2026 vom Nutzer abgenommen und nach `main`: Wechsel der
 Sprache ohne Neuladen, Liste beim Antippen, Kürzel DE/EN auf dem Smartphone; `.scratch/sprachwahl/`, zwei kleine
 offene Punkte oben in der Spec); davor PLAN 3a.1
 «Umbau für die Stores» (Tickets 01–09 am 18.11.2026 nach `main`, 08d3d80; `.scratch/umbau/`; Ticket 10 «Android mit

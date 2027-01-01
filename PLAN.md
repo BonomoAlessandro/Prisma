@@ -225,8 +225,8 @@ Android-Chromium.
   viel dünner als Grün). Ausgleich je Farbe in `BEAM_EVEN` (Breite, Leuchten, Kern), abgeglichen an sieben parallelen
   Strahlen auf drei Himmeln, Desktop und Handy. Offen: auf hellem Sand bleiben die Farben heller als vor dem
   Sternenhimmel.
-  - **Nachtrag 23.12.2026** (Welle 1 von `.scratch/aussehen/`, vom Nutzer gewählt, Branch `feature/aussehen`, noch nicht
-    in `main`): Auf hellem Grund (Strand, Wüste) ist der Saum jetzt **farbig mit Bodenschein**: Unter dem Kern tönt er den
+  - **Nachtrag 23.12.2026** (Welle 1 von `.scratch/aussehen/`, vom Nutzer gewählt, seit 1.1.2027 in `main`):
+    Auf hellem Grund (Strand, Wüste) ist der Saum jetzt **farbig mit Bodenschein**: Unter dem Kern tönt er den
     Sand in der Strahlfarbe (`BEAM.tint`), ebenso der Schein auf dem Brett (`BEAM.floorTint`); auf dunklen Brettern
     bleibt der dunkle Saum allein. Dazu reist das Licht: ein Komet an der Front wachsender Strahlen (`KOMET`), altes
     Licht fliesst ab, statt auszublenden (`src/strahlzeit.js`), und die Blitze sind farbiger (höchstens 12 % weiss), am

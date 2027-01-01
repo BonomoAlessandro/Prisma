@@ -1,4 +1,20 @@
-# Übergabe «Aussehen auf Studio-Niveau» (Stand 22.12.2026)
+# «Aussehen auf Studio-Niveau»: abgeschlossen am 1.1.2027
+
+**Abgeschlossen.** Am 1.1.2027 hat der Nutzer am Poco abgenommen; `feature/aussehen` ist in `main` (Merge 688d2fe, gepusht).
+Danach ist auf sein Ja aufgeräumt worden: alle 42 Arbeitskopien unter `../prisma.worktrees/`, alle Branches
+`feature/aussehen…` (lokal und auf GitHub; der eine nicht übernommene Commit 93ac2e0 aus `feature/aussehen-p7b` ist
+damit weg), der Stash «Kantenglättung MSAA 4», `.scratch/aussehen/uebergabe/` (93 GB Aufnahmen, Werkzeuge, Quellen der
+Vorschauseiten, Berichte; war nie unter Git), `tests/output/` und die temporären Ordner der Testläufe. Sein Ordner
+`bilder/` bleibt. Die Vorschauseiten auf claude.ai bestehen weiter.
+
+**Alles Folgende ist der Verlauf, nicht mehr der Stand:** Pfade unter `uebergabe/`, Arbeitskopien, Branches und
+Werkzeuge, die unten genannt sind, gibt es nicht mehr; die Commits sind über `git log main` erreichbar. Was weiter gilt,
+steht kurz in `CLAUDE.md` (Abschnitt «Laufendes Vorhaben»). Zurückgestellt: Zusatzpaket «Kristall und Glas», Test mit
+einer fremden Person, Haptik; die Referenzen `desktop` und Englisch des Bildvergleichs zeigen noch den Stand vor Welle 1.
+
+---
+
+## Übergabe (Stand 22.12.2026, historisch)
 
 Diese Datei ist der Einstieg für eine neue Claude-Session, auch auf einem anderen Rechner. Der Nutzer ist am 21.12.2026 mit
 dem ganzen Projektordner auf einen neuen Rechner umgezogen (Abschnitt «Der neue Rechner»). Alles, was die Arbeit braucht, liegt in diesem
