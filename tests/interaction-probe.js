@@ -1,9 +1,10 @@
 // Aufruf: node tests/screenshot.mjs interaction 1440 900 500 "$(cat tests/interaction-probe.js)"
 // Simuliert Klick, Rechtsklick, Ziehen und Hover auf das erste drehbare Element. Prüft den Druckzustand (nach dem
 // Drücken, vor dem Loslassen; ein Ziehen nimmt ihn zurück), den Winkel nach der Ruhe und nach drei schnellen Klicks
-// (genau das Ziel) und den gelösten Moment (geschützt bis «Weiter»). Handy: MOBILE=1 DPR=3 … 393 852 (Finger statt Maus,
-// ohne Schweben und Rechtsklick; das lange Drücken dreht zurück). Wirft bei einem Fehler (screenshot.mjs meldet
-// FEHLGESCHLAGEN).
+// (genau das Ziel) und den gelösten Moment (geschützt bis «Weiter»). Nach dem Ziehen bleibt die Sicht schräg, genau wo der
+// Finger sie liess; alles Weitere tippt in dieser Sicht, und die Tipps drehen sie nicht. Handy: MOBILE=1 DPR=3 … 393 852
+// (Finger statt Maus, ohne Schweben und Rechtsklick; das lange Drücken dreht zurück). Wirft bei einem Fehler
+// (screenshot.mjs meldet FEHLGESCHLAGEN).
 (async () => {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   const check = (ok, text) => { if (!ok) throw new Error('Bedienung: ' + text); };
@@ -24,11 +25,16 @@
   const canvas = renderer.domElement; // nicht das erste <canvas> der Seite: davor liegen andere
   const el = game.board.elements.find(isRotatable);
   const obj = game.objects.get(el.id);
-  const p = obj.position.clone(); p.y = BEAM_Y;
-  camera.updateMatrixWorld();
-  p.project(camera);
-  const rect = canvas.getBoundingClientRect();
-  const x = rect.left + (p.x + 1) / 2 * rect.width, y = rect.top + (1 - p.y) / 2 * rect.height;
+  let x, y;
+  /** x, y: wo das Element gerade auf dem Bildschirm steht */
+  const suche = () => {
+    const p = obj.position.clone(); p.y = BEAM_Y;
+    camera.updateMatrixWorld();
+    p.project(camera);
+    const rect = canvas.getBoundingClientRect();
+    x = rect.left + (p.x + 1) / 2 * rect.width; y = rect.top + (1 - p.y) / 2 * rect.height;
+  };
+  suche();
   const touch = IS_MOBILE;
   const ev = (type, opts) => canvas.dispatchEvent(new PointerEvent(type, Object.assign({
     clientX: x, clientY: y, pointerId: 7, pointerType: touch ? 'touch' : 'mouse', button: 0, buttons: 1, bubbles: true, isPrimary: true,
@@ -93,10 +99,16 @@
   check(input.pointer?.moved && !u.rotation && !u.einrasten, 'das Ziehen dreht oder rastet ein');
   ev('pointerup', { clientX: x + 40, clientY: y + 10, buttons: 0 });
   out.nachZiehen = rotOf();
-  out.kameraGezogen = Math.abs(cameraRig.goalTheta) > 0.01;
+  // Der Finger hielt still, bis der Druck abgeklungen war: kein Schwung, die Sicht bleibt genau da, wo er sie liess
+  const sicht = () => JSON.stringify([cameraRig.goalTheta, cameraRig.goalPhi]), schraeg = sicht();
+  out.sicht = schraeg;
+  check(Math.abs(cameraRig.goalTheta) > 0.01, `das Ziehen dreht die Kamera nicht: ${schraeg}`);
+  await wait(500);
+  await bis(() => cameraRig.settling < 1e-3, 'die Kamera steht');
+  check(sicht() === schraeg, `die Sicht rückt nach dem Loslassen nach: ${sicht()} statt ${schraeg}`);
+  suche();
 
   // drei schnelle Klicks: Ziel muss 3 × −π/4 weiter liegen
-  await wait(500);
   const before = obj.userData.rotation ? obj.userData.rotation.to : obj.userData.pivot.rotation.y;
   for (let i = 0; i < 3; i++) { ev('pointerdown'); ev('pointerup', { buttons: 0 }); }
   out.zielNachDreifachklick = +((obj.userData.rotation.to - before) / (-Math.PI / 4)).toFixed(3);
@@ -106,11 +118,11 @@
   out.stoesse = stoesse.join(' ');
   check(stoesse.filter((s) => s === 'LIGHT').length === 5, `Haptik (fünf Drehungen): ${out.stoesse}`);
   check(Math.abs(u.pivot.rotation.y - (before - 3 * Math.PI / 4)) < 1e-9, `nach drei Klicks ${u.pivot.rotation.y}`);
+  check(sicht() === schraeg, `die Klicks drehen die Sicht: ${sicht()} statt ${schraeg}`);
   const neu = renderer.info.programs.filter((q) => !nachKlick.has(q));
   check(!neu.length, `neue Programme nach dem ersten Klick: ${neu.map((q) => q.name).join(', ')}`);
 
   // der gelöste Moment: gleich danach und nach der Tafel auf das Element tippen
-  cameraRig.goalTheta = 0; cameraRig.goalPhi = 0; // das Ziehen eben zurück: Die Lage auf dem Bildschirm gilt wieder
   await wait(1500);
   const klick = () => { ev('pointerdown'); ev('pointerup', { buttons: 0 }); };
   if (!game.result.solved) window.__prismaDebug.loese();

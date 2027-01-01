@@ -14,7 +14,7 @@ import { CUBE } from './brett/feld.js';
 import { phiLimits, sicht } from './eingabe.js';
 import { story } from './geschichte/geschichte.js';
 import { kameraSichtfeld } from './aufloesung.js';
-import { KAMERAWERTE, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
+import { auslauf, schwungAb, schwungBild, tempoAus } from '../kamerawerte.js';
 import { neueAufgabe } from './aufgabe.ts';
 import { alsGlobal } from './testschnittstelle.ts';
 
@@ -123,76 +123,46 @@ function orbitKeyLight(theta) {
  * nächste Level so.
  */
 function cameraGoHome() {
-  gehalten = null;
-  // Gleitet sie gerade zu einer anderen Vierteldrehung, geht es von da heim, wo sie im Gleiten ist, sonst drehte sie erst noch
-  // weiter. Gleitet sie schon zur Ausgangsansicht, läuft das einfach fertig
-  if (nachlauf && cameraRig.goalTheta) { cameraRig.goalTheta += nachlauf; nachlauf = 0; }
   const theta = cameraRig.goalTheta, phi = cameraRig.goalPhi;
   schwung = null; // auch einer, der gerade über die Ausgangsansicht läuft
-  if (Math.abs(theta) + Math.abs(phi) >= 1e-3) cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  // Zieht gerade ein Finger, auch aus der Ausgangsansicht: Sonst gäbe er dem neuen Brett beim Loslassen noch Schwung
+  // (kameraLos)
+  if (drag.active || Math.abs(theta) + Math.abs(phi) >= 1e-3) {
+    cameraRig.homing = { theta, phi, t: 0, duration: 0.8 + 0.25 * Math.abs(theta) };
+  }
   sicht.pruefe();
 }
 
-/** Nach dem Ziehen: der Schwung, der gerade ausläuft (src/kamerawerte.js), sonst null. */
+/** Der Schwung, der nach dem Loslassen gerade frei ausläuft (src/kamerawerte.js), sonst null. */
 let schwung = null;
 sceneLoop.weckstelle('Schwung', () => schwung !== null);
 const lage = () => ({ theta: cameraRig.goalTheta, phi: cameraRig.goalPhi });
-/** So weit liegt das Bild beim Gleiten aus dem Stand noch hinter goalTheta zurück (kameraRuht). */
-let nachlauf = 0;
-/** Ziel des Schwungs, den ein Aufsetzen angehalten hat (haltSchwung), bis der Finger zieht oder loslässt; sonst null. */
-let gehalten = null;
-/** Wo die Kamera zur Ruhe käme, liesse der Finger jetzt los: danach richtet sich «Sicht zurück». */
-const ruhelage = () => ({ ...lage(), theta: schwung?.ziel ?? gehalten ?? rasteZiel(cameraRig.goalTheta) });
+/** Wo die Sicht zur Ruhe kommt: wo sie ist, im Schwung dort, wo er ausläuft. Danach richtet sich «Sicht zurück». */
+const ruhelage = () => (schwung ? auslauf(schwung, lage(), phiLimits()) : lage());
 /**
- * Kein Finger führt die Kamera mehr, und kein Schwung läuft. Steht sie schräg, gleitet sie zur nächsten Vierteldrehung,
- * auch nach dem Zoomen mit zwei Fingern oder einem Abbruch. goalTheta springt gleich dorthin, nur das Bild kommt weich
- * nach: So zählt ein Tippen, sobald es fast steht (gleitTempo). Mit «weniger Bewegung» steht sie sofort gerade. Hat der
- * Finger nur einen Schwung angehalten, geht sie dorthin, wohin der lief: Zurück drehte sie gegen den Wisch.
+ * Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. War er
+ * dabei in Bewegung, läuft sie im Schwung aus, sonst und mit «weniger Bewegung» bleibt sie, wo sie ist. Im Rückflug (neues
+ * Brett) gibt es keinen: Er liefe neben ihm her, und überdauerte er ihn, stände das neue Brett verdreht.
  */
-function kameraRuht() {
-  if (cameraRig.homing) gehalten = null; // der Rückflug gewinnt: Wohin ein angehaltener Schwung lief, gilt nicht mehr
-  if (schwung || cameraRig.homing) return;
-  const ziel = gehalten ?? rasteZiel(cameraRig.goalTheta), weg = cameraRig.goalTheta - ziel;
-  gehalten = null;
-  if (!weg) return;
-  cameraRig.goalTheta = ziel;
-  if (wenigerBewegung()) cameraRig.userTheta = ziel;
-  else nachlauf += weg;
-  sceneLoop.wake();
-  sicht.pruefe();
-}
-/** Der Finger zieht wieder, bevor sie gerade steht: Sie bleibt, wo das Bild ist, und folgt ihm von dort. */
-function haltGleiten() {
-  gehalten = null;
-  if (!nachlauf) return;
-  nachlauf = 0;
-  cameraRig.goalTheta = cameraRig.userTheta;
-}
-/** Der Finger lässt die gezogene Kamera los; spur: seine Wege (dragCamera), jetzt: Zeitstempel des Ereignisses. */
 function kameraLos(spur, jetzt) {
-  const still = wenigerBewegung();
-  // Im Rückflug (neues Brett) gibt es keinen Schwung: Er liefe neben ihm her, und überdauerte er ihn, stände das neue Brett verdreht
-  if (!still && !cameraRig.homing) schwung = schwungAb(lage(), tempoAus(spur, jetzt));
-  // Schon fast gerade: Das Bild folgt der Vierteldrehung gleich, ohne weichen Anlauf (mit ihm stände es aus 3 bis 11 Grad
-  // erst 0,1 s später gerade), und ein Tipp gilt sofort. Alles andere, auch nach einem angehaltenen Schwung und mit
-  // «weniger Bewegung», macht kameraRuht
-  if (!schwung && gehalten === null && !still && nahAmViertel(cameraRig.goalTheta)) cameraRig.goalTheta = rasteZiel(cameraRig.goalTheta);
+  if (wenigerBewegung() || cameraRig.homing) return;
+  schwung = schwungAb(tempoAus(spur, jetzt));
   sicht.pruefe();
 }
 /** So viel vom Abstand zum Ziel bleibt der Kamera nach 1 s (Zeitkonstante ≈ 0.09 s: weich, aber nicht träge). */
 const NACHLAUF = 0.00002;
-/** So schnell dreht das Bild gerade (rad/s): sein Abstand zu dem, dem es folgt (updateCamera), mal die Rate des Folgefilters. */
-const bildTempo = () => -Math.log(NACHLAUF) * Math.hypot(cameraRig.goalTheta + nachlauf - cameraRig.userTheta, cameraRig.goalPhi - cameraRig.userPhi);
-/** So schnell gleitet das Bild gerade aus dem Stand zur Vierteldrehung (rad/s, kameraRuht); 0: Es gleitet nicht. */
-const gleitTempo = () => (nachlauf ? bildTempo() : 0);
-/** Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s), null: es lief keiner. */
+/**
+ * Ein neues Aufsetzen hält den Schwung an, wo das Bild gerade steht. Zurück: wie schnell es drehte (rad/s: sein Abstand zum
+ * Ziel mal die Rate des Folgefilters in updateCamera), 0, wenn kein Schwung lief.
+ */
 function haltSchwung() {
-  if (!schwung) return null;
-  const tempo = bildTempo();
-  gehalten = schwung.ziel;
+  if (!schwung) return 0;
+  const c = cameraRig, tempo = -Math.log(NACHLAUF) * Math.hypot(c.goalTheta - c.userTheta, c.goalPhi - c.userPhi);
   schwung = null;
-  cameraRig.goalTheta = cameraRig.userTheta;
-  cameraRig.goalPhi = cameraRig.userPhi;
+  c.goalTheta = c.userTheta;
+  c.goalPhi = c.userPhi;
+  wickleTheta(); // gleich nach der Naht liegt das Bild noch vor ihr
+  sicht.pruefe();
   return tempo;
 }
 /**
@@ -203,7 +173,6 @@ function wickleTheta() {
   const wrap = Math.round(cameraRig.goalTheta / (2 * Math.PI)) * 2 * Math.PI;
   cameraRig.goalTheta -= wrap;
   cameraRig.userTheta -= wrap;
-  if (schwung) schwung.ziel -= wrap;
 }
 
 function updateCamera(t, dt) {
@@ -224,8 +193,7 @@ function updateCamera(t, dt) {
     if (h.t >= 1) { cameraRig.homing = null; sicht.pruefe(); }
   }
   const k = 1 - Math.pow(NACHLAUF, dt);
-  if (nachlauf) nachlauf = Math.abs(nachlauf) < 1e-4 ? 0 : nachlauf * Math.exp(-dt / KAMERAWERTE.gleitZeit);
-  cameraRig.userTheta += (cameraRig.goalTheta + nachlauf - cameraRig.userTheta) * k;
+  cameraRig.userTheta += (cameraRig.goalTheta - cameraRig.userTheta) * k;
   cameraRig.userPhi += (cameraRig.goalPhi - cameraRig.userPhi) * k;
   cameraRig.userZoom += (cameraRig.goalZoom - cameraRig.userZoom) * k;
 
@@ -293,6 +261,6 @@ alsGlobal({
 });
 
 export {
-  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, gleitTempo, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage,
-  updateCamera, wickleTheta, Y_AXIS,
+  _gazeLook, cameraGoHome, cameraRig, drag, fitCameraDistance, haltSchwung, kameraLos, ruhelage, updateCamera, wickleTheta,
+  Y_AXIS,
 };

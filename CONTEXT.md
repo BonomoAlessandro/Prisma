@@ -69,22 +69,15 @@ Finger, füllt sich auf ihm der Ring des langen Drückens; hebt er vorher ab, dr
 _Vermeiden_: Füllring (das ist der, der sich auf ihm füllt)
 
 **Schwung**:
-Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt, immer bis an eine
-Vierteldrehung. Hält er vorher still, gibt es keinen (siehe Raste); setzt er wieder auf, hält sie an, und dieser Tipp dreht
-keinen Stein, solange das Bild noch schnell dreht. Im Code `schwung` in `src/seite/kamera.js`, die Rechnung in
-`src/kamerawerte.js`.
-
-**Raste**:
-Nach jedem Loslassen steht die Ansicht genau gerade, an der nächsten Vierteldrehung: Mit Schwung läuft sie gleich dorthin
-aus, sonst gleitet sie weich dorthin (das Gleiten). Ein Tipp auf einen Stein gilt im Gleiten erst, wenn das Bild fast steht.
-Schon fast gerade (innerhalb von 12 Grad) folgt das Bild der Vierteldrehung ohne den weichen Anlauf, und ein Tipp gilt dort
-sofort. Mit «weniger Bewegung» steht sie sofort gerade. Im Code `rasteZiel`, das Gleiten `kameraRuht`, die 12 Grad
-`nahAmViertel` in `kameraLos`.
-_Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt)
+Das kurze Auslaufen der Kamera, wenn der Finger beim Drehen der Ansicht in Bewegung loslässt. Er läuft frei aus, die
+Ansicht bleibt stehen, wo er endet, auch schräg. Hält der Finger vorher still oder gilt «weniger Bewegung», gibt es keinen,
+und sie bleibt, wo der Finger sie lässt; setzt er wieder auf, hält sie an, und dieser Tipp dreht keinen Stein, solange das
+Bild noch schnell dreht. Im Code `schwung` in `src/seite/kamera.js`, die Rechnung in `src/kamerawerte.js`.
+_Vermeiden_: Einrasten (das ist der Stein, der nach einer Drehung in seine Lage springt; die Ansicht rastet nirgends ein)
 
 **Sicht zurück**:
 Der runde Knopf links neben der Kapsel, der die verdrehte Ansicht wieder in die Ausgangsansicht dreht. Er steht nur da, wenn
-sie auch nach dem Loslassen um mehr als 8 Grad verdreht bliebe (andere Vierteldrehung, Neigung). Im Code `sicht`,
+sie dort, wo sie zur Ruhe kommt, um mehr als 8 Grad verdreht ist (Drehung und Neigung zusammen). Im Code `sicht`,
 `#btn-sicht`.
 _Vermeiden_: Kamera zurücksetzen
 

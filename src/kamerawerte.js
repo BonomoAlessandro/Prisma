@@ -1,10 +1,9 @@
-// Die Kamera von Hand: Schwung, Raste und Gleiten nach dem Loslassen, ab wann es «Sicht zurück» gibt. Reine Rechnung ohne
-// Szene und Dokument (tests/kamerawerte.test.mjs). Winkel in rad, wo nicht anders genannt; lage { theta, phi }: die Drehung
-// und Neigung gegen die Ausgangsansicht (cameraRig.goalTheta, goalPhi).
+// Die Kamera von Hand: Schwung nach dem Loslassen, ab wann es «Sicht zurück» gibt. Reine Rechnung ohne Szene und Dokument
+// (tests/kamerawerte.test.mjs). Winkel in rad; lage { theta, phi }: die Drehung und Neigung gegen die Ausgangsansicht
+// (cameraRig.goalTheta, goalPhi).
 
 const KAMERAWERTE = {
   sichtAb: 0.14,         // so weit verdreht (8 Grad, Drehung und Neigung zusammen) zeigt sich «Sicht zurück»
-  raste: 12,             // Grad: so nah an einer Vierteldrehung folgt das Bild ihr gleich, ohne weichen Anlauf (gleitZeit)
   schwungFenster: 0.08,  // s: Das Tempo ist das Mittel der letzten Strecke vor dem Loslassen
   schwungMax: 6,         // rad/s
   schwungZeit: 0.18,     // s: Zeitkonstante, mit der er ausläuft
@@ -13,18 +12,10 @@ const KAMERAWERTE = {
   // ein Tipp. Bei 0,18 ist auf dem Handy auch der äusserste Stein in den 150 ms zuvor (so lange zielt der Finger) um
   // weniger als ein Viertel Feld gewandert (bei 0,4 wäre es ein halbes, dann träfe er den Nachbarn)
   tippBis: 0.18,
-  // s, Zeitkonstante, mit der sie aus dem Stand zur nächsten Vierteldrehung anläuft (danach folgt das Bild wie immer). Aus
-  // 45 Grad steht sie so nach rund 0,55 s auf ein halbes Grad gerade
-  gleitZeit: 0.07,
 };
-const W = KAMERAWERTE, VIERTEL = Math.PI / 2;
+const W = KAMERAWERTE;
 
 const verdreht = ({ theta, phi }) => Math.hypot(theta, phi) > W.sichtAb;
-
-/** Die nächste Vierteldrehung, wie weit sie auch ist: Dort steht die Sicht nach jedem Loslassen. */
-const rasteZiel = (theta) => Math.round(theta / VIERTEL) * VIERTEL;
-/** Liegt theta schon nahe an einer Vierteldrehung (W.raste)? */
-const nahAmViertel = (theta) => Math.abs(theta - rasteZiel(theta)) < W.raste * Math.PI / 180;
 
 /**
  * Tempo beim Loslassen zur Zeit jetzt (ms): spur sind die Wege [{ t: ms, theta, phi }] seit dem Aufsetzen, der erste (ohne
@@ -41,31 +32,28 @@ function tempoAus(spur, jetzt) {
   return v;
 }
 
-/**
- * Loslassen aus lage mit dem Tempo v. Zurück der Schwung { theta, phi (rad/s), ziel, zeit } oder null
- * (zu langsam). Er läuft gleich genau an der Vierteldrehung aus, die seinem freien Ende am nächsten liegt (ziel): Erst am
- * Ende einzurasten wären zwei Bewegungen. Die Zeitkonstante der Drehung (zeit) ist umso kürzer, je weniger des Wegs der
- * Finger selbst mitgibt.
- */
-function schwungAb(lage, v) {
-  if (Math.hypot(v.theta, v.phi) < W.schwungEnde) return null;
-  const ziel = rasteZiel(lage.theta + v.theta * W.schwungZeit), weg = ziel - lage.theta;
-  const anteil = weg ? Math.min(Math.max(v.theta * W.schwungZeit / weg, 0), 1) : 1;
-  const zeit = W.gleitZeit + (W.schwungZeit - W.gleitZeit) * anteil;
-  return { theta: weg / zeit, phi: v.phi, ziel, zeit };
-}
+/** Loslassen mit dem Tempo v: der Schwung { theta, phi } (rad/s), null, wenn es dafür zu langsam ist. */
+const schwungAb = (v) => (Math.hypot(v.theta, v.phi) < W.schwungEnde ? null : { theta: v.theta, phi: v.phi });
+
+/** Die Neigung in ihren Grenzen { up, down } (wie phiLimits). */
+const klemme = (phi, { up, down }) => Math.min(Math.max(phi, -up), down);
+
+/** Wo der Schwung s aus lage frei ausläuft: dort bleibt die Sicht stehen. */
+const auslauf = (s, lage, grenzen) => ({
+  theta: lage.theta + s.theta * W.schwungZeit, phi: klemme(lage.phi + s.phi * W.schwungZeit, grenzen),
+});
 
 /**
- * Ein Bild des Schwungs s: { lage, s }, s null am Ende. Genau gerechnet (nicht v · dt), so kommt er bei jeder Bildrate
- * gleich weit. grenzen { up, down } der Neigung wie phiLimits: Dort bleibt sie stehen, die Drehung läuft weiter.
+ * Ein Bild des Schwungs s: { lage, s }, s null am Ende. Genau gerechnet (nicht v · dt) und zuletzt genau auf auslauf (das
+ * sind noch rund 0,2 Grad): So kommt er bei jeder Bildrate gleich weit. An der Grenze der Neigung bleibt sie stehen, die
+ * Drehung läuft weiter.
  */
-function schwungBild(s, lage, dt, { up, down }) {
+function schwungBild(s, lage, dt, grenzen) {
   const rest = Math.exp(-dt / W.schwungZeit), weg = W.schwungZeit * (1 - rest);
-  const restT = Math.exp(-dt / s.zeit), theta = lage.theta + s.theta * (s.zeit * (1 - restT));
-  const frei = lage.phi + s.phi * weg, phi = Math.min(Math.max(frei, -up), down);
-  const neu = { theta: s.theta * restT, phi: phi === frei ? s.phi * rest : 0, ziel: s.ziel, zeit: s.zeit };
-  if (Math.hypot(neu.theta, neu.phi) >= W.schwungEnde) return { lage: { theta, phi }, s: neu };
-  return { lage: { theta: s.ziel, phi }, s: null };
+  const frei = lage.phi + s.phi * weg, phi = klemme(frei, grenzen);
+  const neu = { theta: s.theta * rest, phi: phi === frei ? s.phi * rest : 0 };
+  if (Math.hypot(neu.theta, neu.phi) < W.schwungEnde) return { lage: auslauf(s, lage, grenzen), s: null };
+  return { lage: { theta: lage.theta + s.theta * weg, phi }, s: neu };
 }
 
-export { KAMERAWERTE, nahAmViertel, rasteZiel, schwungAb, schwungBild, tempoAus, verdreht };
+export { auslauf, KAMERAWERTE, schwungAb, schwungBild, tempoAus, verdreht };
