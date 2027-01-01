@@ -646,10 +646,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `?spiegel=alle`.
   - `GPU=1 LEISE_CPU=50 sh tools/leise.sh timeout -k 30 900 node tests/brett-probe.mjs [--nur mechanik|netz|menue|reise|formen]`
     prüft das Brett je Himmel (Spec `.scratch/brett-je-himmel/`, Ticket 02; etwa 3 min) über `__prisma.brett()`, ohne
-    Bilder zu vergleichen. `mechanik` legt nur in der Seite eigene Arten an (ein Steinbrett, dessen Berechnen die Probe
-    freigibt, und eines, das scheitert): Halten, bis das Brett bereit ist, Überblenden gleichzeitig und gleich lang wie
-    der Himmel, nie ein drittes Brett im Bild, Vorladen, Freigeben (Handy sofort, Desktop nach der Frist), Steinbrett
-    als Notfall (Berechnen gescheitert; nach 8 s ohne früheres Brett), Lücken unter 100 ms. `netz`: Handy, Netz und
+    Bilder zu vergleichen. `mechanik` prüft zuerst den Start (neuer Spieler: gleich das Dorf und ausser dem
+    Steinbrett nur sein Brett; mit einem Stand im Bergwald: ebenso der Wald) und legt dann nur in der Seite eigene
+    Arten an (ein Steinbrett, dessen Berechnen die Probe freigibt, und eines, das scheitert): Halten, bis das
+    Brett bereit ist, Überblenden gleichzeitig und gleich lang wie der Himmel, nie ein drittes Brett im Bild, Vorladen,
+    Freigeben (Handy sofort, Desktop nach der Frist), Steinbrett als Notfall (Berechnen gescheitert; nach 8 s ohne
+    früheres Brett), Lücken unter 100 ms. `netz`: Handy, Netz und
     CPU gedrosselt, über den Startbildschirm und «Weiter» in die Wüste: Der Kleine Wagen wartet, bis Himmel und Brett
     bereit sind. `menue`: Unter dem Menü zählt die Frist des Notfalls nicht (dort lädt kein Brett), nach 10 s ohne
     bereites Brett also kein Steinbrett als Notfall und keine Warnung. `reise`: vom Ende des Bergwalds ans Meer, ohne
