@@ -36,6 +36,8 @@ import { beiSprachwechsel, sprache, t } from '../../texte/sprache.js';
 function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, onClose = () => {} }) {
   /** Handy hoch (Liste unter dem Himmel; gleich wie im CSS der Übersicht) */
   const HOCH = '(max-width: 600px) and (orientation: portrait)';
+  /** Handy quer (Himmel links, Liste rechts; gleich wie im CSS der Übersicht) */
+  const QUER = '(max-height: 500px)';
   /**
    * Himmel der Übersicht: echte Helligkeit (mag) der Sterne 1 … 7 für die Grösse der Punkte (wie die Sternkarte im
    * Menü), wohin ihre Namen stehen (richtungKlein: am Handy, auch quer; sonst stiesse «Bergwald» an die Kacheln); dorf:
@@ -43,7 +45,8 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
    * den Wagen für Haufen und Namen; gross: höchstens so viele px je Einheit der Form; haufen: Radius des Kreises der
    * Level (Einheiten der Form); luft: so viele px halten die Namen zu jedem Ring, den ihr Haufen je trägt, auch zum
    * Wahlkreis; luftDorf: ebenso «Im Dorf» rechts neben seinem Kreis; zeile: Stehen «Polarstern» und der Name des
-   * Sterns davor weniger px auseinander, kommen beide auf eine Grundlinie; schrift: ihre Schrift in px (CSS).
+   * Sterns davor weniger px auseinander, kommen beide auf eine Grundlinie; schrift, schriftQuer: ihre Schrift
+   * in px wie im CSS (.ueb-h-name), sonst und am Handy quer.
    */
   const HIMMEL = {
     mag: [2.1, 3.0, 4.9, 4.3, 4.2, 4.3, 2.0],
@@ -52,7 +55,7 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     dorf: [-50, 21],
     rand: { links: 46, rechts: 132, oben: 74, unten: 70 },
     randKlein: { links: 22, rechts: 46, oben: 48, unten: 54 },
-    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8, zeile: 4.4, schrift: 11,
+    gross: 6.3, haufen: 5.4, luft: 6, luftDorf: 8, zeile: 4.4, schrift: 11, schriftQuer: 10,
   };
   const form = wagen?.form ?? [], linien = wagen?.linien ?? [], polar = wagen?.polarstern ?? form.length;
   /** Wischen und Blättern mit den Werten der früheren Levelauswahl (bis Ticket 04 im Spiel) */
@@ -342,9 +345,10 @@ function createUebersicht({ root, icons = {}, wagen = null, onPlay = () => {}, o
     };
     // «Polarstern» und der Name des Sterns davor stehen beide über ihrem Stern, dieser mit der Zahl darunter (name:
     // 1,15 em höher). Fast auf einer Höhe sähe verrutscht aus: Der tiefere rückt auf die Grundlinie des höheren
+    const schrift = matchMedia(seiteMedia(QUER)).matches ? HIMMEL.schriftQuer : HIMMEL.schrift;
     const grund = (k) => {
       const [[dx, dy], ab] = wohin(k);
-      return P(k)[1] + dy / Math.hypot(dx, dy) * ab - (k === polar ? 0 : 1.15 * HIMMEL.schrift);
+      return P(k)[1] + dy / Math.hypot(dx, dy) * ab - (k === polar ? 0 : 1.15 * schrift);
     };
     const tiefer = grund(polar) - grund(polar - 1);
     const hebe = (k) => (Math.abs(tiefer) < HIMMEL.zeile ? Math.max(0, k === polar ? tiefer : k === polar - 1 ? -tiefer : 0) : 0);
