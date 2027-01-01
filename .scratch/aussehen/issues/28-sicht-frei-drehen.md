@@ -4,7 +4,7 @@
 
 **Parent:** `.scratch/aussehen/spec.md` (Welle 3, P9a Steuerung; Tickets 15, 25, 26)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human (1.1.2027: umgesetzt a4d70d7/fe96e4e/669aa3a, Review «mergen» ohne Muss, lokal nach `feature/aussehen` gemergt 6011105; aus dem Review dazu 252de75 (Tests) und 01c97c9 (Zoomen bricht den Rückflug nicht mehr ab); wie es sich anfühlt, prüft der Nutzer am Poco)
 
 ## Anlass
 

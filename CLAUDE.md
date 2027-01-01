@@ -41,7 +41,10 @@ das Handy: vorerst keine Aufnahmen und Tests im Desktopformat. **Die Referenzen 
 wieder auf dem heutigen Stand** (seit 31.12.2026: nur Deutsch, Grössen `handy`, `quer`, `poco`, also
 `--sprache de --groesse handy,quer,poco`; `desktop` und Englisch zeigen weiter das Aussehen vor Welle 1 und sind kein
 Massstab. Abläufe mit Animationen zusätzlich in der Zeit messen: Standbilder mit fester Uhr sehen nicht, wann eine
-Animation beginnt). Offen: ganzer Testsatz fürs Handy, Aufräumen.
+Animation beginnt). Nach dem Test am Poco hat der Nutzer zwei gewählte Punkte wieder verworfen: Der Stoffklang ist entfernt
+(31.12.2026), und die Sicht dreht wieder frei, nichts rastet ein, der Schwung bleibt (1.1.2027; es gibt keine «Raste» der
+Kamera mehr, das Einrasten meint nur noch die Steine). Der ganze Testsatz fürs Handy ist am 1.1.2027 gelaufen und grün.
+Offen: Abnahme am Poco, Merge nach `main`, danach Aufräumen.
 **Zuerst `.scratch/aussehen/STAND.md` lesen** (Übergabe, Entscheide, nächste Schritte, Aufräumliste); das Konzept ist
 `.scratch/aussehen/spec.md`.
 
