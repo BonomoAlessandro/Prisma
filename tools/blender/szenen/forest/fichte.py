@@ -1,14 +1,13 @@
 # Modelle der Wald-Skybox (szene.py daneben), gebaut mit Builder aus szenen/beach/pflanzen.py. Jedes Modell hat die Höhe
 # 1 (Fuss im Ursprung, Blender-Achsen: z oben); die Instanzen skalieren es. Rückgabe wie dort: V, F, M, T, P.
-# Material: 0 Holz, 1 Nadeln, 2 Kern der Krone (dunkel), 3 Kraut, 4 dürres Kraut, 5 Moos, 6 Pilz, 7 Halme
-# Ton in Ton mit dem Boden.
+# Material: 0 Holz, 1 Nadeln, 2 Kern der Krone (dunkel), 3 Kraut, 4 dürres Kraut, 5 Moos, 6 Pilz.
 # Formensprache wie die Felsen am Strand: ebene Flächen mit harten Kanten, je Fläche ein Ton. Eine Astmasse ist ein Dach
 # aus zwei ebenen Hälften (First vom Stamm zur Spitze), jede Hälfte ein eigenes Vieleck ohne gemeinsame Ecken: Blender
 # und das Spiel (Normalen aus den Dreiecken) schattieren sie darum flach. Als Blatt (Form 'blatt') rundete der Shader
 # des Spiels das Sechseck zur Zunge und mittelte die Normalen am First: Die Kante verschwände.
 import numpy as np
 
-HOLZ, NADELN, KERN, KRAUT, DUERR, MOOS, PILZ, HALME = range(8)
+HOLZ, NADELN, KERN, KRAUT, DUERR, MOOS, PILZ = range(7)
 # Umriss einer Asthälfte (entlang, quer in halben Breiten) mit einer Kerbe und Ton je Ecke: innen dunkel (dort liegt der
 # Schatten der Etage darüber, lesbar auch mit dem Mond im Rücken), die Spitze hell
 HAELFTE = np.array([(0.0, 0.0), (1.0, 0.0), (0.68, 0.38), (0.52, 1.0)])
@@ -101,10 +100,11 @@ def duerrstaender(Builder, seed):
     return b.result()
 
 
-# ---------------------------------------------------------------- Unterwuchs (nur im Panorama)
+# ---------------------------------------------------------------- Unterwuchs
 
-def farn(Builder, seed):
-    """Farn: Trichter aus gebogenen Wedeln, jeder ein schmales Dach mit gezacktem Rand; rund 2,4 × so breit wie hoch"""
+def farn(Builder, seed, zacken=7):
+    """Farn: Trichter aus gebogenen Wedeln, jeder ein schmales Dach mit gezacktem Rand (zacken je Seite); rund 2,4 × so
+    breit wie hoch"""
     rng = np.random.default_rng(seed)
     b = Builder()
     n = int(rng.integers(5, 8))
@@ -113,7 +113,7 @@ def farn(Builder, seed):
         L = rng.uniform(1.0, 1.35)
         aus, s = np.array([np.cos(az), np.sin(az), 0.0]), np.array([-np.sin(az), np.cos(az), 0.0])
         ton = rng.uniform(0.35, 0.75)
-        m = 7
+        m = zacken
         t = np.linspace(0, 1, m + 1)
         mittel = np.outer(L * (0.08 + 0.92 * t), aus) + np.outer(0.95 * np.sin(t * 2.2) - 0.25 * t * t, [0, 0, 1.0])
         for i in range(m):
@@ -126,9 +126,9 @@ def farn(Builder, seed):
     return b.result()
 
 
-def grasbueschel(Builder, seed, mat=KRAUT, halme=(3, 6), breit=0.20):
+def grasbueschel(Builder, seed, mat=KRAUT, halme=(3, 6), breit=0.20, stufen=3):
     """Büschel aus drei bis fünf kurzen, breiten Halmen (wie einzeln gesetzte Pinselstriche), alle nach +x geweht: von
-    oben ein kleiner Fächer, kein Stern"""
+    oben ein kleiner Fächer, kein Stern. stufen: Abschnitte je Halm"""
     rng = np.random.default_rng(seed)
     b = Builder()
     wind = 0.0
@@ -138,29 +138,31 @@ def grasbueschel(Builder, seed, mat=KRAUT, halme=(3, 6), breit=0.20):
         w = 0.5 * breit * rng.uniform(0.75, 1.25)
         p = np.array([-np.sin(wind), np.cos(wind), 0.0]) * rng.normal(0, 0.24) - 0.2 * np.array([np.cos(wind), np.sin(wind), 0.0]) * rng.uniform(0, 2)
         V, hoehe = [], rng.uniform(0.30, 0.65)
-        t = np.array([0, 0.35, 0.7, 1.0])
-        for i in range(4):
+        t = np.array([0, 0.35, 0.7, 1.0] if stufen == 3 else [0, 0.5, 1.0])
+        dicke = (0.7, 1.0, 0.75, 0) if stufen == 3 else (0.7, 1.0, 0)
+        for i in range(stufen + 1):
             a = az + seitlich * t[i] * 2
             q = p + L * t[i] * np.array([np.cos(a), np.sin(a), 0.0]) + [0, 0, hoehe * np.sin(min(t[i] * 2.0, 1.75))]
-            s = np.array([-np.sin(a), np.cos(a), 0.0]) * w * (0.7, 1.0, 0.75, 0)[i]
-            V += [q - s, q + s] if i < 3 else [q]
+            s = np.array([-np.sin(a), np.cos(a), 0.0]) * w * dicke[i]
+            V += [q - s, q + s] if i < stufen else [q]
         ton = rng.uniform(0.25, 0.85)
-        b.add(V, [[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 6]], mat,
-              np.clip([0, 0, ton - 0.1, ton - 0.1, ton, ton, ton + 0.2], 0, 1))
+        b.add(V, [[0, 1, 3, 2], [2, 3, 5, 4], [4, 5, 6]] if stufen == 3 else [[0, 1, 3, 2], [2, 3, 4]], mat,
+              np.clip([0, 0, *([ton - 0.1] * 2 if stufen == 3 else []), ton, ton, ton + 0.2], 0, 1))
     return b.result()
 
 
-def blumen(Builder, seed):
-    """Buschwindröschen: kleine blasse Blüten verstreut über dunkleren Blättern; rund fünfmal so breit wie hoch"""
+def blumen(Builder, seed, zahl=(9, 15), blatt=2):
+    """Buschwindröschen: zahl kleine blasse Blüten verstreut über dunkleren Blättern (blatt je Blüte); rund fünfmal so
+    breit wie hoch"""
     rng = np.random.default_rng(seed)
     b = Builder()
-    for k in range(int(rng.integers(9, 15))):
+    for k in range(int(rng.integers(*zahl))):
         az, d = rng.uniform(0, 2 * np.pi), 2.6 * rng.uniform(0, 1) ** 0.7
         m, h = np.array([np.cos(az) * d, np.sin(az) * d, 0.0]), rng.uniform(0.6, 1.0)
         r = rng.uniform(0.26, 0.40)
         a = rng.uniform(0, 6) + np.arange(5) * 2 * np.pi / 5
         b.add(m + np.c_[np.cos(a) * r, np.sin(a) * r, np.full(5, h)], [[0, 1, 2, 3, 4]], PILZ, rng.uniform(0.55, 0.9))
-        for j in range(2):
+        for j in range(blatt):
             c = rng.uniform(0, 2 * np.pi); q = np.array([np.cos(c), np.sin(c), 0]); s = np.array([-q[1], q[0], 0])
             b.add([m, m + q * 0.5 + s * 0.25 + [0, 0, 0.35], m + q * 1.0 + [0, 0, 0.3], m + q * 0.5 - s * 0.25 + [0, 0, 0.35]], [[0, 1, 2, 3]], MOOS, rng.uniform(0.1, 0.4))
     return b.result()
@@ -184,13 +186,13 @@ def _kuppe(rng, ringe=4, seiten=12):
     return np.array(V), F
 
 
-def moospolster(Builder, seed):
-    """Moospolster: drei bis sieben ineinander liegende kantige Kissen, flach (rund 4 × so breit wie hoch)"""
+def moospolster(Builder, seed, zahl=(3, 8), seiten=7):
+    """Moospolster: zahl ineinander liegende kantige Kissen, flach (rund 4 × so breit wie hoch)"""
     rng = np.random.default_rng(seed)
     b = Builder()
-    n = int(rng.integers(3, 8))
+    n = int(rng.integers(*zahl))
     for k in range(n):
-        V, F = _kuppe(rng, 2, 7)
+        V, F = _kuppe(rng, 2, seiten)
         r = rng.uniform(0.9, 1.5) if k == 0 else rng.uniform(0.45, 1.0)
         az, d = rng.uniform(0, 2 * np.pi), 0 if k == 0 else rng.uniform(0.8, 1.9)
         h = 0.55 * r ** 0.7
@@ -199,15 +201,15 @@ def moospolster(Builder, seed):
     return b.result()
 
 
-def pilze(Builder, seed):
-    """Handvoll blasser Pilze: flache Hüte auf kurzen Stielen"""
+def pilze(Builder, seed, hut=(2, 8), stiel=5):
+    """Handvoll blasser Pilze: flache Hüte (Ringe, Seiten) auf kurzen Stielen (Seiten)"""
     rng = np.random.default_rng(seed)
     b = Builder()
     for k in range(int(rng.integers(4, 7))):
         az, d, h = rng.uniform(0, 2 * np.pi), rng.uniform(0.2, 1.3), rng.uniform(0.45, 1.0)
         fuss = np.array([np.cos(az) * d, np.sin(az) * d, 0.0])
-        b.tube([fuss, fuss + [0, 0, h * 0.8]], [0.07, 0.06], 5, PILZ, tone=0.35)
-        V, F = _kuppe(rng, 2, 8)
+        b.tube([fuss, fuss + [0, 0, h * 0.8]], [0.07, 0.06], stiel, PILZ, tone=0.35)
+        V, F = _kuppe(rng, *hut)
         b.add(V * np.array([0.34, 0.34, 0.22]) * h ** 0.5 + fuss + [0, 0, h * 0.75], F, PILZ, 0.5 + 0.4 * V[:, 2])
     return b.result()
 

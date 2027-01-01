@@ -16,6 +16,9 @@
 #   himmel      'mondnacht': gemalter Nachthimmel mit Mond, Wolken und Sternen statt des gerenderten (Himmelsmaske);
 #               'sterne': gemalter Sternenhimmel ohne Mond (Noas Dorf);
 #               None: der gerenderte Himmel bleibt und wird wie alles andere gemalt
+#   nacht       eigener gemalter Nachthimmel zu 'mondnacht' (anime.nacht_sky): mond (Azimut von +y über +x, Höhe,
+#               Durchmesser in Grad), verlauf und verlauf_mond (Seite des Monds) nach dem Sinus der Höhe, nebel (Horizont,
+#               Seite des Monds), Anzeige-Farben
 #   streifen    Oberkante der hoch aufgelösten Streifen in Grad über dem Horizont (wald_export.py LAT_TOP, Standard 10);
 #               höher, wenn nahe Formen weit hinaufragen (Wüste: Dünenkämme), kostet Grafikspeicher
 #   proben      Abtastwerte beim Rendern (ganzes Bild, Streifen), Standard wald_mcp.ANIME (64, 32); mehr behält feine
@@ -50,6 +53,16 @@ STILE = {
         'schatten': (0.020, 0.024, 0.085),
         'glut': (0.80, 0.95, 1.0),
         'himmel': 'mondnacht',
+        'nacht': {
+            # Der Mond steht tief: Flach gedreht sieht das Handy unter der Kopfzeile nur bis 6° über den Horizont. Die
+            # Lampe der Szene steht höher (45°), damit die Schatten kurz bleiben
+            'mond': (-98.0, 4.3, 1.9),
+            'nebel': ((0.345, 0.510, 0.710), (0.560, 0.745, 0.850)),   # am Horizont, zur Mondseite
+            'verlauf': [(0.00, (0.200, 0.373, 0.580)), (0.05, (0.173, 0.329, 0.533)), (0.10, (0.141, 0.275, 0.478)),
+                        (0.20, (0.110, 0.204, 0.396)), (0.50, (0.090, 0.145, 0.322)), (1.00, (0.055, 0.078, 0.200))],
+            'verlauf_mond': [(0.00, (0.353, 0.573, 0.706)), (0.05, (0.267, 0.478, 0.639)), (0.10, (0.196, 0.388, 0.565)),
+                             (0.20, (0.137, 0.290, 0.471)), (0.35, (0.106, 0.184, 0.384)), (1.00, (0.055, 0.078, 0.200))],
+        },
         'knie': 0.75,
         'spitze': 0.88,
         'rauschen': 0.006,

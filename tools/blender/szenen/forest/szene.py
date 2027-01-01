@@ -3,11 +3,11 @@
 # Das Brett schwebt 13 m über einer hellen, ruhigen Lichtung: Gras und Moos in klaren Tonfeldern, ein Wildpfad in
 # S-Form, ein Bach mit Tümpel, vier Blickpunkte im Abstand von 90° (Felsgruppe mit liegendem Stamm, Tümpel, alte Fichte,
 # Baumstumpf im Farn). Ringsum dunkler Waldrand aus Baumgruppen mit Lücken, rechts vorn ein Hang in Stufen. Mondlicht
-# mintkühl von links, 45° hoch, die Schatten indigo bis violett, nie schwarz. Stand: Nahbereich bis 60 m, dahinter nur
-# Platzhalter (Ferne, Berge und Himmel folgen).
+# mintkühl von links, 45° hoch, die Schatten indigo bis violett, nie schwarz. Dahinter Waldrücken,
+# Nebelbänke und Berge (ferne.py); Himmel, Mond und Wolken malt anime.py (stile.py nacht) ins Panorama.
 # Koordinaten: Blender (x, y, z) = Spiel (x, −z, y). Brett im Ursprung, Panorama-Mittelpunkt (0, 0, 3).
-# Was das Spiel selbst zeichnet (Fichten näher als R_NEAR, Felsgruppen), liegt in der Sammlung „Spiel“: Die
-# Panoramakamera sieht es nicht, nur seine Schatten.
+# Was das Spiel selbst zeichnet (Fichten näher als R_NEAR, alles Scharfe bis R_KULISSE, kulisse.py), liegt in der
+# Sammlung „Spiel“: Die Panoramakamera sieht es nicht, nur seine Schatten.
 import bpy, bmesh, math, os, sys, time, importlib.util
 import numpy as np
 from mathutils import Vector, Euler, Matrix
@@ -31,6 +31,8 @@ def _modul(name, *pfad):
 S = _modul('szene_beach', 'beach', 'szene.py')         # Baumodul der Strand-Szene: Ringgitter, Instanzen, Luft
 P = _modul('pflanzen_beach', 'beach', 'pflanzen.py')   # Builder
 M = _modul('fichte_forest', 'forest', 'fichte.py')
+K = _modul('kulisse_forest', 'forest', 'kulisse.py')
+FERNE = _modul('ferne_forest', 'forest', 'ferne.py')
 T0 = time.time()
 def log(*a):
     print('[%6.1fs]' % (time.time() - T0), *a, flush=True)
@@ -39,9 +41,9 @@ def log(*a):
 PANO_CENTER = (0.0, 0.0, 3.0)
 BODEN = -13.0         # Lichtung unter dem Brett
 WASSER = BODEN - 0.30
-R_NEAR = 43.0         # näher zeichnet das Spiel die Fichten selbst (Parallaxe); weiter kostete quer am Handy über 50 000 Ecken
-R_BAUM = 92.0         # so weit stehen Fichten (ab R_NEAR gemalt; Platzhalter bis zur Ferne)
-EXTENT = 400.0
+R_NEAR = 36.5         # näher zeichnet das Spiel die Fichten selbst (Parallaxe); weiter kostete quer am Handy über 50 000 Ecken
+R_BAUM = 92.0         # so weit reicht der Waldrand (ab R_NEAR gemalt), dahinter die Ferne (ferne.py)
+EXTENT = 12000.0
 MOND_HOCH = 45.0      # Grad über dem Horizont: Schatten höchstens so lang wie die Bäume
 MOND_AZ = math.atan2(-0.8, -0.25)   # von links, leicht von vorn (wie der Wald bisher)
 MOND = Vector((math.sin(MOND_AZ) * math.cos(math.radians(MOND_HOCH)), math.cos(MOND_AZ) * math.cos(math.radians(MOND_HOCH)),
@@ -59,10 +61,8 @@ B1, B2, B3, B4, B5 = (Perlin(s) for s in (701, 709, 719, 727, 733))
 FARBE = {
     'mond': (0.0675, 0.1700, 0.1430), 'wiese': (0.0600, 0.1455, 0.1255), 'rand': (0.0492, 0.1100, 0.0975),
     'wald': (0.026, 0.050, 0.060), 'gras_dunkel': (0.030, 0.062, 0.070),
-    'moos': (0.0420, 0.1060, 0.0700), 'moos_dunkel': (0.030, 0.071, 0.057), 'streu': (0.060, 0.057, 0.060),
-    'pfad': (0.132, 0.124, 0.084), 'erde': (0.050, 0.045, 0.050),
-    'fels': (0.215, 0.290, 0.310), 'fels_mittel': (0.085, 0.108, 0.140), 'flechte': (0.201, 0.168, 0.063),
-    'fuge': (0.030, 0.030, 0.045), 'kante': (0.19, 0.40, 0.33),
+    'moos': (0.0420, 0.1060, 0.0700), 'moos_dunkel': (0.030, 0.071, 0.057), 'streu': (0.034, 0.058, 0.062),
+    'pfad': (0.120, 0.124, 0.083), 'erde': (0.038, 0.046, 0.050),
 }
 
 
@@ -136,19 +136,23 @@ def ground(x, y):
     hang = smoothstep(-0.1, 0.9, (x * 0.8 - y * 0.6) / np.maximum(r, 1.0))
     g.ufer = ufer(x, y)
     tal = smoothstep(1.5, 9.0, g.ufer)
-    h = (5.2 * smoothstep(17.0, 48.0, r) + 0.28 * np.maximum(r - 48.0, 0)) * hang * tal
+    h = (5.2 * smoothstep(17.0, 48.0, r) * hang + 0.15 * np.clip(r - 48.0, 0, 70) * smoothstep(0.30, 0.95, (x * 0.8 - y * 0.6) / np.maximum(r, 1.0))) * tal
     h = h + 0.5 * B4(x * 0.08, y * 0.08) * smoothstep(10.0, 22.0, r) * smoothstep(0.3, 2.0, h)
     # Absätze: flache Stellen, dazwischen kurze Böschungen (die Felsen darin sind eigene Blöcke, GRUPPEN und hangfelsen)
     st = 1.6
     k = np.floor(h / st); f = h / st - k
     h = h + (st * (k + 0.45 * f + 0.55 * smoothstep(0.45, 0.95, f)) - h) * smoothstep(0.5, 1.2, h) * (1 - smoothstep(44.0, 60.0, r))
-    fern = -0.055 * np.maximum(r - 30.0, 0) * (1 - hang)
-    z = BODEN + h + fern + 0.16 * B1(x * 0.16, y * 0.16) * smoothstep(3.0, 10.0, r) + 0.17 * B5(x * 0.38, y * 0.38)
+    fern = -0.055 * np.clip(r - 30.0, 0, 170) * (1 - hang * (1 - smoothstep(118.0, 170.0, r)))
+    z = BODEN + h * (1 - smoothstep(118.0, 170.0, r)) + fern + 0.16 * B1(x * 0.16, y * 0.16) * smoothstep(3.0, 10.0, r) + 0.17 * B5(x * 0.38, y * 0.38)
     g.pfad = 1 - _abstand(x, y, PFAD) / (0.50 * (1 + 0.5 * B5(x * 0.45, y * 0.45 + 9)))
     z = z - 0.05 * smoothstep(-0.25, 0.35, g.pfad)
     wasser = WASSER + fern
     bett = wasser + np.clip(g.ufer, -2.0, 0.8) * 0.45
     z = np.where(g.ufer < 0.9, np.minimum(z, bett + 0.55 * smoothstep(0.35, 0.9, g.ufer)), z)
+    weit = np.atleast_1d(r) > 118.0
+    if weit.any():
+        z = np.array(z, float)
+        z[weit] += (FERNE.gelaende(x[weit], y[weit]) - z[weit]) * smoothstep(118.0, 170.0, r[weit])
     g.z, g.wasser, g.r, g.hang = z, wasser, r, hang
     return g
 
@@ -209,18 +213,19 @@ def streuung(seed=5):
         g = ground(*Q.T)
         e = rand(np.arctan2(*Q.T))
         gut = (g.r > e + luft) & (g.ufer > 1.3) & (_abstand(*Q.T, PFAD) > np.where(g.r < 34, 1.8, 1.2))
-        gut &= (B4(Q[:, 0] * 0.07 + 3, Q[:, 1] * 0.07) < 0.34) | (g.r < e + 3)   # Lichtungen im Wald: Lücken mit Boden und Nebel
+        gut &= (B4(Q[:, 0] * 0.07 + 3, Q[:, 1] * 0.07) < np.where(g.r > 50, 0.14, 0.34)) | (g.r < e + 3)   # Lichtungen im Wald: Lücken mit Boden und Nebel
+        zug = 1 + 0.32 * B5(Q[:, 0] * 0.045, Q[:, 1] * 0.045) * smoothstep(34.0, 46.0, g.r)   # hohe und niedrige Gruppen
         gut &= np.hypot(Q[:, 0] - BAEUME[0][0], Q[:, 1] - BAEUME[0][1]) > 8.0   # die alte Fichte steht frei
         for x, y, frei in [(*o, 3.4) for o in MOTIVE] + [(gx, gy, 0.5 * teile[0][2] + 1.9) for gx, gy, teile in GRUPPEN]:
             gut &= np.hypot(Q[:, 0] - x, Q[:, 1] - y) > frei
         if h1 < 5:
             gut &= (g.r < e + 9) | (rng.random(n) < 0.3)
-        for p, z in zip(Q[gut], g.z[gut]):
+        for p, z, hz in zip(Q[gut], g.z[gut], zug[gut]):
             d = math.hypot(*p)
             v = 1 if d > 18 and h0 > 5 and rng.random() < 0.92 else int(rng.choice(mod))   # dahinter der dunkle Ring, die hellen Modelle am Saum
-            if h0 > 5 and rng.random() < 0.025 and d > rand(math.atan2(*p)) + 6 and mondseite(*p) > 85:
+            if h0 > 5 and rng.random() < 0.012 and d > rand(math.atan2(*p)) + 6 and mondseite(*p) > 85:
                 v = 4   # Dürrständer nie am Saum und nie vor dem Mond: Ihr Schatten ist ein Strich
-            setze(p, z, rng.uniform(h0, h1), v)
+            setze(p, z, rng.uniform(h0, h1) * hz, v)
     n = len(H)
     X, H, W, V = X[:n], np.array(H), np.array(W), np.array(V)
     g = ground(X[:, 0], X[:, 1])
@@ -236,69 +241,6 @@ def baeume():
 
 
 # ---------------------------------------------------------------- Felsen
-
-def _rohling(seed, platte=False):
-    """Ein Felsblock aus dem Würfel geschnitten: 4 bis 5 Seiten mit ungleichen Winkeln um einen gestreckten Grundriss,
-    davon zwei als schräge Schultern, eine geneigte Deckfläche, zwei Brüche an ihrer Kante"""
-    rng = np.random.default_rng(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=4.0)
-    def schnitt(nrm, off):
-        nrm = Vector(nrm).normalized()
-        geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
-        res = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=nrm * off, plane_no=nrm, clear_outer=True)
-        edges = [e for e in res['geom_cut'] if isinstance(e, bmesh.types.BMEdge)]
-        if edges:
-            bmesh.ops.holes_fill(bm, edges=edges, sides=0)
-    n = int(rng.integers(4, 6))
-    a0 = rng.uniform(0, 2 * np.pi)
-    lang, quer = 0.66, 0.66 / rng.uniform(1.4, 1.8)
-    schulter = rng.permutation(n)[:2]
-    for k in range(n):
-        a = a0 + (k + rng.uniform(-0.45, 0.45)) * 2 * np.pi / n
-        weit = math.hypot(lang * math.cos(a), quer * math.sin(a))   # Stützweite der Ellipse in dieser Richtung
-        nz = rng.uniform(0.45, 0.75) if k in schulter and not platte else rng.uniform(0.02, 0.20)
-        h = math.sqrt(1 - nz * nz)
-        schnitt((h * math.cos(a), h * math.sin(a), nz), weit * h + (0.28 * nz if k in schulter else 0.05 * nz))
-    b, w = rng.uniform(0, 2 * np.pi), math.radians(rng.uniform(15, 25) if not platte else rng.uniform(4, 9))
-    schnitt((math.sin(w) * math.cos(b), math.sin(w) * math.sin(b), math.cos(w)), 0.52)
-    for k in range(2 if not platte else 1):   # Brüche an der Oberkante
-        c = b + rng.uniform(1.2, 2.6) * (1, -1)[k]
-        nz = rng.uniform(0.70, 0.86); h = math.sqrt(1 - nz * nz)
-        schnitt((h * math.cos(c), h * math.sin(c), nz), rng.uniform(0.44, 0.56))
-    schnitt((0, 0, -1), 0.40)
-    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(2), verts=bm.verts[:], edges=bm.edges[:])
-    V = np.array([v.co[:] for v in bm.verts]); F = [[v.index for v in f.verts] for f in bm.faces]
-    bm.free()
-    V[:, 2] -= V[:, 2].min(); V /= V[:, 2].max()
-    return V, F
-
-
-def von_oben(V, F):
-    """Anteile der Flächen am Umriss von oben (gross nach klein)"""
-    A = []
-    for f in F:
-        p = V[f]; q = np.roll(p, -1, 0)
-        A.append(0.5 * (p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]).sum())
-    A = np.maximum(np.array(A) * (1 if sum(a for a in A if a > 0) > 0 else -1), 0)
-    return np.sort(A / A.sum())[::-1]
-
-
-_BLOCK = {}
-def block(nr, platte=False):
-    """Felsblock der Form nr, Höhe 1, rund 1,3 × 0,9 breit: wenige grosse ebene Flächen mit harten Kanten. Gewählt für die
-    Sicht von oben: drei bis fünf Flächen, keine über 42 % des Umrisses (kein Vieleck mit Deckel)"""
-    if (nr, platte) in _BLOCK:
-        return _BLOCK[nr, platte]
-    for seed in range(1000 * nr + 40, 1000 * nr + 1040):
-        V, F = _rohling(seed, platte)
-        a = von_oben(V, F)
-        hoch = V[V[:, 2] > 0.66]   # wuchtig: oben noch gut halb so lang wie am Fuss, keine Pyramide
-        if platte or (a[0] < 0.42 and a[2] > 0.13 and 3 <= (a > 0.07).sum() <= 5 and len(F) <= 10 and np.ptp(hoch, 0)[:2].max() > 0.62 * np.ptp(V, 0)[:2].max()):
-            break
-    _BLOCK[nr, platte] = V, F
-    return V, F
-
 
 # Felsgruppen: Mitte x, y; je Block dx, dy, Breite, Höhe, Drehung (Grad), Nummer der Form. Gross, mittel, klein,
 # ineinandergeschoben, alle auf der „Bühne“ (14 bis 22 m); Blöcke unter 1 m bleiben im Panorama
@@ -349,50 +291,63 @@ def hangfelsen(seed=15, n=6):
 PLATTEN = [(8.1, 15.0, 1.7, 70), (9.0, 16.1, 1.1, 20)]
 
 
-def felsen_netz(klein=False):
-    """Alle Blöcke ab 1 m (klein: die kleineren) als ein Netz mit eigenen Ecken je Fläche (harte Kanten); Attribute: ein Ton
-    je Fläche, moos: wie weit eine Ecke im Polster ihres Blocks liegt (über null: Moos). Es wächst von der Seite her, die
-    der Mond nicht trifft: eine Grenze je Block statt Flecken, die Lichtseite bleibt Stein. Kleinere Blöcke oft ohne"""
-    V, F, ton, moos = [], [], [], []
-    schatten = np.arctan2(-MOND[1], -MOND[0])
+HOLZTOENE = ((0.2, (0.050, 0.040, 0.045)), (0.6, (0.125, 0.098, 0.095)), (1.0, (0.24, 0.20, 0.165)))
+# Material der Vorlagen des Unterwuchses -> Stufen (Ton, Grundfarbe)
+RAMPEN = {M.HOLZ: HOLZTOENE,
+          M.KRAUT: ((0.0, (0.032, 0.082, 0.068)), (0.45, (0.037, 0.096, 0.077)), (1.0, (0.043, 0.112, 0.086))),
+          M.DUERR: ((0.0, (0.088, 0.092, 0.058)), (0.45, (0.118, 0.120, 0.066)), (1.0, (0.150, 0.145, 0.075))),
+          M.MOOS: ((0.0, (0.026, 0.066, 0.052)), (0.5, (0.033, 0.084, 0.058)), (1.0, (0.042, 0.108, 0.068))),
+          M.PILZ: ((0.0, (0.11, 0.115, 0.105)), (1.0, (0.23, 0.25, 0.225)))}
+AUF = {M.HOLZ: 0.0, M.KRAUT: 0.8, M.DUERR: 0.8, M.MOOS: 0.3, M.PILZ: 0.6}   # so weit ist ein Material wie der Boden beleuchtet, statt nach seiner Fläche
+_KULISSE = {}
+
+
+def kulisse():
+    """Alles Scharfe nah am Brett als ein Netz mit gemalten Farben (kulisse.py): Ecken, Flächen, Farbe je Ecke
+    (Szenenwerte), Art je Fläche. Einmal gerechnet"""
+    if _KULISSE:
+        return _KULISSE['d']
+    hoehe = lambda x, y: float(ground(np.array([x]), np.array([y])).z[0])
+    pos, var, scl, _ = baeume()
+    k = K.Kulisse(MOND, [(*p, s[2], BAUM_KRONE[v] * s[0]) for p, v, s in zip(pos, var, scl) if math.hypot(*p[:2]) < 62 and v != 4], hoehe)
+    bloecke = []
     for i, (gx, gy, teile) in enumerate(GRUPPEN + hangfelsen()):
-        for k, (dx, dy, b, h, w, nr) in enumerate(teile):
-            if (h < 1.0) != klein:
-                continue
-            x, y = gx + dx, gy + dy
-            z = float(ground(np.array([x]), np.array([y])).z[0])
-            M4 = np.array(Matrix.Translation((x, y, z - 0.10 * h)) @ Matrix.Rotation(math.radians(w), 4, 'Z') @ Matrix.Diagonal((b * 0.85, b * 0.85, h * 1.1, 1)))
-            v, f = block(nr)
-            v = (np.c_[v, np.ones(len(v))] @ M4.T)[:, :3]
-            rng = np.random.default_rng(100 * i + k)
-            block_ton = rng.uniform(0.40, 0.60)
-            a = schatten + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0)   # etwas seitlich: sonst wäre ein Block vom Schatten her ganz grün
-            lage = v @ np.array([math.cos(a), math.sin(a), 0.3])
-            lage = (lage - lage.min()) / np.ptp(lage) - (rng.uniform(0.49, 0.62) if k == 0 or rng.random() < 0.4 else 1.3)
-            for face in f:
-                if np.cross(v[face[1]] - v[face[0]], v[face[2]] - v[face[0]])[2] < 0 and v[face][:, 2].max() < z + 0.1:
-                    continue   # Unterseite im Boden
-                o = len(V)
-                V.extend(v[face]); F.append(list(range(o, o + len(face))))
-                ton.extend([np.clip(block_ton + rng.uniform(-0.35, 0.35), 0, 1)] * len(face)); moos.extend(lage[face])
-    return np.array(V), F, {'tone': np.array(ton), 'moos': np.array(moos)}
-
-
-def platten_netz():
-    """Felsplatten, flach im Gras, ohne Moos"""
-    V, F, ton = [], [], []
-    for k, (x, y, b, w) in enumerate(PLATTEN):
-        v, f = block(k, platte=True)
-        z = float(ground(np.array([x]), np.array([y])).z[0])
-        c, s = math.cos(math.radians(w)), math.sin(math.radians(w))
-        kipp = np.random.default_rng(k).normal(0, 0.09, 2)   # leicht gekippt: jede Platte fängt das Licht anders
-        px, py = (v[:, 0] * c - v[:, 1] * s) * b * 0.8, (v[:, 0] * s + v[:, 1] * c) * b * 0.8
-        v = np.c_[px + x, py + y, v[:, 2] * 0.26 + z - 0.10 + px * kipp[0] + py * kipp[1]]
-        for face in f:
-            o = len(V)
-            V.extend(v[face]); F.append(list(range(o, o + len(face))))
-            ton.extend([0.25 + 0.15 * (k % 3)] * len(face))
-    return np.array(V), F, {'tone': np.array(ton), 'moos': np.full(len(V), -1.0)}
+        rng = np.random.default_rng(300 + i)
+        for j, (dx, dy, b, h, w, nr) in enumerate(teile):
+            B = k.felsblock(gx + dx, gy + dy, hoehe(gx + dx, gy + dy), b, h, w, nr, 100 * i + j, fasen=i < len(GRUPPEN) and h > 0.7)
+            B['moos'] = j == 0 or (h > 0.7 and rng.random() < 0.35)
+            bloecke.append(B)
+    for j, (x, y, b, w) in enumerate(PLATTEN):
+        bloecke.append(k.felsblock(x, y, hoehe(x, y), b, 0.26, w, j, 900 + j, platte=True, fasen=False))
+    rng = np.random.default_rng(77)
+    for j, i in enumerate(range(0, len(PFAD), 9)):   # Steine am Pfadrand
+        q = PFAD[i] + rng.normal(0, 0.15, 2); e = PFAD[min(i + 1, len(PFAD) - 1)] - PFAD[i]
+        e = np.array([-e[1], e[0]]) / (np.linalg.norm(e) + 1e-9) * rng.choice((-1, 1))
+        for n in range(1 + int(rng.random() < 0.5)):
+            x, y = q + e * rng.uniform(0.62, 1.0) + n * rng.uniform(0.3, 0.5, 2)
+            if 6.5 < math.hypot(x, y) < 24:
+                b = rng.uniform(0.28, 0.55) * (1 - 0.3 * n)
+                bloecke.append(k.felsblock(x, y, hoehe(x, y), b, 0.5 * b, rng.uniform(0, 360), None, 700 + 2 * j + n, fasen=False))
+    vorlagen = unterwuchs(nah=True)
+    setzen = []
+    for p, v, s, r in zip(*unterwuchs_orte()[0]):
+        setzen.append((vorlagen[v], np.array(Matrix.Translation(p) @ Euler(r.tolist(), 'XYZ').to_matrix().to_4x4() @ Matrix.Diagonal((*s, 1.0))), v))
+        if v in (STUMPF, STAMM):
+            k.werfer(*setzen[-1][:2])
+    k.schattenwerfer()
+    k.felsen(bloecke)
+    mond, fuell = np.array(MOND_FARBE) * MOND_LICHT, np.array(FUELLUNG)
+    def licht(n, s, m):
+        return fuell * (0.6 + 0.4 * max(n[2], 0.0)) + np.array(GRUND) + mond * max(float(n @ np.array(MOND)), 0.0) * s
+    def farbe(m, ton):
+        x = [q for q, _ in RAMPEN[m]]
+        return [np.interp(ton, x, [c[a] for _, c in RAMPEN[m]]) for a in range(3)]
+    for md, M4, v in setzen:
+        k.modell(md, M4, farbe, licht, AUF, 'gras' if v in GRAS + DUERRGRAS + (BLUMEN,) else 'holz' if v in (STUMPF, STAMM) else 'kraut', verschmelzen=v not in (STUMPF, STAMM))
+    V, F, C, art = _KULISSE['d'] = k.arrays()
+    zahl = {str(a): len(np.unique(np.concatenate([F[i] for i in np.flatnonzero(art == a)]))) for a in np.unique(art)}
+    log('Kulisse', len(V), 'Ecken,', sum(len(f) - 2 for f in F), 'Dreiecke, Ecken je Art', zahl, 'Vorlagen', np.bincount([v for _, _, v in setzen]).tolist())
+    return _KULISSE['d']
 
 
 # ---------------------------------------------------------------- Materialien
@@ -452,7 +407,6 @@ NADELN = [((0.022, 0.056, 0.056), (0.036, 0.094, 0.082), (0.056, 0.148, 0.113)),
           ((0.023, 0.058, 0.053), (0.038, 0.097, 0.077), (0.059, 0.152, 0.106))]
 
 
-HOLZTOENE = ((0.2, (0.050, 0.040, 0.045)), (0.6, (0.125, 0.098, 0.095)), (1.0, (0.24, 0.20, 0.165)))
 KERNTOENE = ((0.0, (0.034, 0.068, 0.060)), (1.0, (0.034, 0.068, 0.060)))
 
 
@@ -468,49 +422,16 @@ def baum_mats(k):
 
 
 def unterwuchs_mats():
-    F_ = FARBE
-    mats = baum_mats(0)
-    return mats + [mat_ton('Kraut', (0.0, (0.032, 0.082, 0.068)), (0.45, (0.037, 0.096, 0.077)), (1.0, (0.043, 0.112, 0.086)), auf=0.8),
-                   mat_ton('Duerr', (0.0, (0.114, 0.088, 0.056)), (0.45, (0.141, 0.102, 0.055)), (1.0, (0.169, 0.119, 0.057)), auf=0.8),
-                   mat_ton('Moos', (0.0, (0.026, 0.066, 0.052)), (0.5, (0.033, 0.084, 0.058)), (1.0, (0.042, 0.108, 0.068)), auf=0.3),
-                   mat_ton('Pilz', (0.0, (0.11, 0.115, 0.105)), (1.0, (0.23, 0.25, 0.225)), auf=0.6), mat_halme()]
+    return baum_mats(0) + [mat_ton(name, *RAMPEN[m], auf=AUF[m]) for name, m in (('Kraut', M.KRAUT), ('Duerr', M.DUERR), ('Moos', M.MOOS), ('Pilz', M.PILZ))]
 
 
-def mat_fels():
-    """Granit: je Fläche ein Ton; auf den Oberseiten ein Polster Moos je Block (felsen_netz), in Zungen über die Kante; helle
-    Kante, wo zwei Flächen aufeinander stossen (Knoten Bevel), dunkle Fuge am Boden, einzelne Flechten"""
-    F_ = {k: (*v, 1) for k, v in FARBE.items()}
-    m, t, out = _material('Fels')
-    geo = t.node('ShaderNodeNewGeometry')
-    nrm = t.node('ShaderNodeSeparateXYZ'); t.link(geo.outputs['True Normal'], nrm.inputs[0])
-    ton = _attr(t, 'tone')
-    def rausch(scale, detail=2.0, versatz=0.0):
-        n = t.node('ShaderNodeTexNoise', in_Scale=scale, in_Detail=detail)
-        t.link(t.vmath('ADD', geo.outputs['Position'], (versatz, versatz * 0.7, versatz * 0.3)), n.inputs['Vector'])
-        return n.outputs['Fac']
-    n1, n2 = rausch(1.1, 3.0), rausch(3.2)
-    col = t.mix(ton, F_['fels_mittel'], F_['fels'])
-    # zwei ruhige Tonlagen je Fläche mit klarer Grenze
-    col = t.mix(t.math('MULTIPLY', t.maprange(n1, 0.53, 0.56), 0.35), col, F_['fels_mittel'])
-    flechte = t.maprange(t.math('ADD', rausch(1.2, 2.0, 17.0), t.math('MULTIPLY', t.math('SUBTRACT', n2, 0.5), 0.12)), 0.655, 0.675)
-    col = t.mix(t.math('MULTIPLY', flechte, 0.8), col, F_['flechte'])
-    bev = t.node('ShaderNodeBevel', in_Radius=0.07); bev.samples = 6
-    kante = t.maprange(t.vmath('DOT_PRODUCT', bev.outputs[0], geo.outputs['True Normal']), 0.985, 0.90)
-    hoch = t.maprange(nrm.outputs['Z'], -0.05, 0.25)
-    col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', kante, hoch), 0.55), col, F_['kante'])
-    # Moos: oben (Normale über eine breite Kante gemittelt: Zungen hängen 0,2 bis 0,4 m darüber), der Rand ausgefranst
-    weit = t.node('ShaderNodeBevel', in_Radius=0.30); weit.samples = 8
-    wz = t.node('ShaderNodeSeparateXYZ'); t.link(weit.outputs[0], wz.inputs[0])
-    zack = t.math('MULTIPLY', t.math('SUBTRACT', n2, 0.5), 0.16)
-    oben = t.maprange(t.math('ADD', wz.outputs['Z'], zack), 0.60, 0.63)
-    dicht = t.math('ADD', t.math('ADD', _attr(t, 'moos'), t.math('MULTIPLY', t.math('SUBTRACT', rausch(0.7, 1.0, 5.0), 0.5), 0.5)), zack)
-    polster = t.maprange(dicht, 0.0, 0.02)
-    moosfarbe = t.mix(t.maprange(dicht, 0.06, 0.08), F_['moos_dunkel'], F_['moos'])   # am Rand des Polsters dunkler
-    col = t.mix(t.math('MULTIPLY', oben, polster), col, moosfarbe)
-    # Fuge: dunkel, wo Blöcke sich berühren und am Boden stehen
-    ao = t.node('ShaderNodeAmbientOcclusion', in_Distance=0.45); ao.samples = 6
-    col = t.mix(t.math('MULTIPLY', t.maprange(ao.outputs['AO'], 0.62, 0.30), 0.75), col, F_['fuge'])
-    _schluss(t, out, col)
+def mat_gemalt():
+    """Kulisse: Farbe je Ecke (Attribut farbe) ist schon der Szenenwert, nur die Luft kommt dazu"""
+    m, t, out = _material('Gemalt')
+    a = t.node('ShaderNodeAttribute'); a.attribute_name = 'farbe'
+    em = t.node('ShaderNodeEmission', in_Strength=1.0); t.link(a.outputs['Color'], em.inputs['Color'])
+    t.link(S.air(t, em.outputs[0]), out.inputs['Surface'])
+    m.cycles.emission_sampling = 'NONE'
     return m
 
 
@@ -527,65 +448,47 @@ def mondschein(t, pos):
     return ramp.outputs['Color']
 
 
-def mat_halme():
-    """Gras Ton in Ton mit dem Boden darunter: zeigt die Wiese, ohne sie zu beunruhigen (2 bis 3 L)"""
-    m, t, out = _material('Halme')
-    col = mondschein(t, t.node('ShaderNodeNewGeometry').outputs['Position'])
-    _schluss(t, out, t.vmath('MULTIPLY', col, t.mix(_attr(t, 'tone'), (0.47, 0.485, 0.46, 1), (0.60, 0.635, 0.575, 1))), auf=0.8)
-    return m
-
-
 def mat_boden():
-    """Boden nach Ringen: in der Lichtung (bis 10 m) ein Grundton mit langsamem Verlauf vom Mondschein in der Mitte zum
-    Waldrand, dazu zwei grosse Tonformen; ab 14 m (Attribut stark) Tupfer mit klaren Rändern, Inseln von Moos, Nadelstreu
-    unter den Bäumen; ab 22 m dunkel. Pfad, Ufer; in den Senken des Walds ein Schleier Bodennebel, erst ab 32 m hell"""
+    """Boden: nur grosse Formen mit weichem Rand, auch von nah (am Handy 2 cm je Bildpunkt); was scharf sein muss, zeichnet
+    das Spiel (kulisse). In der Lichtung (bis 10 m) ein Grundton mit langsamem Verlauf vom Mondschein in der Mitte zum
+    Waldrand und zwei dunklere Felder; ab 14 m (Attribut stark) Tonfelder, Moos, Nadelstreu unter den Bäumen; ab 22 m
+    dunkel. Pfad, Ufer; in den Senken des Walds ein Schleier Bodennebel, erst ab 32 m hell"""
     F_ = {k: (*v, 1) for k, v in FARBE.items()}
     m, t, out = _material('Boden')
     geo = t.node('ShaderNodeNewGeometry'); pos = geo.outputs['Position']
-    def rausch(scale, detail=2.0, rau=0.5, versatz=0.0, ort=pos):
-        n = t.node('ShaderNodeTexNoise', in_Scale=scale, in_Detail=detail, in_Roughness=rau)
-        t.link(t.vmath('ADD', ort, (versatz, versatz * 0.7, 0.0)), n.inputs['Vector'])
+    def rausch(scale, detail=1.0, versatz=0.0):
+        n = t.node('ShaderNodeTexNoise', in_Scale=scale, in_Detail=detail, in_Roughness=0.4)
+        t.link(t.vmath('ADD', pos, (versatz, versatz * 0.7, 0.0)), n.inputs['Vector'])
         return n.outputs['Fac']
+    def feld(wert, grenze, weich, wackeln=0.0, scale=0.35):
+        """Maske mit weichem Rand; wackeln: wie weit die Grenze langsam hin und her läuft"""
+        if wackeln:
+            wert = t.math('ADD', wert, t.math('MULTIPLY', t.math('SUBTRACT', rausch(scale, 1.0, 13.0), 0.5), wackeln))
+        return t.maprange(wert, grenze - weich, grenze + weich)
     def mal(col, maske, faktor):
         return t.vmath('MULTIPLY', col, t.mix(maske, (1, 1, 1, 1), (*((faktor,) * 3 if isinstance(faktor, float) else faktor), 1)))
-    # Tupfer: Zellen um 0,6 m mit verzogenem Rand; alle Masken lesen den Ort der Zelle, so endet jede Farbe an einem Tupfer
-    wn = t.node('ShaderNodeTexNoise', in_Scale=1.7, in_Detail=2.0); t.link(pos, wn.inputs['Vector'])
-    flach = t.vmath('MULTIPLY', t.vmath('ADD', pos, t.vmath('MULTIPLY', t.vmath('SUBTRACT', wn.outputs['Color'], (0.5, 0.5, 0.5)), (1.1, 1.1, 0.0))), (1.0, 1.0, 0.0))
-    vor = t.node('ShaderNodeTexVoronoi', in_Scale=1.7); t.link(flach, vor.inputs['Vector'])
-    zelle = vor.outputs['Position']
-    vs = t.node('ShaderNodeSeparateXYZ'); t.link(vor.outputs['Color'], vs.inputs[0])
-    zufall = t.math('SUBTRACT', vs.outputs['X'], 0.5)
-    zack = t.math('SUBTRACT', rausch(2.6, 3.0, 0.65), 0.5)
-    def feld(wert, grenze, gezackt, weich=0.012):
-        return t.maprange(t.math('ADD', wert, t.math('MULTIPLY', zack, gezackt)), grenze - weich, grenze + weich)
     hell, stark = _attr(t, 'hell'), _attr(t, 'stark')
     col = mondschein(t, pos)
-    form = t.math('ADD', _attr(t, 'form'), t.math('MULTIPLY', t.math('SUBTRACT', rausch(0.42, 1.0, 0.4, 7.0), 0.5), 1.3))
-    col = mal(col, t.maprange(form, 0.0, 0.06), 0.87)
-    # Tonfelder der „Bühne“
-    ton = t.math('ADD', rausch(0.13, 1.5, 0.5, 0.0, zelle), t.math('MULTIPLY', zufall, 0.04))
-    col = mal(col, t.math('MULTIPLY', t.maprange(ton, 0.475, 0.465), stark), 0.80)
-    col = mal(col, t.math('MULTIPLY', t.maprange(ton, 0.600, 0.610), stark), 1.14)
-    insel = t.math('ADD', rausch(0.36, 1.5, 0.5, 31.0, zelle), t.math('MULTIPLY', zufall, 0.06))
-    col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', t.maprange(insel, 0.63, 0.64), stark), 0.55), col, F_['moos'])
-    # jeder Tupfer eine Spur heller oder dunkler, grosse Tupfer eine Spur grüner oder blauer: gemalt statt glatt
-    vg = t.node('ShaderNodeTexVoronoi', in_Scale=0.55); t.link(flach, vg.inputs['Vector'])
-    gs = t.node('ShaderNodeSeparateXYZ'); t.link(vg.outputs['Color'], gs.inputs[0])
-    col = t.vmath('MULTIPLY', col, t.mix(stark, t.mix(vs.outputs['Y'], (0.985, 0.985, 0.985, 1), (1.015, 1.015, 1.015, 1)), t.mix(vs.outputs['Y'], (0.95, 0.95, 0.95, 1), (1.05, 1.05, 1.05, 1))))
-    col = mal(col, t.math('MULTIPLY', t.maprange(gs.outputs['X'], 0.45, 0.55), stark), (0.99, 0.95, 1.08))
-    col = t.mix(feld(t.math('ADD', _attr(t, 'streu'), t.math('MULTIPLY', zufall, 0.18)), 0.5, 0.25, 0.04), col,
-                t.mix(t.math('MULTIPLY', t.maprange(insel, 0.46, 0.44), _attr(t, 'dunkel')), F_['streu'], F_['gras_dunkel']))
-    # Pfad: festgetretene Erde, der Rand unterschiedlich weit überwachsen
-    pfad = t.math('ADD', _attr(t, 'pfad'), t.math('MULTIPLY', t.math('SUBTRACT', rausch(0.9, 2.0, 0.5, 13.0), 0.5), 1.6))
-    col = t.mix(feld(pfad, 0.02, 1.0, 0.10), col, t.mix(t.maprange(hell, 0.02, 0.45), (0.088, 0.104, 0.090, 1), F_['pfad']))   # im Wald kühler: Warmes wird im Schatten weinrot
-    col = t.mix(t.math('MULTIPLY', feld(t.math('ADD', pfad, t.math('MULTIPLY', zufall, 0.8)), 0.55, 1.0, 0.08), t.math('MULTIPLY', t.maprange(hell, 0.1, 0.5), 0.5)), col, (0.205, 0.172, 0.100, 1))
+    col = mal(col, feld(_attr(t, 'form'), 0.10, 0.14, 0.9, 0.30), 0.87)
+    ton = rausch(0.12)
+    col = mal(col, t.math('MULTIPLY', t.maprange(ton, 0.50, 0.44), stark), 0.80)
+    col = mal(col, t.math('MULTIPLY', t.maprange(ton, 0.56, 0.62), stark), 1.14)
+    col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', t.maprange(rausch(0.22, 1.0, 31.0), 0.57, 0.63), stark), 0.5), col, F_['moos'])
+    col = mal(col, t.math('MULTIPLY', t.maprange(rausch(0.06, 1.0, 57.0), 0.45, 0.60), stark), (0.99, 0.95, 1.08))
+    col = mal(col, t.maprange(rausch(0.9, 1.0, 23.0), 0.35, 0.65), 0.955)   # breite, kaum sichtbare Pinselzüge
+    col = t.mix(feld(_attr(t, 'streu'), 0.60, 0.10, 0.30), col, t.mix(_attr(t, 'dunkel'), F_['streu'], F_['gras_dunkel']))
+    # Pfad: festgetretene Erde, in der Mitte heller, der Rand weich überwachsen
+    pfad = _attr(t, 'pfad')
+    col = t.mix(feld(pfad, 0.05, 0.22, 0.9), col, t.mix(t.maprange(hell, 0.60, 1.0), (0.062, 0.108, 0.080, 1), F_['pfad']))   # im Wald kühler: Warmes wird im Schatten weinrot
+    col = t.mix(t.math('MULTIPLY', feld(pfad, 0.55, 0.35, 0.9), t.math('MULTIPLY', t.maprange(hell, 0.70, 1.0), 0.45)), col, (0.205, 0.172, 0.100, 1))
     u = t.math('MULTIPLY', _attr(t, 'ufer'), -1.0)
-    col = t.mix(feld(u, -0.45, 0.5, 0.03), col, F_['moos'])
-    col = t.mix(feld(u, -0.10, 0.15, 0.03), col, F_['erde'])
+    col = t.mix(feld(u, -0.60, 0.35, 0.5), col, F_['moos'])
+    col = t.mix(feld(u, -0.14, 0.13), col, F_['erde'])
     grund = t.vmath('MULTIPLY', mal(col, _attr(t, 'dunkel'), 0.85), t.mix(hell, (*[c * 1.7 for c in GRUND], 1), (*GRUND_MOND, 1)))
+    grund = t.vmath('ADD', grund, t.vmath('MULTIPLY', t.mix(_attr(t, 'fern'), (0, 0, 0, 1), (1, 1, 1, 1)), (0.0035, 0.0062, 0.0115)))   # hinten nie schwarz
     col = mal(col, _attr(t, 'dunkel'), 0.55)
     # Bodennebel: weicher Schleier in den Senken zwischen den Bäumen
-    nebel = t.math('MULTIPLY', t.maprange(rausch(0.085, 2.0, 0.5, 51.0), 0.44, 0.66), _attr(t, 'nebel'))
+    nebel = t.math('MULTIPLY', t.maprange(rausch(0.085, 2.0, 51.0), 0.44, 0.66), _attr(t, 'nebel'))
     bsdf = t.node('ShaderNodeBsdfPrincipled', in_Roughness=0.9); bsdf.inputs['Specular IOR Level'].default_value = 0.1
     t.link(col, bsdf.inputs['Base Color'])
     t.link(grund, bsdf.inputs['Emission Color']); bsdf.inputs['Emission Strength'].default_value = 1.0
@@ -597,34 +500,34 @@ def mat_boden():
     return m
 
 
-# Glanz des Monds im Tümpel: kurze Sicheln entlang dem Ufer: Winkel um die Mitte (Grad), Anteil der Halbachsen, halbe Länge (m)
-SICHELN = [(200, 0.66, 0.38), (262, 0.60, 0.24), (118, 0.55, 0.30)]
+# Der Mond spiegelt sich im Tümpel: Scheibe (x, y, Halbmesser), darunter zur Lichtung hin kurze Striche wie auf bewegtem
+# Wasser (x, y, halbe Länge quer, halbe Dicke)
+MONDBILD = (-17.0, 0.9, 0.50)
+STRICHE = [(-16.15, 0.95, 0.62, 0.085), (-15.72, 0.72, 0.40, 0.070), (-15.34, 0.98, 0.24, 0.055), (-17.95, 1.05, 0.34, 0.055)]
 
 
 def mat_wasser():
-    """Tümpel und Bach, gemalt: dunkles Blau, am Ufer heller, mit wenigen Sicheln Mondglanz"""
+    """Tümpel und Bach, gemalt: tiefes Blau, zum Ufer hin heller, darin das Bild des Monds"""
     m, t, out = _material('Wasser')
-    geo = t.node('ShaderNodeNewGeometry'); pos = geo.outputs['Position']
-    u = _attr(t, 'ufer')
-    n = t.node('ShaderNodeTexNoise', in_Scale=1.0, in_Detail=2.0)
-    t.link(t.vmath('MULTIPLY', pos, (2.6, 0.75, 1.0)), n.inputs['Vector'])
-    tief, flach, glanz = (0.0060, 0.0125, 0.0240), (0.0100, 0.0215, 0.0340), (0.027, 0.056, 0.060)
-    col = t.mix(t.maprange(t.math('ADD', u, t.math('MULTIPLY', n.outputs['Fac'], 0.5)), -0.42, -0.30), (*tief, 1), (*flach, 1))
+    pos = t.node('ShaderNodeNewGeometry').outputs['Position']
     grund = t.vmath('MULTIPLY', pos, (1.0, 1.0, 0.0))
-    cx, cy, a, b, w = TUEMPEL
-    for g, f, halb in SICHELN:
-        q, w_ = math.radians(g), math.radians(w)
-        ort = lambda f: (cx + f * (a * math.cos(q) * math.cos(w_) - b * math.sin(q) * math.sin(w_)), cy + f * (a * math.cos(q) * math.sin(w_) + b * math.sin(q) * math.cos(w_)), 0.0)
-        p, c = ort(f), ort(f - 1.3 / math.hypot(a * math.cos(q), b * math.sin(q)))   # Punkt der Sichel, Mitte ihres Bogens
-        radius = math.dist(p, c)
-        quer = t.math('ABSOLUTE', t.math('SUBTRACT', t.vmath('DISTANCE', grund, c), radius))
-        schmal = t.math('SUBTRACT', 1.0, t.math('POWER', t.math('DIVIDE', t.vmath('DISTANCE', grund, p), halb), 2.0))
-        col = t.mix(t.maprange(t.math('SUBTRACT', t.math('MULTIPLY', schmal, 0.075), quer), 0.0, 0.02), col, (*glanz, 1))
+    u = _attr(t, 'ufer')
+    n = t.node('ShaderNodeTexNoise', in_Scale=0.7, in_Detail=1.0); t.link(pos, n.inputs['Vector'])
+    tief, mitte, flach = (0.0053, 0.0097, 0.0174), (0.0073, 0.0148, 0.0237), (0.0103, 0.0208, 0.0313)
+    w = t.math('ADD', u, t.math('MULTIPLY', t.math('SUBTRACT', n.outputs['Fac'], 0.5), 0.9))
+    col = t.mix(t.maprange(w, -0.25, -0.75), (*flach, 1), (*mitte, 1))
+    col = t.mix(t.maprange(w, -0.9, -1.9), col, (*tief, 1))
+    x, y, r = MONDBILD
+    weit = t.vmath('DISTANCE', grund, (x, y, 0.0))
+    col = t.mix(t.math('MULTIPLY', t.maprange(weit, 2.6, 0.3), 0.55), col, (0.0190, 0.0390, 0.0520, 1))   # Hof
+    col = t.mix(t.maprange(weit, r + 0.045, r - 0.045), col, (0.0700, 0.1230, 0.1350, 1))
+    for x, y, lang, dick in STRICHE:
+        d = t.vmath('LENGTH', t.vmath('MULTIPLY', t.vmath('SUBTRACT', grund, (x, y, 0.0)), (1 / dick, 1 / lang, 0.0)))
+        col = t.mix(t.maprange(d, 1.15, 0.75), col, (0.0435, 0.0765, 0.1058, 1))
     col = t.vmath('MULTIPLY', col, t.mix(_attr(t, 'dunkel'), (1, 1, 1, 1), (0.45, 0.45, 0.48, 1)))   # im Kopfring dunkel wie der Boden
     em = t.node('ShaderNodeEmission', in_Strength=1.0); t.link(col, em.inputs['Color'])
-    gl = t.node('ShaderNodeBsdfDiffuse'); t.link(t.vmath('MULTIPLY', col, (1.5, 1.5, 1.5)), gl.inputs['Color'])
-    ad = t.node('ShaderNodeAddShader'); t.link(em.outputs[0], ad.inputs[0]); t.link(gl.outputs[0], ad.inputs[1])
-    t.link(S.air(t, ad.outputs[0]), out.inputs['Surface'])
+    m.cycles.emission_sampling = 'NONE'
+    t.link(S.air(t, em.outputs[0]), out.inputs['Surface'])
     return m
 
 
@@ -643,7 +546,7 @@ def build_ground():
     pos, var, scl, _ = baeume()
     streu = np.zeros(len(X))
     for p, v, s in zip(pos, var, scl):
-        R = BAUM_KRONE[v] * s[0] * 1.08
+        R = BAUM_KRONE[v] * s[0] * 0.95
         nah = np.flatnonzero((np.abs(X - p[0]) < 2 * R) & (np.abs(Y - p[1]) < 2 * R))
         streu[nah] = np.maximum(streu[nah], 1 - 0.5 * np.hypot(X[nah] - p[0], Y[nah] - p[1]) / R)
     e = rand(np.arctan2(X, Y))
@@ -653,7 +556,8 @@ def build_ground():
         c, s = math.cos(math.radians(w)), math.sin(math.radians(w))
         form = np.maximum(form, 1 - np.hypot(((X - x) * c + (Y - y) * s) / a, (-(X - x) * s + (Y - y) * c) / b))
     me = make_mesh('Gelaende', np.stack([X, Y, g.z], -1), F)
-    S.attrs(me, pfad=g.pfad, ufer=g.ufer, streu=streu, hell=1 - smoothstep(13.0, 20.0, g.r), stark=smoothstep(10.0, 14.0, g.r),
+    S.attrs(me, pfad=g.pfad - 1.5 * smoothstep(20.0, 30.0, g.r), ufer=g.ufer,   # der Pfad verliert sich im Wald
+            streu=streu, hell=1 - smoothstep(13.0, 20.0, g.r), stark=smoothstep(10.0, 14.0, g.r),
             form=form, dunkel=smoothstep(18.5, 23.5, g.r), fern=smoothstep(30.0, 36.0, g.r),
             nebel=smoothstep(-1.0, 4.0, g.r - e) * (1 - 0.6 * g.hang))
     me.materials.append(mat_boden())
@@ -685,14 +589,16 @@ def modelle():
 LIEGT = np.array([(-1.5, 15.5), (3.6, 17.2)])   # liegender Stamm von, bis (Blickpunkt 1)
 
 
-def unterwuchs():
-    """Vorlagen u00 …: 3 Farne, 3 Grasbüschel (das letzte dürr), 2 Moospolster, Pilze, Stumpf, liegender Stamm, Blumen,
-    2 Büschel Ton in Ton mit dem Boden"""
+def unterwuchs(nah=False):
+    """Vorlagen u00 …: 3 Farne, 3 Grasbüschel (das letzte dürr), 2 Moospolster, Pilze, Stumpf, liegender Stamm, Blumen.
+    nah: mit weniger Ecken (das Spiel zeichnet sie)"""
     B_ = P.Builder
-    return [M.farn(B_, 3), M.farn(B_, 5), M.farn(B_, 7), M.grasbueschel(B_, 3), M.grasbueschel(B_, 5), M.grasbueschel(B_, 9, M.DUERR, (6, 9), 0.13),
-            M.moospolster(B_, 3), M.moospolster(B_, 5), M.pilze(B_, 3), M.stumpf(B_, 3), M.liegestamm(B_, 5), M.blumen(B_, 3),
-            M.grasbueschel(B_, 13, M.HALME, (4, 7), 0.17), M.grasbueschel(B_, 17, M.HALME, (4, 7), 0.17)]
-FARN, GRAS, DUERRGRAS, MOOS, PILZ, STUMPF, STAMM, BLUMEN, HALME = (0, 1, 2), (3, 4), (5,), (6, 7), 8, 9, 10, 11, (12, 13)
+    return [M.farn(B_, s, 4 if nah else 7) for s in (3, 5, 7)] + [
+            M.grasbueschel(B_, 3, stufen=2 if nah else 3), M.grasbueschel(B_, 5, stufen=2 if nah else 3),
+            M.grasbueschel(B_, 9, M.DUERR, (6, 9), 0.13, 2 if nah else 3),
+            *(M.moospolster(B_, s, *(((3, 5), 5) if nah else ())) for s in (3, 5)), M.pilze(B_, 3, *(((1, 6), 3) if nah else ())),
+            M.stumpf(B_, 3), M.liegestamm(B_, 5), M.blumen(B_, 3, *(((7, 10), 1) if nah else ()))]
+FARN, GRAS, DUERRGRAS, MOOS, PILZ, STUMPF, STAMM, BLUMEN = (0, 1, 2), (3, 4), (5,), (6, 7), 8, 9, 10, 11
 
 
 def _vorlagen(name, prefix, liste, mats):
@@ -715,37 +621,84 @@ def _verteilen(name, coll, pos, var, scl, rot, ziel=None):
     return ob
 
 
+def _fernvorlagen(name, prefix, liste):
+    """Vorlagen in einem einzigen, gemalten Material (FERNE.mat_fernwald)"""
+    mat = FERNE.mat_fernwald(_material, S, MOND)
+    coll = _vorlagen(name, prefix, liste, lambda k: [mat])
+    for ob in coll.objects:
+        ob.data.polygons.foreach_set('material_index', np.zeros(len(ob.data.polygons), np.int32))
+    return coll
+
+
+def _ton(ob, ton):
+    """Ton je Fichte (Attribut ton der Instanz)"""
+    ob.data.attributes.new('ton', 'FLOAT', 'POINT').data.foreach_set('value', np.asarray(ton, np.float32))
+
+
 def build_trees():
     coll = _vorlagen('Waldvorlagen', 'w', modelle(), baum_mats)
     for ob in sorted(coll.objects, key=lambda o: o.name):
         log('Modell', ob.name, len(ob.data.vertices), 'Ecken,', sum(len(p.vertices) - 2 for p in ob.data.polygons), 'Dreiecke')
     pos, var, scl, rot = baeume()
     nah = np.hypot(pos[:, 0], pos[:, 1]) < R_NEAR
-    _verteilen('Fichten fern', coll, pos[~nah], var[~nah], scl[~nah], rot[~nah])
+    weit = _fernvorlagen('Waldrandvorlagen', 'r', modelle())
+    ob = _verteilen('Fichten fern', weit, pos[~nah], var[~nah], scl[~nah], rot[~nah])
+    x, y = pos[~nah, 0], pos[~nah, 1]   # ganze Gruppen heller oder dunkler, der Hang als Ruhe dunkler
+    _ton(ob, np.clip(0.50 + 0.85 * B2(x * 0.055, y * 0.055) - 0.22 * ground(x, y).hang, 0, 1))
     ob = _verteilen('Fichten nah', coll, pos[nah], var[nah], scl[nah], rot[nah], S.collection('Spiel'))
     ob.visible_camera = False   # das Spiel zeichnet sie; ihre Schatten bleiben im Panorama
     log('Fichten', int(nah.sum()), 'nah', np.bincount(var[nah], minlength=5).tolist(), int((~nah).sum()), 'fern')
 
 
-def build_rocks():
+def build_ferne():
+    """Waldrücken (Instanzen gemalter Fichten) und Berge (ein Netz)"""
+    f = M.fichte
+    liste = [f(P.Builder, 61, etagen=6, breite=0.23, ansatz=0.10, aeste=6, schief=0.02, feine=0), f(P.Builder, 67, etagen=5, breite=0.27, ansatz=0.08, aeste=6, schief=0.03, feine=0),
+             f(P.Builder, 71, etagen=6, breite=0.19, ansatz=0.14, aeste=6, schief=0.04, feine=0)]
+    coll = _fernvorlagen('Fernvorlagen', 'v', liste)
+    rng = np.random.default_rng(91)
+    pos, hoch, ton = FERNE.wald(rng, lambda x, y: ground(x, y).z, R_BAUM)
+    n = len(pos)
+    breit = hoch * rng.uniform(0.92, 1.25, n)
+    ob = _verteilen('Waldruecken', coll, pos, rng.integers(0, 3, n), np.c_[breit, breit, hoch], np.c_[rng.normal(0, 0.03, (n, 2)), rng.uniform(0, 2 * np.pi, n)])
+    _ton(ob, ton)
+    V, F, hoehe, grat, blass = [], [], [], [], []
+    for az, km, elev, halb, seed in FERNE.BERGE:
+        W, f_, g = FERNE.berg(az, km, elev, halb, seed, spuren=16 if elev > 5 else 12, stufen=4 if elev > 2.4 else 3)
+        o = len(V)
+        V.extend(W.tolist()); F.extend([[i + o for i in q] for q in f_]); grat.extend(g)
+        hoehe.extend(np.clip((W[:, 2] - 3) / max(km * 1000 * math.tan(math.radians(elev)), 330.0), -1, 1))
+        blass.extend([float(smoothstep(3.6, 1.0, elev))] * len(W))
+    me = S.mesh('Berge', V, F, mats=[FERNE.mat_berge(_material)], smooth=False)
+    S.attrs(me, hoch=hoehe, grat=grat, blass=blass)
+    me.attributes.new('zufall', 'FLOAT', 'FACE').data.foreach_set('value', np.random.default_rng(5).random(len(F)).astype(np.float32))
+    link('Berge', me)
+    log('Ferne', n, 'Fichten,', len(F), 'Dreiecke Berge')
+
+
+def build_kulisse():
+    """Nahe Kulisse (kulisse): Das Spiel zeichnet sie, das Panorama behält ihre Schatten; Gras und Blüten werfen keine
+    (mit Schatten wirkten die Büschel schwarz)"""
     coll = S.collection('Spiel')
-    bloecke = sum(t[3] >= 1.0 for g in GRUPPEN + hangfelsen() for t in g[2])
-    fels = mat_fels()
-    V, F, ton = felsen_netz()
-    me = S.mesh('Felsen nah', V, F, mats=[fels], smooth=False); S.attrs(me, **ton)
-    ob = link('Felsen nah', me, coll); ob.visible_camera = False
-    for name, (V2, F2, ton) in (('Felsen klein', felsen_netz(True)), ('Platten', platten_netz())):   # bleiben im Panorama
-        me = S.mesh(name, V2, F2, mats=[fels], smooth=False); S.attrs(me, **ton)
-        link(name, me)
-    log('Felsen nah', len(V), 'Ecken,', sum(len(f) - 2 for f in F), 'Dreiecke,', bloecke, 'Blöcke')
+    V, F, C, art = kulisse()
+    for name, wahl, wirft in (('Kulisse', art != 'gras', True), ('Kulisse Gras', art == 'gras', False)):
+        me = S.mesh(name, V, [f for f, w in zip(F, wahl) if w], mats=[mat_gemalt()], smooth=False)
+        at = me.attributes.new('farbe', 'FLOAT_COLOR', 'POINT')
+        at.data.foreach_set('color', np.c_[C, np.ones(len(C))].astype(np.float32).ravel())
+        ob = link(name, me, coll); ob.visible_camera = False; ob.visible_shadow = ob.visible_diffuse = wirft
 
 
-def build_undergrowth(seed=9):
-    """Unterwuchs in Gruppen (bleibt im Panorama): Farn an Felsen, Stümpfen und Waldrand, Gras in Büscheln, die je Gruppe
-    in eine Richtung liegen, dazwischen frei; Moospolster, Pilze, Blüten. In der Lichtung (bis 10 m) nur drei kleine
-    Gruppen am Rand und eine dürre Schwade am Pfad"""
+R_KULISSE = 25.0   # Unterwuchs bis hier zeichnet das Spiel, dahinter steht er im Panorama
+_ORTE = {}
+
+
+def unterwuchs_orte(seed=9):
+    """Unterwuchs in Gruppen: Farn an Felsen, Stümpfen und Waldrand, Gras in Büscheln, die je Gruppe in eine Richtung
+    liegen, dazwischen frei; Moospolster, Pilze, Blüten. In der Lichtung (bis 10 m) nur wenige kleine Gruppen am Rand.
+    Rückgabe (nah, fern), je Orte, Vorlagen, Grössen, Drehungen. Einmal gerechnet"""
+    if _ORTE:
+        return _ORTE['d']
     rng = np.random.default_rng(seed)
-    coll = _vorlagen('Unterwuchsvorlagen', 'u', unterwuchs(), lambda k: unterwuchs_mats())
     pos, var, scl, rot = [], [], [], []
     bp, _, bs, _ = baeume()
     def frei(x, y):   # nicht im Wasser, nicht auf dem Pfad, nicht im liegenden Stamm
@@ -753,7 +706,7 @@ def build_undergrowth(seed=9):
         return g.ufer[0] > 0.12 and g.pfad[0] < -0.9 and _abstand(np.array([x]), np.array([y]), LIEGT)[0] > 0.95, float(g.z[0])
     def setze(x, y, arten, h, breit=1.0, dreh=None, immer=False):
         ok, z = frei(x, y)
-        if (ok or immer) and (immer or math.hypot(x, y) > 12.0 or arten in (GRAS, DUERRGRAS, HALME)):
+        if (ok or immer) and (immer or math.hypot(x, y) > 12.0 or arten in (GRAS, DUERRGRAS)):
             art = int(rng.choice(arten))
             pos.append((x, y, z - 0.04 * h)); var.append(art)
             scl.append((h * breit, h * breit, h))
@@ -773,17 +726,17 @@ def build_undergrowth(seed=9):
         for k in range(n):
             a, d = a0 + k * 2.4, rng.uniform(r0, r1)
             setze(x + d * math.cos(a), y + d * math.sin(a), FARN, rng.uniform(*h))
-    # an den Felsen: drei bis vier Farne auf einer Seite, Moos und Gras am Fuss
+    # an den Felsen: zwei Farne auf einer Seite, Moos und Gras am Fuss
     for gx, gy, teile in GRUPPEN:
         b = teile[0][2]; a = rng.uniform(0, 2 * np.pi)
-        farne(gx + 0.75 * b * math.cos(a), gy + 0.75 * b * math.sin(a), int(rng.integers(3, 5)))
+        farne(gx + 0.75 * b * math.cos(a), gy + 0.75 * b * math.sin(a), 2)
         for k in range(3):
             c = a + 1.6 + 1.5 * k
             x, y = gx + 0.72 * b * math.cos(c), gy + 0.72 * b * math.sin(c)
             if k == 1:
                 setze(x, y, MOOS, rng.uniform(0.12, 0.18))
-            else:
-                schwade(x, y, 4, lang=0.6, quer=0.4, eng=0.4)
+            elif k == 0:
+                schwade(x, y, 2, lang=0.4, quer=0.3, eng=0.4)
     # Blickpunkt 1: liegender Stamm mit Pilzen
     setze(*LIEGT[0], [STAMM], 0.62, 1.0, math.atan2(LIEGT[1][1] - LIEGT[0][1], LIEGT[1][0] - LIEGT[0][0]), immer=True)
     for t, d in ((0.10, 0.62), (0.18, 0.75), (0.42, 0.66), (0.50, 0.58), (0.74, 0.60)):
@@ -791,78 +744,80 @@ def build_undergrowth(seed=9):
         setze(x + 0.3 * d, y - d, [PILZ], rng.uniform(0.26, 0.38), immer=True)
     # Blickpunkt 4: Stumpf im Farn
     setze(15.6, -1.6, [STUMPF], 1.05, 1.05, 0.4, immer=True)
-    farne(16.6, -2.4, 4, 0.5, 1.0)
+    farne(16.6, -2.4, 2, 0.5, 0.9)
     setze(14.7, -2.9, [PILZ], 0.28); setze(15.3, -3.1, [PILZ], 0.24)
     # Diagonalen: Farninsel mit Blüten, zweiter Stumpf mit Pilzen, Farninsel
     (ax, ay), (bx, by), (cx, cy) = MOTIVE
     for x, y in ((ax, ay), (cx, cy)):
-        farne(x, y, 5, 0.3, 1.2, (0.65, 0.95))
+        farne(x, y, 3, 0.3, 1.1, (0.75, 1.05))
         for k in range(4):
             a = k * 1.7 + x
             setze(x + 1.9 * math.cos(a), y + 1.9 * math.sin(a), [BLUMEN], rng.uniform(0.17, 0.22))
         setze(x - 1.3, y + 1.0, MOOS, 0.2)
     setze(bx, by, [STUMPF], 0.95, 1.2, 2.0, immer=True)
-    farne(bx + 1.2, by - 0.6, 3)
+    farne(bx + 1.2, by - 0.6, 2)
     setze(bx - 1.0, by + 0.5, [PILZ], 0.3); setze(bx - 0.5, by + 1.2, [PILZ], 0.24); setze(bx - 1.5, by - 1.0, [BLUMEN], 0.18)
     # Ufer: kurze Schwaden und Moos
-    for p in BACH[::9]:
+    for p in BACH[::24]:
         if 9 < math.hypot(*p) < 30:
             q = p + rng.normal(0, 1, 2) * 0.3 + np.array([1.1, 0.5]) * rng.choice([-1, 1])
-            schwade(*q, 4, lang=0.9, quer=0.3) if rng.random() < 0.6 else setze(*q, MOOS, rng.uniform(0.12, 0.2))
-    for k in range(7):
-        a = k * 2 * np.pi / 7 + rng.normal(0, 0.2)
+            schwade(*q, 3, lang=0.7, quer=0.3) if rng.random() < 0.6 else setze(*q, MOOS, rng.uniform(0.12, 0.2))
+    for k in range(6):
+        a = k * 2 * np.pi / 6 + rng.normal(0, 0.2)
         x, y = TUEMPEL[0] + 3.9 * math.cos(a), TUEMPEL[1] + 3.2 * math.sin(a)
-        setze(x, y, MOOS, rng.uniform(0.14, 0.2)) if k % 3 == 0 else schwade(x, y, 5, lang=0.7, quer=0.35)
-    # Waldrand: unter jeder vierten Fichte Farn, sonst Moos
+        setze(x, y, MOOS, rng.uniform(0.14, 0.2)) if k % 3 == 0 else schwade(x, y, 3, lang=0.6, quer=0.35)
+    # Waldrand: unter jeder sechsten Fichte Farn, sonst Moos
     for k, (p, s) in enumerate(zip(bp, bs)):
         r = math.hypot(p[0], p[1])
-        if 12 < r < 30 and k >= len(BAEUME):
+        if R_KULISSE - 1.5 < r < 30 and k >= len(BAEUME):
             a = rng.uniform(0, 2 * np.pi); d = 0.27 * s[0]
             x, y = p[0] + d * math.cos(a), p[1] + d * math.sin(a)
-            if k % 4 == 0:
-                farne(x, y, 3, 0.3, 0.8, (0.45, 0.7))
+            if k % 6 == 0:
+                farne(x, y, 2, 0.3, 0.8, (0.5, 0.75))
             elif k % 4 == 2:
                 setze(x, y, MOOS, rng.uniform(0.10, 0.18))
     # Gras auf der „Bühne“: Gruppen mit mindestens 4 m freiem Boden dazwischen
     mitten = [np.array(q) for q in ((5.9, 15.9), (-2.4, -8.6), (15.0, 1.0))]
     for q in _zufall(rng, 3000, 10.6, 24.0):
-        if all(math.dist(q, m) > 5.6 for m in mitten) and (np.hypot(bp[:, 0] - q[0], bp[:, 1] - q[1]) > 0.27 * bs[:, 0] + 0.6).all() and math.hypot(*q) < rand(math.atan2(*q)) + 3:
+        if all(math.dist(q, m) > 12.0 for m in mitten) and (np.hypot(bp[:, 0] - q[0], bp[:, 1] - q[1]) > 0.27 * bs[:, 0] + 0.6).all() and math.hypot(*q) < rand(math.atan2(*q)) + 3:
             mitten.append(q)
-            schwade(*q, int(rng.integers(5, 10)))
+            schwade(*q, int(rng.integers(2, 5)))
     # dürre Schwaden: am Pfad, bei Blickpunkt 1 und 4
-    schwade(3.9, -7.2, 22, DUERRGRAS, 1.15, 0.40, 1.35, 0.30, (0.28, 0.40))
-    schwade(1.2, 13.6, 18, DUERRGRAS, 1.0, 0.36, 0.45, 0.30, (0.28, 0.40))
-    schwade(13.6, 0.9, 18, DUERRGRAS, 1.0, 0.36, 1.9, 0.30, (0.28, 0.40))
+    schwade(3.9, -7.2, 9, DUERRGRAS, 1.05, 0.36, 1.35, 0.30, (0.28, 0.42))
+    schwade(1.2, 13.6, 8, DUERRGRAS, 0.9, 0.32, 0.45, 0.30, (0.28, 0.42))
+    schwade(13.6, 0.9, 7, DUERRGRAS, 0.9, 0.32, 1.9, 0.30, (0.28, 0.42))
     # am Rand der Lichtung drei kleine Gruppen
     for x, y in ((0.9, -8.6), (2.5, 6.9), (-8.6, 3.2)):
-        schwade(x, y, 4, lang=0.7, quer=0.35)
+        schwade(x, y, 3, lang=0.6, quer=0.35)
     for x, y, b, _ in PLATTEN:
-        schwade(x + 0.6 * b, y - 0.3 * b, 4, lang=0.5, quer=0.3, eng=0.35)
-    # Wiese: Büschel Ton in Ton, in Schwaden, dazwischen glatte Flächen
-    Q = _zufall(rng, 2600, 1.0, 17.0)
-    for q, dq in zip(Q, fbm(B3, Q[:, 0] * 0.16 + 7, Q[:, 1] * 0.16, 2)):
-        if rng.random() < 3.0 * (dq - 0.02):
-            setze(*q, HALME, rng.uniform(0.26, 0.42), dreh=0.7 + 2.2 * B3(q[0] * 0.07 + 2, q[1] * 0.07) + rng.normal(0, 0.2))
-    gras = np.isin(var, GRAS + DUERRGRAS + HALME + (BLUMEN,))
+        schwade(x + 0.6 * b, y - 0.3 * b, 3, lang=0.5, quer=0.3, eng=0.35)
     pos, var, scl, rot = (np.array(a) for a in (pos, var, scl, rot))
-    _verteilen('Unterwuchs', coll, pos[~gras], var[~gras], scl[~gras], rot[~gras])
-    ob = _verteilen('Gras', coll, pos[gras], var[gras], scl[gras], rot[gras])
-    ob.visible_shadow = False   # gemalte Striche: mit Schatten wirkten die Büschel schwarz
-    log('Unterwuchs', int((~gras).sum()), 'Gras', int(gras.sum()), 'davon bis 10 m', int((np.hypot(*pos[gras][:, :2].T) < 10).sum()))
+    nah = np.hypot(pos[:, 0], pos[:, 1]) < R_KULISSE
+    _ORTE['d'] = tuple((pos[w], var[w], scl[w], rot[w]) for w in (nah, ~nah))
+    return _ORTE['d']
+
+
+def build_undergrowth():
+    """Unterwuchs im Panorama: hinter R_KULISSE, unter den Bäumen"""
+    coll = _vorlagen('Unterwuchsvorlagen', 'u', unterwuchs(), lambda k: unterwuchs_mats())
+    nah, fern = unterwuchs_orte()
+    _verteilen('Unterwuchs', coll, *fern)
+    log('Unterwuchs', len(nah[0]), 'nah,', len(fern[0]), 'im Panorama')
 
 
 # ---------------------------------------------------------------- Himmel, Licht, Kameras
 
 def sky_group():
-    """Himmelsfarbe (Platzhalter bis Ticket 03): Nachtblau, am Horizont heller, zur Mondseite hin kühl"""
+    """Himmelsfarbe der Vorschau (das Panorama bekommt den gemalten Himmel, stile.py nacht): derselbe Verlauf"""
     ng, t, gi, go = S._group('Himmelsfarbe', [('Richtung', 'NodeSocketVector'), ('Gain', 'NodeSocketFloat')], [('Farbe', 'NodeSocketColor')])
     d = t.vmath('NORMALIZE', gi.outputs['Richtung'])
     sep = t.node('ShaderNodeSeparateXYZ'); t.link(d, sep.inputs[0])
     ramp = t.node('ShaderNodeValToRGB')
     cr = ramp.color_ramp; cr.interpolation = 'EASE'
-    cr.elements[0].position = 0.0; cr.elements[0].color = (0.011, 0.021, 0.038, 1)
+    cr.elements[0].position = 0.0; cr.elements[0].color = (0.0115, 0.0222, 0.0407, 1)
     cr.elements[1].position = 1.0; cr.elements[1].color = (0.0025, 0.0033, 0.0060, 1)
-    e = cr.elements.new(0.5); e.color = (0.005, 0.0075, 0.0165, 1)
+    for p, c in ((0.05, (0.0099, 0.0187, 0.0347)), (0.10, (0.0079, 0.0143, 0.0281)), (0.20, (0.0059, 0.0096, 0.0196)), (0.50, (0.0045, 0.0064, 0.0135))):
+        cr.elements.new(p).color = (*c, 1)
     t.link(t.math('MAXIMUM', sep.outputs['Z'], 0.0), ramp.inputs['Fac'])
     sh = Vector((MOND.x, MOND.y, 0)).normalized()
     seite = t.math('MULTIPLY', t.maprange(t.vmath('DOT_PRODUCT', d, (sh.x, sh.y, 0)), 0.2, 1.0), t.maprange(sep.outputs['Z'], 0.45, 0.0))
@@ -873,14 +828,13 @@ def sky_group():
     return ng
 
 
-AIR_DIST, AIR_HEIGHT = 420.0, 60.0
+AIR_DIST = FERNE.AIR_DIST
 
 
 def world():
     w = bpy.data.worlds.new('Mondnacht'); sc().world = w; w.use_nodes = True
     sky_group()
-    S.WATER, S.AIR_DIST, S.AIR_HEIGHT, S.SKY_GAIN = BODEN, AIR_DIST, AIR_HEIGHT, 1.0
-    S.air_group()
+    FERNE.luft_group(S)
     t = NT(w.node_tree)
     out = t.node('ShaderNodeOutputWorld')
     bg = t.node('ShaderNodeBackground', in_Strength=1.0)
@@ -897,7 +851,7 @@ def world():
 def lights():
     ld = bpy.data.lights.new('Mond', 'SUN')
     ld.energy = MOND_LICHT * math.pi; ld.color = MOND_FARBE
-    ld.angle = math.radians(2.0)   # weicher Schattenrand
+    ld.angle = math.radians(5.0)   # Schatten mit weichem Rand: 10 m hinter dem Baum rund 0,9 m breit
     ob = link('Mond', ld)
     ob.rotation_euler = MOND.to_track_quat('Z', 'Y').to_euler()
     ob['hauptlicht'] = True
@@ -915,8 +869,9 @@ def build():
     world()
     build_ground()
     build_trees()
-    build_rocks()
+    build_kulisse()
     build_undergrowth()
+    build_ferne()
     lights()
     cameras()
     log('gebaut')
@@ -924,7 +879,7 @@ def build():
 
 # ---------------------------------------------------------------- Export fürs Spiel
 
-FELS_TEX = 1024   # Seitenlänge, in der das Licht der Felsen gebacken wird; das Spiel bekommt die halbe
+MASS_KULISSE = 12.0   # Massstab der Kulisse im Spiel: Die Ecken eines Modells reichen nur bis ±4 Einheiten
 RICHTUNGEN = 96   # so viele Richtungen sucht eine Astfläche den Himmel durch die eigene Krone ab
 SONNE_RUNDUM = 16
 KONTRAST = 1.7    # Mond durch die eigene Krone
@@ -1097,100 +1052,57 @@ def nahe_fichten():
             for i, a, b in zip(nah, *licht)]
 
 
-def felsen_uv(ob):
-    """UV-Karte fürs Backen: je Fläche eine Insel; Blöcke am Hang (nur flach und fern zu sehen) halb so gross"""
-    with S.only(ob):
-        bpy.ops.object.mode_set(mode='EDIT')
-        bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.mesh.quads_convert_to_tris()
-        bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.0, area_weight=0.0, scale_to_bounds=False)
-        bm = bmesh.from_edit_mesh(ob.data)
-        uv = bm.loops.layers.uv.active
-        for f in bm.faces:
-            if math.hypot(*f.calc_center_median()[:2]) > 30:
-                for l in f.loops:
-                    l[uv].uv = l[uv].uv * 0.5
-        bmesh.update_edit_mesh(ob.data)
-        bpy.ops.uv.select_all(action='SELECT')
-        bpy.ops.uv.pack_islands(rotate=True, margin=0.006)
-        bpy.ops.object.mode_set(mode='OBJECT')
+def spielkulisse(licht):
+    """Kulisse fürs Spiel: ein Modell mit einer Instanz. Ihre Farben sind schon gemalt, das Spiel beleuchtet sie aber
+    wie die Fichten: ohne Mond, und die Farbe je Ecke durch das Licht geteilt, das die Sonde dort gibt"""
+    V, F, C, _ = kulisse()
+    tri = np.array(S._fan(F), np.int64)
+    N = np.zeros_like(V)   # wie computeVertexNormals: nach Fläche gewichtet
+    n = np.cross(V[tri[:, 1]] - V[tri[:, 0]], V[tri[:, 2]] - V[tri[:, 0]])
+    for i in range(3):
+        np.add.at(N, tri[:, i], n)
+    N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12
+    x, y, z = np.where((N[:, 2] < 0)[:, None] & _blatt(len(V), F)[:, None], -N, N).T   # offene Blätter: die Seite, die man von oben sieht
+    A = np.c_[np.ones(len(V)), x, y, z, x * y, y * z, 3 * z * z - 1, x * z, x * x - y * y]
+    hell = np.maximum(A @ np.array(licht['sh']), 0.0) + np.array(licht['emit'])
+    col = C / hell
+    log('Spielkulisse', len(V), 'Ecken, hellste Farbe %.2f' % col.max())
+    p = S.pack_model(np.c_[V[:, 0], V[:, 2], -V[:, 1]] / MASS_KULISSE, col, tri.ravel())
+    p['self8'] = S._self8(np.tile([1.0, 0.0, 0.0, 0.0], (len(V), 1)))
+    p['prims'] = []
+    return p
 
 
-def felsen_backen(spp=192):
-    """Licht der nahen Felsen backen wie am Vulkan (bake_rim_rocks): Farbe, Mond mit Schatten, Füllung; entrauscht"""
-    import importlib
-    os.environ['WALD_STIL'] = 'forest'
-    import wald_export, anime
-    wx, anime = importlib.reload(wald_export), importlib.reload(anime)
-    ob = bpy.data.objects['Felsen nah']
-    felsen_uv(ob)
-    bilder = {k: bpy.data.images.new('Felsen ' + k, FELS_TEX, FELS_TEX, float_buffer=True) for k in ('licht', 'farbe', 'normale')}
-    mat = ob.data.materials[0]
-    node = mat.node_tree.nodes.new('ShaderNodeTexImage'); mat.node_tree.nodes.active = node
-    bk = sc().render.bake
-    wx.setup_cycles()
-    for attr, v in (('target', 'IMAGE_TEXTURES'), ('margin', 4), ('view_from', 'ACTIVE_CAMERA'), ('use_pass_direct', True), ('use_pass_indirect', True),
-                    ('use_pass_color', True), ('normal_space', 'OBJECT')):
-        wx.setv(bk, attr, v)
-    try:
-        for k, art, n in (('licht', 'COMBINED', spp), ('farbe', 'DIFFUSE', 24), ('normale', 'NORMAL', 4)):
-            node.image = bilder[k]
-            sc().cycles.samples = n
-            if art == 'DIFFUSE':
-                bk.use_pass_direct = bk.use_pass_indirect = False
-            with S.only(ob):
-                bpy.ops.object.bake(type=art)
-    finally:
-        wx.restore()
-        mat.node_tree.nodes.remove(node)
-    px = {k: np.array(im.pixels[:], np.float64).reshape(FELS_TEX, FELS_TEX, 4)[::-1, :, :3] for k, im in bilder.items()}
-    for im in bilder.values():
-        bpy.data.images.remove(im)
-    log('Felsen gebacken')
-    return anime.denoise(px['licht'], px['farbe'], px['normale'] * 2 - 1)
+def _blatt(n, F):
+    """Je Ecke: gehört sie zu einem offenen Blatt (Gras, Kraut)?"""
+    aus = np.zeros(n, bool)
+    for f, a in zip(F, kulisse()[3]):
+        aus[f] = a in ('gras', 'kraut')
+    return aus
 
 
-def felsmodell(sky, lin):
-    """Nahe Felsen fürs Spiel (bakedMesh): Netz und gebackenes Licht, gemalt mit feinen Strichen, halb so gross wie gebacken
-    (rocks.jpg, für jedes Gerät: Mit 1024² käme der Grafikspeicher des Desktops über den heutigen)"""
-    import anime
-    from wald_io import save_image
-    bild = anime.paint_texture(lin, 2)
-    n = FELS_TEX // 2
-    save_image(bild.reshape(n, 2, n, 2, 3).mean((1, 3)), os.path.join(sky, 'rocks.jpg'), 'JPEG', 88)
-    me = bpy.data.objects['Felsen nah'].data
-    me.calc_loop_triangles()
-    loops = np.empty(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get('loops', loops)
-    vi = np.empty(len(me.loops), np.int64); me.loops.foreach_get('vertex_index', vi)
-    uv = np.empty(len(me.loops) * 2); me.uv_layers.active.data.foreach_get('uv', uv)
-    co = np.empty(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
-    quv = np.clip(np.round(uv.reshape(-1, 2) * 65535), 0, 65535).astype(np.int64)
-    _, erste, inv = np.unique((vi * 65536 + quv[:, 0]) * 65536 + quv[:, 1], return_index=True, return_inverse=True)
-    pos = co[vi[erste]]
-    return {**S.rock_arrays(np.c_[pos[:, 0], pos[:, 2], -pos[:, 1]], quv[erste], inv[loops], np.ones(len(erste))), 'texture': 'file:rocks.jpg'}
+# Schwärme der Glühwürmchen: x, y, Anteil. An den Blickpunkten auf der Bühne (14 bis 19 m), dazwischen kleinere
+SCHWAERME = [(-1.0, 17.5, 5), (4.5, 16.0, 4), (-16.5, 2.5, 5), (-16.0, -3.5, 4), (-1.5, -15.5, 5), (4.0, -14.5, 4), (16.5, -1.5, 5), (16.0, 4.0, 4),
+             (-12.5, 12.5, 3), (12.5, 12.5, 3), (12.5, -12.0, 3), (-11.5, -11.5, 3)]
 
 
-def export(stil='forest', felsen=True):
-    """sky/forest/ebenen.json für pack.mjs: Fichten (paintedInstances, flora) und Felsen (bakedMesh, rocks).
-    felsen=False: nur die Fichten neu"""
+def schwaerme():
+    return {'instances': [[x, round(float(ground(np.array([x]), np.array([y])).z[0]), 2), -y, 1, 1, 0, 0, 1, 1, 1] for x, y, n in SCHWAERME for _ in range(n)]}
+
+
+def export(stil='forest'):
+    """sky/forest/ebenen.json für pack.mjs: Fichten und Kulisse (paintedInstances, flora), Schwärme der Glühwürmchen"""
     import json
     sky = os.path.join(ROOT, 'sky', stil)
     os.makedirs(sky, exist_ok=True)
     pfad = os.path.join(sky, 'ebenen.json')
-    if felsen:
-        data = {'rocks': felsmodell(sky, felsen_backen())}
-    else:
-        with open(pfad, encoding='utf-8') as fh:
-            data = json.load(fh)
-    data['flora'] = {'models': spielmodelle(), 'instances': nahe_fichten(), 'light': waldlicht()}
+    licht = waldlicht()
+    modelle_ = spielmodelle() + [spielkulisse(licht)]
+    eine = [0, 0, 0, MASS_KULISSE, MASS_KULISSE, [0, 0, 0], len(modelle_) - 1, 1, 1, 1]
+    data = {'flora': {'models': modelle_, 'instances': nahe_fichten() + [eine], 'light': licht}, 'schwarm': schwaerme()}
     with open(pfad, 'w', encoding='utf-8') as fh:
         json.dump(data, fh, separators=(',', ':'))
-    return {'felsen_ecken': data['rocks']['n'], 'fichten': len(data['flora']['instances']), 'bytes': os.path.getsize(pfad)}
-
-
-def export_fichten(stil='forest'):
-    """Nur die Fichten in ebenen.json neu (Licht, Farben, Standorte), ohne die Felsen neu zu backen"""
-    return export(stil, False)
+    return {'kulisse_ecken': modelle_[-1]['n'], 'fichten': len(data['flora']['instances']) - 1, 'bytes': os.path.getsize(pfad)}
 
 
 # ---------------------------------------------------------------- Modellblatt
@@ -1213,12 +1125,11 @@ def modellblatt(ordner, spp='32', name='modellblatt'):
         S.attrs(me, tone=md['T'])
         ob = link('w%02d' % k, me); ob.location = (x, 0, 0); ob.rotation_euler = (0, 0, k)
         x += (5.3, 5.0, 3.6, 2.8, 2.8)[k]
-    fels = mat_fels()
-    V, F, ton = felsen_netz()
+    V, F, C, art = kulisse()
     mitte = np.array([GRUPPEN[0][0], GRUPPEN[0][1]])
-    teil = [i for i, f in enumerate(F) if np.hypot(*(V[f].mean(0)[:2] - mitte)) < 5.5]
-    V = V - np.array([mitte[0] - 5.6, mitte[1] + 1.0, BODEN])
-    me = S.mesh('Felsen', V, [F[i] for i in teil], mats=[fels], smooth=False); S.attrs(me, **ton)
+    teil = [i for i, f in enumerate(F) if np.hypot(*(V[f].mean(0)[:2] - mitte)) < 5.5 and art[i] in ('fels', 'moos', 'riss')]
+    me = S.mesh('Felsen', V - np.array([mitte[0] - 5.6, mitte[1] + 1.0, BODEN]), [F[i] for i in teil], mats=[mat_gemalt()], smooth=False)
+    me.attributes.new('farbe', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[C, np.ones(len(C))].astype(np.float32).ravel())
     link('Felsen', me)
     um = unterwuchs_mats()
     for k, (md, h, ort) in enumerate(zip(unterwuchs(), (0.8, 0.7, 0.6, 0.5, 0.5, 0.5, 0.3, 0.3, 0.4, 1.0, 0.7),

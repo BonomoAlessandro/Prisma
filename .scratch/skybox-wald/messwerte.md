@@ -65,3 +65,34 @@ Selber Rechner, selber Tag und selbes Skript wie die Basis oben.
 
 Höchste Zahl der Ecken über 24 Drehungen und 5 Neigungen (`vorschau.py … zaehlen`, gerechnet, ohne die 996 Ecken der
 Felsen): hochkant 25 228, quer 47 612 (bei Neigung 1,02). Strand zur Kontrolle am selben Tag: 2,72 ms, 82 Aufrufe.
+
+## Vorabfassung mit Ferne (Ticket 03, Teile C und D), 1.1.2027
+
+Alles Scharfe bis 25 m ist jetzt ein Netz mit gemalten Farben («Kulisse», ohne Textur), dahinter Waldrücken, Nebel, Berge
+und der gemalte Nachthimmel. Ganzes Bild mit 24 Abtastwerten, Streifen mit 12. Selber Rechner und selbes Skript wie oben,
+Messungen allein, je zweimal.
+
+| | Wald alt | Teil B | Vorabfassung | Rahmen |
+| --- | --- | --- | --- | --- |
+| `base` | 1 444 633 Bytes | 1 205 749 | 1 208 250 | 1,40 MB |
+| `hd` | 4 561 255 Bytes | 3 675 615 | 2 637 079 | 4,0 MB |
+| Grafikspeicher base, hd | 43, 214 MB | 44, 214 MB | 43, 214 MB | 45, 214 MB |
+| Zeichenaufrufe hochkant, quer (844 × 390) | 79, – | 78, 79 | 78, 79 | 79 |
+| Modelle, Instanzen gesamt | 4, 1464 | 5, 301 | **6**, 202 | 5, 400 |
+| Instanzen im Bild hochkant, quer | 118, – | 33, 98 | 31, 76 | |
+| Dreiecke der Instanzen im Bild hochkant, quer | 58 568, – | 6 284, 17 984 | 13 627, 21 639 | 60 000 |
+| Ecken der Instanzen im Bild hochkant, quer | 33 118, – | 14 879, 42 929 | 26 279, 45 328 | 50 000 |
+| Dreiecke ganzes Bild hochkant, quer | 443 644, – | 391 796, – | 398 575, 406 587 | |
+| Texturen | 21 | 21 | 21 | |
+| bildfüllende durchsichtige Ebenen | 2 | 0 | 0 | 0 |
+| Partikel | 50 | 50 | 50 | 50 |
+| Zeit je Bild hochkant, Lauf 1 / 2 | 2,23 / 2,18 ms | 2,02 / 2,00 ms | 1,97 / 1,99 ms | 2,31 ms |
+| Zeit je Bild quer, Lauf 1 / 2 | – | 2,30 ms | 2,15 / 2,25 ms | |
+
+- Das sechste Modell ist die Kulisse (12 925 Ecken, 8007 Dreiecke, eine Instanz, immer ganz im Bild). Sie ersetzt die Ebene
+  `bakedMesh` samt Textur, die Zahl der Aufrufe bleibt darum gleich.
+- Höchste Zahl der Ecken über 24 Drehungen und 5 Neigungen (`vorschau.py … zaehlen`, gerechnet, plus Kulisse): quer 48 806
+  (bei Neigung 1,02). Viel Platz nach oben bleibt nicht.
+- Strand zur Kontrolle am selben Tag: 2,66 ms, 82 Aufrufe.
+- Pinsel am Handy, hochkant: aus 1,98 ms und 78 Aufrufe, Stufe 3 2,41 ms und 84, Stufe 2 2,55 ms und 84. Mit Pinsel reissen
+  Zeit und Aufrufe den Rahmen; von oben ist der Unterschied kaum zu sehen.

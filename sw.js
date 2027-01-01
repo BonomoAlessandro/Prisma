@@ -20,7 +20,7 @@
 
 const APP_VERSION = '__APP_VERSION__';
 const CACHE = 'prisma-v1';
-const SKIES = 'a87f9f09';
+const SKIES = '106d85a8';
 const FILES = []; // beim Build gefüllt
 const LAZY = []; // beim Build gefüllt
 const NETWORK_WAIT = 3000; // ms

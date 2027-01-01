@@ -4,7 +4,7 @@
   "name": "Wald",
   "order": 30,
   "daten": "sky/forest",
-  "sky": { "stars": 0.3, "starsAboveHorizon": true },
+  "sky": { "stars": 0.3, "starsAboveHorizon": true, "starsFrom": 6 },
   "board": {
     "type": "moss",
     "moss": [[0.075, 0.224, 0.277], [0.112, 0.301, 0.368]], "tip": [0.31, 0.429, 0.437], "gold": [0.239, 0.345, 0.325],
@@ -14,14 +14,13 @@
     "flower": [[0.984, 0.965, 0.973], [0.949, 0.827, 0.42]],
     "moon": [0.3, 0.36, 0.48], "moonRim": [0.45, 0.62, 0.75]
   },
-  "air": { "haze": [0.011, 0.021, 0.038], "lit": [0.018, 0.037, 0.058], "density": 0.0015 },
+  "air": { "haze": [0.011, 0.021, 0.038], "lit": [0.018, 0.037, 0.058], "density": 0.0014 },
   "brush": { "size": 0.22, "uniformity": 4, "sharpness": 0.8, "eccentricity": 1.0, "mobile": 0 },
   "layers": [
-    { "type": "bakedMesh", "data": "rocks" },
     { "type": "paintedInstances", "data": "flora", "brush": true },
     {
-      "type": "glowParticles", "data": "flora", "count": 50, "seed": 17, "ring": [13, 24], "aboveFog": 1,
-      "spread": 3, "lift": [0.6, 2.5], "yMax": -1.5, "ceiling": -1.0, "size": 12,
+      "type": "glowParticles", "data": "schwarm", "count": 50, "seed": 70, "on": 0.8, "ring": [12, 24], "aboveFog": 1,
+      "spread": 3, "lift": [0.5, 1.9], "yMax": -1.5, "ceiling": -1.0, "size": 15,
       "color": [0.85, 1.0, 0.35], "halo": [0.35, 0.6, 0.15]
     }
   ]

@@ -62,3 +62,36 @@ alten Fassung (`anime`, `toonInstances`, `mistSheets`).
   schwarz. Gelöst in den Daten (`prims: []`), `src/` unverändert. Dazu Kontrast 1,7 im Eigenlicht (`KONTRAST`).
 - Die Felstextur ist auch auf dem Desktop 512²: Mit 1024² wären es 219 statt 214 MB.
 - Kosten: `../messwerte.md`, alle Grenzen eingehalten.
+
+**1.1.2027, Blick auf die ersten Spielbilder (Auftraggeber-Seite), C und D freigegeben.** Vor C zu beheben:
+- **F1 Felsen sind das schwächste Teil.** Im Spiel wirken sie wie helle Papierklötze mit verwaschenen grünen Flecken
+  und gelben Sprenkeln (270: fast weiss, heller als alles ausser dem Strahl; 090 und 180: blauvioletter Kristall mit
+  grünem Deckel). Neben den scharfen Fichten fällt die weiche 512²-Textur ab. Ziel: dieselbe Handschrift wie die
+  Fichten, also ebene Flächen in drei klaren Tönen der Palette (Licht, Mittel, Schatten), Moos als eigene, scharf
+  begrenzte Flächen, keine Sprenkel, kein Rauschen. Hellste Felsfläche höchstens so hell wie der helle Boden plus
+  rund 10 L. Wenn das ohne Textur geht (Farbe je Fläche), ist es auch billiger; sonst die Textur so backen, dass die
+  Kanten hart bleiben.
+- **F2 Boden im Panorama.** Die Pfadränder zeigen Treppen (000, 180), Schattenränder und die Flecken in 090 sind
+  ausgefranst, dort liegt eine blaue Form mit zwei Glanzstrichen, die wie ein Teich aussieht. Regel wie am Strand: Im
+  Umkreis, den das Handy von oben zeigt, trägt das Panorama nur grosse, weiche Formen; alles Scharfe kommt aus den
+  Ebenen. Pfad mit weichem Rand oder breiterem Verlauf, Schattenränder weich. Früh mit einem Ausschnitt in Endqualität
+  prüfen, was davon nur am Vorschau-Rauschen liegt.
+- **F3 Glühwürmchen:** im Bild sollen 4 bis 8 gleichzeitig leuchten, gut sichtbar, ohne mehr Partikel (länger an,
+  etwas grösser, dichter an der Bühne). Obergrenze 50 bleibt.
+- Gut und so lassen: Fichten (nah und flach), dunkler Kopfring, ruhige Fläche unter dem Brett.
+
+**1.1.2027, F1 bis F3, Teile C und D umgesetzt.** Bilder in `tools/blender/out/forest/spiel/` (nicht im Git), Kosten in
+`../messwerte.md`.
+- **F1:** Felsen, Stümpfe, Stamm, Farne, Gras, Kiesel bis 25 m sind ein Netz mit gemalten Farben je Ecke (`kulisse.py`),
+  ein Modell in `paintedInstances`; keine Felstextur, kein `bakedMesh`. Im Spiel gemessen: Felsflächen (95 %) L 52 bis 56,
+  heller Boden L 46 bis 51. Nur die schmalen Kantenlichter liegen mit L 59 bis 62 um 11 bis 16 darüber.
+- **F2:** Der Boden im Panorama hat nur noch weiche Felder. Die Treppen kamen vom Zellmuster im Material, nicht vom
+  Vorschau-Rauschen (Ausschnitt in Endauflösung, 32 Abtastwerte). Die blaue Form in 090 ist der gewollte Tümpel (AD 3.5,
+  Blickpunkt 2), jetzt mit Spiegelbild des Monds. Der Pfad verliert sich ab 20 m im Wald.
+- **F3:** `glowParticles` mit `on` 0.8 (eigener Commit 3266ffc), Schwärme an den Blickpunkten. Gerechnet über 120 s, ohne
+  Verdeckung durch Bäume: in den vier Hauptrichtungen im Mittel 5 bis 6 (meist 3 bis 8), in den Diagonalen 3 bis 5.
+- **E8 und Ferne:** `himmel: 'mondnacht'` mit eigener Stil-Option `nacht` (nur `forest`), `plan('forest')` unverändert
+  13 Schritte. Der gemalte Mond steht 4,3° hoch statt 32°: Flach sieht das Handy unter der Kopfzeile nur bis 6° über den
+  Horizont, höher wäre er nie im Bild. Die Lampe der Szene bleibt bei 45°. Durchmesser 1,9°.
+- Offen für die Gestaltungsprüfung: quer flach stehen die Gipfel hinter der Kopfzeile; die Ferne ist am Handy weicher als
+  die Modelle davor (nur `base`, wie am Strand); 270 ist flach eine geschlossene Waldwand mit wenig Tiefe.
