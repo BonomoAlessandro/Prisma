@@ -1,60 +1,60 @@
 # Skybox Vulkan: Eckwerte der Art Direction
 
-Stand 1.1.2027, vorab für «Szene und Technik». [P] gemaltes Panorama, [S] Spiel-Ebene unbewegt, [B] bewegt.
+**Fassung 3: Lavasee und Sandhang rundum bleiben (Entscheide des Nutzers, 1.1.2027).** [P] Panorama, [S] Spiel-Ebene
+unbewegt, [B] bewegt. Radien am Boden auf −9 m; Winkel über dem Horizont, flach am Handy hochkant. 1 Feld = 1,2 m.
 
-**Befund heute** (Handy von oben, acht Drehungen gemessen): ein Netz leuchtender Adern (L 48 bis 55, Sättigung 0,8,
-Farbton 20 bis 27°, 19 bis 21 % der Fläche) auf fast schwarzer Kruste (41 bis 55 % unter L 12), auch hinter der
-Kopfzeile. Ruhige Fenster 1 bis 7 % (gleiches Mass: Wald neu 50 %, Strand 59 %), warm 90 bis 94 %, kühl 0 %. Das Netz ist lauter als das
-Brett, sieht aus wie Strahlen und liegt im Farbton von Rot, Orange, Gelb. Der bewegte See füllt das Bild.
+**Leitsatz:** Glutnacht im Krater: Lavasee aus grossen, ruhigen Krustenplatten, Glut in wenigen breiten Fugen; rundum
+der Sandhang mit Feuernestern, über seinem Sattel der Vulkankegel. **Warm von unten, kühl von oben** (`light.dir`).
 
-**Leitsatz:** Glutnacht im Krater. Das Brett schwebt über einer ruhigen, erkalteten Ascheplatte im Sternenlicht. Die
-Glut ist kein Teppich mehr, sondern sitzt als wenige gezeichnete Lavafenster im Ring dahinter. Der dunkle Kraterhang
-rahmt; geradeaus steht über dem Rand der Vulkankegel mit Glutkrone unter dem Kleinen Wagen.
-
-## 1. Tageszeit und Licht
-Klare Nacht ohne Mond, Sterne wie heute; still und warm wie ein Feuer in grosser Nacht, kein Inferno. Gegenstück zum
-Wald: hier **warmes Licht von der Seite, Kühles von oben**. Von oben ist die Welt darum kühl und ruhig, flach warm.
-- **Glutlicht (Hauptlicht des gemalten Bilds):** tief (Höhe 5 bis 15°), aus Richtung der Hauptglut geradeaus
-  (Azimut 000 ± 20°), Farbe um 1,0 / 0,50 / 0,20. Lichtflanken mit Farbton 15 bis 30°.
-- **Sternenlicht:** kühl, von oben, Richtung wie das heutige `light.dir` (Hauptlicht des Spiels bleibt), Farbe um
-  0,55 / 0,60 / 1,0, schwach und flächig. Es färbt alle Oberseiten schieferviolett.
-- **Fülllicht** kräftig, violett: nichts unter L 10, unter L 12 höchstens 3 %. **Drei Flächen je Form,** harte
-  Kanten: Oberseite kühl, Flanke zur Glut warm, abgewandte Flanke Aubergine.
-
-## 2. Palette in Richtung (Hex im Konzept)
+## 1. Palette
 | Rolle | Ton | L | Farbton |
 |---|---|---|---|
-| Ruhefläche (Ascheplatte, Oberseiten) | Schieferviolett, Sättigung höchstens 0,30 | 40 bis 46 | 265 bis 290° |
-| Schatten, Rahmen, abgewandte Flanken | Aubergine bis Nachtindigo | 10 bis 22 | 255 bis 300° |
-| Lichtflanken zur Glut | Terrakotta, gedämpft (Sättigung höchstens 0,50) | 45 bis 58 | 15 bis 30° |
-| Akzent Glut (Lavafenster, Kegel) | Bernstein-Orange, **kein reines Rot;** von oben auf **3 bis 7 %** der Fläche | höchstens 62 | 20 bis 40° |
-| Himmel | Indigoviolett; Rauch von unten altrosa beleuchtet | 6 bis 30 | 245 bis 280° |
-| Brett (unverändert) | Basalt `#362F2B` bis `#4A433E`, fast neutral; mindestens 12 L dunkler als die Ascheplatte | 20 bis 29 | 25° |
+| Kruste Ring 0 (Ruhefläche) | Schieferviolett, S höchstens 0,30 | 38 bis 44 | 255 bis 285° |
+| Kruste Ring 1 / Ring 2 | Indigo-Schiefer / Nachtindigo | 28 bis 36 / 16 bis 24 | 250 bis 265° |
+| Fugenufer (gezeichnete Kante), Schatten | Aubergine | 10 bis 18 | 255 bis 300° |
+| Glimmen (bis 15 m) | Rostglut `#A2582A`, S 0,7 | **40 bis 46** | 18 bis 30° |
+| Glut (15 bis 18,5 m); Glutbett der Nester; ihre Zungen | Bernstein-Orange `#D47A36`, kein reines Rot, kein Gelb; Zunge `#F0A050`, klein | **52 bis 60**; Zunge höchstens 72 | 20 bis 40°; Feuer am Hang 22 bis 34° |
+| Nachtsand; Lichthof der Nester aussen / innen | `#5C4368`, oben `#33254D`; `#8F6450` / `#AE8264`, S höchstens 0,5 | 18 bis 35; 46 / höchstens 58 | 255 bis 285°; ab 15° |
+| Brett (unverändert) | Basalt, neutral; überall mindestens 10 L dunkler als der Grund am Umriss | 20 bis 29 | 25° |
 
-## 3. Komposition in Ringen (Radien am Boden auf Höhe −9 m, am Kamerakegel gerechnet; bei anderer Bodenhöhe neu eichen)
-| Ring | Was | Ton |
-|---|---|---|
-| 0, bis 11 m (von oben: unteres Band und unter dem Brett) | **Ascheplatte:** erkaltete, ebene Kruste, fast leer. Wenige flache, längliche Schollen, kurze **dunkle** Fugen, eine erkaltete Fliesszunge in S-Form als Führungslinie. Keine Glut, nichts Rundes | L 40 bis 46, Schwankung unter 8 L |
-| 1, 12 bis 18 m (von oben: oberes freies Band, 15 bis 31 % der Höhe) | **Vier Blickpunkte** bei rund 022, 112, 202, 292 (zwischen den Achteln: so steht in jeder der acht Drehungen genau einer seitlich im Band), verschieden gross: (1) grosses Lavafenster mit Zufluss und stehenden Basaltsäulen (Echo des Bretts); (2) Schlot (Hornito, 1,5 m) mit Glut im Schlund und Russfahne am Boden (kein aufragender Rauch); (3) gestürzte Säulen ohne Glut, kühl, mit Schwefelkruste; (4) kurze Glutspalte mit zwei Blöcken | mittel, Glut als Akzent |
-| 2, 18,5 bis 30 m (von oben: hinter der Kopfzeile) | **Schlackengürtel als dunkler Rahmen:** raue, dunkle Jungkruste, grosse Blöcke in Gruppen. Keine Glut, keine Flammen | L 16 bis 24, im Kopfband nach dem Verlauf 10 bis 16 |
-| 3 und 4, ab 30 m: Hang, Rand, Himmel (nur gekippt und flach zu sehen) | **Kraterhang in zwei bis drei Stufen,** dazwischen Glutdunst als helle Bänke. Feuernester als wenige kleine Lichter in Gruppen, nicht gestreut | im Wechsel dunkel und warm |
+## 2. Der See (Platten entworfen, nicht aus einer Formel)
+| Ring | Radius | Platten | Fugen | Glut |
+|---|---|---|---|---|
+| Mutterscholle | 0 bis 4,5 m (bis 7 m) | eine geschlossene Platte unter der Brettmitte | keine | keine |
+| 0 | bis 15 m | 5 bis 6 Platten, je 5 bis 8 Felder gross | 0,3 bis 0,6 Felder breit, höchstens 3 im unteren Band | Glimmen, höchstens L 46; unteres Band höchstens 4 % Glutfläche |
+| 1 | 15 bis 18,5 m | 2,5 bis 5 Felder | 0,6 bis 1,2 Felder, öffnen sich zu Fenstern bis 3 Felder | offen, L 52 bis 60; oberes Band 10 bis 16 % Glutfläche |
+| 2 (von oben hinter der Kopfzeile) | 18,5 bis 30 m | Altkruste, ab 6 Felder | höchstens 0,3 Felder, dunkel | erloschen, höchstens L 30; am Ufer (30 bis 38 m) gebrochener Glutsaum nur unter den Gruppen B und D, höchstens L 50 |
 
-**Rundum drei Akte** (flach am Handy: Horizont bei 28 % der Höhe, Kopfzeile ab 5,8°; über dem Brett nur Hang ab rund
-66 m). 000: **Vulkankegel** hinter einer Scharte im Rand (Rand dort höchstens 1°, Glutkrone und Lavaband 1° bis 5° hoch;
-Rauch zieht flach weg und bleibt unter 10°). 120: dunkle Wand mit **Basaltorgel.** 240: **Feuerhang.**
+- **Welt von oben gesamt:** Glut (S über 0,5, L über 40) **5 bis 9 %** (heute 19 bis 21 %); höchstens 8 Fugenstücke im
+  Bild (heute ein Netz); ruhige Fenster mindestens 50 %, im unteren Band mindestens 75 % (heute 1 bis 7 %).
+- **Fuge = Band mit gezeichneten Ufern** [S], nie Linie: Breite schwankt ums Doppelte, gekrümmt, nie über 1,5 Felder
+  gerade, mindestens 15° neben Gitter und Diagonale des Bretts (Strahlrichtungen). Ufer 1 bis 3 Pixel scharf.
+- **Platten:** unregelmässig, länglich (1,3 bis 2 : 1), keine Waben; weiche Tonfelder, wenige Risse. Nichts unter L 10.
+- **Am Brettumriss** (von oben): höchstens 3 Fugen kreuzen ihn je Drehung, dort höchstens 0,3 Felder breit und
+  L 46. Glut über L 50 mindestens 1,5 Felder vom Umriss (darum erst ab 15 m). Grund am Umriss immer L 38 bis 46.
+- **Nichts Rundes in Feldgrösse** (keine Blasen, keine Spritzer). **Farbton der Glut nur 18 bis 40°** (roter Strahl
+  4°, gelber Kristall 49°); Strahlkern mindestens 10 L heller als die Glut darunter oder 70° daneben (Blau).
+- **Vier Blickpunkte bei 022, 112, 202, 292** als Inseln im Ring 1 [S]: Glutauge (Fenster rund 8 × 3,5 m, stehendes
+  Basaltbündel), Schlotinsel (Hornito), gestürzte Säulen (kühl), Fugenstern. Leitfuge in S-Form zum Glutauge.
 
-## 4. Regeln zur Glut (Hauptgefahr für Spielsteine und Strahlen)
-- Keine Glut näher als 12 m an der Brettmitte (von oben 1,5 Felder vom Umriss) und keine im Band der Kopfzeile.
-- Glut ist **Fläche mit gezeichnetem Ufer,** nie Linie, Netz oder Kreis: länglich (mindestens 2 : 1), mindestens
-  10 CSS-Pixel breit, nichts Rundes in Spielsteingrösse. Scharfes Ufer (1 bis 3 Pixel), also aus einer Ebene [S].
-- Glut von oben höchstens L 62, Farbton nur 20 bis 40° (gemessen: roter Strahl 4°, gelber Kristall 49°, Adern heute
-  22° und gleich hell wie Rot). Nichts aus der Welt überstrahlt. Felsen und Schollen mit gestrecktem Grundriss;
-  Sechseckiges nur am Brett und an den Säulen der Blickpunkte 1 und 3.
+## 3. Der Sandhang rundum [P]: ein Material, fünf Bilder (von oben am Handy nicht im Bild)
+| Abschnitt | Rand | Hang | Feuer |
+|---|---|---|---|
+| A «Sattel», 335 bis 035 | tiefste Stelle, 0,5 bis 1°; dahinter der Kegel (Achse 005, Krone höchstens 5°) | zwei flache Stufen, dichter Glutdunst | 4 kleine Nester, tief, keines zwischen 000 und 010 |
+| B «Feuertreppe», 035 bis 125 | höchste Schulter, 3 bis 4°, Dünenkamm | drei kurze, steile Terrassen, versetzt | 12 Nester, 3 grosse, als Schräge nach rechts oben |
+| C «Rinnenhang», 125 bis 200 | 1,5 bis 2,5°, zwei Kerben; dahinter kühle Nachtdünen | eine breite Terrasse, Rinnen, Schuttfächer | 8 Nester tief in den Mündungen der Rinnen |
+| D «Feuernische», 200 bis 290 | 2,5 bis 3,5°, Abbruch mit hellen Lehmlagen, Sträucher | Rutschnische wie ein Amphitheater | 10 Nester, 2 grosse, als offener Bogen |
+| E «Stiller Hang», 290 bis 335 | 1 bis 2°, glatte Dünenlinie; darüber der Rauch des Kegels (unter 10°) | lange, glatte Fläche, eine Stufe, dichter Dunst | 4 kleine Nester, hoch und fern |
 
-## 5. Bewegtes und Leuchtendes (sparsam)
-- **See (`lavaPool`, heute bewegt und bildfüllend): entfällt als bewegte Fläche.** Ascheplatte gemalt [P], Scharfes
-  als Kulisse [S]. Glut der Fenster gemalt, Grundfassung ohne Atmen; Atmen nur genau in der Form der Glutfläche
-  (`pulse`) [B] nach Ansicht an Spielbildern, kein runder Schein. Keine Strömung, keine Blasen, keine Spritzer.
-- **Funken** (heute 300 und mehr): bleiben als Träger der Geschichte, **höchstens 50** [B], bei den Blickpunkten.
-- **Flammen** (`fireNests`): als kleine Lichter im Hang gemalt [P]. Rauch und Dunst nur gemalt [P], kein
-  Hitzeflimmern. Das Standbild ohne Bewegung muss die Abnahme bestehen.
+**44 Nester** (heute 130): 38 in den Gruppen, 6 als Brücken; je Ausschnitt von 27° mindestens 1, höchstens 7, keine
+Lücke über 18°. Glutbett 5 × 3 bis 3,5 m, 15 × 2 bis 2,5 m, 24 × 1,2 bis 1,5 m; das höchste 0,5° unter dem Rand
+(flach steht hinter der Schrift nur Himmel). **Ein Nest** = liegendes Glutbett (2,5 : 1), 1 bis 5 Zungen, Russfahne,
+**Lichthof auf dem Sand** in drei Tönen, an der Abbruchkante hart beschnitten. Terrassen als Bogenstücke, keine Ringe.
+
+## 4. Bewegung, nach Wirkung je Kosten (Kruste steht still; das Standbild ohne Bewegung muss die Abnahme bestehen)
+1. **Wandernde Glut [B]:** Die Helligkeit der Fugen atmet und läuft als Welle die Fugen entlang (± 10 bis 15 %,
+   Periode 6 bis 10 s, nie über die L-Grenzen). Bewegt ist nur die Glutfläche (höchstens 9 % des Bilds).
+2. **Funken [B]:** höchstens 50, an Glutauge und Schlot, bleiben unter dem Brett; keine am Hang.
+3. **Flammen der Nester [B], wenn im Kostenrahmen, sonst gemalt:** nur die Zungen (höchstens 120, heute 966; ± 20 %,
+   Periode 1,2 bis 2,5 s), als Liste (Ort, Grösse, 1, 3 oder 5 Zungen), zwei Töne, nicht additiv; Bett, Hof, Russ gemalt.
+4. **Fliessen im Glutauge [B]** nur wenn billig. **Nein:** Drift der Platten, Blasen, Spritzer, Flimmern, Flackerschein.
