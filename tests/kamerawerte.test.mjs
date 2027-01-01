@@ -91,7 +91,7 @@ function stueck(text, ab, bis) {
 }
 const KAMERA = lies('kamera.js'), EINGABE = lies('eingabe.js');
 const CODE = [stueck(KAMERA, 'const cameraRig = {', '/**'), stueck(KAMERA, 'function fitCameraDistance', '/**'), stueck(KAMERA, 'function cameraGoHome', 'const _gazeLook'),
-  stueck(EINGABE, 'const sicht = {', '/** Antworten der Eingabe'), stueck(EINGABE, 'function dragCamera', '// Mausrad;')].join('\n');
+  stueck(EINGABE, 'const sicht = {', '/** Antworten der Eingabe'), stueck(EINGABE, 'function dragCamera', '// Mittelklick')].join('\n');
 const THREE = createRequire(import.meta.url)('../vendor/three-0.147.0/three.min.js');
 const nichts = () => {};
 /**
@@ -102,7 +102,7 @@ const nichts = () => {};
  */
 function spiel({ dorf = false, still = false, hz = 60 } = {}) {
   const wahl = { still };
-  const hoerer = {}, log = [], uhren = [], teile = {};
+  const hoerer = {}, fenster = {}, log = [], uhren = [], teile = {};
   class Teil {
     constructor(id) {
       const k = new Set();
@@ -121,7 +121,7 @@ function spiel({ dorf = false, still = false, hz = 60 } = {}) {
   const umwelt = { ...KW, THREE, camera, story, PLATE: 9.8, CELL: 1.2, SEITE: 1, CUBE: {}, input: { pointer: null, pinch: null },
     wenigerBewegung: () => wahl.still, drag: { active: false }, _stopDir: new THREE.Vector3(),
     skyTheme: { entries: [], weight: {} }, orbitKeyLight: nichts, updateSky: nichts, sceneLoop: { weckstelle: nichts, wake: nichts },
-    INPUT: { touchSlop: 26, dragThresholdTouch: 10, longPressMs: 450 }, renderer: { domElement: canvas }, window: { innerWidth: breite, addEventListener: nichts },
+    INPUT: { touchSlop: 26, dragThresholdTouch: 10, longPressMs: 450 }, renderer: { domElement: canvas }, window: { innerWidth: breite, innerHeight: hoehe, addEventListener: (art, tun) => { fenster[art] = tun; } },
     document: { addEventListener: nichts, createElement: () => new Teil(), getElementById: (id) => teile[id] ??= new Teil(id) },
     MutationObserver: class { observe() {} }, beiSprachwechsel: nichts, t: (x) => x,
     pickElement: () => stein, rotatableOnly: (el) => el, eingabeFrei: () => true, rotateElement: () => log.push('dreht'), weigern: () => log.push('weigert'),
@@ -155,7 +155,7 @@ function spiel({ dorf = false, still = false, hz = 60 } = {}) {
   const grad = () => s.cameraRig.userTheta * 180 / Math.PI, da = () => teile['btn-sicht'].classList.contains('an');
   teile['btn-skip'].classList.toggle('hidden', !dorf);
   laufe(1);
-  return { ...s, camera, log, uhren, teile, story, wahl, finger, ziehe, laufe, tempo, ziel, grad, da };
+  return { ...s, camera, log, uhren, teile, fenster, story, wahl, finger, ziehe, laufe, tempo, ziel, grad, da };
 }
 const TIPP = ['Füllring', 'Tipp', 'dreht'];
 /** Kurz tippen; zurück, was er tut. */
@@ -356,7 +356,8 @@ test('Zwei Finger und Abbruch: Danach bewegt sich nichts, auch wenn der erste Fi
   const zoome = (s) => { s.finger('pointerdown', 100, 0, 2); s.finger('pointermove', 160, 0, 2); assert.ok(s.cameraRig.goalZoom < 1, 'zoomt'); };
   const enden = { 'zweiter zuerst': (s) => { zoome(s); s.finger('pointerup', 160, 0, 2); s.finger('pointerup', -240); },
     'erster zuerst': (s) => { zoome(s); s.finger('pointerup', -240); s.finger('pointerup', 160, 0, 2); },
-    Abbruch: (s) => s.finger('pointercancel', -240), 'verlorener Zeiger': (s) => s.finger('lostpointercapture', -240) };
+    Abbruch: (s) => s.finger('pointercancel', -240), 'verlorener Zeiger': (s) => s.finger('lostpointercapture', -240),
+    'Fenster verliert den Fokus': (s) => s.fenster.blur() };
   for (const [wie, tun] of Object.entries(enden)) for (const halt of [0, 0.3]) {
     const s = spiel();
     s.finger('pointerdown', 0);
@@ -367,6 +368,59 @@ test('Zwei Finger und Abbruch: Danach bewegt sich nichts, auch wenn der erste Fi
     assert.ok(s.da());
     assert.deepEqual(tippe(s), TIPP, wie);
   }
+});
+test('Zwei Finger: Nach dem Zoomen dreht der verbliebene Finger die Sicht nicht mehr, gibt keinen Schwung und tippt nicht', () => {
+  const ohneRing = (s) => s.log.filter((x) => x !== 'Füllring');
+  const s = spiel();
+  s.ziehe(20);
+  const ziel = s.ziel();
+  s.log.length = 0;
+  s.finger('pointerdown', 0);
+  s.finger('pointerdown', 100, 0, 2);
+  s.finger('pointermove', 160, 0, 2);
+  assert.ok(s.cameraRig.goalZoom < 1, 'zoomt');
+  s.finger('pointerup', 160, 0, 2);
+  wische(s, WISCH); // der erste zieht rasch weiter
+  assert.deepEqual(s.ziel(), ziel, 'er dreht nicht mehr');
+  s.finger('pointerup', -240);
+  assert.deepEqual([s.laeuft(), ohneRing(s)], [false, []], 'weder Schwung noch Tipp');
+  assert.deepEqual(bleibt(s, 'nach dem Zoomen').map((w) => w * GRAD), ziel);
+  s.log.length = 0; // und ohne dass der erste je zog: Sein Loslassen ist kein Tipp
+  s.finger('pointerdown', 0);
+  s.finger('pointerdown', 100, 0, 2);
+  s.finger('pointerup', 100, 0, 2);
+  s.finger('pointerup', 0);
+  assert.deepEqual(ohneRing(s), [], 'kein Tipp nach zwei Fingern');
+  assert.deepEqual(tippe(s), TIPP, 'der nächste Tipp zählt');
+});
+test('Neigung: Von Hand und im Schwung bleibt sie in ihren Grenzen', () => {
+  for (const r of [1, -1]) { // 1: steiler, −1: flacher
+    const s = spiel(), c = s.cameraRig, grenze = r > 0 ? -c.limitsPhiUp : c.phiMax - c.basePhi;
+    s.finger('pointerdown', 0, 0);
+    for (let i = 1; i <= 8; i++) { s.laufe(1 / 60); s.finger('pointermove', 0, r * 40 * i); } // 1,28 rad: weit über die Grenze
+    assert.equal(c.goalPhi, grenze, 'von Hand');
+    s.finger('pointerup', 0, r * 320); // in Bewegung losgelassen: Über die Grenze trägt auch der Schwung nicht
+    s.laufe(0.1);
+    nah(bleibt(s, 'an der Grenze')[1] * GRAD, grenze, 'sie bleibt dort');
+    const q = spiel(), d = q.cameraRig; // 0,1 rad vor der Grenze, im raschen Zug auf sie zu losgelassen
+    d.goalPhi = d.userPhi = grenze + r * 0.1;
+    q.finger('pointerdown', 0, 0);
+    for (const i of [1, 2]) { q.laufe(1 / 60); q.finger('pointermove', 0, r * 12 * i); }
+    q.finger('pointerup', 0, r * 24);
+    assert.ok(q.laeuft() && Math.abs(d.goalPhi - grenze) > 1e-3, 'er läuft, noch vor der Grenze');
+    q.laufe(2);
+    assert.equal(d.goalPhi, grenze, 'im Schwung');
+    nah(d.userPhi, grenze, 'das Bild', 1e-6);
+  }
+});
+test('Kurzer Wisch (25 ms): Das Tempo zählt ab dem Aufsetzen, der Schwung trägt danach', () => {
+  const s = spiel({ hz: 120 });
+  s.finger('pointerdown', 0);
+  for (const x of [-20, -23, -26]) { s.laufe(1 / 120); s.finger('pointermove', x); } // 0,104 rad in 25 ms: 4,16 rad/s
+  s.finger('pointerup', -26);
+  assert.ok(s.laeuft());
+  s.laufe(3);
+  nah(s.ziel()[0], 0.104 + 4.16 * 0.18, 'Ende', 1e-9);
 });
 test('«Weniger Bewegung»: kein Schwung, die Sicht bleibt, wo der Finger sie lässt', () => {
   for (const zug of [3, 40, -50, 89]) {

@@ -375,9 +375,10 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     zurück» gibt, Tempo und Ende des Schwungs nach dem Loslassen (bei jeder Bildrate gleich weit, Grenzen der Neigung).
     Dazu Finger, Kamera und «Sicht zurück» des Spiels mit Attrappen: Die Sicht bleibt, wo der Finger sie lässt, in jedem
     Winkel, und nach dem Schwung, wo er frei ausläuft, auch über 180 Grad hinweg; ein Tipp, der einen schnellen Schwung
-    anhält, dreht nichts, ein Tipp in Ruhe dreht den Stein und nie die Sicht; zwei Finger, Abbruch und «weniger
-    Bewegung»; ein neues Brett im Wisch und unter dem Finger; wann der Knopf steht. Zuletzt 300 Zufallsfolgen aus alldem
-    (`FOLGEN=20000` für mehr).
+    anhält, dreht nichts, ein Tipp in Ruhe dreht den Stein und nie die Sicht; zwei Finger (danach dreht und tippt der
+    verbliebene nicht), Abbruch (auch wenn das Fenster den Fokus verliert) und «weniger Bewegung»; die Grenzen der
+    Neigung von Hand und im Schwung; ein neues Brett im Wisch und unter dem Finger; wann der Knopf steht. Zuletzt 300
+    Zufallsfolgen aus alldem (`FOLGEN=20000` für mehr).
   - `node tests/strahlzeit.test.mjs` prüft die Zeitrechnung der Strahlen (`src/strahlzeit.js`; unter 1 s): Front,
     Ankunft und Ausblenden, das Abfliessen von altem Licht (verwaistes ist nach 0,3 s fort, verdrängtes geht mit der
     neuen Front), die Sperre des Einschlags am Kristall (0,4 s) und den Lichtstoss im Lösungsmoment (mindestens 40
