@@ -312,8 +312,8 @@ GRUPPEN = [
     # am Fuss der alten Fichte (Blickpunkt 3)
     (-2.8, -15.6, [(0, 0, 2.7, 1.7, 100, 1), (1.4, 0.5, 1.6, 1.0, 30, 3), (-1.1, 0.9, 0.9, 0.45, 5, 5)]),
     # beim Baumstumpf (Blickpunkt 4) und am Hang
-    (18.2, 2.6, [(0, 0, 2.9, 2.0, 15, 3), (-1.3, -1.0, 1.7, 1.05, 60, 0), (0.3, -1.9, 1.0, 0.5, 140, 5)]),
-    (19.2, -6.4, [(0, 0, 2.8, 1.9, 80, 1), (-1.4, 0.9, 1.6, 1.0, 20, 2), (-2.4, 0.2, 0.8, 0.4, 60, 4)]),
+    (18.2, 2.6, [(0, 0, 2.9, 2.0, 15, 3), (-2.2, -1.5, 1.7, 1.05, 60, 0), (0.1, -2.1, 1.0, 0.5, 140, 5)]),
+    (19.2, -6.4, [(0, 0, 2.8, 1.9, 80, 1), (-1.9, 1.3, 1.6, 1.0, 20, 2), (-2.4, 0.2, 0.8, 0.4, 60, 4)]),
 ]
 
 
@@ -350,9 +350,11 @@ PLATTEN = [(8.1, 15.0, 1.7, 70), (9.0, 16.1, 1.1, 20)]
 
 
 def felsen_netz(klein=False):
-    """Alle Blöcke ab 1 m (klein: die kleineren) als ein Netz mit eigenen Ecken je Fläche (harte Kanten) und einem Ton je
-    Fläche"""
-    V, F, ton = [], [], []
+    """Alle Blöcke ab 1 m (klein: die kleineren) als ein Netz mit eigenen Ecken je Fläche (harte Kanten); Attribute: ein Ton
+    je Fläche, moos: wie weit eine Ecke im Polster ihres Blocks liegt (über null: Moos). Es wächst von der Seite her, die
+    der Mond nicht trifft: eine Grenze je Block statt Flecken, die Lichtseite bleibt Stein. Kleinere Blöcke oft ohne"""
+    V, F, ton, moos = [], [], [], []
+    schatten = np.arctan2(-MOND[1], -MOND[0])
     for i, (gx, gy, teile) in enumerate(GRUPPEN + hangfelsen()):
         for k, (dx, dy, b, h, w, nr) in enumerate(teile):
             if (h < 1.0) != klein:
@@ -364,17 +366,20 @@ def felsen_netz(klein=False):
             v = (np.c_[v, np.ones(len(v))] @ M4.T)[:, :3]
             rng = np.random.default_rng(100 * i + k)
             block_ton = rng.uniform(0.40, 0.60)
+            a = schatten + rng.choice((-1, 1)) * rng.uniform(0.5, 1.0)   # etwas seitlich: sonst wäre ein Block vom Schatten her ganz grün
+            lage = v @ np.array([math.cos(a), math.sin(a), 0.3])
+            lage = (lage - lage.min()) / np.ptp(lage) - (rng.uniform(0.49, 0.62) if k == 0 or rng.random() < 0.4 else 1.3)
             for face in f:
                 if np.cross(v[face[1]] - v[face[0]], v[face[2]] - v[face[0]])[2] < 0 and v[face][:, 2].max() < z + 0.1:
                     continue   # Unterseite im Boden
                 o = len(V)
                 V.extend(v[face]); F.append(list(range(o, o + len(face))))
-                ton.extend([np.clip(block_ton + rng.uniform(-0.35, 0.35), 0, 1)] * len(face))
-    return np.array(V), F, np.array(ton)
+                ton.extend([np.clip(block_ton + rng.uniform(-0.35, 0.35), 0, 1)] * len(face)); moos.extend(lage[face])
+    return np.array(V), F, {'tone': np.array(ton), 'moos': np.array(moos)}
 
 
 def platten_netz():
-    """Felsplatten, flach im Gras, kaum Moos (Ton unter null: dort lässt mat_fels die Mooskappe aus)"""
+    """Felsplatten, flach im Gras, ohne Moos"""
     V, F, ton = [], [], []
     for k, (x, y, b, w) in enumerate(PLATTEN):
         v, f = block(k, platte=True)
@@ -386,8 +391,8 @@ def platten_netz():
         for face in f:
             o = len(V)
             V.extend(v[face]); F.append(list(range(o, o + len(face))))
-            ton.extend([-0.25 - 0.15 * (k % 3)] * len(face))
-    return np.array(V), F, np.array(ton)
+            ton.extend([0.25 + 0.15 * (k % 3)] * len(face))
+    return np.array(V), F, {'tone': np.array(ton), 'moos': np.full(len(V), -1.0)}
 
 
 # ---------------------------------------------------------------- Materialien
@@ -466,14 +471,14 @@ def unterwuchs_mats():
     F_ = FARBE
     mats = baum_mats(0)
     return mats + [mat_ton('Kraut', (0.0, (0.032, 0.082, 0.068)), (0.45, (0.037, 0.096, 0.077)), (1.0, (0.043, 0.112, 0.086)), auf=0.8),
-                   mat_ton('Duerr', (0.0, (0.100, 0.094, 0.060)), (0.45, (0.124, 0.108, 0.060)), (1.0, (0.150, 0.126, 0.064)), auf=0.8),
+                   mat_ton('Duerr', (0.0, (0.114, 0.088, 0.056)), (0.45, (0.141, 0.102, 0.055)), (1.0, (0.169, 0.119, 0.057)), auf=0.8),
                    mat_ton('Moos', (0.0, (0.026, 0.066, 0.052)), (0.5, (0.033, 0.084, 0.058)), (1.0, (0.042, 0.108, 0.068)), auf=0.3),
                    mat_ton('Pilz', (0.0, (0.11, 0.115, 0.105)), (1.0, (0.23, 0.25, 0.225)), auf=0.6), mat_halme()]
 
 
 def mat_fels():
-    """Granit: je Fläche ein Ton; Moos in grossen Polstern auf etwa der Hälfte der Oberseiten, in Zungen über die Kante;
-    helle Kante, wo zwei Flächen aufeinander stossen (Knoten Bevel), dunkle Fuge am Boden, einzelne Flechten"""
+    """Granit: je Fläche ein Ton; auf den Oberseiten ein Polster Moos je Block (felsen_netz), in Zungen über die Kante; helle
+    Kante, wo zwei Flächen aufeinander stossen (Knoten Bevel), dunkle Fuge am Boden, einzelne Flechten"""
     F_ = {k: (*v, 1) for k, v in FARBE.items()}
     m, t, out = _material('Fels')
     geo = t.node('ShaderNodeNewGeometry')
@@ -484,8 +489,7 @@ def mat_fels():
         t.link(t.vmath('ADD', geo.outputs['Position'], (versatz, versatz * 0.7, versatz * 0.3)), n.inputs['Vector'])
         return n.outputs['Fac']
     n1, n2 = rausch(1.1, 3.0), rausch(3.2)
-    platte = t.math('LESS_THAN', ton, -0.01)
-    col = t.mix(t.math('ABSOLUTE', ton), F_['fels_mittel'], F_['fels'])
+    col = t.mix(ton, F_['fels_mittel'], F_['fels'])
     # zwei ruhige Tonlagen je Fläche mit klarer Grenze
     col = t.mix(t.math('MULTIPLY', t.maprange(n1, 0.53, 0.56), 0.35), col, F_['fels_mittel'])
     flechte = t.maprange(t.math('ADD', rausch(1.2, 2.0, 17.0), t.math('MULTIPLY', t.math('SUBTRACT', n2, 0.5), 0.12)), 0.655, 0.675)
@@ -494,15 +498,15 @@ def mat_fels():
     kante = t.maprange(t.vmath('DOT_PRODUCT', bev.outputs[0], geo.outputs['True Normal']), 0.985, 0.90)
     hoch = t.maprange(nrm.outputs['Z'], -0.05, 0.25)
     col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', kante, hoch), 0.55), col, F_['kante'])
-    # Moos: oben (Normale über eine breite Kante gemittelt: Zungen hängen 0,2 bis 0,4 m darüber) und grobes Rauschen
+    # Moos: oben (Normale über eine breite Kante gemittelt: Zungen hängen 0,2 bis 0,4 m darüber), der Rand ausgefranst
     weit = t.node('ShaderNodeBevel', in_Radius=0.30); weit.samples = 8
     wz = t.node('ShaderNodeSeparateXYZ'); t.link(weit.outputs[0], wz.inputs[0])
     zack = t.math('MULTIPLY', t.math('SUBTRACT', n2, 0.5), 0.16)
     oben = t.maprange(t.math('ADD', wz.outputs['Z'], zack), 0.60, 0.63)
-    dicht = t.math('ADD', rausch(0.55, 1.0, 5.0), zack)
-    polster = t.maprange(dicht, 0.515, 0.530)
-    moosfarbe = t.mix(t.maprange(dicht, 0.560, 0.575), F_['moos_dunkel'], F_['moos'])   # am Rand der Polster dunkler
-    col = t.mix(t.math('MULTIPLY', t.math('MULTIPLY', oben, polster), t.math('SUBTRACT', 1.0, t.math('MULTIPLY', platte, 0.6))), col, moosfarbe)
+    dicht = t.math('ADD', t.math('ADD', _attr(t, 'moos'), t.math('MULTIPLY', t.math('SUBTRACT', rausch(0.7, 1.0, 5.0), 0.5), 0.5)), zack)
+    polster = t.maprange(dicht, 0.0, 0.02)
+    moosfarbe = t.mix(t.maprange(dicht, 0.06, 0.08), F_['moos_dunkel'], F_['moos'])   # am Rand des Polsters dunkler
+    col = t.mix(t.math('MULTIPLY', oben, polster), col, moosfarbe)
     # Fuge: dunkel, wo Blöcke sich berühren und am Boden stehen
     ao = t.node('ShaderNodeAmbientOcclusion', in_Distance=0.45); ao.samples = 6
     col = t.mix(t.math('MULTIPLY', t.maprange(ao.outputs['AO'], 0.62, 0.30), 0.75), col, F_['fuge'])
@@ -632,6 +636,8 @@ TONFORMEN = [(5.6, -4.6, 4.6, 2.8, 35), (-5.4, 5.4, 4.4, 2.7, 30)]
 
 def build_ground():
     X, Y, F = S.ring_mesh('Gelaende', 1024, 0.6, EXTENT)
+    X, Y = (np.r_[np.zeros(1024), a] for a in (X, Y))   # bis in die Mitte zu (das Panorama schaut auch senkrecht hinab)
+    F = np.r_[np.c_[F[:1024, 0], F[:1024, 1], F[:1024, 1] + 1024, F[:1024, 0] + 1024], F + 1024]
     g = ground(X, Y)
     # Nadelstreu: Ring unter jeder Fichte; hell: Mitte der Lichtung
     pos, var, scl, _ = baeume()
@@ -726,10 +732,10 @@ def build_rocks():
     bloecke = sum(t[3] >= 1.0 for g in GRUPPEN + hangfelsen() for t in g[2])
     fels = mat_fels()
     V, F, ton = felsen_netz()
-    me = S.mesh('Felsen nah', V, F, mats=[fels], smooth=False); S.attrs(me, tone=ton)
+    me = S.mesh('Felsen nah', V, F, mats=[fels], smooth=False); S.attrs(me, **ton)
     ob = link('Felsen nah', me, coll); ob.visible_camera = False
     for name, (V2, F2, ton) in (('Felsen klein', felsen_netz(True)), ('Platten', platten_netz())):   # bleiben im Panorama
-        me = S.mesh(name, V2, F2, mats=[fels], smooth=False); S.attrs(me, tone=ton)
+        me = S.mesh(name, V2, F2, mats=[fels], smooth=False); S.attrs(me, **ton)
         link(name, me)
     log('Felsen nah', len(V), 'Ecken,', sum(len(f) - 2 for f in F), 'Dreiecke,', bloecke, 'Blöcke')
 
@@ -918,9 +924,10 @@ def build():
 
 # ---------------------------------------------------------------- Export fürs Spiel
 
-FELS_TEX = 1024   # Bild der Felsen (gebackenes Licht), Seitenlänge auf dem Desktop; das Handy bekommt die halbe
+FELS_TEX = 1024   # Seitenlänge, in der das Licht der Felsen gebacken wird; das Spiel bekommt die halbe
 RICHTUNGEN = 96   # so viele Richtungen sucht eine Astfläche den Himmel durch die eigene Krone ab
 SONNE_RUNDUM = 16
+KONTRAST = 1.7    # Mond durch die eigene Krone
 
 
 def eigenlicht(md):
@@ -948,7 +955,11 @@ def eigenlicht(md):
             h = sum(w * frei(c, d) for w, d in zip(g, kugel) if w > 0) / g.sum()
             s = np.array([frei(c, d) if d @ nrm > 0 else 1.0 for d in mond])   # abgewandt: dort zählt N·L ohnehin nicht
             out[i] += [h, s.mean(), 2 * (s * np.cos(phi)).mean(), 2 * (s * np.sin(phi)).mean()]; n_[i] += 1
-    return out / np.maximum(n_, 1)[:, None]
+    out /= np.maximum(n_, 1)[:, None]
+    # Blender hat auf den Flächen harte Schattenkanten, das Spiel nur einen Wert je Ecke: mehr Kontrast, damit die
+    # Lichtseite so hell wird (ohne lag sie 5 bis 10 L darunter)
+    out[:, 1:] *= KONTRAST; out[:, 1] -= (KONTRAST - 1) / 2
+    return out
 
 
 def spielmodelle():
@@ -974,6 +985,7 @@ def spielmodelle():
         game = np.c_[V[:, 0], V[:, 2], -V[:, 1]]
         p = S.pack_model(game, col, np.array(S._fan(F), np.int64).ravel())
         p['self8'] = S._self8(sl)
+        p['prims'] = []   # ohne dieses Feld überginge das Spiel self8 (unpackModel)
         aus.append(p)
         log('Spielmodell', k, len(V), 'Ecken, Himmel %.2f, Mond %.2f' % (sl[:, 0].mean(), sl[:, 1].mean()))
     return aus
@@ -1052,24 +1064,9 @@ def waldlicht(sonde=None):
                       'light': list(st.get('licht', (1, 1, 1)))}}
 
 
-def mondsicht(p, kronen, radien):
-    """Anteil Mond an den Punkten p: Strahl zum Mond gegen das Gelände und gegen die Kronen (Kegel, als je drei Kugeln)"""
-    mond = np.array(MOND)
-    frei = np.ones(len(p))
-    for t in np.geomspace(0.4, 60, 40):
-        q = p + t * mond
-        frei = np.where(ground(q[:, 0], q[:, 1]).z > q[:, 2] + 0.03, 0.0, frei)
-    for i in range(0, len(p), 256):
-        d = kronen[None] - p[i:i + 256, None, :]
-        lang = d @ mond
-        quer = np.sqrt(np.maximum((d ** 2).sum(-1) - lang ** 2, 0))
-        nah = np.where(lang > 0.5 * radien[None], smoothstep(0.65, 1.0, quer / radien[None]), 1.0)
-        frei[i:i + 256] *= nah.min(1)
-    return frei
-
-
 def nahe_fichten():
-    """[x, y, z, Höhe, Breite, Drehung, Modell, Mond unten, oben, 1] in Spielkoordinaten (wie S.near_plants)"""
+    """[x, y, z, Höhe, Breite, Drehung, Modell, Mond unten, oben, 1] in Spielkoordinaten (wie S.near_plants). Mond: Strahlen
+    gegen das Gelände und die Kronen der anderen Fichten (je drei Kugeln)"""
     pos, var, scl, rot = baeume()
     r = np.hypot(pos[:, 0], pos[:, 1])
     alle = np.flatnonzero((r < R_NEAR + 14) & (var != 4))
@@ -1091,7 +1088,9 @@ def nahe_fichten():
             lang = q @ np.array(MOND)
             quer = np.sqrt(np.maximum((q ** 2).sum(-1) - lang ** 2, 0))
             frei[teil] = np.where((lang > 0) & (andere > 0), smoothstep(0.65, 1.05, quer / np.maximum(andere, 1e-3)), 1.0).min(1)
-        frei *= mondsicht(p, np.zeros((1, 3)) - 1e4, np.ones(1))   # Gelände
+        for t in np.geomspace(0.4, 60, 40):
+            q = p + t * np.array(MOND)
+            frei[ground(q[:, 0], q[:, 1]).z > q[:, 2] + 0.03] = 0.0
         licht.append(frei.reshape(3, -1).mean(0))
     return [[round(float(pos[i, 0]), 3), round(float(pos[i, 2]), 3), round(float(-pos[i, 1]), 3), round(float(scl[i, 2]), 3), round(float(scl[i, 0]), 3),
              [round(float(x), 3) for x in rot[i]], int(var[i]), round(float(a), 2), round(float(b), 2), 1]
@@ -1152,12 +1151,11 @@ def felsen_backen(spp=192):
 
 
 def felsmodell(sky, lin):
-    """Nahe Felsen fürs Spiel (bakedMesh): Netz und gebackenes Licht, gemalt mit feinen Strichen, rocks_hd.jpg und halb so gross
-    rocks.jpg"""
+    """Nahe Felsen fürs Spiel (bakedMesh): Netz und gebackenes Licht, gemalt mit feinen Strichen, halb so gross wie gebacken
+    (rocks.jpg, für jedes Gerät: Mit 1024² käme der Grafikspeicher des Desktops über den heutigen)"""
     import anime
     from wald_io import save_image
     bild = anime.paint_texture(lin, 2)
-    save_image(bild, os.path.join(sky, 'rocks_hd.jpg'), 'JPEG', 86)
     n = FELS_TEX // 2
     save_image(bild.reshape(n, 2, n, 2, 3).mean((1, 3)), os.path.join(sky, 'rocks.jpg'), 'JPEG', 88)
     me = bpy.data.objects['Felsen nah'].data
@@ -1173,14 +1171,14 @@ def felsmodell(sky, lin):
 
 
 def export(stil='forest', felsen=True):
-    """sky/forest/ebenen.json für pack.mjs: Fichten (paintedInstances, flora) und Felsen (bakedMesh, rocks; im HD-Teil
-    rocks_hd.jpg). felsen=False: nur die Fichten neu"""
+    """sky/forest/ebenen.json für pack.mjs: Fichten (paintedInstances, flora) und Felsen (bakedMesh, rocks).
+    felsen=False: nur die Fichten neu"""
     import json
     sky = os.path.join(ROOT, 'sky', stil)
     os.makedirs(sky, exist_ok=True)
     pfad = os.path.join(sky, 'ebenen.json')
     if felsen:
-        data = {'rocks': felsmodell(sky, felsen_backen()), 'hd': {'rocks': {'texture': 'file:rocks_hd.jpg'}}}
+        data = {'rocks': felsmodell(sky, felsen_backen())}
     else:
         with open(pfad, encoding='utf-8') as fh:
             data = json.load(fh)
@@ -1220,7 +1218,7 @@ def modellblatt(ordner, spp='32', name='modellblatt'):
     mitte = np.array([GRUPPEN[0][0], GRUPPEN[0][1]])
     teil = [i for i, f in enumerate(F) if np.hypot(*(V[f].mean(0)[:2] - mitte)) < 5.5]
     V = V - np.array([mitte[0] - 5.6, mitte[1] + 1.0, BODEN])
-    me = S.mesh('Felsen', V, [F[i] for i in teil], mats=[fels], smooth=False); S.attrs(me, tone=ton)
+    me = S.mesh('Felsen', V, [F[i] for i in teil], mats=[fels], smooth=False); S.attrs(me, **ton)
     link('Felsen', me)
     um = unterwuchs_mats()
     for k, (md, h, ort) in enumerate(zip(unterwuchs(), (0.8, 0.7, 0.6, 0.5, 0.5, 0.5, 0.3, 0.3, 0.4, 1.0, 0.7),

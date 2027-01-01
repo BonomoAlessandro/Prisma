@@ -20,8 +20,8 @@
     { "type": "bakedMesh", "data": "rocks" },
     { "type": "paintedInstances", "data": "flora", "brush": true },
     {
-      "type": "glowParticles", "data": "flora", "count": 44, "seed": 17, "ring": [13, 24], "aboveFog": 1,
-      "spread": 3, "lift": [0.6, 2.5], "yMax": -1.5, "ceiling": -1.0, "size": 9,
+      "type": "glowParticles", "data": "flora", "count": 50, "seed": 17, "ring": [13, 24], "aboveFog": 1,
+      "spread": 3, "lift": [0.6, 2.5], "yMax": -1.5, "ceiling": -1.0, "size": 12,
       "color": [0.85, 1.0, 0.35], "halo": [0.35, 0.6, 0.15]
     }
   ]

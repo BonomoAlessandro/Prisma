@@ -50,3 +50,15 @@ alten Fassung (`anime`, `toonInstances`, `mistSheets`).
 - Lokal committet auf `feature/skybox-wald` (kein Push).
 
 ## Comments
+
+**1.1.2027, Teile A und B umgesetzt** (C und D offen, warten auf die Freigabe nach dem Blick auf die Spielbilder).
+- Messwerte zu A je Ansicht: `RINGE`-Zeile von `vorschau.py`. Heller Boden in allen acht Drehungen unter 8 L 85 bis 97 %,
+  unter 5 L 58 bis 86 %. Kopfzeile Mittel L 19 bis 27, 95 % unter L 28 bis 37, Spanne 12 bis 22.
+- Nicht erfüllt: dritte Helligkeitsgruppe (unter L 24) in 270 und 315 nur 11 und 14 % (Mond im Rücken); unteres Band
+  unter 5 L in 000 und 045 53 und 69 % (mit Pfad, Schwade und Kronen gerechnet); Spanne der Kopfzeile in 270 22,2.
+- Moos wächst jetzt je Block von der Schattenseite her (Attribut `moos`) statt nach Rauschen: Das Rauschen gab Flecken
+  wie ein Tarnmuster. Der Nahbereich endet bei 43 statt 48 m (Ecken quer).
+- Spiel: `unpackModel` übergeht `self8`, wenn einem Modell `prims` und `tubes` fehlen: Die Fichten waren je nach Drehung
+  schwarz. Gelöst in den Daten (`prims: []`), `src/` unverändert. Dazu Kontrast 1,7 im Eigenlicht (`KONTRAST`).
+- Die Felstextur ist auch auf dem Desktop 512²: Mit 1024² wären es 219 statt 214 MB.
+- Kosten: `../messwerte.md`, alle Grenzen eingehalten.

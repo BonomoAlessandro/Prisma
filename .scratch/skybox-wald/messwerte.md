@@ -40,3 +40,28 @@ kommen die Felsgruppen als ein Netz (3522 Ecken, 2076 Dreiecke).
 | Handy flach | 48 bis 69 | 17 808 bis 23 822 | 32 919 bis 43 839 |
 | Quer | 64 bis 83 | 23 390 bis 30 022 | 43 470 bis 55 683 |
 | Quer flach, geradeaus | 89 | 32 080 | 58 923 |
+
+## Neuer Wald im Spiel (Ticket 03, Teil B), 1.1.2027
+
+Erste Fassung im Spiel: Nahbereich fertig, Himmel und Ferne noch Platzhalter, Panorama mit 24 Abtastwerten, Streifen mit 12.
+Selber Rechner, selber Tag und selbes Skript wie die Basis oben.
+
+| | Wald alt | Wald neu | Rahmen |
+| --- | --- | --- | --- |
+| `base` | 1 444 633 Bytes | 1 205 749 Bytes | 1,40 MB |
+| `hd` | 4 561 255 Bytes | 3 675 615 Bytes | 4,0 MB |
+| Grafikspeicher base, hd | 43, 214 MB | 44, 214 MB | 45, 214 MB |
+| Zeichenaufrufe hochkant, quer (844 × 390) | 79, – | 78, 79 | 79 |
+| Modelle, Instanzen gesamt | 4, 1464 | 5, 301 | 5, 400 |
+| Instanzen im Bild hochkant, quer | 118, – | 33, 98 | |
+| Dreiecke der Instanzen im Bild hochkant, quer | 58 568, – | 6 284, 17 984 | 60 000 (mit Felsen, 564) |
+| Ecken der Instanzen im Bild hochkant, quer | 33 118, – | 14 879, 42 929 | 50 000 |
+| Dreiecke ganzes Bild | 443 644 | 391 796 | |
+| Texturen | 21 | 21 | |
+| bildfüllende durchsichtige Ebenen | 2 | 0 | 0 |
+| Partikel | 50 | 50 | 50 |
+| Zeit je Bild hochkant, Lauf 1 / 2 | 2,23 / 2,18 ms | 2,02 / 2,00 ms | 2,31 ms |
+| Zeit je Bild quer | – | 2,30 ms | |
+
+Höchste Zahl der Ecken über 24 Drehungen und 5 Neigungen (`vorschau.py … zaehlen`, gerechnet, ohne die 996 Ecken der
+Felsen): hochkant 25 228, quer 47 612 (bei Neigung 1,02). Strand zur Kontrolle am selben Tag: 2,72 ms, 82 Aufrufe.
