@@ -108,6 +108,7 @@ const LAYER_PARAMS = {
   glowParticles: {
     data: (v) => typeof v === 'string', count: isInt, seed: isNum, ring: (v) => isVec(v, 2), aboveFog: isNum,
     spread: isNum, lift: (v) => isVec(v, 2), yMax: isNum, ceiling: isNum, size: isNum, color: isColor, halo: isColor,
+    on: (v) => v === undefined || (isNum(v) && v >= 0.1 && v <= 0.9), // optional: Anteil der Zeit, den sie leuchten
   },
   waterSurface: {
     data: (v) => typeof v === 'string', wave: (v) => isVec(v, 2), height: isNum, reach: isNum, lift: isNum,

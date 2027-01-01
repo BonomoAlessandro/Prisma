@@ -1320,10 +1320,11 @@ function* bakedMesh(ctx, opt) {
 /**
  * Leuchtpunkte zwischen nahen Objekten (Daten wie toonInstances; Wald: Glühwürmchen): im Ring um das Brett, über dem
  * Nebel, unter der Brettebene; klein, mit weichem Schein, sie leuchten unregelmässig auf (etwa eine halbe Sekunde, dann
- * eine Weile dunkel).
+ * eine Weile dunkel). on: Anteil der Zeit, den sie leuchten (Vorgabe 0.3), Ein- und Ausblenden im selben Verhältnis.
  */
 function glowParticles(ctx, opt) {
   const rand = mulberry32(opt.seed);
+  const phase = (v) => glf(+(v * (opt.on ?? 0.3) / 0.3).toFixed(4)); // fest im Shader, kein Uniform
   const [r0, r1] = opt.ring;
   const spots = ctx.data[opt.data].instances.filter(([x, y, z, , , , , , , , top = -Infinity]) =>
     Math.hypot(x, z) > r0 && Math.hypot(x, z) < r1 && y > top + opt.aboveFog);
@@ -1351,7 +1352,7 @@ function glowParticles(ctx, opt) {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float ph = fract(uTime * (0.25 + 0.2 * aSeed) + aSeed * 7.0);
-          float blink = smoothstep(0.0, 0.08, ph) * smoothstep(0.3, 0.12, ph); // kurz an, lange aus
+          float blink = smoothstep(0.0, ${phase(0.08)}, ph) * smoothstep(${phase(0.3)}, ${phase(0.12)}, ph); // kurz an, lange aus
           vGlow = blink * uFade * uReady;
           gl_PointSize = ${glf(opt.size)} * uPixelRatio * 40.0 / -mv.z;
         }`,

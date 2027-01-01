@@ -2444,6 +2444,15 @@ console.log('Offline');
     assert.ok(errorsWith({ cover: 1.5 }).some((e) => /cover/.test(e)), 'Deckung über 1');
     assert.ok(errorsWith({ data: undefined }).some((e) => /data/.test(e)), 'ohne Daten');
   });
+  test('Skyboxen: Glühwürmchen – Leuchtanteil on (glowParticles) zwischen 0.1 und 0.9, ohne Angabe wie bisher', () => {
+    const village = skies.find((s) => s.id === 'village') ?? assert.fail('Skybox village fehlt im Register');
+    const glow = village.layers.find((l) => l.type === 'glowParticles') ?? assert.fail('village ohne Ebene glowParticles');
+    assert.equal(glow.on, undefined, 'village: ohne on, Vorgabe im Spiel');
+    const errorsWith = (on) => checkSkies([{ ...village, layers: village.layers.map((l) => (l === glow ? { ...glow, on } : l)) }],
+      { types: layerTypes(html), boards: boardTypes(html) });
+    for (const on of [undefined, 0.1, 0.6, 0.9]) assert.deepEqual(errorsWith(on), [], `on ${on}`);
+    for (const on of [0, 0.95, NaN, '0.5']) assert.ok(errorsWith(on).some((e) => /glowParticles: on/.test(e)), `on ${on}`);
+  });
   test('Skyboxen: Strand – die Kamera hält vor den Palmen (camera.stops), die Felsen gehen am Rand ins Panorama über (bakedMesh ground [0, 0])', () => {
     const beach = skies.find((s) => s.id === 'beach') ?? assert.fail('Skybox beach fehlt im Register');
     assert.ok(beach.camera?.stops?.some(([dx, dz, weit]) => dx === 0 && dz < 0 && weit > 9 && weit < 15),
