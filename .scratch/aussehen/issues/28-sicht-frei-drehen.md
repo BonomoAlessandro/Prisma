@@ -16,6 +16,8 @@ Damit fallen zwei frühere Entscheide weg, die er an Filmen getroffen hatte: `ra
 die Sicht an der Vierteldrehung ein) und `raste-immer` (Nachlese: nach jedem Loslassen steht sie gerade). «Absolut frei»
 heisst: **gar keine Raste**, auch nicht die nahe an der Vierteldrehung.
 
+Auf die Rückfrage, ob auch der Schwung weg soll, am 1.1.2027 wörtlich: «der schwung soll bleiben».
+
 ## Zielverhalten
 
 - **Loslassen ohne Tempo** (der Finger hielt vor dem Loslassen still, oder «weniger Bewegung» ist an): Die Sicht bleibt
