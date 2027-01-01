@@ -1,7 +1,7 @@
 // Eingabe: Maus, Finger, Mausrad, Hover (Ticket 04 von .scratch/umbau/, bis dahin in index.html).
 import './brett/strahlen.js';
 import { camera, LAYER_NO_REFLECT, markShadowsDirty, renderer, scene, sceneLoop } from './szene.js';
-import { cameraGoHome, cameraRig, drag, gleitTempo, haltGleiten, haltSchwung, kameraLos, kameraRuht, ruhelage, wickleTheta } from './kamera.js';
+import { cameraGoHome, cameraRig, drag, haltSchwung, kameraLos, ruhelage, wickleTheta } from './kamera.js';
 import { BEAM_Y, CUBE_MOUNT, inCube } from './brett/elemente.js';
 import { CUBE, eingabeFrei, eingabeStand, game, rotateElement, weigern } from './brett/feld.js';
 import { fuehrung } from './fuehrung.js';
@@ -345,8 +345,8 @@ halten.baue();
 halten.svg.animate([{ opacity: 0.01 }, { opacity: 0.01 }], 500);
 
 /**
- * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera auch nach dem Loslassen von Hand verdreht
- * bliebe (ruhelage; kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen und
+ * «Sicht zurück»: ein runder Knopf aus Glas neben der Kapsel, solange die Kamera dort, wo sie zur Ruhe kommt, von Hand
+ * verdreht ist (ruhelage; kamerawerte.js, sichtAb); er fliegt sie zurück (cameraGoHome). Geprüft wird beim Ziehen und
  * Loslassen, am Ende von Schwung und Rückflug, nicht je Bild. Im Dorf stösst er am Handy an «Dorf überspringen»: Der
  * weicht solange.
  */
@@ -576,7 +576,6 @@ sceneLoop.weckstelle('Einrasten', () => {
 function dragCamera(dx, dy) {
   const s = 2.4 / Math.max(window.innerWidth / SEITE, 600);
   cameraRig.homing = null;
-  haltGleiten();
   cameraRig.goalTheta -= dx * s;
   wickleTheta();
   const { up, down } = phiLimits(), phi = cameraRig.goalPhi;
@@ -608,7 +607,6 @@ function endPointer() {
   if (input.pointer?.el || input.pointer?.nur) sceneLoop.wake(); // der Druckzustand klingt ab
   if (input.pointer && input.pointer.type !== 'mouse') setHovered(null);
   input.pointer = null;
-  kameraRuht();
   halten.platziere(); // der Füllring hält sofort an, nicht erst im nächsten Bild
   input.pinch = null;
   if (drag.active) {
@@ -639,10 +637,8 @@ canvasEl.addEventListener('pointerdown', (e) => {
   }
   if (input.pointer || e.button === 1) return; // sonst ein Zeiger zur Zeit; Mittelklick ignorieren
   // Läuft noch ein Schwung, hält das Aufsetzen ihn an. Dreht das Bild dabei noch schnell, nur das, wie beim Scrollen: kein
-  // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp.
-  // Dieselbe Schwelle im Gleiten zur Vierteldrehung (tempo null): Es läuft unter dem Finger weiter (sein Ziel steht fest),
-  // aber solange das Bild schnell dreht, ist das Aufsetzen kein Tipp
-  const tempo = haltSchwung(), nurHalt = (tempo ?? gleitTempo()) > KAMERAWERTE.tippBis;
+  // Tipp (nichts getroffen, gleich consumed). Ist er fast ausgelaufen, steht das Bild fürs Auge schon: Dann gilt der Tipp
+  const nurHalt = haltSchwung() > KAMERAWERTE.tippBis;
   const picked = nurHalt ? null : pickElement(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : INPUT.touchSlop);
   const nur = rotatableOnly(picked) && !eingabeFrei(picked) ? picked : null; // zeigt den Druck, sonst geschieht nichts
   const el = nur ? null : rotatableOnly(picked);
@@ -653,7 +649,7 @@ canvasEl.addEventListener('pointerdown', (e) => {
     id: e.pointerId, type: e.pointerType, button: e.button,
     x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
     el, nur, fest: el || nur ? null : picked, moved: false, consumed: nurHalt, done: false,
-    hielt: tempo !== null, spur: [{ t: e.timeStamp, theta: 0, phi: 0 }], // hielt: den Schwung an; spur: Wege der gezogenen Kamera (kameraLos)
+    spur: [{ t: e.timeStamp, theta: 0, phi: 0 }], // Wege der gezogenen Kamera (kameraLos)
   };
   try { canvasEl.setPointerCapture(e.pointerId); } catch { /* z. B. synthetische Zeiger */ }
   if (el) setHovered(el, e.pointerType === 'mouse');
@@ -729,7 +725,7 @@ canvasEl.addEventListener('pointerup', (e) => {
     else if (p.nur && flow.state === 'play' && game.result?.solved) geloestRing(p.nur);
     ui.weiterLeuchte(); // nur, solange «Gelöst» steht
   }
-  if ((p.moved || p.hielt) && !p.done) kameraLos(p.spur, e.timeStamp);
+  if (p.moved && !p.done && !input.pinch) kameraLos(p.spur, e.timeStamp); // nach dem Zoomen mit zwei Fingern kein Schwung
   endPointer();
   if (e.pointerType === 'mouse') schwebe(e);
 });
