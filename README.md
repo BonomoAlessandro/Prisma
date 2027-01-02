@@ -77,8 +77,9 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Sternkarte des Menüs, Takte am Abschluss einer Welt). Ebenso ohne Szene: `umriss.js` (Umriss eines Steins im Bild,
     den das Abdunkeln der Führung ausspart) und `nachlesewerte.js` (Masse feiner Teile und Werte
     des Lichts am Brett), `waldhilfe.js` (je ein Satz in den ersten zwei Leveln des Bergwalds und wann der nächste Satz im
-    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug) und `klangwerte.js` (Glockentöne der
-    Sterne, Töne des Levelwechsels, Zeiten der Ticks; die Knoten baut `ton.js`).
+    Band steht), `wuermchen.js` (Glühwürmchen auf dem Hochbeet und ihr Abflug), `lavamuster.js` (kachelbare Muster des
+    Lavasees: Zellgitter, Rauschen, Verzerrung) und `klangwerte.js` (Glockentöne der Sterne, Töne des Levelwechsels,
+    Zeiten der Ticks; die Knoten baut `ton.js`).
   Jeder Teil importiert zuerst den vorherigen, `src/main.ts` den letzten: So laufen sie beim Laden in derselben
   Reihenfolge wie früher die Skripte, und beim Laden ruft ein Teil nichts aus einem späteren auf (zur Laufzeit schon;
   zyklische Importe sind darum gewollt). `szene.js` und `kamera.js` warten zuerst auf eine neue Aufgabe (`await` auf

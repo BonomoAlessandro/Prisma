@@ -27,6 +27,7 @@ import { uebersetzer } from '../src/texte/uebersetzung.js';
 import { huelle, stuetzpunkte } from '../src/umriss.js';
 import * as WALD from '../src/waldhilfe.js';
 import * as WUERMCHEN from '../src/wuermchen.js';
+import * as LAVA from '../src/lavamuster.js';
 
 /** Deutsche Texte der Übersetzungsschicht (Schritte der Führung sind seit Ticket 07 Schlüssel). */
 const deutsch = uebersetzer(sprachen(), 'de');
@@ -2440,6 +2441,43 @@ console.log('Offline');
     const skyErrors = (sky) => checkSkies([{ ...volcano, sky: { ...volcano.sky, ...sky } }], { types: layerTypes(html) });
     assert.ok(skyErrors({ starsFrom: 75 }).some((e) => /starsFrom/.test(e)), 'starsFrom zu hoch');
     assert.ok(skyErrors({ starsAboveHorizon: false }).some((e) => /starsFrom/.test(e)), 'starsFrom ohne starsAboveHorizon');
+  });
+  test('Skyboxen: Muster des Lavasees (src/lavamuster.js) – kacheln nahtlos, Abstand an den Zellgrenzen 0, gleicher seed gleiche Bytes', () => {
+    const fertig = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };
+    const N = 128, Z = 8, cell = fertig(LAVA.cellTile(N, Z, 23)), noise = fertig(LAVA.noiseTile(N, 23)), warp = fertig(LAVA.warpTile(N, 23));
+    const at = (t, x, y, c) => t[((y + N) % N * N + (x + N) % N) * 4 + c];
+    // Zellen: Der Abstand ändert sich von Texel zu Texel höchstens um ein Texel, auch über den Rand der Kachel; liegt eine
+    // Zellgrenze dazwischen, sind beide zusammen höchstens ein Texel von ihr weg
+    const texel = Z / N / LAVA.CELL_REACH * 255;
+    let grenzen = 0, hoch = 0;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const a = at(cell, x, y, 0), b = at(cell, x + dx, y + dy, 0), wo = `Texel ${x}, ${y}`;
+      hoch = Math.max(hoch, a);
+      assert.ok(Math.abs(a - b) <= texel + 1, `${wo}: Sprung ${a} → ${b}`);
+      if (at(cell, x, y, 1) === at(cell, x + dx, y + dy, 1)) continue;
+      grenzen++;
+      assert.ok(a + b <= texel + 1, `${wo}: an der Zellgrenze ${a} und ${b}`);
+    }
+    assert.ok(grenzen > N * Z && hoch > 200, `${grenzen} Grenzen, grösster Abstand ${hoch}`);
+    assert.equal(new Set(Array.from({ length: N * N }, (_, i) => cell[i * 4 + 1])).size, Z * Z, 'je Zelle eine eigene Kennung');
+    // Rauschen: G ist R um (37, 17) versetzt, über den Rand hinweg (darauf baut das Rauschen in 3D im Shader)
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) assert.equal(at(noise, x, y, 1), at(noise, x + 37, y + 17, 0));
+    // Verzerrung: über den Rand kein grösserer Sprung als im Innern, Mittel um 127,5
+    for (let c = 0; c < 4; c++) {
+      let innen = 0, rand = 0, summe = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const v = at(warp, x, y, c), dx = Math.abs(v - at(warp, x + 1, y, c)), dy = Math.abs(v - at(warp, x, y + 1, c));
+        summe += v;
+        if (x === N - 1) rand = Math.max(rand, dx); else innen = Math.max(innen, dx);
+        if (y === N - 1) rand = Math.max(rand, dy); else innen = Math.max(innen, dy);
+      }
+      assert.ok(rand <= innen, `Kanal ${c}: am Rand ${rand}, innen ${innen}`);
+      assert.ok(Math.abs(summe / (N * N) - 127.5) < 20, `Kanal ${c}: Mittel ${summe / (N * N)}`);
+    }
+    for (const [name, steps, gut] of [['cellTile', (s) => LAVA.cellTile(N, Z, s), cell], ['noiseTile', (s) => LAVA.noiseTile(N, s), noise], ['warpTile', (s) => LAVA.warpTile(N, s), warp]]) {
+      assert.deepEqual(fertig(steps(23)), gut, `${name}: gleicher seed`);
+      assert.notDeepEqual(fertig(steps(24)), gut, `${name}: anderer seed`);
+    }
   });
   test('Skyboxen: Feuernester des Vulkans – das Spiel zeichnet die Flammen (fireNests), die Prüfung lehnt grelle Farben, falsche Stufen und Deckung ab', () => {
     const volcano = skies.find((s) => s.id === 'volcano') ?? assert.fail('Skybox volcano fehlt im Register');
