@@ -10,7 +10,7 @@ Sättigung ≥ 0,3, die übrigen 0,27 bis 0,30). Das Schema wird dafür nicht ge
 
 ## Teil A – Brettfarbe E11 (Opus)
 
-- Feld des Moosbretts von `#1D4A57` nach `#1E5850`, nur Daten (`pack.mjs forest --brett`), kein Spielcode.
+- Feld des Moosbretts von `#1D4A57` nach `#1E5850`, nur Daten (`pack.mjs --brett forest`), kein Spielcode.
 - **Eigener Commit**, der sich allein zurücknehmen lässt (nichts anderes darin, auch keine Bilder ausserhalb der
   gepackten Daten).
 - Bildpaar vorher/nachher im Spiel, Handy hochkant: Level 208 von oben und flach, dazu Tutorial 1 von oben. Dateien
@@ -60,4 +60,4 @@ Registerstand in `sw.js`. Zurücknehmen mit `git revert e20d667`. Messwerte: `..
 - Etwas schwächer: Gitterlinien 4,07 : 1 statt 4,42 : 1 (Level 208: 3,80 statt 4,07), grüner Strahl gegen das Feld.
 - Umriss in den acht Ansichten: höchstens 1 Prozentpunkt Unterschied, viermal tiefer, einmal höher.
 - Mit dem Feld werden auch die Polster im Rand und das Moos über der Kante grüner, sie nutzen dasselbe Farbpaar.
-- Der Aufruf heisst `pack.mjs --brett forest`; `pack.mjs forest --brett` packt den ganzen Wald.
+- Der Aufruf heisst `pack.mjs --brett forest`; `pack.mjs --brett forest` packt den ganzen Wald.
