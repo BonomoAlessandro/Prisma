@@ -1,13 +1,20 @@
 # Messwerte Skybox Wald
 
 Basis für den Vergleich nach ST 6.4. Selber Rechner (Intel Arc 140T, Chrome auf der Grafikkarte), Handy hochkant
-(393 × 873, Puffer 786 × 1746, Pixelverhältnis 2), Ausgangsansicht, Level läuft. Skript `tests/himmel-kosten.js`, leichter
-Lauf, je Welt zweimal hintereinander. Zeiten nur mit Läufen vom selben Tag vergleichen.
+(393 × 873, Puffer 786 × 1746, Pixelverhältnis 2), Ausgangsansicht, Level läuft. Skript `tests/himmel-kosten.js`, je
+Welt zweimal hintereinander. Zeiten nur mit Läufen vom selben Tag vergleichen.
 
 ```sh
-GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh timeout -k 30 420 \
+# Zeiten: alleiniger Lauf, ohne LEISE_ART (quer: 844 390)
+GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' sh tools/leise.sh timeout -k 30 420 \
   node tests/screenshot.mjs kosten-forest 393 873 500 "$(cat tests/himmel-kosten.js)"
+# nur zählen: leichter Lauf, die Zeiten darin gelten nicht; Ecken über alle Winkel und Zoom
+GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh timeout -k 30 420 \
+  node tests/screenshot.mjs winkel-forest 844 390 500 "$(cat tests/himmel-winkel.js)"
 ```
+
+Alle Zeiten in dieser Datei ausser denen im Abschnitt «Nachmessung im Review» stammen noch aus leichten Läufen
+(`LEISE_ART=leicht`): Leichte Läufe aus anderen Arbeitskopien konnten daneben laufen. Massgeblich für alt gegen neu ist die Nachmessung.
 
 ## Basis, 1.1.2027 (Wald `anime`, Strand)
 
@@ -70,7 +77,7 @@ Felsen): hochkant 25 228, quer 47 612 (bei Neigung 1,02). Strand zur Kontrolle a
 
 Alles Scharfe bis 25 m ist jetzt ein Netz mit gemalten Farben («Kulisse», ohne Textur), dahinter Waldrücken, Nebel, Berge
 und der gemalte Nachthimmel. Ganzes Bild mit 24 Abtastwerten, Streifen mit 12. Selber Rechner und selbes Skript wie oben,
-Messungen allein, je zweimal.
+Keine eigenen Läufe daneben, je zweimal.
 
 | | Wald alt | Teil B | Vorabfassung | Rahmen |
 | --- | --- | --- | --- | --- |
@@ -100,7 +107,8 @@ Messungen allein, je zweimal.
 ## Nachbesserung in Vorschauqualität (Ticket 05, Teil A), 1.1.2027
 
 Pfad, Ufer, Wasser und Mondstriche liegen neu als flache Formen im Netz der Kulisse. Ganzes Bild mit 24 Abtastwerten,
-Streifen mit 12, Stand `f1376731`. Selber Rechner und selbes Skript wie oben, Messungen allein.
+Streifen mit 12, Stand `f1376731`. Selber Rechner und selbes Skript wie oben, keine eigenen Läufe
+daneben.
 
 | | Vorabfassung | Teil A | Rahmen |
 | --- | --- | --- | --- |
@@ -113,9 +121,10 @@ Streifen mit 12, Stand `f1376731`. Selber Rechner und selbes Skript wie oben, Me
 | Ecken der Instanzen im Bild hochkant, quer | 26 279, 45 328 | 26 718, 48 006 | 50 000 |
 | bildfüllende durchsichtige Ebenen, Partikel | 0, 50 | 0, 50 | 0, 50 |
 | Zeit je Bild hochkant | 1,97 / 1,99 ms | 1,99 / 2,09 ms | 2,31 ms |
-| Zeit je Bild quer | 2,15 / 2,25 ms | 2,35 / 2,35 / 2,28 / 2,23 ms (Mittel 2,30) | 2,31 ms |
+| Zeit je Bild quer | 2,15 / 2,25 ms | 2,35 / 2,35 / 2,28 / 2,23 ms (Mittel 2,30) | 2,47 ms (Review) |
 
-- **Quer liegt die Zeit am Rahmen:** zwei von vier Läufen darüber, Reserve keine. Strand quer zur Kontrolle: 2,88 ms.
+- Quer liegt die Zeit im Rahmen. Hier stand zuerst «am Rahmen, ohne Reserve»: Das mass quer an der Grenze des Hochformats
+  (2,31 ms). Strand quer zur Kontrolle: 2,88 ms.
 - Höchste Zahl der Ecken quer, im Spiel gezählt über 24 Drehungen und 4 Neigungen: 48 187 (Drehung 75°, von oben). Die
   gerechnete Zählung (`vorschau.py … zaehlen`, plus 13 142 Ecken der Kulisse) ergibt nur 47 167: Das Spiel lässt am
   Bildrand mehr Fichten stehen als die Rechnung. Massgeblich ist die Zählung im Spiel.
@@ -146,7 +155,7 @@ keinen Unterschied zu messen.
 ## Endfassung (Ticket 05, Teil B), 2.1.2027
 
 Volle Qualität: ganzes Bild mit 64 Abtastwerten, Streifen mit 32, Stand `efaca6d9`. Selber Rechner und selbes Skript wie
-oben, Messungen allein, je zwei Läufe.
+oben, keine eigenen Läufe daneben, je zwei Läufe.
 
 | | Wald bisher (`anime`) | Teil A | Endfassung | Rahmen |
 | --- | --- | --- | --- | --- |
@@ -157,12 +166,12 @@ oben, Messungen allein, je zwei Läufe.
 | Modelle, Instanzen gesamt | 4, 1464 | 6, 205 | 6, 205 | 6, 400 |
 | Dreiecke der Instanzen im Bild hochkant, quer | 58 568, – | 14 609, 23 615 | 14 594, 23 600 | 60 000 |
 | Ecken der Instanzen im Bild hochkant, quer | 33 118, – | 26 718, 48 006 | 26 693, 47 981 | 50 000 |
-| höchste Zahl der Ecken quer über alle Winkel | | 48 187 | 48 162 | 50 000 |
+| höchste Zahl der Ecken quer, 24 Drehungen, 4 Neigungen, Zoom 1 | | 48 187 | 48 162 (Review, feiner: 48 762) | 50 000 |
 | bildfüllende durchsichtige Ebenen, Partikel | | 0, 50 | 0, 50 | 0, 50 |
 | Zeit je Bild hochkant | 2,23 / 2,18 ms | 1,99 / 2,09 ms | 2,09 / 2,03 ms | 2,31 ms |
-| Zeit je Bild quer | nicht gemessen | 2,30 ms (Mittel) | 2,28 / 2,31 ms | 2,31 ms |
+| Zeit je Bild quer | 2,35 ms (Review) | 2,30 ms (Mittel) | 2,28 / 2,31 ms | 2,47 ms (Review) |
 
-- Quer bleibt die Zeit am Rahmen, ohne Reserve.
+- Quer liegt die Zeit im Rahmen, mit Reserve (richtiggestellt nach dem Review, S2; siehe «Nachmessung im Review»).
 - Rendern: 1468 s für den gültigen Lauf (CPU, alle Kerne, Priorität BelowNormal). Ein erster Lauf (1483 s) wurde verworfen:
   Der Zuschlag fürs Kopfband war zu stark, die Spanne lag in 045, 135 und 180 bei 15,5 bis 15,8.
 - Gegen die Vorschau (24 und 12 Abtastwerte) in denselben Ansichten: Korn in ruhigen Flächen gleich (Streuung 0,33 L vorher
@@ -188,3 +197,27 @@ Brett-Angabe, im Spiel auf die Zielfarbe eingestellt. Felder von 29 × 29 px in 
 | grüner Strahl gegen Feld, Level 208 | ΔE76 69 | ΔE76 56 |
 | Umriss 000, 090, 180, 270 | 97, 91, 96, 95 % | 97, 90, 96, 95 % |
 | Umriss 045, 135, 225, 315 | 94, 89, 91, 93 % | 93, 90, 90, 92 % |
+
+## Nachmessung im Review (Ticket 06, Teil B), 2.1.2027
+
+Zahlen des Reviewers aus `review.md`, alle auf `bbfe92f`. Zeiten allein gemessen, alt (`main`) und neu abwechselnd, quer je
+vier Läufe, hochkant je zwei. Die Grenze ist je Format der alte Wald plus 5 %.
+
+| | alter Wald | neuer Wald | Grenze |
+| --- | --- | --- | --- |
+| Zeit je Bild hochkant | 2,16 ms | 2,07 ms (−4 %) | 2,26 ms |
+| Zeit je Bild quer | 2,35 ms | 2,18 ms (−7 %) | 2,47 ms |
+| Ecken der Instanzen im Bild quer, Ausgangsansicht | 108 120 | 47 981 | 50 000 |
+
+Ecken über alle Winkel und den Zoom von Hand (je Zoom 120 Drehungen × 10 Neigungen):
+
+| | höchste Zahl der Ecken | Ansichten über 50 000 |
+| --- | --- | --- |
+| quer, Zoom 1 | 48 762 (Drehung 267°, Neigung 0,93) | 0 von 1200 |
+| quer, Zoom 1,25 (ganz herausgezoomt) | 51 619 (Drehung 69°, Neigung 0,83) | 43 von 1200 |
+| quer, Zoom 0,8 (ganz herangezoomt) | 46 722 (Drehung 267°, Neigung 0,93) | 0 von 1200 |
+| hochkant, Zoom 1 | 34 408 | 0 |
+| hochkant, Zoom 1,25 | 37 865 | 0 |
+
+Die Grenze von 50 000 gilt für Zoom 1, der Rest ist hingenommen: Entscheid in der Spec, unter «Kostenrahmen». Das
+Zählskript liegt als `tests/himmel-winkel.js` im Repo; ein Lauf quer damit ergab am 2.1.2027 dieselben drei Werte.

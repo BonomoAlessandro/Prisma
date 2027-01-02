@@ -214,8 +214,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
-    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs` (auch mit `himmel-winkel.js`), `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `screenshot.mjs` mit `himmel-kosten.js` (Zeit je Bild; nur zum Zählen leicht), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
     Reviewer: Nach einer Änderung laufen nur die Prüfungen, die sie betrifft, als leichte Läufe. Das sind die
@@ -675,6 +675,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Ordner (Anteil abweichender Pixel, Bilder nebeneinander nach `tests/output/buehne/vergleich/`).
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
+  - `GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' sh tools/leise.sh timeout -k 30 420 node tests/screenshot.mjs
+    kosten-forest 393 873 500 "$(cat tests/himmel-kosten.js)"` misst die Kosten einer Skybox im Level (am Handy
+    hochkant, quer mit `844 390`): Zeichenaufrufe, Dreiecke, Instanzen und die Zeit je Bild, voll und ohne einzelne
+    Stufen. Für Zeiten allein und zweimal, zwei Stände nur abwechselnd am selben Tag vergleichen. `… LEISE_ART=leicht sh
+    tools/leise.sh … winkel-forest 844 390 500 "$(cat tests/himmel-winkel.js)"` (leicht, ohne Zeiten) zählt die Ecken
+    und Dreiecke der nahen Instanzen über 1200 Ansichten je Zoom und nennt den höchsten Wert.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
     Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
     die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht
@@ -855,7 +861,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   Dateinamen); beides schreibt `node tools/blender/pack.mjs <id>` aus `tools/blender/szenen/<id>/skybox.json` (Name,
   Reihenfolge, Sterne, Farben, Ebenen, Brett) und der Ausgabe der Pipeline. `tools/sky-schema.mjs` prüft das Register (beim
   Packen und in den Tests), `sw.js` liest seine Listen daraus. Was das Spiel zu einem Panorama selbst zeichnet (nahe
-  Objekte, Nebellagen, Leuchtpunkte, bewegtes Wasser), sind Ebenentypen mit Parametern (`SKY_LAYERS`). Pinsel: Jede
+  Objekte, Nebellagen, Leuchtpunkte, bewegtes Wasser), sind Ebenentypen mit Parametern (`SKY_LAYERS`). Leuchtpunkte
+  (`glowParticles`) leuchten während des Anteils `on` der Zeit (0.1 bis 0.9, ohne Angabe 0.3; Wald 0.8). Pinsel: Jede
   Ebene mit `"brush": true` bekommt Pinselstriche wie das gemalte Panorama (anisotroper Kuwahara-Filter wie `anime.py`,
   `createBrushPass`); die Einstellungen stehen im Feld `brush` der Skybox (`size` Radius in Grad wie
   `px_per_deg * 0.28`, `uniformity`, `sharpness`, `eccentricity` wie der Knoten im Kompositor, `mobile` Stufe auf dem
@@ -872,7 +879,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   werden Register und `SKIES` in `sw.js`. `__prisma.brett()` meldet `{ himmel, art, bereit }`: den Himmel, dessen
   Brett zu sehen ist, dessen Art und ob es berechnet und hochgeladen ist. `backgrounds/`
   muss samt Unterordnern mit ausgeliefert werden. Konzept und weitere Schritte: PLAN 2.32. Belichtung und Malstil je
-  Szene stehen in `tools/blender/stile.py` (Name = `WALD_STIL` = Ordner `out/<stil>`, `sky/<stil>`).
+  Szene stehen in `tools/blender/stile.py` (Name = `WALD_STIL` = Ordner `out/<stil>`, `sky/<stil>`). **Ohne MCP:**
+  `blender -b [<stil>.blend] --python-exit-code 1 --python tools/blender/kopflos.py -- <befehl> <stil> …` baut die Szene
+  (`bau`), rendert und malt alles (`skybox`, mit zwei Abtastwerten eine Vorabfassung), schreibt nur die Daten der Ebenen
+  (`export`) oder ruft eine Funktion der Szene (`ruf`). `vorschau.py` rendert die Szene aus Sicht der Spielkamera, auch am
+  Handy hochkant und mit dem, was das Spiel zeichnet, und zählt die nahen Pflanzen (Aufrufe je im Kopf).
 - **Wald** (`forest`, erste Skybox): `wald_scene.py` baut die Szene (Gelände, Fichten, Nebel, Mond) als `wald.blend`,
   `wald_render.py` rendert Vorschauen aus Sicht der Spielkamera, `wald_export.py` das Panorama, die Streifen und die
   Tiefe (Aufrufe in seinem Kopf). Eingebaut ist die Anime-Fassung: dieselben Skripte mit `WALD_STIL=anime`, danach

@@ -61,3 +61,6 @@ Registerstand in `sw.js`. Zurücknehmen mit `git revert e20d667`. Messwerte: `..
 - Umriss in den acht Ansichten: höchstens 1 Prozentpunkt Unterschied, viermal tiefer, einmal höher.
 - Mit dem Feld werden auch die Polster im Rand und das Moos über der Kante grüner, sie nutzen dasselbe Farbpaar.
 - Der Aufruf heisst `pack.mjs --brett forest`; `pack.mjs --brett forest` packt den ganzen Wald.
+
+**2.1.2027, Nachträge aus dem Review umgesetzt** (S1, S2, S3, M1 in `messwerte.md`, H2, H3, H4, H8). Ohne Wirkung auf das
+Spiel und die gepackten Daten. H1, H5, H6, H7 und H9 bleiben als Hinweise stehen.
