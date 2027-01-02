@@ -752,6 +752,8 @@ function* vertexNormalsSteps(geo, per = 1 << 13) {
  *  s8, je Ring Mitte c16 (Int16 / 8192), Radius r16 (Uint16 / 2¹⁸), Farbe col8; die Ringe wie tube() in pflanzen.py
  *  (Querachse mitgeführt, Anfang senkrecht zu oben bzw. zu x, wenn die Röhre senkrecht beginnt). self8 je Ecke, Blatt
  *  bzw. Ring: Licht durch die eigene Krone (self_light), entpackt als self [Himmel, a0, a1, b1] je Ecke.
+ *  glut8 (wahlweise): je Ecke des allgemeinen Netzes Stärke und Phase der Glut (paintedInstances, pulse), entpackt als
+ *  glut 0 … 1.
  *  Generator (sliced): yield je Feld und alle paar Röhren bzw. Blätter – in einem Stück hielt ein Baum ein Bild auf dem
  *  gedrosselten Handy bis 90 ms an (Ticket 09 der Leistung). */
 function* unpackModel(m) {
@@ -760,7 +762,8 @@ function* unpackModel(m) {
   const pos = yield* mappedFloats(new Int16Array(yield* bytes(m.pos16)), (v) => v / 8192);
   const col = yield* mappedFloats(new Uint8Array(yield* bytes(m.col8)), (v) => (v / 255) ** 2);
   const idx = new Uint16Array(yield* bytes(m.idx16));
-  if (!m.prims && !m.tubes) return { pos, col, idx };
+  const glut = m.glut8 ? yield* mappedFloats(new Uint8Array(yield* bytes(m.glut8)), (v) => v / 255) : null;
+  if (!m.prims && !m.tubes) return { pos, col, idx, glut };
   const prims = m.prims ?? [], t = m.tubes;
   const rings = t ? new Uint8Array(yield* bytes(t.n8)) : [], sides = t ? new Uint8Array(yield* bytes(t.s8)) : [];
   let nv = pos.length / 3, ni = idx.length;
@@ -775,6 +778,8 @@ function* unpackModel(m) {
   const HEX = [0, 0, 0.3, 0.5, 0.72, 0.42, 1, 0, 0.72, -0.42, 0.3, -0.5];
   const I = nv > 65536 ? new Uint32Array(ni) : new Uint16Array(ni);
   P.set(pos); C.set(col); I.set(idx);
+  const G = glut && new Float32Array(nv * 2); // Blätter und Röhren glühen nicht
+  G?.set(glut);
   // self8 der Gruppe g (Blatt, Ring, Ecke) auf die Ecken v0 … v0 + k − 1
   const setSelf = (s8, g, v0, k) => {
     if (!s8) return;
@@ -840,13 +845,13 @@ function* unpackModel(m) {
       for (const e of p.tri) I[i++] = v + e;
     }
   }
-  return { pos: P, col: C, idx: I, leaf, self: S, shape };
+  return { pos: P, col: C, idx: I, leaf, self: S, shape, glut: G };
 }
 
 /** Je Modell ein InstancedMesh mit material (Daten wie bei toonInstances; die Drehung auch als [x, y, z] wie in
  *  Blender, Euler XYZ um dessen Achsen: Palmen lehnen); aInfo je Instanz: Licht unten, oben, Helligkeit,
- *  Nebel-Oberkante; aCol, aLeaf, aSelf und aShape, wenn das Modell sie hat. Jedes Bild bekommt die Grafikkarte nur die
- *  Instanzen, deren Hüllquader im Bild liegt (cullInstances; three.js zeichnete sonst alle: Eine Hülle um alle
+ *  Nebel-Oberkante; aCol, aLeaf, aSelf, aShape und aGlut, wenn das Modell sie hat. Jedes Bild bekommt die Grafikkarte
+ *  nur die Instanzen, deren Hüllquader im Bild liegt (cullInstances; three.js zeichnete sonst alle: Eine Hülle um alle
  *  Standorte enthielte immer das Brett). In der Standardansicht sind das von 188 Pflanzen am Strand gut ein Dutzend.
  *  userData.instances: alle Matrizen (für den Pinsel). Generator (sliced: yield je Modell). */
 function* instancedModels(set, material, colored) {
@@ -862,6 +867,7 @@ function* instancedModels(set, material, colored) {
     if (model.leaf) geo.setAttribute('aLeaf', new THREE.Float32BufferAttribute(model.leaf, 1));
     if (model.self) geo.setAttribute('aSelf', new THREE.Float32BufferAttribute(model.self, 4));
     if (model.shape) geo.setAttribute('aShape', new THREE.Float32BufferAttribute(model.shape, 2));
+    if (model.glut) geo.setAttribute('aGlut', new THREE.Float32BufferAttribute(model.glut, 2));
     geo.setIndex(ArrayBuffer.isView(model.idx) ? new THREE.BufferAttribute(model.idx, 1) : model.idx);
     if (model.nrm) geo.setAttribute('normal', new THREE.Float32BufferAttribute(model.nrm, 3));
     else yield* vertexNormalsSteps(geo);
@@ -1034,9 +1040,12 @@ const glm3 = (rows) => `mat3(${[0, 1, 2].map((c) => glv(rows.map((r) => r[c]))).
  * Lichter (paint), zurück auf Szenenwerte vor ACES (wie die Textur des Panoramas, höchstens TEX_MAX). Pinselstriche mit
  * brush (createBrushPass); ihr Runden der Blätter macht aShape nach (Sechseck -> runde Blattform). Generator (sliced:
  * yield je Modell).
+ * pulse (wahlweise, Vulkan): Die Glut atmet und wandert, das Netz steht still. Je Ecke (aGlut aus glut8: Stärke, Phase;
+ * ohne Glut 0) schwankt die fertige Farbe um amount mit der Welle speed (rad/s), dazu läuft mit flare [Tempo, Stärke]
+ * ab und zu ein schmaler heller Puls durch dieselbe Phase. Ohne pulse bleibt der Text des Shaders gleich.
  */
 function* paintedInstances(ctx, opt) {
-  const set = ctx.data[opt.data], L = set.light, P = L.paint, air = ctx.air;
+  const set = ctx.data[opt.data], L = set.light, P = L.paint, air = ctx.air, pulse = opt.pulse;
   const IN = [[0.59719, 0.35458, 0.04823], [0.07600, 0.90834, 0.01566], [0.02840, 0.13383, 0.83777]];
   const OUT = [[1.60475, -0.53108, -0.07367], [-0.10208, 1.10813, -0.00605], [-0.00327, -0.07276, 1.07602]];
   const inverse = (rows) => {
@@ -1054,7 +1063,9 @@ function* paintedInstances(ctx, opt) {
         attribute vec3 aCol;
         attribute float aLeaf; // 0 Holz, 1 Laub (scheint durch)
         attribute vec4 aSelf; // durch die eigene Krone: Himmel; Sonne a0 + a1 cos φ + b1 sin φ
-        attribute vec2 aShape;
+        attribute vec2 aShape;${pulse ? `
+        attribute vec2 aGlut; // Glut: Stärke, Phase (1: ein Umlauf)
+        uniform float uTime;` : ''}
         varying vec3 vFront, vBack;
         varying vec2 vShape;
         ${ctx.lightGLSL}
@@ -1126,7 +1137,12 @@ function* paintedInstances(ctx, opt) {
           vec3 toCam = cameraPosition - wp.xyz;
           float dist = length(toCam);
           vFront = shade(N, toCam / dist, dist, sun, aSelf.x, aLeaf);
-          vBack = shade(-N, toCam / dist, dist, sun, aSelf.x, aLeaf); // Rückseite: Normale umgedreht
+          vBack = shade(-N, toCam / dist, dist, sun, aSelf.x, aLeaf); // Rückseite: Normale umgedreht${pulse ? `
+          float ph = aGlut.y * 6.28319;
+          float glut = 1.0 + aGlut.x * (${glf(pulse.amount)} * sin(uTime * ${glf(pulse.speed)} - ph)
+            + ${glf(pulse.flare[1])} * pow(max(sin(uTime * ${glf(pulse.flare[0])} - ph), 0.0), 16.0));
+          vFront = min(vFront * glut, 0.91); // TEX_MAX: nie über die Bloom-Schwelle
+          vBack = min(vBack * glut, 0.91);` : ''}
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
     fragmentShader: `

@@ -2444,6 +2444,19 @@ console.log('Offline');
     assert.ok(errorsWith({ cover: 1.5 }).some((e) => /cover/.test(e)), 'Deckung über 1');
     assert.ok(errorsWith({ data: undefined }).some((e) => /data/.test(e)), 'ohne Daten');
   });
+  test('Skyboxen: Glut der Kulisse – pulse (paintedInstances) in seinen Grenzen und nur mit glut8 im Modell, ohne Angabe wie bisher', () => {
+    const forest = skies.find((s) => s.id === 'forest') ?? assert.fail('Skybox forest fehlt im Register');
+    const flora = forest.layers.find((l) => l.type === 'paintedInstances') ?? assert.fail('forest ohne Ebene paintedInstances');
+    assert.equal(flora.pulse, undefined, 'forest: ohne pulse');
+    const errorsWith = (pulse, opt = {}) => checkSkies([{ ...forest, layers: forest.layers.map((l) => (l === flora ? { ...flora, pulse } : l)) }],
+      { types: layerTypes(html), boards: boardTypes(html), ...opt });
+    const gut = { speed: 0.8, amount: 0.15, flare: [0.2, 0.25] };
+    for (const pulse of [undefined, gut, { ...gut, amount: 0, flare: [0.2, 0] }]) assert.deepEqual(errorsWith(pulse), [], JSON.stringify(pulse));
+    for (const falsch of [{ speed: 0 }, { amount: 0.6 }, { amount: -0.1 }, { flare: undefined }, { flare: [0, 0.2] }, { flare: [0.2, 0.9] }]) {
+      assert.ok(errorsWith({ ...gut, ...falsch }).some((e) => /paintedInstances: pulse/.test(e)), JSON.stringify(falsch));
+    }
+    assert.ok(errorsWith(gut, { root }).some((e) => /pulse ohne Glut/.test(e)), 'Modelle ohne glut8');
+  });
   test('Skyboxen: Glühwürmchen – Leuchtanteil on (glowParticles) zwischen 0.1 und 0.9, ohne Angabe wie bisher', () => {
     const village = skies.find((s) => s.id === 'village') ?? assert.fail('Skybox village fehlt im Register');
     const glow = village.layers.find((l) => l.type === 'glowParticles') ?? assert.fail('village ohne Ebene glowParticles');

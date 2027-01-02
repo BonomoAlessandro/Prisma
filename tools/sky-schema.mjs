@@ -104,6 +104,10 @@ const LAYER_PARAMS = {
   },
   paintedInstances: {
     data: (v) => typeof v === 'string',
+    // optional: die Glut atmet und wandert (Vulkan; Modellfeld glut8): Tempo der Welle (rad/s), Ausschlag, Aufglimmen
+    // flare [Tempo, Stärke], beide Anteile der Helligkeit
+    pulse: (v) => v === undefined || (isPos(v?.speed) && isNum(v.amount) && v.amount >= 0 && v.amount <= 0.5
+      && isVec(v.flare, 2) && v.flare[0] > 0 && v.flare[1] >= 0 && v.flare[1] <= 0.5),
   },
   glowParticles: {
     data: (v) => typeof v === 'string', count: isInt, seed: isNum, ring: (v) => isVec(v, 2), aboveFog: isNum,
@@ -349,6 +353,9 @@ export function checkSkies(skies, { root, types, boards, reserved = [], pending 
       if (airy.includes(l.type) && !s.air) err(`Ebene ${l.type}: braucht air`);
       if (l.type === 'paintedInstances' && baseData && !isPlantLight(baseData[l.data]?.light)) {
         err(`Ebene paintedInstances: Daten ${l.data} ohne light (sh, sun, emit, translucent, airDist, paint)`);
+      }
+      if (l.type === 'paintedInstances' && l.pulse && baseData && !baseData[l.data]?.models?.some((m) => m.glut8)) {
+        err(`Ebene paintedInstances: pulse ohne Glut (kein Modell von ${l.data} mit glut8)`);
       }
       if (l.type === 'mistSheets' && !s.fog) err('Ebene mistSheets: braucht fog');
       if (l.type === 'lavaPool' && !(l.fade < l.radius)) err('Ebene lavaPool: fade muss kleiner sein als radius');
