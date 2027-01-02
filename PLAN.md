@@ -167,6 +167,11 @@ Android-Chromium.
     als 3D-Netz im Spiel (bakedMesh mit Übergang in den Sand), eine kleine Oase und die Pyramiden von Giza. Lädt ihr
     Bild erst beim Wählen (`vorab: false`), weil die vorab gespeicherten Skyboxen sonst über 4,5 MB kämen; offen, ob
     das Budget steigen soll.
+  - [~] **Skyboxen im Strandstil** (seit 1.1.2027): Der Zeichenstil der Strandinsel kommt auf die anderen Skyboxen,
+    bei gleichen oder tieferen Kosten am Handy.
+    - [x] Wald neu («Mondlichtung im Bergwald», 2.1.2027 am Poco abgenommen und in `main`; `.scratch/skybox-wald/`)
+    - [~] Vulkan (`feature/skybox-vulkan`: der alte Lavasee bleibt der Massstab und wird günstiger gerechnet, der
+      Sandhang mit Feuern rundum wird neu gezeichnet)
   - [ ] Eis oder Gletscher (Storyline: Cyan)
   - [ ] Blütental in der Dämmerung, z. B. Lavendel oder Kirschblüten (Storyline: Magenta)
   - [ ] Idyllisches Dorf, umgeben von Bergen (Storyline: Finale)

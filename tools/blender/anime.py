@@ -235,11 +235,67 @@ def anime_sky(uu, vv, px_per_deg, stars):
     return np.clip(col + star[..., None] * (1 - col) * np.array([0.92, 0.96, 1.0]), 0, 1)
 
 
+def nacht_sky(uu, vv, px_per_deg, stars):
+    """Gemalter Nachthimmel nach den Angaben der Szene (stile.py nacht, Mondlichtung): dunkler Verlauf, zur Mondseite hin
+    heller, ein grosser, tief stehender Mond mit weichem Hof, lange Wolkenbänke mit klarem Rand, zum Mond hin gesäumt"""
+    from wald_lib import Perlin, fbm
+    N = S['nacht']
+    lon = (uu - 0.5) * 2 * np.pi; lat = np.pi / 2 - vv * np.pi
+    d = np.stack([np.cos(lat) * np.sin(lon), np.cos(lat) * np.cos(lon), np.sin(lat)], -1)
+    az, hoch, gross = (np.radians(v) for v in N['mond'])
+    m = np.array([np.cos(hoch) * np.sin(az), np.cos(hoch) * np.cos(az), np.sin(hoch)])
+    ang = np.arccos(np.clip(d @ m, -1, 1))
+    s = np.clip(np.sin(lat), 0, 1)
+    seite = smoothstep_np(0.25, 1.0, np.cos(lon - az))[..., None]
+    col = gradient_map(s, N['verlauf']) * (1 - seite) + gradient_map(s, N['verlauf_mond']) * seite
+    # Nebel über dem Horizont: Das Tal läuft in den Himmel aus, keine Linie
+    P1, P2 = Perlin(93), Perlin(97)
+    c2 = np.cos(lon) ** 2
+    rund = lambda k, y: fbm(P1, np.sin(lon) * k, y, 2) * c2 + fbm(P2, np.cos(lon) * k, y + 7.0, 2) * (1 - c2)   # rundum nahtlos
+    bank = np.exp(-np.maximum(np.degrees(lat), 0) / (0.75 + 0.9 * np.clip(rund(5.0, 0.5) + 0.25, 0, 1)))[..., None]
+    col = col + (np.array(N['nebel'][0]) * (1 - seite) + np.array(N['nebel'][1]) * seite - col) * 0.92 * bank
+    # Hof
+    hof = np.exp(-ang / np.radians(1.3)) * 0.42 + np.exp(-ang / np.radians(6.0)) * 0.26
+    col = 1 - (1 - col) * (1 - hof[..., None] * np.array([0.75, 0.88, 0.91]))
+    # Wolkenbänke: rundum nahtloses Rauschen, in die Breite gezogen; an der Grenze klar, nach oben hin lockerer
+    def wolke(lo, la):
+        y = np.degrees(la) * (0.62 - 0.014 * np.degrees(la)) + 0.5 * np.sin(2 * lo + 1.0)
+        c2 = np.cos(lo) ** 2
+        return fbm(P1, np.sin(lo) * 4.2 + y * 0.35, y, 3) * c2 + fbm(P2, np.cos(lo) * 4.2 - y * 0.3, y + 7.0, 3) * (1 - c2)
+    n = wolke(lon, lat)
+    grad = np.degrees(lat)
+    band = smoothstep_np(1.0, 3.5, grad) * (1 - smoothstep_np(13.0, 30.0, grad))
+    gruppe = 0.5 + 0.5 * np.sin(1.0 * lon + 2.4) * np.cos(2.0 * lon - 0.5)   # Haufen von Bänken, dazwischen freier Himmel
+    n = n + 0.16 * (gruppe - 0.55)
+    decke = smoothstep_np(0.10, 0.135, n) * band
+    dl = np.stack([az - lon, hoch - lat], -1); dl = (dl + np.pi) % (2 * np.pi) - np.pi
+    dl = dl / (np.linalg.norm(dl, axis=-1, keepdims=True) + 1e-6) * np.radians(0.55)
+    saum = smoothstep_np(0.0, 0.055, n - wolke(lon + dl[..., 0], lat + dl[..., 1]) - 0.16 * (gruppe - 0.55))   # dem Mond zugewandter Rand
+    licht = 0.16 + 0.84 * np.exp(-ang / np.radians(22.0))
+    koerper = col * 0.62 + np.array([0.168, 0.227, 0.424]) * 0.38
+    rand = np.array([0.616, 0.733, 0.867])
+    wcol = koerper + (rand - koerper) * (saum * licht)[..., None]
+    wcol = wcol + (rand - wcol) * (0.30 * np.exp(-ang / np.radians(7.0)))[..., None]
+    decke = decke * (1 - 0.35 * smoothstep_np(0.30, 0.12, n))
+    frei = smoothstep_np(gross * 0.5, gross * 1.5, ang)   # vor dem Mond nur ein Schleier
+    decke = decke * (0.25 + 0.75 * frei)
+    R = gross / 2
+    scheibe = np.clip((R - ang) * np.degrees(1) * px_per_deg + 0.5, 0, 1)
+    maria = fbm(Perlin(17), d[..., 0] * 75, d[..., 1] * 75 + d[..., 2] * 75, 2)
+    mcol = np.array([1.0, 0.965, 0.845]) - smoothstep_np(0.02, 0.20, maria)[..., None] * np.array([0.10, 0.09, 0.05])
+    col = col * (1 - scheibe[..., None]) + mcol * scheibe[..., None]
+    col = col * (1 - decke[..., None]) + wcol * decke[..., None]
+    star = stars * (1 - decke) * (1 - scheibe) * smoothstep_np(3.0, 9.0, grad) * (1 - 0.8 * hof / (hof + 0.15))
+    return np.clip(col + star[..., None] * (1 - col) * np.array([0.92, 0.96, 1.0]), 0, 1)
+
+
 def blend_sky(disp, uu, vv, px_per_deg, mask, stars):
-    """Himmel (Maske 0) durch den gemalten ersetzen; nahe am Horizont bleibt der Dunst aus dem Rendering"""
+    """Himmel (Maske 0) durch den gemalten ersetzen; nahe am Horizont bleibt der Dunst aus dem Rendering (nicht mit
+    eigenem Nachthimmel, stile.py nacht: Er reicht bis unter den Horizont)"""
     lat = np.pi / 2 - vv * np.pi
-    w = (1 - mask) * smoothstep_np(np.radians(0.3), np.radians(4.0), lat)
-    paint = stern_sky if S['himmel'] == 'sterne' else anime_sky
+    ab = (-3.0, -2.0) if 'nacht' in S else (0.3, 4.0)
+    w = (1 - mask) * smoothstep_np(np.radians(ab[0]), np.radians(ab[1]), lat)
+    paint = nacht_sky if 'nacht' in S else stern_sky if S['himmel'] == 'sterne' else anime_sky
     return gamut(shoulder(disp * (1 - w[..., None]) + paint(uu, vv, px_per_deg, stars) * w[..., None]))
 
 

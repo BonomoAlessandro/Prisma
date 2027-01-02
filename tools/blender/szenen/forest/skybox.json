@@ -3,32 +3,25 @@
   "id": "forest",
   "name": "Wald",
   "order": 30,
-  "daten": "sky/anime",
-  "sky": { "stars": 0.3, "starsAboveHorizon": true },
+  "daten": "sky/forest",
+  "sky": { "stars": 0.3, "starsAboveHorizon": true, "starsFrom": 6 },
   "board": {
     "type": "moss",
-    "moss": [[0.075, 0.224, 0.277], [0.112, 0.301, 0.368]], "tip": [0.31, 0.429, 0.437], "gold": [0.239, 0.345, 0.325],
+    "moss": [[0.058, 0.25, 0.238], [0.09, 0.335, 0.321]], "tip": [0.31, 0.429, 0.437], "gold": [0.239, 0.345, 0.325],
     "silver": [0.7, 0.83, 0.9], "litter": [0.226, 0.216, 0.294], "soil": [[0.106, 0.102, 0.147], [0.17, 0.164, 0.227]],
     "pebble": [0.35, 0.35, 0.468], "thread": [0.326, 0.316, 0.422], "root": [[0.514, 0.507, 0.67], [0.591, 0.585, 0.769]],
     "fern": [[0.128, 0.344, 0.417], [0.197, 0.465, 0.562]], "cap": [0.78, 0.88, 0.92], "glow": [0.601, 0.809, 0.65],
     "flower": [[0.984, 0.965, 0.973], [0.949, 0.827, 0.42]],
     "moon": [0.3, 0.36, 0.48], "moonRim": [0.45, 0.62, 0.75]
   },
-  "air": { "haze": [0.087, 0.195, 0.40], "lit": [0.214, 0.365, 0.72], "density": 0.0015 },
+  "air": { "haze": [0.011, 0.021, 0.038], "lit": [0.018, 0.037, 0.058], "density": 0.0014 },
+  "brush": { "size": 0.22, "uniformity": 4, "sharpness": 0.8, "eccentricity": 1.0, "mobile": 0 },
   "layers": [
+    { "type": "paintedInstances", "data": "flora", "brush": true },
     {
-      "type": "toonInstances", "data": "trees",
-      "palette": { "shadow": [0.0114, 0.0225, 0.0266], "mid": [0.0198, 0.044, 0.0542],
-                   "lit": [0.037, 0.0913, 0.1124], "rim": [0.07, 0.165, 0.22] }
-    },
-    {
-      "type": "glowParticles", "data": "trees", "count": 50, "seed": 17, "ring": [7, 28], "aboveFog": 1,
-      "spread": 3, "lift": [0.6, 2.5], "yMax": -1.2, "ceiling": -1.0, "size": 9,
-      "color": [0.85, 1.0, 0.35], "halo": [0.35, 0.6, 0.15]
-    },
-    {
-      "type": "mistSheets", "sheets": [[1.2, 0.22, 0.0], [3.5, 0.14, 0.5]], "radius": 130,
-      "wind": [0.94, -0.34], "speed": 0.7, "scale": 26, "stretch": 2.2, "cover": [0.42, 0.72], "fade": [80, 112]
+      "type": "glowParticles", "data": "schwarm", "count": 50, "seed": 70, "on": 0.8, "ring": [12, 24], "aboveFog": 1,
+      "spread": 1.5, "lift": [0.5, 1.9], "yMax": -1.5, "ceiling": -1.0, "size": 15,
+      "color": [0.2, 0.27, 0.0], "halo": [0.13, 0.19, 0.0]
     }
   ]
 }
