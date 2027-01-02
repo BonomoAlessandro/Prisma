@@ -14,7 +14,8 @@ GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh ti
 ```
 
 Alle Zeiten in dieser Datei ausser denen im Abschnitt «Nachmessung im Review» stammen noch aus leichten Läufen
-(`LEISE_ART=leicht`): Leichte Läufe aus anderen Arbeitskopien konnten daneben laufen. Massgeblich für alt gegen neu ist die Nachmessung.
+(`LEISE_ART=leicht`): Leichte Läufe aus anderen Arbeitskopien konnten daneben laufen. Massgeblich für alt gegen neu ist
+die Nachmessung.
 
 ## Basis, 1.1.2027 (Wald `anime`, Strand)
 
@@ -77,7 +78,7 @@ Felsen): hochkant 25 228, quer 47 612 (bei Neigung 1,02). Strand zur Kontrolle a
 
 Alles Scharfe bis 25 m ist jetzt ein Netz mit gemalten Farben («Kulisse», ohne Textur), dahinter Waldrücken, Nebel, Berge
 und der gemalte Nachthimmel. Ganzes Bild mit 24 Abtastwerten, Streifen mit 12. Selber Rechner und selbes Skript wie oben,
-Keine eigenen Läufe daneben, je zweimal.
+keine eigenen Läufe daneben, je zweimal.
 
 | | Wald alt | Teil B | Vorabfassung | Rahmen |
 | --- | --- | --- | --- | --- |
