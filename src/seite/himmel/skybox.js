@@ -1453,7 +1453,9 @@ function mistSheets(ctx, opt) {
  * Muster an ihn heran, auf so vielen m bricht sie fein), ein glühender Saum umgibt ihn (seam: Breite in m, von bis,
  * wandert und flackert), dort quillt Glut auf und treibt weg (well: Takt 1/s, Weg m), die Kruste daneben glimmt
  * (warm). Am Fels selbst leckt die Lava hoch (rise), die Lava scheint von unten an (under). Bis reach m weit weiss der
- * See, wo der nächste Fels ist; um die Felsen reicht er dazu über radius hinaus. Generator (sliced): Karte und Muster.
+ * See, wo der nächste Fels ist; um die Felsen reicht er dazu über radius hinaus. Bis radius − fade (Kern) zeichnet er
+ * undurchsichtig vor dem Panorama, sobald der Himmel ganz eingeblendet ist; nur der Ring aussen mischt sich immer
+ * darüber. Generator (sliced): Karte und Muster.
  */
 function* lavaPool(ctx, opt) {
   const out = new THREE.Group();
@@ -1493,7 +1495,10 @@ function* lavaPool(ctx, opt) {
   const sill = 0.5 * cellCount / cellSize, full = (width) => glf(+(width / (width - sill)).toFixed(4));
   const fine = pl.scale * 0.32, f5 = (v) => glf(+v.toFixed(7));
   const sh = opt.shore, outer = Math.max(opt.radius, shore?.extent ?? 0); // um die Felsen reicht der See weiter
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(outer, 160).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  // Zwei Teile, eine Rechnung: der Kern (solid), wo der See ganz deckt, und der Ring, in dem er ausblendet. Steht der
+  // Himmel, zeichnet der Kern undurchsichtig und vor dem Panorama (opaque), das darunter dann nichts kostet.
+  const inner = opt.radius - opt.fade;
+  const surface = (geometry, solid) => new THREE.Mesh(geometry.rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: { ...ctx.uniforms, ...patterns, uBursts: { value: burstU }, uBurstR: { value: sizeU },
       ...(shore ? { uShore: { value: shore.map } } : {}) },
     transparent: true, depthWrite: false,
@@ -1532,21 +1537,21 @@ function* lavaPool(ctx, opt) {
         vec3 glow(float h) { return h < 0.5 ? mix(DEEP, HOT, h * 2.0) : mix(HOT, CORE, h * 2.0 - 1.0); }
         void main() {
           vec2 p = vPos.xz;
-          float a = 1.0 - smoothstep(${glf(opt.radius - opt.fade)}, ${glf(opt.radius)}, length(p));
-          float t = uTime;
+          float t = uTime;${solid ? '' : `
+          float a = 1.0 - smoothstep(${glf(inner)}, ${glf(opt.radius)}, length(p));`}
           vec2 q = p - ${glv(pl.drift)} * t;
           float jam = 0.0;${shore ? `
           // Abstand zum nächsten Fels (m) und die Richtung von ihm weg
           vec4 rk = texture2D(uShore, p * ${glf(0.5 / shore.half)} + 0.5);
           float sd = rk.r * ${glf(sh.reach)};
           vec2 sn = rk.gb * 2.0 - 1.0;
-          sn /= max(length(sn), 1e-3);
+          sn /= max(length(sn), 1e-3);${solid ? '' : `
           a = max(a, 1.0 - smoothstep(${glf(sh.reach * 0.55)}, ${glf(sh.reach * 0.95)}, sd));   // um die Felsen weiter
-          if (a <= 0.0) discard;
+          if (a <= 0.0) discard;`}
           // die Kruste staut sich am Fels: das Muster rückt zusammen (kleinere Platten) und bricht fein
           q -= sn * ${glf(sh.jam[0])} * exp(-sd / ${glf(sh.jam[1])})
             * (1.0 - smoothstep(${glf(sh.reach * 0.6)}, ${glf(sh.reach * 0.95)}, sd));   // weiter weg gleich wie ohne
-          jam = 1.0 - smoothstep(${glf(sh.jam[1] * 0.5)}, ${glf(sh.jam[1] * 1.6)}, sd);` : `
+          jam = 1.0 - smoothstep(${glf(sh.jam[1] * 0.5)}, ${glf(sh.jam[1] * 1.6)}, sd);` : solid ? '' : `
           if (a <= 0.0) discard;`}
           // die Platten verbiegen sich (wie zwei fbm3 mit 0,12 je m: zwei Oktaven gebacken, die dritte aus dem Rauschen)
           // und verformen sich gegen die Drift (bend)
@@ -1613,13 +1618,30 @@ function* lavaPool(ctx, opt) {
           float calm = mix(${glf(calmK)}, 1.0, smoothstep(${glf(calm0)}, ${glf(calm1)}, length(p)));
           vec3 col = crust + DEEP * halo * calm;
           col = mix(col, glow(heat) * calm, smoothstep(0.02, 0.25, heat));
-          gl_FragColor = vec4(col, a * uFade * uReady);
+          gl_FragColor = vec4(col, ${solid ? '' : 'a * '}uFade * uReady);
         }`,
   }));
-  disc.position.y = y0;
-  disc.frustumCulled = false;
-  disc.renderOrder = -900; // gleich nach dem Panorama, vor allem Übrigen
-  out.add(disc);
+  // Der Ring beginnt 0,2 m innerhalb des Kerns (keine Lücke an der Naht). Diesen Streifen zeichnet er nur, wenn der Kern
+  // deckt: Durchsichtig läge dort beides übereinander, beim Einblenden ein feiner heller Ring. Darum zwei Reihen von
+  // Dreiecken, die Grenze dazwischen genau auf dem Rand des Kerns.
+  const SIDES = 160, discGeo = new THREE.CircleGeometry(inner, SIDES), ringGeo = new THREE.RingGeometry(inner - 0.2, outer, SIDES, 2);
+  for (let i = 0; i <= SIDES; i++) {
+    ringGeo.attributes.position.setXY(SIDES + 1 + i, discGeo.attributes.position.getX(1 + i), discGeo.attributes.position.getY(1 + i));
+  }
+  const disc = surface(discGeo, true), ring = surface(ringGeo, false);
+  for (const part of [disc, ring]) {
+    part.position.y = y0;
+    part.frustumCulled = false;
+    part.renderOrder = -900; // gleich nach dem Panorama, vor allem Übrigen
+    out.add(part);
+  }
+  out.userData.opaque = (on) => { // zugleich mit dem Panorama (applyFade), dasselbe Programm
+    disc.material.transparent = !on;
+    disc.material.depthWrite = on;
+    disc.renderOrder = on ? -1001 : -900;
+    ringGeo.setDrawRange(on ? 0 : SIDES * 6, Infinity);
+  };
+  out.userData.opaque(false);
 
   // Spritzer (beim Aufreissen hochgeworfen, im Bogen zurück) und Funken (steigen auf): Punkte, Grösse in Metern
   const screenH = { value: 1 };
@@ -1671,6 +1693,14 @@ function* lavaPool(ctx, opt) {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           gl_PointSize = max(size * projectionMatrix[1][1] * 0.5 * uScreenH / max(-mv.z, 0.1), 1.5);
+          // Der Kern des Sees schreibt Tiefe und schnitte Punkte an, die aus der Oberfläche kommen: so weit zur Kamera
+          // holen, dass ihr Unterrand vor ihr liegt (nur in der Tiefe)
+          float low = p.y - size;
+          if (low < ${glf(y0)}) {
+            vec3 near = mix(cameraPosition, p, (cameraPosition.y - ${glf(y0)}) / (cameraPosition.y - low));
+            vec4 c = projectionMatrix * viewMatrix * vec4(near, 1.0);
+            gl_Position.z = c.z / c.w * gl_Position.w;
+          }
         }`,
     fragmentShader: `uniform float uFade, uReady;
         varying float vOn, vCool;
@@ -3926,7 +3956,10 @@ function createPanoramaSky(m) {
     });
   }
 
-  /** Während des Überblendens und Einblendens durchsichtig über der Himmelskugel, sonst undurchsichtig und zuerst. */
+  /**
+   * Während des Überblendens und Einblendens durchsichtig über der Himmelskugel, sonst undurchsichtig und zuerst; ebenso
+   * Ebenen mit einem deckenden Teil (userData.opaque, lavaPool).
+   */
   function applyFade() {
     if (!mesh) return;
     const transparent = uniforms.uFade.value * uniforms.uReady.value < 0.999;
@@ -3934,6 +3967,7 @@ function createPanoramaSky(m) {
       mesh.material.transparent = transparent;
       mesh.material.needsUpdate = true;
     }
+    for (const p of group.children) p.userData.opaque?.(!transparent);
   }
 
   return {
