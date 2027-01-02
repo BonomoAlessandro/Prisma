@@ -918,8 +918,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   das Spiel ab 14° über dem Horizont (`sky.starsFrom`): Sie liegen 70 m um die Kamera, der Rand ist weiter weg.
   `kopflos.py -- bau krater`, dann `-- skybox krater` (mit `WALD_CPU=1`), danach `node tools/blender/pack.mjs volcano`.
   Die alte Fassung (Gaskrater mit 130 Nestern, bewegter See `lavaPool` und `lavaShore`, Szene `szenen/volcano/szene.py`)
-  bleibt packbar: in `szenen/volcano/skybox.json` `daten` auf `sky/volcano` und die Ebenen von damals (git). Sie kostete am Handy
-  doppelt so viel Bildzeit.
+  bleibt packbar: in `szenen/volcano/skybox.json` `daten` auf `sky/volcano` und die Ebenen von damals (git). Sie kostete im
+  Handyformat doppelt so viel Bildzeit (am Rechner gemessen, 3,9 gegen 1,9 ms).
+  Zwei Regeln für Änderungen (Lehre aus dem Wald): Auf dem Hang steht nichts Gemaltes frei, weil die Ränder solcher Dinge
+  zwischen Naht und Schale (88 m) mit der Kamera wackeln. Und in der Kulisse liegen nie zwei Flächen in derselben Ebene
+  übereinander, sonst flackern sie; `kulisse.py` bricht den Bau sonst ab (`deckungsgleich`).
 - **Eishöhle** (`icecave`, PLAN 1.8): Das Brett schwebt 4 m über einem See in einer Gletscherhöhle nach Fotos echter
   Höhlen: eine längliche, unregelmässige Halle (Wand 72 … 96 m von der Mitte, Decke über dem Brett mindestens 35,6 m
   hoch, je Richtung eine eigene Superellipse), geradeaus ein Ausgang ins Tageslicht, schräg hinten ein dunkler Gang mit

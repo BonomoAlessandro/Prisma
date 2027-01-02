@@ -147,6 +147,8 @@ def hangnetz(nseg, r):
 
 
 def build_hang():
+    """Ufer und Hang, von der Naht bis hinter den Rand eine geschlossene Fläche. Darauf steht nichts Gemaltes frei (keine Blöcke,
+    keine Säulen): Zwischen Naht und Schale (88 m) wandern die Ränder solcher Dinge beim Schwanken der Kamera falsch"""
     nseg = 4096; r = np.r_[np.arange(NAHT, 50, 0.13), np.arange(50, 112, 0.17), np.arange(112, AUSSEN, 1.0)]
     AZ, R, z, t, *rest, N = (q.reshape(-1, *q.shape[2:]) for q in hangnetz(nseg, r))
     X, Y = R * np.sin(np.radians(AZ)), R * np.cos(np.radians(AZ))
@@ -155,32 +157,6 @@ def build_hang():
     C[nah] = F.misch(see_mit_dunst(X[nah], Y[nah]), C[nah], smoothstep(-0.006, 0.006, t[nah]))
     gemalt('Hang', np.c_[X, Y, z], gitter(len(r), nseg), C)
     log('Hang', len(X), 'Ecken; höchster Punkt', round(float(z.max()), 1), 'm')
-
-
-def build_felsen():
-    """Blöcke am Ufer und unter den Abbruchkanten, im Panorama: unten warm vom See, oben kühl"""
-    rng = np.random.default_rng(33); V, D, C = [], [], []; P = F.PALETTE
-    orte = []
-    for az in (48, 71, 88, 116, 137, 152, 176, 198, 214, 236, 258, 279, 296, 322, 348, 26):
-        for j, b in enumerate((rng.uniform(2.2, 3.4), rng.uniform(1.2, 1.9), rng.uniform(0.7, 1.1), rng.uniform(0.5, 0.9))[:int(rng.integers(2, 5))]):
-            orte.append((az + (0, 3.2, -2.6, 5.1)[j] + rng.uniform(-0.6, 0.6), rng.uniform(-0.05, 0.03) + 0.02 * j, b))
-    for az, t in ((62, .40), (75, .36), (96, .58), (230, .50), (246, .48), (262, .52), (222, .70), (272, .66), (154, .44), (172, .42)):
-        for j in range(3):
-            orte.append((az + rng.uniform(-3, 3), t + rng.uniform(-0.05, 0.03), (1.7, 1.0, 0.7)[j] * rng.uniform(0.8, 1.2)))
-    for k, (az, t, b) in enumerate(orte):
-        p = F.ort(az, t); h = 0.55 * b; w = rng.uniform(0, 360)
-        v, d = W.block(k % 6)
-        M = np.array(__import__('mathutils').Matrix.Translation((p[0], p[1], p[2] - 0.18 * h)) @ __import__('mathutils').Matrix.Rotation(math.radians(w), 4, 'Z') @ __import__('mathutils').Matrix.Diagonal((b * 0.85, b * 0.85, h * 1.15, 1)))
-        v = (np.c_[v, np.ones(len(v))] @ M.T)[:, :3]; innen = np.array([-math.sin(math.radians(az)), -math.cos(math.radians(az)), 0])
-        nest = min(F.nester(), key=lambda n: np.linalg.norm(n['p'] - p)); weg = nest['p'] + [0, 0, 1] - p; nah = math.exp(-np.linalg.norm(weg) / 6.0)
-        for q, kante in W._fasen(v, d, 0.05 + 0.02 * b, F.STERN):
-            n = W._normal(q); stern = float(n @ F.STERN); wm = max((float(n @ innen) - 0.30) * (1.0 if t < 0.1 else 0.3), 1.6 * nah * float(n @ weg) / np.linalg.norm(weg))
-            c = (P['glutkante'] if wm > 0.35 else P['sternkante'] if stern > 0.6 else P['oben']) if kante else P['warm'] if wm > 0.45 else P['streif'] if wm > 0.22 else (P['oben'] if stern > 0.75 else P['seite']) if n[2] > 0.55 else P['seite'] if stern > 0.35 else P['abgewandt']
-            c = F.misch(c, P['dunst'] if t < 0.15 else P['sandmitte'], 0.16)
-            hoch = np.clip((q[:, 2] - p[2]) / max(h, 0.3), 0, 1)   # nach oben kühler
-            o = len(V); V += q.tolist(); C += list(F.misch(np.tile(c, (len(q), 1)), P['seite'], 0.45 * hoch * (n[2] < 0.55))); D += [[o, o + i, o + i + 1] for i in range(1, len(q) - 1)]
-    gemalt('Felsen Hang', V, D, np.array(C))
-    log('Felsen', len(orte))
 
 
 def build_ferne():
@@ -237,7 +213,7 @@ def lights():
 def build():
     sc().render.engine = 'CYCLES'
     _schatten()
-    world(); build_kulisse(); build_see(); build_hang(); build_felsen(); build_ferne(); lights(); S.cameras()
+    world(); build_kulisse(); build_see(); build_hang(); build_ferne(); lights(); S.cameras()
     log('gebaut')
 
 

@@ -8,7 +8,57 @@ import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.geometry import delaunay_2d_cdt
 
-LAGEN = {'haar': 0.060, 'saum': 0.060, 'schwefel': 0.060, 'ufer': 0.074, 'rand': 0.088, 'kern': 0.102, 'strich': 0.116, 'scholle': 0.116}   # m über dem See
+# m über dem See. Jede Lage hat ihre eigene Höhe: Zwei Flächen auf derselben streiten um die Tiefe und flackern mit der
+# Kamera (Wald, Ticket 07). Formen, die sich innerhalb einer Lage überdecken können, legt form() je 6 mm höher.
+LAGEN = {'haar': 0.036, 'saum': 0.048, 'riss': 0.060, 'ufer': 0.074, 'rand': 0.088, 'kern': 0.102, 'scholle': 0.116, 'schwefel': 0.120, 'strich': 0.120}
+
+
+def faecher(P):
+    """Dreiecke eines ebenen Vielecks (Nummern der Ecken), alle auf der Seite der Fläche. Ein Fächer ab der ersten Ecke
+    stimmt nur bei konvexen Flächen; an einer einspringenden Ecke legt er ein verkehrtes Dreieck in ein anderes, und das
+    Paar flackert. Darum die Startecke suchen, sonst Ohren abschneiden."""
+    P = np.asarray(P, float); n = len(P); N = np.cross(P, np.roll(P, -1, 0)).sum(0); N /= np.linalg.norm(N) + 1e-12
+    hoch = lambda a, b, c: float(np.cross(P[b] - P[a], P[c] - P[a]) @ N)
+    for s in range(n):
+        D = [[s, (s + i) % n, (s + i + 1) % n] for i in range(1, n - 1)]
+        if min(hoch(*d) for d in D) > -1e-7:
+            return D
+    rest, D = list(range(n)), []
+    while len(rest) > 3:
+        for k in range(len(rest)):
+            a, b, c = rest[k - 1], rest[k], rest[(k + 1) % len(rest)]
+            if hoch(a, b, c) > 0 and not any(min(hoch(a, b, q), hoch(b, c, q), hoch(c, a, q)) > 0 for q in rest if q not in (a, b, c)):
+                D.append([a, b, c]); rest.pop(k); break
+        else:
+            raise ValueError('Fläche lässt sich nicht zerlegen')
+    return D + [rest]
+
+
+def deckungsgleich(T, dicht=0.004, ab=2e-4):
+    """Paare von Dreiecken (T: n × 3 × 3), die in derselben Ebene liegen (näher als dicht, m) und sich überdecken (mehr als
+    ab, m²): Sie streiten um die Tiefe und flackern. Rückgabe [(i, j, Fläche)]"""
+    T = np.asarray(T, float); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); L = np.linalg.norm(N, axis=1); gut = np.flatnonzero(L > 4e-6)
+    T, N = T[gut], N[gut] / L[gut][:, None]; lo, hi = T.min(1) - dicht, T.max(1) + dicht; out = []
+    for i in range(len(T)):
+        k = i + 1 + np.flatnonzero((np.abs(N[i + 1:] @ N[i]) > 0.999) & (lo[i + 1:] < hi[i]).all(1) & (hi[i + 1:] > lo[i]).all(1))
+        if not len(k):
+            continue
+        for j in k[(np.abs((T[k] - T[i, 0]) @ N[i]) < dicht).all(1)]:
+            weg = int(np.abs(N[i]).argmax()); q = [a for a in range(3) if a != weg]; A, B = T[i][:, q], T[j][:, q]
+            A, B = (A if flaeche(A) > 0 else A[::-1]), (B if flaeche(B) > 0 else B[::-1]); S = list(A)
+            for a, b in zip(B, np.roll(B, -1, 0)):   # A auf B beschneiden
+                e = b - a; s = [e[0] * (p[1] - a[1]) - e[1] * (p[0] - a[0]) for p in S]; R = []
+                for m in range(len(S)):
+                    n = (m + 1) % len(S)
+                    if s[m] >= 0:
+                        R.append(S[m])
+                    if s[m] * s[n] < 0:
+                        R.append(S[m] + (S[n] - S[m]) * s[m] / (s[m] - s[n]))
+                S = R
+            f = flaeche(np.array(S)) / abs(N[i, weg]) if len(S) > 2 else 0
+            if f > ab:
+                out.append((int(gut[i]), int(gut[j]), f))
+    return out
 
 
 def hoehenlinien(W, x0, h):
@@ -94,6 +144,7 @@ class Kulisse:
         self.F, self.K = F, K
         self.V, self.C, self.G, self.D, self.art = [], [], [], [], []
         self.hoechste = []   # (r, z) der stehenden Dinge
+        self.formen = {}     # Zahl der kleinen Formen je Lage
 
     def dazu(self, V, D, C, art, G=None):
         o = len(self.V); V = np.asarray(V, float)
@@ -128,9 +179,11 @@ class Kulisse:
             print('   ', art, len(ringe), 'Ringe', len(v), 'Ecken', len(d), 'Dreiecke', flush=True)
 
     def form(self, R, farbe, art, G=None):
-        """Kleine flache Form (sternförmig um ihre Mitte)"""
+        """Kleine flache Form"""
         R = np.asarray(R, float); R = R if flaeche(R) > 0 else R[::-1]
-        self.dazu(np.c_[R, np.full(len(R), self.F.SEE + LAGEN[art])], [[0, i, i + 1] for i in range(1, len(R) - 1)], farbe, art, G)
+        k = self.formen[art] = self.formen.get(art, -1) + 1
+        P = np.c_[R, np.full(len(R), self.F.SEE + LAGEN[art] + 0.006 * k)]
+        self.dazu(P, faecher(P), farbe, art, G)
 
     def schlieren(self):
         """Fliessen im Glutauge: lange, spitze Striche im Kern, längs der grossen Achse"""
@@ -159,7 +212,7 @@ class Kulisse:
                 if min(f.d.min(), f.haar.min()) < 0.25:
                     continue
                 V = np.r_[M[:1], (M - b)[1:4], M[4:], (M + b)[3:0:-1]]
-                self.dazu(np.c_[V, np.full(8, F.SEE + LAGEN['haar'])], [[0, 1, 7], [1, 6, 7], [1, 2, 6], [2, 5, 6], [2, 3, 5], [3, 4, 5]], F.PALETTE['riss'] if r < 18 else F.PALETTE['erloschen'], 'haar')
+                self.dazu(np.c_[V, np.full(8, F.SEE + LAGEN['riss'])], [[0, 1, 7], [1, 6, 7], [1, 2, 6], [2, 5, 6], [2, 3, 5], [3, 4, 5]], F.PALETTE['riss'] if r < 18 else F.PALETTE['erloschen'], 'riss')
 
     def schwefel(self, az, r, n, weit, seed):
         F = self.F; rng = np.random.default_rng(seed); c = F.pol(az, r)
@@ -197,7 +250,7 @@ class Kulisse:
                 c = F.misch(c, P['altmitte'], daempfen)
             t = np.clip((p[:, 2] - F.SEE) / 1.1, 0, 1)   # am Fuss: warm heller, sonst dunkler
             C = F.misch(np.tile(c, (len(p), 1)), P['glutkante'] if w > 0.48 and not kante else P['warm'] if f0.d[k] < 0.3 and not kante else P['fuge'], (0.40 if w > 0.48 else 0.30) * (1 - t) * (n[2] < 0.6))
-            self.dazu(p, [[0, i, i + 1] for i in range(1, len(p) - 1)], C, art)
+            self.dazu(p, faecher(p), C, art)
         r = np.hypot(M[:, 0], M[:, 1]); z = np.array([p[:, 2].max() for p, _ in teile]); self.hoechste += list(zip(r, z))
 
     def block(self, az, r, b, h, w, nr, seed=0, daempfen=0.0):
@@ -206,7 +259,14 @@ class Kulisse:
         M = np.array(Matrix.Translation((x, y, F.SEE - 0.10 * h)) @ Matrix.Rotation(math.radians(w), 4, 'Z') @ Matrix.Diagonal((b * 0.85, b * 0.85, h * 1.1, 1)))
         V = (np.c_[V, np.ones(len(V))] @ M.T)[:, :3]
         richtung = F.STERN
-        teile = K._fasen(V, D, 0.05 + 0.02 * b, richtung) if nr is not None and b >= 1.2 else [(V[d], False) for d in D]
+        teile = [(V[d], False) for d in D]
+        for schmal in (1, 0.7, 0.45, 0.25) if nr is not None and b >= 1.2 else ():   # eine zu breite Fase klappt an kurzen Kanten über die Nachbarfläche
+            mit = K._fasen(V, D, schmal * (0.05 + 0.02 * b), richtung)
+            try:
+                if not deckungsgleich([p[d] for p, _ in mit for d in faecher(p)]):
+                    teile = mit; break
+            except ValueError:
+                pass
         self.malen([(p if K._normal(p)[2] > -0.5 else p[::-1], k) for p, k in teile], daempfen)
 
     def saeulen(self, az, r, anzahl, seed):
@@ -258,10 +318,14 @@ class Kulisse:
             rr = np.interp(h, H, R) * 1.13 + ab; return np.r_[c + rr * vor + s * seit, F.SEE + h]
         for g, farbe, ab in ((1.35, 'ufer', 0.03), (1.0, 'glutrand', 0.05), (0.66, 'glut', 0.07)):
             T = np.array([an(0.62 + g * dh, g * s, ab) for dh, s in ((-0.44, 0.0), (-0.30, 0.19), (-0.06, 0.16), (0.22, 0.07), (0.50, 0.0), (0.20, -0.08), (-0.08, -0.14), (-0.31, -0.17))])
-            self.dazu(T, [[0, i, i + 1] for i in range(1, 7)], F.PALETTE[farbe], 'spalt', np.tile((0.0 if farbe == 'ufer' else 1.0, 0.4), (8, 1)))
+            self.dazu(T, faecher(T), F.PALETTE[farbe], 'spalt', np.tile((0.0 if farbe == 'ufer' else 1.0, 0.4), (8, 1)))
 
     def arrays(self):
         """Ecken, Dreiecke, Farben (Szenenwerte), Glut, Art; obere Lagen zuerst (verdeckte Pixel fallen früh weg)"""
-        rang = {a: -k for k, a in enumerate(('fels', 'spalt', 'scholle', 'strich', 'kern', 'rand', 'ufer', 'saum', 'schwefel', 'haar'))}
+        rang = {a: -k for k, a in enumerate(('fels', 'spalt', 'strich', 'schwefel', 'scholle', 'kern', 'rand', 'ufer', 'riss', 'saum', 'haar'))}
         D = [self.D[i] for i in sorted(range(len(self.D)), key=lambda i: -rang[self.art[i]])]
-        return np.array(self.V), np.array(D), self.F.szenenwert(np.array(self.C)), np.array(self.G), np.array(self.art)
+        V = np.array(self.V); D = [d for d in D if np.linalg.norm(np.cross(V[d[1]] - V[d[0]], V[d[2]] - V[d[0]])) > 4e-6]   # entartete weg
+        doppelt = [p for p in deckungsgleich(V[np.array(D)]) if V[D[p[0]]][:, 2].max() > self.F.SEE]   # unter dem See sieht man nichts
+        if doppelt:
+            raise ValueError(f'Kulisse: {len(doppelt)} deckungsgleiche Paare, das erste bei {V[D[doppelt[0][0]][0]].round(2)}')
+        return V, np.array(D), self.F.szenenwert(np.array(self.C)), np.array(self.G), np.array(self.art)

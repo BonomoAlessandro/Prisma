@@ -298,7 +298,8 @@ def felder(x, y, n=None):
         di = oval(xn, yn, *F)
         d[nah] = _smin(d[nah], di, 0.26); hw[nah] = np.maximum(hw[nah], 0.62 * F[3] * smoothstep(0.9, -0.5, di))   # stetig, sonst endet der Kern an einer Schnittkante
     # Ufer: links und rechts für sich gebrochen, an schmalen Stellen weniger
-    d[nah] += np.minimum(0.13, 0.40 * hw[nah]) * kantig(xn, yn, 1.25, 5)
+    # (gemittelt: an den Grenzen der ebenen Stücke eine kurze Schräge statt eines Sprungs, sonst steht dort eine Treppe)
+    d[nah] += np.minimum(0.13, 0.40 * hw[nah]) * sum(kantig(xn + a, yn + b, 1.25, 5) for a, b in ((0, 0), (0.11, 0.05), (-0.11, -0.05), (-0.05, 0.11), (0.05, -0.11))) / 5
     f.scholle = np.full(len(x), 99.0)
     for S in SCHOLLEN:
         f.scholle[nah] = np.minimum(f.scholle[nah], oval(xn, yn, *S))
@@ -531,9 +532,11 @@ def hang(az, r):
         br = b * (0.22 + 0.60 * u)
         s = np.maximum(0, 1 - np.abs(w) / br)
         auf = smoothstep(0.02, 0.30, u) * (1 - (0.0 if kerbe else 0.85) * smoothstep(0.62, 0.95, u))
-        z = z - 0.8 * tief * auf * s ** 1.15
+        # runde Mulde, höchstens 1,7 m tief: Steile Wangen sind für das Netz des Panoramas ein Tiefensprung und wandern
+        # beim Schwanken der Kamera falsch (Wald, Ticket 07); die Rinne trägt vor allem ihre Farbe
+        z = z - 0.47 * tief * auf * s * s * (3 - 2 * s)
         # Fächer an der Mündung
-        z = z + 0.55 * tief * np.exp(-(w / (2.2 * b)) ** 2) * np.exp(-((u - 0.06) / 0.075) ** 2)
+        z = z + 0.33 * tief * np.exp(-(w / (2.2 * b)) ** 2) * np.exp(-((u - 0.06) / 0.075) ** 2)
         rinne = np.maximum(rinne, auf * smoothstep(0.62, 0.90, s))
     z = z + (0.55 * _um(az, r, N3, 9.0) + 0.22 * _um(az, r, N4, 3.6)) * smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.9, u)
     z = SEE + np.where(t <= 0, 0.0, z)
