@@ -1,7 +1,9 @@
 # Skybox Vulkan im Strandstil: Spec
 
-Status: Konzept fertig (Art Direction Fassung 3, Szene und Technik Fassung 2). **Die Umsetzung beginnt erst auf das
-Go des Nutzers** (1.1.2027, wörtlich: «starte erst wenn ich das go gebe»), auch nicht mit Etappe 0.
+Status: in Umsetzung. Das Go des Nutzers kam am 2.1.2027 («du kannst parallel mit dem vulkan starten, aber der wald
+sollte vorrang haben»). Eigener Branch `feature/skybox-vulkan` in der Arbeitskopie `C:\workspace\custom\prisma-vulkan`,
+abgezweigt vom Wald-Branch. **Der Wald hat Vorrang:** Läufe des Vulkans über `tools/leise.sh` mit `LEISE_VORRANG=900`,
+Blender rendert erst, wenn die Orchestrierung es freigibt. Tickets unter `issues/`.
 
 Zweite Welt des Vorhabens «Skyboxen im Strandstil» (erste: Wald, `../skybox-wald/`). Konzepte:
 `konzept-art-direction.md` (AD), `konzept-szene-technik.md` (ST), `eckwerte.md`. Wo sich die Konzepte widersprechen,
@@ -72,7 +74,7 @@ Die Ruhe-Bildrate 30 (ADR 0009) bleibt ungestört (aus dem Code gelesen; der Rev
 ## Ablauf
 
 Wie beim Wald, mit dessen Lehren: früh ins Spiel, Prüfung an Spielbildern vor dem Endrendern, Fable prüft, Opus setzt
-um. Eigener Branch `feature/skybox-vulkan`, abgezweigt, sobald der Wald fertig gerendert ist. Geschätzt 6 bis 8
+um. Eigener Branch `feature/skybox-vulkan` (siehe Status). Geschätzt 6 bis 8
 Stunden, davon 3 bis 4 Stunden Blender.
 
 **Etappe 0 zuerst, am alten Vulkan und nur über Daten:** gültige Basis messen; `pulse`, zwei Ebenen `fireNests` und
