@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
-import { loadSkies, checkSkies, layerTypes, boardTypes, codeSkies, orphans, runCode } from '../tools/sky-schema.mjs';
+import { loadSkies, checkSkies, layerTypes, boardTypes, codeSkies, lavaBytes, orphans, runCode } from '../tools/sky-schema.mjs';
 import { baue } from '../tools/spielserver.mjs';
 import { module, spielQuelltext, zerlege } from '../tools/seitenmodule.mjs';
 import * as L from '../src/logik.js';
@@ -2412,7 +2412,7 @@ console.log('Offline');
     // im Register muss sie nicht stehen
     const pool = {
       type: 'lavaPool', level: -9, lift: 0.25, radius: 29, fade: 2.5, seed: 23, calm: [6, 15, 0.6],
-      plates: { scale: 4.2, drift: [0.08, 0.03], churn: 0.05, crack: 0.06, fine: 0.45 },
+      plates: { scale: 4.2, drift: [0.08, 0.03], crack: 0.06, fine: 0.45, tile: [512, 8], bend: [0.3, 1.6, 0.12] },
       heat: [[0.88, 0.38, 0.06], [0.74, 0.14, 0.022], [0.27, 0.02, 0.007]],
       crust: [[0.022, 0.018, 0.020], [0.040, 0.032, 0.034]],
       bursts: { count: 12, ring: [9, 19], size: [0.6, 1.3], period: [5, 11] },
@@ -2427,6 +2427,13 @@ console.log('Offline');
     assert.ok(errorsWith({ fade: pool.radius }).some((e) => /fade/.test(e)), 'Rand');
     assert.ok(errorsWith({ bursts: undefined }).some((e) => /bursts/.test(e)), 'Blasen');
     assert.ok(errorsWith({ plates: { ...pool.plates, crack: 0.7 } }).some((e) => /plates/.test(e)), 'Risse');
+    // Muster aus Texturen: Zelltextur als Zweierpotenz (WebGL1), fein genug für die Risse; Verformen. Ohne Angabe die Vorgabe
+    assert.deepEqual(errorsWith({ plates: { ...pool.plates, tile: undefined, bend: undefined, churn: 0.05 } }), [], 'tile, bend freiwillig, churn erlaubt');
+    for (const falsch of [{ tile: [500, 8] }, { tile: [2048, 8] }, { tile: [256, 16] }, { tile: [512] }, { crack: 0.015 }, { bend: [0, 1.6, 0.12] }, { bend: [0.3, 1.6] }]) {
+      assert.ok(errorsWith({ plates: { ...pool.plates, ...falsch } }).some((e) => /plates/.test(e)), JSON.stringify(falsch));
+    }
+    assert.equal(lavaBytes([pool]), 512 * 512 * 4 / 3 + 2 * 256 * 256 * 4 + 512 * 512 * 4, 'gerechnete Texturen zählen mit');
+    assert.equal(lavaBytes([{ type: 'bakedMesh' }]), 0);
     assert.ok(errorsWith({ bursts: { ...pool.bursts, ring: [20, 10] } }).some((e) => /bursts/.test(e)), 'Blasenring');
     // Lava am Fels: die Felsbrocken aus bakedMesh, Stau, Saum und wegtreibende Glut innerhalb der Karte, Widerschein bis 1
     assert.deepEqual(errorsWith({ shore: undefined }), [], 'Lava am Fels ist freiwillig');
@@ -2444,22 +2451,22 @@ console.log('Offline');
   });
   test('Skyboxen: Muster des Lavasees (src/lavamuster.js) – kacheln nahtlos, Abstand an den Zellgrenzen 0, gleicher seed gleiche Bytes', () => {
     const fertig = (steps) => { let r; do r = steps.next(); while (!r.done); return r.value; };
-    const N = 128, Z = 8, cell = fertig(LAVA.cellTile(N, Z, 23)), noise = fertig(LAVA.noiseTile(N, 23)), warp = fertig(LAVA.warpTile(N, 23));
-    const at = (t, x, y, c) => t[((y + N) % N * N + (x + N) % N) * 4 + c];
+    const N = 128, Z = 8, { dist, cell } = fertig(LAVA.cellTile(N, Z, 23)), noise = fertig(LAVA.noiseTile(N, 23)), warp = fertig(LAVA.warpTile(N, 23));
+    const at = (t, x, y, c, kanaele = 4) => t[((y + N) % N * N + (x + N) % N) * kanaele + c];
     // Zellen: Der Abstand ändert sich von Texel zu Texel höchstens um ein Texel, auch über den Rand der Kachel; liegt eine
     // Zellgrenze dazwischen, sind beide zusammen höchstens ein Texel von ihr weg
     const texel = Z / N / LAVA.CELL_REACH * 255;
     let grenzen = 0, hoch = 0;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) for (const [dx, dy] of [[1, 0], [0, 1]]) {
-      const a = at(cell, x, y, 0), b = at(cell, x + dx, y + dy, 0), wo = `Texel ${x}, ${y}`;
+      const a = at(dist, x, y, 0, 1), b = at(dist, x + dx, y + dy, 0, 1), wo = `Texel ${x}, ${y}`;
       hoch = Math.max(hoch, a);
       assert.ok(Math.abs(a - b) <= texel + 1, `${wo}: Sprung ${a} → ${b}`);
-      if (at(cell, x, y, 1) === at(cell, x + dx, y + dy, 1)) continue;
+      if (at(cell, x, y, 0, 1) === at(cell, x + dx, y + dy, 0, 1)) continue;
       grenzen++;
       assert.ok(a + b <= texel + 1, `${wo}: an der Zellgrenze ${a} und ${b}`);
     }
     assert.ok(grenzen > N * Z && hoch > 200, `${grenzen} Grenzen, grösster Abstand ${hoch}`);
-    assert.equal(new Set(Array.from({ length: N * N }, (_, i) => cell[i * 4 + 1])).size, Z * Z, 'je Zelle eine eigene Kennung');
+    assert.equal(new Set(cell).size, Z * Z, 'je Zelle eine eigene Kennung');
     // Rauschen: G ist R um (37, 17) versetzt, über den Rand hinweg (darauf baut das Rauschen in 3D im Shader)
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) assert.equal(at(noise, x, y, 1), at(noise, x + 37, y + 17, 0));
     // Verzerrung: über den Rand kein grösserer Sprung als im Innern, Mittel um 127,5
@@ -2474,7 +2481,7 @@ console.log('Offline');
       assert.ok(rand <= innen, `Kanal ${c}: am Rand ${rand}, innen ${innen}`);
       assert.ok(Math.abs(summe / (N * N) - 127.5) < 20, `Kanal ${c}: Mittel ${summe / (N * N)}`);
     }
-    for (const [name, steps, gut] of [['cellTile', (s) => LAVA.cellTile(N, Z, s), cell], ['noiseTile', (s) => LAVA.noiseTile(N, s), noise], ['warpTile', (s) => LAVA.warpTile(N, s), warp]]) {
+    for (const [name, steps, gut] of [['cellTile', (s) => LAVA.cellTile(N, Z, s), { dist, cell }], ['noiseTile', (s) => LAVA.noiseTile(N, s), noise], ['warpTile', (s) => LAVA.warpTile(N, s), warp]]) {
       assert.deepEqual(fertig(steps(23)), gut, `${name}: gleicher seed`);
       assert.notDeepEqual(fertig(steps(24)), gut, `${name}: anderer seed`);
     }

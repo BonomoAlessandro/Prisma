@@ -19,7 +19,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync
 import { dirname, join, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { SKY_FORMAT, loadSkies, checkSkies, layerTypes, boardTypes, codeSkies } from '../sky-schema.mjs';
+import { SKY_FORMAT, loadSkies, checkSkies, layerTypes, boardTypes, codeSkies, lavaBytes } from '../sky-schema.mjs';
 import { spielQuelltext } from '../seitenmodule.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,9 +52,9 @@ function size(file) {
   }
   throw new Error(`${file}: Grösse nicht gefunden`);
 }
-/** Grafikspeicher von Texturen mit Mipmaps (RGBA 8 Bit), dazu masks ohne Mipmaps */
+/** Grafikspeicher von Texturen mit Mipmaps (RGBA 8 Bit), dazu masks ohne Mipmaps und computed Bytes, die das Spiel rechnet */
 const texels = (files) => files.reduce((s, f) => { const [w, h] = size(f); return s + w * h; }, 0);
-const gpuMB = (files, masks = []) => Math.ceil((texels(files) * 4 * 4 / 3 + texels(masks) * 4) / 2 ** 20);
+const gpuMB = (files, masks = [], computed = 0) => Math.ceil((texels(files) * 4 * 4 / 3 + texels(masks) * 4 + computed) / 2 ** 20);
 
 // Nahe Objekte (trees.json): Modelle und Instanzen; der Nebel der Szene gehört ins Register (mehrere Ebenen lesen ihn)
 const treesFile = join(src, 'trees.json');
@@ -89,7 +89,7 @@ const files = [
   // vorab: false in skybox.json – das ganze Bild erst beim ersten Gebrauch laden (wie die Streifen), nicht beim
   // Installieren (BUDGET.precacheBytes in tools/sky-schema.mjs)
   { role: 'base', file: `${id}/base.${rev}.js`, device: 'all', precache: author.vorab ?? true, js: partJs('base', base),
-    gpuMB: gpuMB([cfg.full, ...layerImages], cfg.watermask ? [cfg.watermask] : []) },
+    gpuMB: gpuMB([cfg.full, ...layerImages], cfg.watermask ? [cfg.watermask] : [], lavaBytes(author.layers)) },
   { role: 'bands', file: `${id}/hd.${rev}.js`, device: 'desktop', precache: false, js: partJs('bands', hd),
     gpuMB: gpuMB([...cfg.bands.map((b) => b.file), ...hdImages]) },
 ];

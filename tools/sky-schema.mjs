@@ -77,6 +77,15 @@ const isColor = (v) => isVec(v) && v.every((x) => x >= 0);
 const isPlantLight = (v) => Array.isArray(v?.sh) && v.sh.length === 9 && v.sh.every((c) => isVec(c)) && isColor(v.sun)
   && isColor(v.emit) && isNum(v.translucent) && v.airDist > 0 && isNum(v.paint?.exposure) && isNum(v.paint?.saturation)
   && isColor(v.paint?.shadow) && isColor(v.paint?.light);
+/** Zelltextur des Lavasees: [Kante in Texeln, Zellen je Kante] (Vorgabe wie lavaPool in src/seite/himmel/skybox.js) */
+const lavaTile = (plates) => plates?.tile ?? [512, 8];
+/**
+ * Bytes im Grafikspeicher, die das Spiel für die Ebenen lavaPool selbst rechnet (src/lavamuster.js): Zelltextur mit
+ * Mipmaps (1 Byte je Texel), Rauschen und Verzerrung je 256² und mit shore die Karte des Ufers (rockOutline, höchstens
+ * 512²), diese RGBA
+ */
+export const lavaBytes = (layers = []) => layers.filter((l) => l.type === 'lavaPool')
+  .reduce((s, l) => s + lavaTile(l.plates)[0] ** 2 * 4 / 3 + 2 * 256 ** 2 * 4 + (l.shore ? 512 ** 2 * 4 : 0), 0);
 const isInt = (v) => Number.isInteger(v) && v > 0;
 const isPos = (v) => isNum(v) && v > 0;
 /** [von, bis] mit 0 < von <= bis */
@@ -147,8 +156,15 @@ const LAYER_PARAMS = {
   lavaPool: {
     level: isNum, lift: (v) => isNum(v) && v >= 0, radius: isPos, fade: isPos, seed: isNum,
     calm: (v) => isVec(v) && v[0] >= 0 && v[1] > v[0] && v[2] >= 0 && v[2] <= 1,
-    plates: (v) => isPos(v?.scale) && isVec(v.drift, 2) && isNum(v.churn) && isNum(v.crack) && v.crack > 0
-      && v.crack < 0.5 && isNum(v.fine) && v.fine >= 0 && v.fine <= 1,
+    // optional: tile [Kante der Zelltextur (Zweierpotenz bis 1024, kachelt auch in WebGL1), Zellen je Kante (bis 16), je
+    // Zelle mindestens 32 Texel, die Risse breiter als ein Texel], bend [Frequenz 1/m, Ausschlag m, Tempo]: so verformen
+    // sich die Platten; churn (früher das Wandern der Zellpunkte) darf noch stehen und wirkt nicht mehr
+    plates: (v) => isPos(v?.scale) && isVec(v.drift, 2) && (v.churn === undefined || isNum(v.churn)) && isNum(v.crack)
+      && v.crack > 0 && v.crack < 0.4 && isNum(v.fine) && v.fine >= 0 && v.fine <= 1
+      && (v.tile === undefined || (isVec(v.tile, 2) && v.tile.every(isInt) && (v.tile[0] & (v.tile[0] - 1)) === 0
+        && v.tile[0] <= 1024 && v.tile[1] <= 16 && v.tile[0] >= 32 * v.tile[1]))
+      && v.crack * 0.8 > lavaTile(v)[1] / lavaTile(v)[0]
+      && (v.bend === undefined || (isVec(v.bend) && v.bend[0] > 0 && v.bend[1] >= 0)),
     heat: isGlow(3), crust: (v) => Array.isArray(v) && v.length === 2 && v.every(isColor),
     bursts: (v) => isInt(v?.count) && v.count <= 32 && isRange(v.ring) && isRange(v.size) && isRange(v.period),
     spatter: (v) => Number.isInteger(v?.count) && v.count >= 0 && isPos(v.height) && isPos(v.size) && isBright(v.color),

@@ -53,9 +53,9 @@ try {
     console.log('Bild:', join(out, `${name}_${key}.png`));
   }
 } catch (e) { ok = false; console.error('FEHLGESCHLAGEN', e.message); }
-const relevant = logs.filter((l) => !/GPU stall|swiftshader|WebGL-|Automatic fallback/i.test(l));
+const relevant = logs.filter((l) => /GL_INVALID|INVALID_/.test(l) || !/GPU stall|swiftshader|WebGL-|Automatic fallback/i.test(l));
 console.log(relevant.length ? 'Konsole:\n  ' + relevant.slice(0, 20).join('\n  ') : 'Konsole: keine Meldungen');
-if (relevant.some((l) => /\[exception\]|\[error\]|THREE\.WebGLProgram|ausgelassen/.test(l))) ok = false;
+if (relevant.some((l) => /INVALID_|\[exception\]|\[error\]|THREE\.WebGLProgram|ausgelassen/.test(l))) ok = false;
 await close();
 await spiel.close();
 process.exit(ok ? 0 : 1);

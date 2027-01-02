@@ -12,8 +12,9 @@ const alle = [];
 const see = alle.filter((o) => o.isMesh && o.material?.uniforms?.uBursts);          // Scheibe bzw. Kern und Ring
 const fels = alle.find((o) => o.isMesh && o.renderOrder === -899);                   // Lava am Fels (lavaShore)
 const tropfen = alle.find((o) => o.isPoints && o.geometry.attributes.aVel);           // Spritzer und Funken des Sees
-if (!see.length) throw new Error('kein Lavasee im Bild (lavaPool)');
-const uZeit = see[0].material.uniforms.uTime;
+if (!see.length && !ARG.ohneSee) throw new Error('kein Lavasee im Bild (lavaPool)');
+// ohneSee (nur bilder): andere Himmel, etwa um zwei Stände zu vergleichen; die Spielzeit hält dann ?t= fest
+const uZeit = see[0]?.material.uniforms.uTime ?? { value: 0 };
 const pano = alle.find((o) => o.isMesh && o.renderOrder === -1000 && o.parent?.visible);
 
 const ziel = new THREE.Vector3();
@@ -34,7 +35,7 @@ const bild = (t, lage) => { stelle(...lage); uZeit.value = t; composer.render(1 
 const zeige = (list, an) => { for (const o of list) if (o) o.visible = an; };
 /**
  * Seefläche als Maske: Pixel, die der See ändert (mit und ohne ihn, Summe der Kanäle über ab). Gleich wie die Maske, mit
- * der die Sollwerte entstanden sind; ganz dunkle Kruste gleich dem Grund fällt heraus (unter 1 % der Fläche).
+ * der die Sollwerte entstanden sind; Kruste, die so dunkel ist wie der Grund darunter, fällt heraus.
  */
 const seeMaske = (t, lage, ab = 4) => {
   const mit = bild(t, lage);

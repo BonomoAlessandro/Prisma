@@ -1,19 +1,20 @@
 // Kachelbare Muster für den Lavasee (Ebene lavaPool in src/seite/himmel/skybox.js, Ticket 04 von .scratch/skybox-vulkan/):
 // Was der Shader früher je Bildpunkt rechnete (Zellgitter, Rauschen, Verzerrung), rechnen diese drei Funktionen einmal
-// beim Laden. Ergebnis je ein Uint8Array (RGBA, Zeile 0 bei v = 0) für eine Textur mit Wiederholung. Reine Funktionen ohne
-// THREE und ohne Seite, als Generatoren (sliced in src/seite/szene.js): yield nach wenigen Zeilen, kein Häppchen über
-// 4 ms am Desktop. Gleiche Werte bei gleichem seed (geprüft in tests/logic.test.mjs).
+// beim Laden. Ergebnis: Uint8Array (Zeile 0 bei v = 0) für Texturen mit Wiederholung. Reine Funktionen ohne THREE
+// und ohne Seite, als Generatoren (sliced in src/seite/szene.js): yield nach wenigen Zeilen, kein Häppchen über 4 ms am
+// Desktop. Gleiche Werte bei gleichem seed (geprüft in tests/logic.test.mjs).
 import { mulberry32 } from './zufall.js';
 
-/** So weit von der Zellgrenze (in Zellen) steht Rot auf 255 (cellTile) */
+/** So weit von der Zellgrenze (in Zellen) steht der Abstand auf 255 (cellTile) */
 const CELL_REACH = 0.4;
 
 const mod = (a, n) => ((a % n) + n) % n;
 
 /**
- * Zellgitter (Platten der Kruste) auf size × size Texeln, cells × cells Zellen je Kachel: R Abstand zur nächsten
- * Zellgrenze (0 … CELL_REACH Zellen auf 0 … 255), G Kennung der Zelle (bis 256 Zellen je Zelle eine eigene). Jede Zelle
- * hat einen Punkt im Abstand bis 0,4 um ihre Mitte; die Zellgrenzen liegen in der Mitte zwischen zwei Punkten.
+ * Zellgitter (Platten der Kruste) auf size × size Texeln, cells × cells Zellen je Kachel, je ein Byte je Texel: dist
+ * Abstand zur nächsten Zellgrenze (0 … CELL_REACH Zellen auf 0 … 255), cell Kennung der Zelle (bis 256 Zellen je Zelle
+ * eine eigene). Jede Zelle hat einen Punkt im Abstand bis 0,4 um ihre Mitte; die Zellgrenzen liegen in der Mitte
+ * zwischen zwei Punkten.
  */
 function* cellTile(size, cells, seed) {
   const rand = mulberry32(seed), n = cells * cells;
@@ -29,7 +30,7 @@ function* cellTile(size, cells, seed) {
     const c = mod(j - 3, cells) * cells + mod(i - 3, cells), k = j * w + i;
     px[k] = i - 3 + ox[c]; py[k] = j - 3 + oy[c]; pid[k] = id[c];
   }
-  const data = new Uint8Array(size * size * 4);
+  const dist = new Uint8Array(size * size), cell = new Uint8Array(size * size);
   for (let y = 0; y < size; y++) {
     const v = (y + 0.5) / size * cells, row = (Math.floor(v) + 3) * w + 3;
     for (let x = 0; x < size; x++) {
@@ -48,18 +49,16 @@ function* cellTile(size, cells, seed) {
         const e = 0.5 * ((mx + rx) * ex + (my + ry) * ey) / Math.sqrt(ex * ex + ey * ey);
         if (e < edge) edge = e;
       }
-      const o = (y * size + x) * 4;
-      data[o] = Math.round(Math.max(0, edge) / CELL_REACH * 255);
-      data[o + 1] = pid[k];
-      data[o + 3] = 255;
+      dist[y * size + x] = Math.round(Math.max(0, edge) / CELL_REACH * 255);
+      cell[y * size + x] = pid[k];
     }
     yield; // je Zeile: Die ersten laufen, bevor der Browser den Code übersetzt hat, rund zehnmal so langsam
   }
-  return data;
+  return { dist, cell };
 }
 
 /**
- * Zufall je Gitterpunkt auf size × size Texeln: R Zufall, G derselbe um (37, 17) versetzt, B ein zweiter. Weich
+ * Zufall je Gitterpunkt auf size × size Texeln (RGBA): R Zufall, G derselbe um (37, 17) versetzt, B ein zweiter. Weich
  * abgetastet gibt ein Zugriff ein Rauschen in 3D (R und G sind zwei Nachbarn in z) oder zwei Felder in 2D (R und B).
  */
 function* noiseTile(size, seed) {
@@ -83,12 +82,15 @@ function* noiseTile(size, seed) {
   return data;
 }
 
-/** Oktaven der Verzerrung: [Gitterzellen je Kachel, Gewicht]; zusammen 1. Grob wie fbm3 (GLSL_NOISE), weich eine Oktave */
-const WARP_ROUGH = [[16, 4 / 7], [32, 2 / 7], [64, 1 / 7]], WARP_SOFT = [[16, 1]];
+/**
+ * Oktaven der Verzerrung: [Gitterzellen je Kachel, Gewicht], zusammen 1. Grob: die zwei ersten von fbm3 (GLSL_NOISE). Die
+ * dritte rechnet der Shader aus noiseTile: Aus dieser Textur bekämen die Risse Knicke (zu wenige Texel je Gitterzelle).
+ */
+const WARP_ROUGH = [[8, 2 / 3], [16, 1 / 3]], WARP_SOFT = [[16, 1]];
 
 /**
- * Verzerrung auf size × size Texeln: R und G zwei unabhängige Felder aus drei Oktaven Rauschen (16, 32, 64 Gitterzellen je
- * Kachel), B und A zwei weiche mit einer Oktave, alle 0 … 255 um die Mitte 127,5.
+ * Verzerrung auf size × size Texeln (RGBA): R und G zwei unabhängige Felder aus zwei Oktaven Rauschen (8 und 16 Gitterzellen je
+ * Kachel), B und A zwei mit einer Oktave (16), alle 0 … 255 um die Mitte 127,5.
  */
 function* warpTile(size, seed) {
   const rand = mulberry32(seed), data = new Uint8Array(size * size * 4);

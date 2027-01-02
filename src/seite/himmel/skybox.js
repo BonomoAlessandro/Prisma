@@ -14,6 +14,7 @@ import { story } from '../geschichte/geschichte.js';
 import { adaptiveResolution, clock } from '../aufloesung.js';
 import { mulberry32 } from '../../zufall.js';
 import { decode } from '../../himmelbild.js';
+import { CELL_REACH, cellTile, noiseTile, warpTile } from '../../lavamuster.js';
 import { alsGlobal } from '../testschnittstelle.ts';
 
 /* =====================================================================
@@ -41,9 +42,9 @@ import { alsGlobal } from '../testschnittstelle.ts';
    Strand (beach): Abend am Meer, das Brett über einer türkisen Lagune vor dem Strand; nahe Palmen, Bäume und Büsche
    als 3D-Modelle, beleuchtet und gemalt wie im Panorama (paintedInstances, mit Pinsel), Wellen, Schaum und Glitzern
    ums Brett (waterSurface), Fische (fishSchools), nahe Felsen (bakedMesh).
-   Vulkan (volcano): Nacht in einem Krater, das Brett über einem Lavasee aus grossen Krustenplatten; Glutfugen, Säulen und
-   Blöcke zeichnet das Spiel als ein Modell (paintedInstances, die Glut atmet: pulse), dazu die Flammen der Feuernester am
-   Hang und Funken (fireNests). lavaPool, lavaShore und bakedMesh gehören zur alten Fassung, die packbar bleibt.
+   Vulkan (volcano): Nacht in einem Trichter aus Sand wie dem Gaskrater Darvaza; der Lavasee unter dem Brett (lavaPool,
+   Muster aus src/lavamuster.js), Felsbrocken darin (bakedMesh) und die Flammen der Feuernester auf der Böschung
+   (fireNests) zeichnet das Spiel bewegt.
    ===================================================================== */
 
 const SKY_FORMAT = 1; // Fassung des Registers, die das Spiel versteht (tools/sky-schema.mjs)
@@ -1437,7 +1438,12 @@ function mistSheets(ctx, opt) {
  * den Tiefentest gegen das Netz des Panoramas), Radius radius, am Rand über fade ins gemalte Panorama ausgeblendet.
  * Dunkle Krustenplatten (crust: zwei Töne) mit unregelmässigen, glühenden Rissen in zwei Grössen (plates: Platten
  * scale m, feinere Risse fine im Anteil der Platten, Breite crack im Anteil der Zelle); die Platten treiben (drift, m/s)
- * und verformen sich langsam (churn), die Risse öffnen und schliessen sich. Farbe der Glut nach Hitze (heat: Kern,
+ * und verbiegen sich (bend), die Risse öffnen und schliessen sich. Das Muster kommt aus drei kachelbaren Texturen, die
+ * das Spiel beim Aufbau rechnet (src/lavamuster.js; tile: Kante der Zelltextur, Zellen je Kante): Zellgitter, Rauschen und
+ * Verzerrung im Shader zu rechnen kostete rund das Siebenfache (.scratch/skybox-vulkan/konzept-szene-technik-3.md).
+ * Das Gitter ist fest: bend [Frequenz 1/m, Ausschlag m, Tempo] verformt die Platten (bis Ticket 04 wanderten dafür die
+ * Zellpunkte, churn; die Angabe bleibt erlaubt und wirkt nicht mehr). Ferne Risse, schmaler als ein Bildpunkt, zeichnet
+ * der See breiter und im selben Mass dunkler, sonst flimmern sie. Farbe der Glut nach Hitze (heat: Kern,
  * heiss, tief). Gasblasen (bursts: count Stellen im Ring ring, Radius size, Dauer period in s) wölben die Kruste auf,
  * ihre Risse glühen auf, dann reisst sie, Lava spritzt kurz hoch (spatter: Tropfen je Blase, Höhe height in m, Grösse
  * size) und kühlt wieder zu Kruste ab. Dazu Funken (sparks). Nahe beim Brett (calm: Radien, Faktor) glüht alles
@@ -1447,7 +1453,7 @@ function mistSheets(ctx, opt) {
  * Muster an ihn heran, auf so vielen m bricht sie fein), ein glühender Saum umgibt ihn (seam: Breite in m, von bis,
  * wandert und flackert), dort quillt Glut auf und treibt weg (well: Takt 1/s, Weg m), die Kruste daneben glimmt
  * (warm). Am Fels selbst leckt die Lava hoch (rise), die Lava scheint von unten an (under). Bis reach m weit weiss der
- * See, wo der nächste Fels ist; um die Felsen reicht er dazu über radius hinaus. Generator (sliced), wegen der Karte.
+ * See, wo der nächste Fels ist; um die Felsen reicht er dazu über radius hinaus. Generator (sliced): Karte und Muster.
  */
 function* lavaPool(ctx, opt) {
   const out = new THREE.Group();
@@ -1456,7 +1462,7 @@ function* lavaPool(ctx, opt) {
   if (shore) out.add(shore.rocks);
   const [calm0, calm1, calmK] = opt.calm;
   const [core, hot, deep] = opt.heat;
-  const pl = opt.plates, bu = opt.bursts, sp = opt.spatter;
+  const pl = { tile: [512, 8], bend: [0.3, 1.6, 0.12], ...opt.plates }, bu = opt.bursts, sp = opt.spatter;
   const rand = mulberry32(opt.seed);
   // Blasen: Ort, Dauer, Versatz (gemeinsam für Scheibe und Spritzer)
   const bursts = Array.from({ length: bu.count }, () => {
@@ -1466,11 +1472,32 @@ function* lavaPool(ctx, opt) {
   });
   const burstU = bursts.map((b) => new THREE.Vector4(b.x, b.z, b.period, b.offset));
   const sizeU = bursts.map((b) => b.size);
+  const tile = (data, size, format, mipmaps = false) => {
+    const t = new THREE.DataTexture(data, size, size, format);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+    t.generateMipmaps = mipmaps;
+    t.needsUpdate = true;
+    return t;
+  };
+  const oneByte = renderer.capabilities.isWebGL2 ? THREE.RedFormat : THREE.LuminanceFormat; // im Shader beide .r
+  const [cellSize, cellCount] = pl.tile, [bendFreq, bendBy, bendSpeed] = pl.bend;
+  const patterns = {
+    uCells: { value: tile((yield* cellTile(cellSize, cellCount, opt.seed)).dist, cellSize, oneByte, true) },
+    uNoise: { value: tile(yield* noiseTile(256, opt.seed + 1), 256, THREE.RGBAFormat) },
+    uWarp: { value: tile(yield* warpTile(256, opt.seed + 2), 256, THREE.RGBAFormat) },
+  };
+  // An der Zellgrenze kommt die Textur nur auf rund ein halbes Texel an 0 heran: sill abziehen; der Faktor full(Breite)
+  // stellt danach die Breite der Risse wieder her
+  const sill = 0.5 * cellCount / cellSize, full = (width) => glf(+(width / (width - sill)).toFixed(4));
+  const fine = pl.scale * 0.32, f5 = (v) => glf(+v.toFixed(7));
   const sh = opt.shore, outer = Math.max(opt.radius, shore?.extent ?? 0); // um die Felsen reicht der See weiter
   const disc = new THREE.Mesh(new THREE.CircleGeometry(outer, 160).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { ...ctx.uniforms, uBursts: { value: burstU }, uBurstR: { value: sizeU },
+    uniforms: { ...ctx.uniforms, ...patterns, uBursts: { value: burstU }, uBurstR: { value: sizeU },
       ...(shore ? { uShore: { value: shore.map } } : {}) },
     transparent: true, depthWrite: false,
+    extensions: { derivatives: true }, // fwidth in WebGL1
     vertexShader: `varying vec3 vPos;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -1481,29 +1508,24 @@ function* lavaPool(ctx, opt) {
         uniform vec4 uBursts[${bu.count}];
         uniform float uBurstR[${bu.count}];
         varying vec3 vPos;
+        uniform highp sampler2D uCells, uNoise, uWarp;
         ${shore ? 'uniform sampler2D uShore;' : ''}
-        ${GLSL_NOISE}
-        vec2 hash2(vec2 p) {
-          p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
-          return fract(sin(p) * 43758.5453);
+        // Rauschen wie noise in GLSL_NOISE, ein Zugriff: R und G der Textur sind zwei Nachbarn in z (noiseTile)
+        float noise(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          vec2 z = mod(vec2(37.0, 17.0) * mod(i.z, 256.0), 256.0);
+          vec2 n = texture2D(uNoise, (mod(i.xy, 256.0) + z + f.xy + 0.5) / 256.0).rg;
+          return mix(n.x, n.y, f.z);
         }
-        // Abstand zur nächsten Zellgrenze (Anteil der Zelle); die Zellpunkte kreisen langsam (die Platten verformen sich)
-        float cells(vec2 x, float t) {
-          vec2 n = floor(x), f = fract(x), mg = vec2(0.0), mr = vec2(0.0);
-          float md = 8.0;
-          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j)), o = 0.5 + 0.4 * sin(t + 6.2831 * hash2(n + g));
-            vec2 r = g + o - f;
-            float d = dot(r, r);
-            if (d < md) { md = d; mr = r; mg = g; }
-          }
-          md = 8.0;
-          for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-            vec2 g = mg + vec2(float(i), float(j)), o = 0.5 + 0.4 * sin(t + 6.2831 * hash2(n + g));
-            vec2 r = g + o - f;
-            if (dot(mr - r, mr - r) > 1e-5) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
-          }
-          return md;
+        vec2 noise2(vec2 x) { // zwei unabhängige Felder in 2D, ein Zugriff
+          vec2 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return texture2D(uNoise, (mod(i, 256.0) + f + 0.5) / 256.0).rb;
+        }
+        // Abstand zur nächsten Zellgrenze (Anteil der Zelle)
+        float cells(vec2 x, float k) {
+          return max(texture2D(uCells, x * ${f5(1 / cellCount)}).r * ${glf(CELL_REACH)} - ${f5(sill)}, 0.0) * k;
         }
         const vec3 CORE = ${glv(core)}, HOT = ${glv(hot)}, DEEP = ${glv(deep)};
         const vec3 CRUST0 = ${glv(opt.crust[0])}, CRUST1 = ${glv(opt.crust[1])};
@@ -1526,17 +1548,25 @@ function* lavaPool(ctx, opt) {
             * (1.0 - smoothstep(${glf(sh.reach * 0.6)}, ${glf(sh.reach * 0.95)}, sd));   // weiter weg gleich wie ohne
           jam = 1.0 - smoothstep(${glf(sh.jam[1] * 0.5)}, ${glf(sh.jam[1] * 1.6)}, sd);` : `
           if (a <= 0.0) discard;`}
-          vec2 w = q + (vec2(fbm3(vec3(q * 0.12, t * 0.02)), fbm3(vec3(q * 0.12 + 7.0, t * 0.02))) - 0.44) * 8.0;
+          // die Platten verbiegen sich (wie zwei fbm3 mit 0,12 je m: zwei Oktaven gebacken, die dritte aus dem Rauschen)
+          // und verformen sich gegen die Drift (bend)
+          vec2 w = q + (texture2D(uWarp, q * 0.015 + t * vec2(0.002, 0.0015)).rg * 0.75
+            + noise2(q * 0.494 + t * vec2(0.066, 0.049)) * 0.125 - 0.44) * 8.0;
+          w += (texture2D(uWarp, w * ${f5(bendFreq / 16)} + t * vec2(${f5(-0.7 * bendSpeed / 16)}, ${f5(0.77 * bendSpeed / 16)})).ba - 0.5) * ${glf(bendBy)};
+          vec2 nw = noise2(w * 0.45);
           float open = 0.7 + 0.6 * noise(vec3(p * 0.15, t * 0.25));            // Risse atmen
-          float big = cells(w / ${glf(pl.scale)}, t * ${glf(pl.churn)});
-          float small = cells(w / ${glf(pl.scale * 0.32)} + 9.0, t * ${glf(pl.churn * 1.3)});
+          float big = cells(w / ${glf(pl.scale)}, ${full(pl.crack)});
+          float small = cells(w / ${f5(fine)} + 9.0, ${full(pl.crack * 0.8)});
           float cw = ${glf(pl.crack)} * open * (1.0 + 0.3 * jam);
-          float k1 = (1.0 - smoothstep(0.0, cw, big)) * mix(0.5, 1.0, smoothstep(0.3, 0.65, noise(vec3(w * 0.4, 2.0))));
-          float k2 = (1.0 - smoothstep(0.0, cw * 0.8, small))
-            * max(smoothstep(${glf(1 - pl.fine)}, ${glf(1 - pl.fine + 0.12)}, noise(vec3(p * 0.3, 5.0))), jam) * 0.75;
-          float heat = max(k1, k2);
+          // in der Ferne: ist ein Bildpunkt breiter als der halbe Riss, wird der Riss breiter und so viel dunkler
+          float px = length(fwidth(p));
+          float wide1 = 2.0 * max(px / ${glf(pl.scale)} - 0.5 * cw, 0.0), wide2 = 2.0 * max(px / ${f5(fine)} - 0.4 * cw, 0.0);
+          float k1 = (1.0 - smoothstep(0.0, cw + wide1, big)) * (cw / (cw + wide1)) * mix(0.5, 1.0, smoothstep(0.3, 0.65, nw.x));
+          float k2 = (1.0 - smoothstep(0.0, cw * 0.8 + wide2, small)) * (cw * 0.8 / (cw * 0.8 + wide2))
+            * max(smoothstep(${glf(1 - pl.fine)}, ${glf(1 - pl.fine + 0.12)}, noise2(p * 0.3 + 40.0).x), jam) * 0.75;
+          float heat = max(k1, k2) * 0.88;   // Median der Glut wie vor den Texturen (deren Risse sind am Grund flacher)
           float halo = (1.0 - smoothstep(0.0, cw * 3.5, big)) * 0.18;            // Kruste neben den Rissen glimmt
-          vec3 crust = mix(CRUST0, CRUST1, noise(vec3(w * 0.5, 1.0)));${shore ? `
+          vec3 crust = mix(CRUST0, CRUST1, nw.y);${shore ? `
           if (sd < ${glf(sh.reach * 0.95)}) {
             // glühender Saum am Fels: unterschiedlich breit, wandert langsam, flackert
             float sw = mix(${glf(sh.seam[0])}, ${glf(sh.seam[1])}, noise(vec3(p * 0.8, t * 0.3)));
