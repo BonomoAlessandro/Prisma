@@ -215,8 +215,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `see-probe/lauf.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
-    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs` (auch mit `himmel-winkel.js`), `himmel-probe/lauf.mjs`, `see-probe/lauf.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `screenshot.mjs` mit `himmel-kosten.js` (Zeit je Bild; nur zum Zählen leicht), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
     Reviewer: Nach einer Änderung laufen nur die Prüfungen, die sie betrifft, als leichte Läufe. Das sind die
@@ -681,6 +681,22 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     zwei Stände zu vergleichen; `paare.mjs` stellt ihre Bilder nebeneinander oder zählt die Unterschiede. Sollwerte in
     `.scratch/skybox-vulkan/spec.md`, Bildzeiten misst `tests/himmel-anteile.js`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
+  - `GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' sh tools/leise.sh timeout -k 30 420 node tests/screenshot.mjs
+    kosten-forest 393 873 500 "$(cat tests/himmel-kosten.js)"` misst die Kosten einer Skybox im Level (am Handy
+    hochkant, quer mit `844 390`): Zeichenaufrufe, Dreiecke, Instanzen und die Zeit je Bild, voll und ohne einzelne
+    Stufen. Für Zeiten allein und zweimal, zwei Stände nur abwechselnd am selben Tag vergleichen. `… LEISE_ART=leicht sh
+    tools/leise.sh … winkel-forest 844 390 500 "$(cat tests/himmel-winkel.js)"` (leicht, ohne Zeiten) zählt die Ecken
+    und Dreiecke der nahen Instanzen über 1200 Ansichten je Zoom und nennt den höchsten Wert.
+  - `GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh timeout -k 30 900 node
+    tests/himmel-probe/lauf.mjs flackern|bewegung|versatz <name> [393 873] [JSON]` (leicht, je 1 bis 3 min) sieht, was
+    Standbilder nicht zeigen: `flackern` misst über 90 Bilder im Schwanken der Kamera, wie stark nahe Modelle, Kulisse
+    und Panorama flackern (flach mit `'{"phi":0.55}'`), `bewegung`, um wie viele Pixel sich das Panorama auf seinem
+    Tiefennetz anders bewegt als die wahre Szene, `versatz` dasselbe im Standbild, mit Bildern der Ansichten. Ergebnis
+    nach `tests/output/himmel-probe/`; Bedeutung der Werte in den Köpfen der Skripte, Vergleichswerte in
+    `.scratch/skybox-wald/messwerte.md`.
+  - `node tests/himmelsmodelle.test.mjs` (unter 1 s) prüft die gepackten Modelle aller Skyboxen: keine Fläche, die der
+    Export verkehrt in Dreiecke zerlegt hat, und keine zwei Flächen, die in derselben Ebene übereinanderliegen (beides
+    flackert). Was ältere Welten davon haben, steht im Test als Ist-Stand. Nach jedem Packen einer Skybox.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
     Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
     die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht
@@ -861,7 +877,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   Dateinamen); beides schreibt `node tools/blender/pack.mjs <id>` aus `tools/blender/szenen/<id>/skybox.json` (Name,
   Reihenfolge, Sterne, Farben, Ebenen, Brett) und der Ausgabe der Pipeline. `tools/sky-schema.mjs` prüft das Register (beim
   Packen und in den Tests), `sw.js` liest seine Listen daraus. Was das Spiel zu einem Panorama selbst zeichnet (nahe
-  Objekte, Nebellagen, Leuchtpunkte, bewegtes Wasser), sind Ebenentypen mit Parametern (`SKY_LAYERS`). Pinsel: Jede
+  Objekte, Nebellagen, Leuchtpunkte, bewegtes Wasser), sind Ebenentypen mit Parametern (`SKY_LAYERS`). Leuchtpunkte
+  (`glowParticles`) leuchten während des Anteils `on` der Zeit (0.1 bis 0.9, ohne Angabe 0.3; Wald 0.8). Pinsel: Jede
   Ebene mit `"brush": true` bekommt Pinselstriche wie das gemalte Panorama (anisotroper Kuwahara-Filter wie `anime.py`,
   `createBrushPass`); die Einstellungen stehen im Feld `brush` der Skybox (`size` Radius in Grad wie
   `px_per_deg * 0.28`, `uniformity`, `sharpness`, `eccentricity` wie der Knoten im Kompositor, `mobile` Stufe auf dem
@@ -878,18 +895,27 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   werden Register und `SKIES` in `sw.js`. `__prisma.brett()` meldet `{ himmel, art, bereit }`: den Himmel, dessen
   Brett zu sehen ist, dessen Art und ob es berechnet und hochgeladen ist. `backgrounds/`
   muss samt Unterordnern mit ausgeliefert werden. Konzept und weitere Schritte: PLAN 2.32. Belichtung und Malstil je
-  Szene stehen in `tools/blender/stile.py` (Name = `WALD_STIL` = Ordner `out/<stil>`, `sky/<stil>`).
-- **Wald** (`forest`, erste Skybox): `wald_scene.py` baut die Szene (Gelände, Fichten, Nebel, Mond) als `wald.blend`,
-  `wald_render.py` rendert Vorschauen aus Sicht der Spielkamera, `wald_export.py` das Panorama, die Streifen und die
-  Tiefe (Aufrufe in seinem Kopf). Eingebaut ist die Anime-Fassung: dieselben Skripte mit `WALD_STIL=anime`, danach
-  malt `anime.py` die Renderings (Aufrufe in seinem Kopf) und schreibt `sky/anime/sky.json` (mit Hauptlicht, hellstem
-  Wert und Farbringen für den Platzhalter beim Laden). Die Fichten nahe am Brett zeichnet das Spiel selbst (im
-  Panorama lägen sie schräg): Modelle und Standorte erzeugt `wald_spielbaum.py` (`sky/<stil>/trees.json`).
-  Gearbeitet wird über den Blender-MCP in der offenen Szene: `wald_mcp.py` führt die Skripte dort aus, lange Schritte
-  (Rendern, Malen) nach dem Aufruf mit Protokoll in `out/<stil>/mcp.log`. Szene, Renderings und Zwischenbilder
-  (`*.blend`, `out/`, `sky/`) sind nicht im Repo, die Skripte erzeugen sie neu: `wald_mcp.neu('anime')` baut
-  `wald_anime.blend` (rund 20 s, gleich wie die Szene der eingecheckten Bilder), `wald_mcp.skybox()` rendert und malt
-  alles (rund 30 min mit einer RTX A2000), danach `node tools/blender/pack.mjs forest`. Einrichten auf einem neuen
+  Szene stehen in `tools/blender/stile.py` (Name = `WALD_STIL` = Ordner `out/<stil>`, `sky/<stil>`). **Ohne MCP:**
+  `blender -b [<stil>.blend] --python-exit-code 1 --python tools/blender/kopflos.py -- <befehl> <stil> …` baut die Szene
+  (`bau`), rendert und malt alles (`skybox`, mit zwei Abtastwerten eine Vorabfassung), schreibt nur die Daten der Ebenen
+  (`export`) oder ruft eine Funktion der Szene (`ruf`). `vorschau.py` rendert die Szene aus Sicht der Spielkamera, auch am
+  Handy hochkant und mit dem, was das Spiel zeichnet, und zählt die nahen Pflanzen (Aufrufe je im Kopf).
+- **Wald** (`forest`, «Mondlichtung im Bergwald»; Neubau im Zeichenstil des Strands, am 2.1.2027 vom Nutzer am Poco
+  abgenommen, `.scratch/skybox-wald/`): Szene in `tools/blender/szenen/forest/`: `szene.py` (Lichtung, Wildpfad, Bach
+  mit Tümpel, vier Blickpunkte, Waldrand), `kulisse.py` (alles Scharfe am Brett, das das Spiel selbst zeichnet),
+  `fichte.py` (die Fichten nahe am Brett; im Panorama lägen sie schräg), `waldmasse.py` (der gemalte Wald dahinter als
+  geschlossenes, nach hinten ansteigendes Kronendach: freistehende gemalte Bäume verbiegen sich auf dem Tiefennetz,
+  sobald die Kamera schwankt, `.scratch/skybox-wald/diagnose-07.md`), `ferne.py` (Waldrücken, Nebelbänke, Berge).
+  Himmel, Mond und Wolken malt `anime.py` (`stile.py`, Stil `forest`). Bauen ohne MCP: `kopflos.py -- bau forest`,
+  `kopflos.py -- skybox forest` (rund 25 min auf dem Prozessor), danach `node tools/blender/pack.mjs forest` und
+  `node tests/himmelsmodelle.test.mjs`. Die Werkzeuge aller Skyboxen sind mit der ersten Fassung des Walds entstanden
+  und heissen danach: `wald_scene.py` (Netze, Gelände), `wald_render.py` (Vorschauen aus Sicht der Spielkamera),
+  `wald_export.py` (Panorama, Streifen, Tiefe; Aufrufe in seinem Kopf), `anime.py` (malt die Renderings und schreibt
+  `sky/<stil>/sky.json` mit Hauptlicht, hellstem Wert und Farbringen für den Platzhalter beim Laden), `wald_mcp.py`
+  (führt die Skripte über den Blender-MCP in der offenen Szene aus, lange Schritte mit Protokoll in
+  `out/<stil>/mcp.log`). Szene, Renderings und Zwischenbilder (`*.blend`, `out/`, `sky/`) sind nicht im Repo, die
+  Skripte erzeugen sie neu. Die erste Fassung des Walds (Stil `anime`, `wald_mcp.neu('anime')`,
+  `wald_spielbaum.py`) ist seit dem 2.1.2027 nicht mehr eingebaut; ihre Skripte sind noch da. Einrichten auf einem neuen
   Rechner: Blender 5.2 mit dem MCP von Blender Lab (projects.blender.org/lab/blender_mcp, Releases): `mcp-<version>.zip`
   in Blender als Erweiterung installieren und Blender mit `--online-mode` starten (die Brücke startet nur mit
   Online-Zugriff), `blender-<version>.mcpb` (ein Zip) entpacken und in Claude Code eintragen:

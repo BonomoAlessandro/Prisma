@@ -1,6 +1,6 @@
 # 03 Mängel der Zwischenprüfung, Ferne, Vorabfassung im Spiel (Etappen 3 und 4)
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 02
 

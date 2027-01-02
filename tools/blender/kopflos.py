@@ -2,7 +2,7 @@
 #   bau <stil>                     Szene neu bauen und als <stil>.blend speichern (wie wald_mcp.neu, ohne Zeitgeber)
 #   lauf <stil> <skript> <…>       ein Schritt wie wald_mcp.run
 #   skybox <stil> [<ganz> <str>]   alle Schritte der Skybox der Reihe nach (wald_mcp.plan), danach export; mit
-#                                  Abtastwerten für das ganze Bild und die Streifen: Vorabfassung
+#                                  Abtastwerten für das ganze Bild und die Streifen (beide): Vorabfassung
 #   export <stil>                  nur die Daten der Ebenen (sky/<stil>/ebenen.json)
 #   ruf <stil> <funktion> [<…>]    eine Funktion der Szene (etwa modellblatt), Argumente als Text
 # bau und ruf laufen ohne offene Datei (--factory-startup), die übrigen brauchen die gespeicherte Szene. Immer mit
@@ -21,6 +21,8 @@ if befehl == 'bau':
 elif befehl == 'lauf':
     wald_mcp.run(*rest, stil=stil)
 elif befehl == 'skybox':
+    if len(rest) not in (0, 2):   # vor dem ersten Rendern, sonst fiele es erst beim ersten Streifen auf
+        raise SystemExit('skybox: zwei Abtastwerte (ganzes Bild, Streifen) oder keine')
     for schritt in wald_mcp.plan(stil):
         if rest and schritt[1] in ('full', 'band'):
             schritt = schritt[:-1] + (int(rest[schritt[1] == 'band']),)

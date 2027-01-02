@@ -1,8 +1,10 @@
 // Kosten einer Skybox im Level: zählt Zeichenaufrufe, Dreiecke und Instanzen und misst die Zeit je Bild (mit readPixels
 // abgeschlossen), voll, ohne Pinsel, ohne nahe Instanzen und ohne die übrigen durchsichtigen Ebenen. Wird über
-// tests/screenshot.mjs in die Seite gegeben (leichter Lauf; für Zeiten allein und zweimal):
-//   GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh timeout -k 30 420 \
+// tests/screenshot.mjs in die Seite gegeben. Für Zeiten als alleiniger Lauf (ohne LEISE_ART) und zweimal:
+//   GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' sh tools/leise.sh timeout -k 30 420 \
 //     node tests/screenshot.mjs kosten-forest 393 873 500 "$(cat tests/himmel-kosten.js)"
+// Nur zum Zählen leicht (LEISE_ART=leicht vor sh): Dann laufen andere Läufe daneben, und die Zeiten gelten nicht.
+// Gezählt wird die Ausgangsansicht, über alle Winkel tests/himmel-winkel.js.
 // others erfasst alle durchsichtigen Netze mit eigener Reihenfolge (auch Sternpunkte und Überlagerungen des Bretts, in
 // jeder Welt gleich): Die letzte Stufe stimmt als Unterschied zweier Welten, nicht als Absolutwert. Felsen
 // (bakedMesh) und Fische bleiben darin sichtbar.

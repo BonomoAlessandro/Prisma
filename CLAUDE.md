@@ -32,9 +32,20 @@ Abschnitt Tests.
 
 ## Laufendes Vorhaben
 
-Zurzeit keines.
+**«Skyboxen im Strandstil»** (seit 1.1.2027): Der Zeichenstil der Strandinsel kommt auf die anderen Skyboxen, eine Welt
+nach der anderen. Vorgaben des Nutzers: Es soll aussehen wie von einem der renommiertesten Studios, und keine Welt darf
+am Handy teurer werden als ihre Vorgängerin (Download, Grafikspeicher, Bildzeit; Ruhe-Bildrate ungestört).
+- **Wald** (`forest`): fertig, am 2.1.2027 am Poco abgenommen und in `main`. Übergabe `.scratch/skybox-wald/STAND.md`.
+- **Vulkan** (`volcano`): in Arbeit auf `feature/skybox-vulkan` (Arbeitskopie `../prisma-vulkan`, nicht gepusht; ihr
+  `node_modules` ist eine Junction auf diese Kopie: dort kein `git clean`, kein `npm install`, vor dem Entfernen zuerst
+  die Junction lösen). Spec Fassung 2 in `.scratch/skybox-vulkan/spec.md` (nur auf jenem Branch).
+- Was dabei gilt: **Ruhe unter dem Brett ist kein Kriterium** (jede Welt hat ihr Leben: Fische am Strand, Lava im
+  Vulkan). Gefällt dem Nutzer eine Welt, ist ihr bestehender Look der Massstab: neu mastern, nicht neu erfinden, und früh
+  ein Bildpaar alt gegen neu aus dem Spiel zeigen, zuerst hochkant von oben. Freistehende gemalte Einzelteile im
+  Panorama verbiegen sich beim Schwanken der Kamera; nach jedem Packen `node tests/himmelsmodelle.test.mjs`.
+  Rendern in Blender: immer nur ein Prozess, auf dem Prozessor, mit niedriger Priorität.
 
-Zuletzt abgeschlossen: **«Aussehen auf Studio-Niveau»** (21.12.2026 bis 1.1.2027, am 1.1.2027 vom Nutzer am Poco
+Davor abgeschlossen: **«Aussehen auf Studio-Niveau»** (21.12.2026 bis 1.1.2027, am 1.1.2027 vom Nutzer am Poco
 abgenommen und nach `main`, 688d2fe; Konzept `.scratch/aussehen/spec.md`, Verlauf und Entscheide
 `.scratch/aussehen/STAND.md`). Drei Wellen mit Nacharbeiten, alles vom Nutzer an Vorschauseiten gewählt und fest im
 Code; es gibt keinen Schalter `?w2=`, `?nach=`, `?w3=` oder `?n3=` mehr. Was davon weiter gilt:

@@ -1,6 +1,6 @@
 # 04 Gestaltungsprüfung an den Spielbildern
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 03
 

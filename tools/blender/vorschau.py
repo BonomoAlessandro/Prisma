@@ -21,8 +21,8 @@ import numpy as np
 from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-argv = sys.argv[sys.argv.index('--') + 1:]
-STIL = argv[0] if __name__ == '__main__' else os.environ['WALD_STIL']   # eingebunden (Modellblatt) ohne Argumente
+argv = sys.argv[sys.argv.index('--') + 1:] if __name__ == '__main__' else []   # eingebunden (Modellblatt) ohne Argumente
+STIL = argv[0] if argv else os.environ['WALD_STIL']
 os.environ['WALD_STIL'] = STIL
 from wald_lib import aces_game, srgb_encode
 from wald_io import save_image, load_exr

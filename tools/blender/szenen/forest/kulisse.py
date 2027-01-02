@@ -309,6 +309,14 @@ class Kulisse:
                 farbe = np.array(MOOS[('hell' if hell else 'schattenhell') if stufe == 'oben' else ('licht' if hell else 'schatten')])
                 V = np.c_[Q, z]
                 F = tessellate_polygon([[Vector((*q, 0)) for q in Q]])
+                if sum(abs(_flaeche2(Q[list(f)])) for f in F) > _flaeche2(Q) + 1e-4:
+                    # Der gelappte Rand berührt die Felskante: An der Einschnürung legt Blender Dreiecke übereinander, und
+                    # sie flackern. Dann Stück für Stück beschneiden (jedes Dreieck des Mooses bleibt konvex)
+                    T = [_klammer([u for u in (t if _flaeche2(t) > 0 else t[::-1])], P[:, :2]) for t in (U[list(f)] for f in tessellate_polygon([[Vector((*u, 0)) for u in U]]))]
+                    T = [np.array(t) for t in T if len(t) > 2]
+                    o = np.r_[0, np.cumsum([len(t) for t in T])]; Q = np.concatenate(T)
+                    V = np.c_[Q, P[0][2] - ((Q - P[0][:2]) @ nrm[:2]) / nrm[2] + hoch]
+                    F = [[a, a + i, a + i + 1] for a, t in zip(o, T) for i in range(1, len(t) - 1) if _flaeche2(t[[0, i, i + 1]]) > 1e-5]
                 F = [f if np.cross(V[f[1]] - V[f[0]], V[f[2]] - V[f[0]])[2] > 0 else f[::-1] for f in F]
                 self.netz(V, F, np.tile(farbe, (len(V), 1)), 'moos')
 
