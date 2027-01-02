@@ -52,3 +52,20 @@ Brettfarbe (E11, eigener Schritt danach), Referenzen des Bildvergleichs, README,
 | S5 | gezeichnet oder weg | gezeichnet, gedämpfte Striche |
 
 Nicht gemacht (Kann): Hof um den Mond, Nebelbank in 270. Der Pfad hat weiter Sättigung 0,15.
+
+**2.1.2027, Teil B umgesetzt (Endfassung, Stand `efaca6d9`).** Kosten und Verfahren der Umriss-Messung: `../messwerte.md`.
+
+| Rest | Behoben, wenn | Gemessen an der Endfassung |
+| --- | --- | --- |
+| M1 Bach | Übergang ≤ 8 px (090 links, 135) | 4 bis 6 px. Ursache war das abgesenkte Bachbett im Panorama unter dem ebenen Netz; der Boden ist dort jetzt eben. Wo in 135 ein Schlagschatten ans Ufer grenzt, bleibt dessen Rand weich |
+| S2 Kern | Sättigung ≥ 0,3 bei ≤ L 90, alle | **nicht für alle:** in den acht Bildern 16 von 19 Kernen (die übrigen 0,27, 0,296, 0,298), höchstens L 84; über die Zeit gerechnet 97 %, kleinster Wert 0,23 (Teil A: 15 von 31) |
+| S3 045 | Mittel L 10 bis 16, Spanne ≤ 15 | 10,1 und 14,5; alle acht: Mittel 10,1 bis 12,3, Spanne höchstens 14,5 |
+
+Zu S2: Das Licht wird zum Untergrund addiert. Über dem hellen Boden der Lichtung (ab L 44) erreicht keine erlaubte Farbe
+0,3. Die Schwärme stehen deshalb neu vor Schatten, Fels und Waldrand. Dadurch sind im Mittel weniger zu sehen (Summe der
+acht Ansichten 18,2 statt 21,7). Für alle ginge es nur mit negativem Blau (`[0.24, 0.26, -0.05]`, gerechnet ≥ 0,31); das
+lässt `tools/sky-schema.mjs` nicht zu (`isColor`, Werte ≥ 0).
+
+Kontrolle der übrigen Punkte: Umriss 91 bis 97 %, Diagonalen 89 bis 94 %; heller Boden 87 bis 95 % unter 8 L; warm 2,6 bis
+5,5 %; angeschnittene Felsen L 49 (95 %), rechte Gruppe in 270 L 41; Pfad 0 bis 5 px. Nebenbei behoben: Grashalme, die
+am Tümpel durch einen kleinen Stein stachen.

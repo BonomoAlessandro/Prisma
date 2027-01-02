@@ -119,6 +119,52 @@ Streifen mit 12, Stand `f1376731`. Selber Rechner und selbes Skript wie oben, Me
 - Höchste Zahl der Ecken quer, im Spiel gezählt über 24 Drehungen und 4 Neigungen: 48 187 (Drehung 75°, von oben). Die
   gerechnete Zählung (`vorschau.py … zaehlen`, plus 13 142 Ecken der Kulisse) ergibt nur 47 167: Das Spiel lässt am
   Bildrand mehr Fichten stehen als die Rechnung. Massgeblich ist die Zählung im Spiel.
-- Umriss in den Diagonalen: Das Viereck, mit dem Prüfung 02 mass, liegt dort bis rund 200 px im Brett; beide Messpunkte
+- Umriss in den Diagonalen: Das Viereck, mit dem Prüfung 02 mass, liegt dort 160 bis 180 px zu weit innen; beide Messpunkte
   fallen dann auf das Brett. Mit den Ecken des Bretts im Bild (540/574, 1279/1167, 540/1907, −198/1167): 90 bis 94 %,
   mit dem Viereck der Prüfung 41 bis 47 %.
+
+### Verfahren «Umriss des Bretts»
+
+Bilder `tools/blender/out/forest/spiel/wald_<Grad>.png`, 1081 × 2401 px. Entlang jeder Brettkante alle 2 % der Länge (von
+3 % an) zwei Felder von 11 × 11 px: eines 32 px innerhalb, eines 30 px ausserhalb der Kante, senkrecht zu ihr. Je Feld
+Mittel von R, G, B, daraus L. Ein Punkt zählt als erfüllt, wenn sich die beiden L um mindestens 10 unterscheiden. Punkte
+ausserhalb des Bilds oder unter den Knöpfen (x 54 bis 97 %, y 91,5 bis 98,5 %) entfallen. Bei 0, 90, 180 und 270° ist es
+Verfahren und Viereck der Prüfung (`krit.mjs`), die Felder liegen dort in Richtung Brettmitte statt senkrecht.
+
+Ecken des Bretts im Bild, oben, rechts, unten, links:
+
+| Ansicht | Ecken (x, y in px) | Herkunft |
+| --- | --- | --- |
+| 000, 090, 180, 270 | (78, 737), (1036, 754), (1088, 1690), (−8, 1664) | Prüfung 02 (`krit.mjs`) |
+| 045, 135, 225, 315 | (540,5, 574,5), (1279,3, 1167,4), (540,5, 1907,4), (−198,3, 1167,4) | aus der Spielkamera gerechnet |
+
+Gerechnet heisst: halbe Brettkante 4,9 m, Sichtfeld 44°, Neigung 0,46 rad gegen die Senkrechte, Abstand 28 m, Blickpunkt
+0,35 m vor der Brettmitte. Die Prüfung nahm in den Diagonalen (540, 612), (1100, 1268), (520, 1898), (−35, 1250). Dieses
+Viereck liegt rechts und links 160 bis 180 px zu weit innen: Beide Felder treffen dort das Brett, und es gibt
+keinen Unterschied zu messen.
+
+## Endfassung (Ticket 05, Teil B), 2.1.2027
+
+Volle Qualität: ganzes Bild mit 64 Abtastwerten, Streifen mit 32, Stand `efaca6d9`. Selber Rechner und selbes Skript wie
+oben, Messungen allein, je zwei Läufe.
+
+| | Wald bisher (`anime`) | Teil A | Endfassung | Rahmen |
+| --- | --- | --- | --- | --- |
+| `base` | 1 444 633 Bytes | 1 167 684 | 1 165 584 | 1,40 MB |
+| `hd` | 4 561 255 Bytes | 2 369 687 | 2 364 915 | 4,0 MB |
+| Grafikspeicher base, hd | 43, 214 MB | 43, 214 MB | 43, 214 MB | 45, 214 MB |
+| Zeichenaufrufe hochkant, quer | 79, – | 79, 79 | 79, 79 | 79 |
+| Modelle, Instanzen gesamt | 4, 1464 | 6, 205 | 6, 205 | 6, 400 |
+| Dreiecke der Instanzen im Bild hochkant, quer | 58 568, – | 14 609, 23 615 | 14 594, 23 600 | 60 000 |
+| Ecken der Instanzen im Bild hochkant, quer | 33 118, – | 26 718, 48 006 | 26 693, 47 981 | 50 000 |
+| höchste Zahl der Ecken quer über alle Winkel | | 48 187 | 48 162 | 50 000 |
+| bildfüllende durchsichtige Ebenen, Partikel | | 0, 50 | 0, 50 | 0, 50 |
+| Zeit je Bild hochkant | 2,23 / 2,18 ms | 1,99 / 2,09 ms | 2,09 / 2,03 ms | 2,31 ms |
+| Zeit je Bild quer | nicht gemessen | 2,30 ms (Mittel) | 2,28 / 2,31 ms | 2,31 ms |
+
+- Quer bleibt die Zeit am Rahmen, ohne Reserve.
+- Rendern: 1468 s für den gültigen Lauf (CPU, alle Kerne, Priorität BelowNormal). Ein erster Lauf (1483 s) wurde verworfen:
+  Der Zuschlag fürs Kopfband war zu stark, die Spanne lag in 045, 135 und 180 bei 15,5 bis 15,8.
+- Gegen die Vorschau (24 und 12 Abtastwerte) in denselben Ansichten: Korn in ruhigen Flächen gleich (Streuung 0,33 L vorher
+  und nachher), Bildmittel je Kanal höchstens 0,3 von 255 verschoben. Sichtbar anders sind nur Bachufer, Kopfband in 045
+  und die Orte der Glühwürmchen.

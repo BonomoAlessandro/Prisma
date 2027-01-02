@@ -168,6 +168,9 @@ def ground(x, y):
     wasser = WASSER + fern
     bett = wasser + np.clip(g.ufer, -2.0, 0.8) * 0.45
     z = np.where(g.ufer < 0.9, np.minimum(z, bett + 0.55 * smoothstep(0.35, 0.9, g.ufer)), z)
+    # unter den flachen Formen des Netzes (wege) kein Bett: Es schaute von oben als weicher Streifen unter ihrem Saum hervor
+    g.netz = 1 - smoothstep(NETZ_BIS + 0.5, NETZ_BIS + 1.0, r)
+    z = z + (g.eben - z) * g.netz
     weit = np.atleast_1d(r) > 118.0
     if weit.any():
         z = np.array(z, float)
@@ -579,7 +582,7 @@ def mat_boden():
     grund = t.vmath('MULTIPLY', col, t.mix(hell, (*[c * 1.7 for c in GRUND], 1), (*GRUND_MOND, 1)))
     grund = t.vmath('ADD', grund, t.vmath('MULTIPLY', t.mix(_attr(t, 'fern'), (0, 0, 0, 1), (1, 1, 1, 1)), (0.0035, 0.0062, 0.0115)))   # hinten nie schwarz
     # unter der Kopfzeile (ihr Schleier nimmt mehr als die Hälfte): dunkel, nicht schwarz
-    grund = t.vmath('ADD', grund, t.vmath('MULTIPLY', t.mix(_attr(t, 'kopf'), (0, 0, 0, 1), (1, 1, 1, 1)), (0.0084, 0.0163, 0.0228)))
+    grund = t.vmath('ADD', grund, t.vmath('MULTIPLY', _attr(t, 'kopf'), (0.0084, 0.0163, 0.0228)))
     col = mal(col, _attr(t, 'dunkel'), 0.55)
     # Bodennebel: weicher Schleier in den Senken zwischen den Bäumen
     nebel = t.math('MULTIPLY', t.maprange(rausch(0.085, 2.0, 51.0), 0.44, 0.66), _attr(t, 'nebel'))
@@ -633,12 +636,14 @@ def build_ground():
     for x, y, a, b, w in TONFORMEN:
         c, s = math.cos(math.radians(w)), math.sin(math.radians(w))
         form = np.maximum(form, 1 - np.hypot(((X - x) * c + (Y - y) * s) / a, (-(X - x) * s + (Y - y) * c) / b))
+    # Blick bei 45° (Nordwest): Dort stehen die Fichten dicht und mit der dunklen Seite im Bild, der Boden dazwischen ist heller
+    nw = np.interp(np.abs(np.degrees(np.arctan2(X, Y)) + 45), (17, 27), (0.48, 0))
     me = make_mesh('Gelaende', np.stack([X, Y, g.z], -1), F)
-    netz = 1 - smoothstep(NETZ_BIS - 2.0, NETZ_BIS, g.r)   # darüber liegen Pfad und Ufer aus dem Netz (wege): hier schmaler
-    S.attrs(me, pfad=g.pfad - 1.5 * smoothstep(18.5, 23.0, g.r) - 0.75 * netz, ufer=g.ufer + 0.45 * netz,   # der Pfad endet im Dunkel des Walds
+    netz = 1 - smoothstep(NETZ_BIS - 2.0, NETZ_BIS, g.r)   # darüber liegen Pfad und Ufer aus dem Netz (wege): der Pfad hier schmaler, kein Ufer
+    S.attrs(me, pfad=g.pfad - 1.5 * smoothstep(18.5, 23.0, g.r) - 0.75 * netz, ufer=g.ufer + 1.5 * g.netz,   # der Pfad endet im Dunkel des Walds
             streu=streu, hell=1 - smoothstep(LICHTUNG + 0.5, 22.0, g.r), stark=smoothstep(LICHTUNG - 1.0, 19.5, g.r),
             form=form, dunkel=smoothstep(17.8, 21.0, g.r), fern=smoothstep(30.0, 36.0, g.r),
-            kopf=smoothstep(21.5, 24.5, g.r) * np.interp(mondseite(X, Y), (30, 55, 75, 130), (1.2, 1.7, 1.4, 0.75)),   # zum Mond hin sieht man die dunklen Seiten der Fichten
+            kopf=smoothstep(21.5, 24.5, g.r) * (np.interp(mondseite(X, Y), (109, 130), (1.0, 0.75)) + nw),
             nebel=smoothstep(-1.0, 4.0, g.r - e) * (1 - 0.6 * g.hang))
     me.materials.append(mat_boden())
     link('Boden', me)
@@ -874,6 +879,10 @@ def unterwuchs_orte(seed=9):
     for x, y in ((-0.6, -8.6), (2.5, 6.9), (-7.4, 2.2)):
         schwade(x, y, 3, lang=0.6, quer=0.35)
     pos, var, scl, rot = (np.array(a) for a in (pos, var, scl, rot))
+    # kein Gras unter den kleinen Steinen: Die Halme stachen durch
+    steine = np.array([(gx + dx, gy + dy, 0.6 * b) for gx, gy, teile in GRUPPEN for dx, dy, b, h, *_ in teile if h < 0.6])
+    stich = np.isin(var, GRAS) & (np.hypot(pos[:, None, 0] - steine[:, 0], pos[:, None, 1] - steine[:, 1]) < steine[:, 2]).any(1)
+    pos, var, scl, rot = (a[~stich] for a in (pos, var, scl, rot))
     nah = np.hypot(pos[:, 0], pos[:, 1]) < R_KULISSE
     _ORTE['d'] = tuple((pos[w], var[w], scl[w], rot[w]) for w in (nah, ~nah))
     return _ORTE['d']
@@ -1163,9 +1172,10 @@ def _blatt(n, F):
     return aus
 
 
-# Schwärme der Glühwürmchen: x, y, Anteil. An den Blickpunkten auf der Bühne (14 bis 19 m), dazwischen kleinere
-SCHWAERME = [(-1.0, 17.5, 5), (4.5, 16.0, 4), (-16.5, 2.5, 5), (-16.0, -3.5, 4), (-1.5, -15.5, 5), (4.0, -14.5, 4), (16.5, -1.5, 5), (16.0, 4.0, 4),
-             (-12.5, 12.5, 3), (12.5, 12.5, 3), (12.5, -12.0, 3), (-11.5, -11.5, 3)]
+# Schwärme der Glühwürmchen: x, y, Anteil. An den Blickpunkten und dazwischen, im Bild von oben vor dunklem Grund (Schatten,
+# Fels, Waldrand): Ihr Licht kommt dazu, über dem hellen Boden der Lichtung (ab L 44) würde Gelb blass
+SCHWAERME = [(2.0, 18.5, 5), (7.5, 17.0, 4), (-17.5, 5.5, 5), (-19.0, -5.5, 4), (1.5, -17.5, 5), (6.0, -17.5, 4), (18.5, -0.5, 5), (17.0, 7.0, 4),
+             (-12.5, 12.5, 3), (13.5, 13.5, 3), (15.5, -10.0, 3), (-14.5, -9.5, 3)]
 
 
 def schwaerme():
