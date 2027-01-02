@@ -274,7 +274,7 @@ Paare von Dreiecken, die in derselben Ebene liegen (näher als 2 mm) und sich um
   Die Punkte in den Fichten flach (814 und 815) sind kein Tiefenstreit.
 - Andere Welten, Ist-Stand im Test festgehalten (dort in Schritten der gepackten Ecken gezählt): Dorf 66 und 292
   (Haus, Nachbarn), Strand 2, 2 und 3. Vulkan und Wüste 0. Netze ohne Index (Blätter, Fiedern) prüft der Test nicht.
-- `base` 1 165 732 Bytes (+148), Kulisse 18 Ecken mehr, Orte und Licht der Fichten Byte für Byte gleich.
+- `base` 1 165 732 Bytes (+148), Kulisse 9 Ecken mehr, Orte und Licht der Fichten Byte für Byte gleich.
 
 ### Bewegung des Panoramas, Basis vor Schritt B1
 
@@ -288,3 +288,63 @@ Paare von Dreiecken, die in derselben Ebene liegen (näher als 2 mm) und sich um
 | Rand vorn, 60–88 m | 2,3 / 5,6 | 4,9 / 11,3 | 3,4 / 8,7 | 95,8 % |
 | Fläche, 36–45 m | 0,2 / 1,1 | 0,4 / 2,3 | 0,3 / 1,4 | |
 | Fläche, 45–60 m | 0,5 / 1,3 | 1,1 / 2,8 | 0,8 / 1,7 | |
+
+## Waldmasse, Schritt B1 (Ticket 07), 2.1.2027
+
+Der gemalte Wald von 35,5 bis 92 m ist ein Kronendach, das nach hinten ansteigt (`tools/blender/szenen/forest/waldmasse.py`,
+3641 Kronen und ein Schleier 3 m unter den Spitzen). Stand `a9be06e2` (vorher) gegen `b774c732` (nachher), voll gerendert
+in 26 min (Bau 65 s, Skybox 1498 s). Alles gemessen, wo nicht anders vermerkt.
+
+Sollwerte des Plans (Schätzungen der Diagnose), Band 36 bis 60 m:
+
+| | vorher | nachher | Soll | |
+| --- | --- | --- | --- | --- |
+| Waldpixel an einem Tiefensprung | 52 % | 18,7 % | höchstens 20 % | gehalten |
+| Schwanken, Rand vorn, P90 (36–45, 45–60 m) | 6,7 und 8,4 Pixel | 3,2 und 3,3 Pixel | höchstens 2 Pixel | **verfehlt** |
+| Drehen um 10°, Rand vorn, P90 (36–45, 45–60 m) | 14,5 und 18,7 Pixel | 7,1 und 7,5 Pixel | höchstens 5 Pixel | **verfehlt** |
+
+«Rand vorn» zählt nur Punkte an einem Tiefensprung, also gerade die, die übrig bleiben (Schwanken 36–45 m noch 21 Punkte).
+Darum zählt `bewegung.js` neu auch die Klasse «alle» (alle Punkte des Bands): Median / P90 in Pufferpixeln, Anteil über 2 Pixel.
+
+| alle Punkte | Schwanken vorher | nachher | Drehen um 10° vorher | nachher |
+| --- | --- | --- | --- | --- |
+| 36–45 m | 0,5 / 3,0, 18,6 % | 0,2 / 0,9, 0,7 % | 1,0 / 6,6, 39,6 % | 0,5 / 2,0, 10,2 % |
+| 45–60 m | 2,0 / 5,6, 48,9 % | 0,7 / 1,6, 5,2 % | 4,2 / 11,9, 74,4 % | 1,5 / 3,6, 37,3 % |
+| 60–88 m | 2,7 / 7,4, 60,2 % | 1,0 / 2,5, 18,5 % | 5,2 / 15,1, 79 % | 2,1 / 5,3, 52,0 % |
+
+- **Abweichung vom Plan:** Die Masse ein bis drei Meter hinter den Bäumen, auf 70 % der Kronenhöhe, reicht nicht: Der Blick
+  streift sie mit 6 bis 20°, hinter einer Spitze von 3 m liegt erst 15 m weiter wieder Wald. In der Simulation (ohne
+  Blender, nicht gerendert) blieb der Rand vorn so bei P90 7,4 (Schwanken) und 15,2 Pixeln (Drehen).
+- Verworfen nach Proberendern: verstreute Kegel mit geschwungener Kante, Kronen heller als der Schleier (wirkt trüb).
+- Einzelne Stummel vor der ersten Reihe (bei 0° und 180°): Kronen, die weniger als 1,5 m aus dem Boden ragen, fallen weg.
+- Helle Stelle bei 0° rechts der Mitte, flach: Im Ausschnitt noch 10 061 statt 17 714 Pixel über L 38, der Boden selbst
+  L 42,3 statt 43,5. Ein Streifen Boden vor dem Waldrand bleibt sichtbar, ebenso bei 180° links
+  der offene Hang vor dem Wald; Löcher innerhalb des Gürtels sind in den vier flachen Ansichten keine mehr zu sehen.
+
+| Kosten | vorher | nachher | Grenze |
+| --- | --- | --- | --- |
+| Zeichenaufrufe hochkant, quer | 79, 79 | 79, 79 | 79 |
+| Ecken der Instanzen im Bild hochkant, quer | gleich (abgeleitet: dieselben Modelle an denselben Orten) | 26 702, 47 990 | – |
+| höchste Zahl der Ecken quer, Zoom 1 / 1,25 / 0,8 | 48 762 / 51 619 / 46 722 (Review) | 48 771 / 51 628 / 46 731 | 50 000 bei Zoom 1 |
+| höchste Zahl der Ecken hochkant, Zoom 1 / 1,25 / 0,8 | 34 408 / 37 865 / – (Review) | 34 417 / 37 874 / 30 953 | – |
+| `base`, `hd` (Bytes) | 1 165 732, 2 364 915 | 1 175 961, 2 546 151 | `base` 1,40 MB |
+| Zeit je Bild hochkant (allein, drei Läufe) | 2,06 ms | 2,02 / 2,04 / 2,05 ms, Mittel 2,04 | 2,26 ms |
+| Zeit je Bild quer (allein, drei Läufe) | 2,22 ms | 2,22 / 2,19 / 2,18 ms, Mittel 2,20 | 2,47 ms |
+
+Flackern (Energie / Dauerflackern je 1000), die Fichten und die Kulisse sind dieselben:
+
+| | Fichten vorher | nachher | Kulisse vorher | nachher |
+| --- | --- | --- | --- | --- |
+| 0°, Ausgang | 7,52 / 8,1 | 7,52 / 8,1 | 6,31 / 5,5 | 6,32 / 5,6 |
+| 0°, flach | 15,99 / 36,1 | 15,05 / 36,3 | 1,47 / 0,30 | 1,47 / 0,34 |
+| 90° (Tümpel), Ausgang | 8,60 / 14,5 | 8,60 / 14,6 | 6,65 / 11,4 | 6,65 / 11,6 |
+| 90° (Tümpel), flach | 14,97 / 20,1 | 12,91 / 19,1 | 1,52 / 0,38 | 1,52 / 0,38 |
+
+Kopfzeile (oberste 15 % der Ausgangsansicht, Mittel L / Spanne; Rahmen: Mittel 10–16, Spanne höchstens 15):
+
+| | 0° | 45° | 90° | 135° | 180° | 225° | 270° | 315° |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| vorher | 11,0 / 12,6 | 10,1 / 14,5 | 11,3 / 12,4 | 10,7 / 13,6 | 12,3 / 12,7 | 10,6 / 10,7 | 11,0 / 11,5 | 11,2 / 14,2 |
+| nachher | 10,9 / 12,6 | 10,3 / 14,7 | 11,5 / 12,4 | 10,9 / 13,5 | 12,4 / 12,1 | 10,5 / 10,4 | 10,8 / 11,0 | 10,7 / 13,5 |
+
+Bei 45° ist die Spanne um 0,2 grösser, das Mittel um 0,2 heller.

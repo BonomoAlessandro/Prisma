@@ -228,6 +228,39 @@ def mat_fernwald(material, S, mond):
     return m
 
 
+def mat_waldmasse(material, mond):
+    """Gemalter Wald gleich hinter den Fichten des Spiels (waldmasse.py): jede Krone oben dunkel, mit hellerer Mondseite, nach
+    unten in den Schleier auslaufend; die Fläche dazwischen ist ganz Schleier. Vorn satt und dunkel, nach hinten mehr Dunst.
+    Attribute hoch (0 Fuss, 1 Spitze), tone, rand (Deckung); je Instanz ton und tief (Anteil der Höhe über dem Schleier, 0: nur Schleier)"""
+    m, t, out = material('Waldmasse')
+    geo = t.node('ShaderNodeNewGeometry')
+    def att(name, art='GEOMETRY'):
+        a = t.node('ShaderNodeAttribute'); a.attribute_type = art; a.attribute_name = name
+        return a.outputs['Fac']
+    pos = geo.outputs['Position']
+    d = t.vmath('LENGTH', t.vmath('MULTIPLY', pos, (1, 1, 0)))
+    nl = t.math('MAXIMUM', t.vmath('DOT_PRODUCT', geo.outputs['Normal'], tuple(mond)), 0.0)
+    v = t.math('ADD', t.math('MULTIPLY', nl, 0.34), t.math('MULTIPLY', att('tone'), 0.22))   # dunkler als der Schleier, auch mit dem Mond im Rücken
+    v = t.math('ADD', v, t.math('MULTIPLY', t.math('SUBTRACT', att('ton', 'INSTANCER'), 0.5), 0.40))
+    baum = _stufen(t, v, list(zip((0.05, 0.50, 0.95), NADEL)))
+    seite = _mondseite(t, pos)
+    dunst = t.mix(seite, (*DUNST[0], 1), (*DUNST_MOND[0], 1))
+    n = t.node('ShaderNodeTexNoise', in_Scale=0.11, in_Detail=1.0); t.link(pos, n.inputs['Vector'])
+    dunst = t.vmath('MULTIPLY', dunst, t.mix(t.maprange(n.outputs['Fac'], 0.36, 0.64), (0.82, 0.84, 0.88, 1), (1.10, 1.08, 1.05, 1)))
+    dunst = t.vmath('MULTIPLY', dunst, t.mix(t.maprange(d, 42.0, 84.0, interp='LINEAR'), (0.80, 0.84, 0.84, 1), (1.02, 1.02, 1.02, 1)))
+    unter = t.math('DIVIDE', t.math('SUBTRACT', 1.0, att('hoch')), t.math('MAXIMUM', att('tief', 'INSTANCER'), 0.01))   # 0 Spitze, 1 am Schleier
+    schleier = t.math('ADD', t.math('MULTIPLY', t.maprange(unter, 0.30, 1.10), 0.80), t.maprange(unter, 1.0, 1.7, 0.0, 0.20))
+    weit = _stufen(t, t.maprange(d, 37.0, 92.0, interp='LINEAR'), [(p, (w,) * 3) for p, w in ((0.0, 0.04), (0.24, 0.18), (0.5, 0.32), (1.0, 0.52))])
+    s = t.node('ShaderNodeSeparateXYZ'); t.link(weit, s.inputs[0])
+    anteil = t.math('SUBTRACT', 1.0, t.math('MULTIPLY', t.math('SUBTRACT', 1.0, schleier), t.math('SUBTRACT', 1.0, s.outputs['X'])))
+    em = t.node('ShaderNodeEmission', in_Strength=1.0); t.link(t.mix(anteil, baum, dunst), em.inputs['Color'])
+    m.cycles.emission_sampling = 'NONE'
+    mx = t.node('ShaderNodeMixShader'); t.link(att('rand'), mx.inputs[0])
+    t.link(t.node('ShaderNodeBsdfTransparent').outputs[0], mx.inputs[1]); t.link(em.outputs[0], mx.inputs[2])
+    t.link(mx.outputs[0], out.inputs['Surface'])
+    return m
+
+
 def mat_berge(material):
     """Berge, gemalt: je Fläche Mondseite oder Schatten, Schnee auf allem Flachen und oben, mit gezackter Grenze und in den
     Runsen tiefer hinab; am Fuss im Dunst. Attribute hoch (0 Fuss, 1 Gipfel), grat, blass (ferne Kette)"""

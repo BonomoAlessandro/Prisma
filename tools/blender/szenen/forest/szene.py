@@ -34,6 +34,7 @@ P = _modul('pflanzen_beach', 'beach', 'pflanzen.py')   # Builder
 M = _modul('fichte_forest', 'forest', 'fichte.py')
 K = _modul('kulisse_forest', 'forest', 'kulisse.py')
 FERNE = _modul('ferne_forest', 'forest', 'ferne.py')
+MASSE = _modul('waldmasse_forest', 'forest', 'waldmasse.py')
 T0 = time.time()
 def log(*a):
     print('[%6.1fs]' % (time.time() - T0), *a, flush=True)
@@ -43,7 +44,7 @@ PANO_CENTER = (0.0, 0.0, 3.0)
 BODEN = -13.0         # Lichtung unter dem Brett
 WASSER = BODEN - 0.30
 R_NEAR = 36.5         # näher zeichnet das Spiel die Fichten selbst (Parallaxe); weiter kostete quer am Handy über 50 000 Ecken
-R_BAUM = 92.0         # so weit reicht der Waldrand (ab R_NEAR gemalt), dahinter die Ferne (ferne.py)
+R_BAUM = 92.0         # so weit reicht der Waldrand (ab R_NEAR gemalt, waldmasse.py), dahinter die Ferne (ferne.py)
 EXTENT = 12000.0
 MOND_HOCH = 45.0      # Grad über dem Horizont: Schatten höchstens so lang wie die Bäume
 MOND_AZ = math.atan2(-0.8, -0.25)   # von links, leicht von vorn (wie der Wald bisher)
@@ -645,7 +646,7 @@ def build_ground():
             streu=streu, hell=1 - smoothstep(LICHTUNG + 0.5, 22.0, g.r), stark=smoothstep(LICHTUNG - 1.0, 19.5, g.r),
             form=form, dunkel=smoothstep(17.8, 21.0, g.r), fern=smoothstep(30.0, 36.0, g.r),
             kopf=smoothstep(21.5, 24.5, g.r) * (np.interp(mondseite(X, Y), (109, 130), (1.0, 0.75)) + nw),
-            nebel=smoothstep(-1.0, 4.0, g.r - e) * (1 - 0.6 * g.hang))
+            nebel=smoothstep(-1.0, 4.0, g.r - e) * (1 - 0.6 * g.hang) * (1 - 0.75 * smoothstep(31.5, 36.5, g.r)))   # am Fuss der Waldmasse weniger
     me.materials.append(mat_boden())
     link('Boden', me)
     # Wasser: nur die Flächen an Bach und Tümpel
@@ -731,9 +732,33 @@ def build_trees():
     ob = _verteilen('Fichten fern', weit, pos[~nah], var[~nah], scl[~nah], rot[~nah])
     x, y = pos[~nah, 0], pos[~nah, 1]   # ganze Gruppen heller oder dunkler, der Hang als Ruhe dunkler
     _ton(ob, np.clip(0.50 + 0.85 * B2(x * 0.055, y * 0.055) - 0.22 * ground(x, y).hang, 0, 1))
+    ob.visible_camera = False   # im Bild steht dort die Waldmasse (build_masse), von ihnen bleiben Schatten und Licht
     ob = _verteilen('Fichten nah', coll, pos[nah], var[nah], scl[nah], rot[nah], S.collection('Spiel'))
     ob.visible_camera = False   # das Spiel zeichnet sie; ihre Schatten bleiben im Panorama
     log('Fichten', int(nah.sum()), 'nah', np.bincount(var[nah], minlength=5).tolist(), int((~nah).sum()), 'fern')
+
+
+def build_masse():
+    """Gemalter Wald ab R_NEAR (waldmasse.py), nur für die Kamera"""
+    boden, hang = (lambda x, y: ground(x, y).z), (lambda x, y: ground(x, y).hang)
+    frei = [(x, y, 0.5 * teile[0][2] + 0.6) for x, y, teile in hangfelsen() if math.hypot(x, y) > R_NEAR - 3]   # die zeichnet das Spiel
+    pos, breit, hoch, v, ton, tief = MASSE.kronen(boden, hang, top_max, frei)
+    rng = np.random.default_rng(92); n = len(pos)
+    mat = FERNE.mat_waldmasse(_material, MOND)
+    coll = _vorlagen('Massevorlagen', 'm', modelle()[:4], lambda k: [mat])
+    for ob in coll.objects:
+        ob.data.polygons.foreach_set('material_index', np.zeros(len(ob.data.polygons), np.int32))
+        S.attrs(ob.data, hoch=np.array([p.co.z for p in ob.data.vertices]), rand=np.ones(len(ob.data.vertices)))
+    kr = _verteilen('Waldmasse Kronen', coll, pos, v, np.c_[breit, breit, hoch], np.c_[rng.normal(0, 0.03, (n, 2)), rng.uniform(0, 2 * np.pi, n)])
+    _ton(kr, ton)
+    kr.data.attributes.new('tief', 'FLOAT', 'POINT').data.foreach_set('value', tief.astype(np.float32))
+    V, F, rand = MASSE.flaeche(boden, hang, frei)
+    me = make_mesh('Waldmasse', V, F)
+    S.attrs(me, tone=np.zeros(len(V)), hoch=np.zeros(len(V)), rand=rand)
+    me.materials.append(mat)
+    for ob in (kr, link('Waldmasse', me)):
+        ob.visible_shadow = ob.visible_diffuse = ob.visible_glossy = ob.visible_transmission = False
+    log('Waldmasse', n, 'Kronen,', len(F), 'Vierecke')
 
 
 def build_ferne():
@@ -961,6 +986,7 @@ def build():
     world()
     build_ground()
     build_trees()
+    build_masse()
     build_kulisse()
     build_undergrowth()
     build_ferne()

@@ -3,8 +3,10 @@
 // andern), der Spieler um 10° dreht, um 0,1 rad neigt. Über zwölf Ansichten (phi: 0,3, 0,55 und 0,8 rad flacher als die
 // Ausgangsansicht, je vier Drehungen), nach Bändern der wahren Tiefe ab 36 m und Klassen im Umkreis von 1°: vorn
 // (dahinter etwas um über 15 % Ferneres, nichts um über 8 % Näheres), hinten (neben etwas um über 8 % Näherem), flaeche
-// (der Rest). Werte je Klasse: [Punkte, Median, P90] in Pixeln des Puffers. anteilSprung: Anteil der Punkte, die an
-// einem Tiefensprung liegen (vorn und hinten), in Prozent. Werte: varianten { name: { blur, mesh, halt, tau } } (ohne
+// (der Rest). Werte je Klasse: [Punkte, Median, P90] in Pixeln des Puffers. alle: alle drei Klassen zusammen, mit dem
+// Anteil der Punkte über 2 Pixel (in Prozent) als viertem Wert. Was der Spieler sieht, sagt «alle»: Am Rand vorn liegen
+// nur Punkte an einem Sprung, auch wenn es fast keine mehr gibt. anteilSprung: Anteil der Punkte, die an einem
+// Tiefensprung liegen (vorn und hinten), in Prozent. Werte: varianten { name: { blur, mesh, halt, tau } } (ohne
 // wie im Spiel, siehe tiefe.js), phi, paar: [Grad, phi, Ausschnitt] für ein Bildpaar an den Enden des Schwankens.
 const s = groesse(), W = s.x, H = s.y;
 const out = { himmel: EINTRAG.id, stand: STAND, puffer: [W, H], nachbau, varianten: {} };
@@ -24,7 +26,7 @@ for (const [vn, v] of Object.entries(ARG.varianten ?? { spiel: {} })) {
     return (ecke[o] * (1 - fx) + ecke[o + 1] * fx) * (1 - fy) + (ecke[o + segU + 1] * (1 - fx) + ecke[o + segU + 2] * fx) * fy; };
   const res = {};
   for (const [pn, [pa, pb]] of Object.entries(posen)) {
-    const samm = {}; for (const k of ['vorn', 'hinten', 'flaeche']) for (const [bn] of baender) samm[`${k} ${bn}`] = [];
+    const samm = {}; for (const k of ['vorn', 'hinten', 'flaeche', 'alle']) for (const [bn] of baender) samm[`${k} ${bn}`] = [];
     for (const phi of ARG.phi ?? [0.3, 0.55, 0.8]) for (const grad of [0, 90, 180, 270]) {
       const th = grad * Math.PI / 180, mats = [];
       for (const [dt, dp, zr] of [pa, pb]) { stelle(th + dt, phi + dp, null, zr); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); mats.push(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
@@ -36,10 +38,11 @@ for (const [vn, v] of Object.entries(ARG.varianten ?? { spiel: {} })) {
           Q.set(MITTE.x + bx * dM, MITTE.y + bz * dM, MITTE.z - by * dM).applyMatrix4(mats[k]); const sg = k ? 1 : -1; ex += sg * (Q.x - P.x) * W / 2; ey += sg * (Q.y - P.y) * H / 2; }
         if (!ok) continue;
         const band = baender.find((b) => dT >= b[1] && dT < b[2]); if (!band) continue;
-        samm[`${['', 'vorn', 'hinten', 'flaeche'][kl[i]]} ${band[0]}`].push(Math.hypot(ex, ey)); }
+        for (const k of [['', 'vorn', 'hinten', 'flaeche'][kl[i]], 'alle']) samm[`${k} ${band[0]}`].push(Math.hypot(ex, ey)); }
     }
     if (pn === 'schwanken') res.anteilSprung = Object.fromEntries(baender.map(([b]) => { const [v, h, f] = ['vorn', 'hinten', 'flaeche'].map((k) => samm[`${k} ${b}`].length); return [b, +((v + h) / (v + h + f) * 100).toFixed(1)]; }));
-    res[pn] = Object.fromEntries(Object.entries(samm).map(([k, a]) => [k, [a.length, qq(a, 0.5), qq(a, 0.9)]]));
+    res[pn] = Object.fromEntries(Object.entries(samm).map(([k, a]) => [k, [a.length, qq(a, 0.5), qq(a, 0.9),
+      ...(k.startsWith('alle') && a.length ? [+(a.filter((q) => q > 2).length / a.length * 100).toFixed(1)] : [])]]));
   }
   out.varianten[vn] = res;
 }

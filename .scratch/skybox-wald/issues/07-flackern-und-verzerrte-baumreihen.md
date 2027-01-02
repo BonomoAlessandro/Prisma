@@ -81,3 +81,16 @@ Offen: Prüfung am Poco durch den Nutzer, danach Schritt 2 (B1); gültige Messun
 dem Vulkan), Prüfung in `tests/himmelsmodelle.test.mjs` (neue Welten: Soll 0). Messbar war ihr Flackern nicht. Gültige
 Bildzeit nachgeholt (hochkant 2,06 ms, quer 2,22 ms), der 80. Aufruf ist der Glanzstern des Kristalls, keine Ebene des
 Walds. Werte in `../messwerte.md`. Bildvergleich wie nach A1: nur die sechs Waldbilder rot, die übrigen neun 0 Pixel.
+
+**2.1.2027, Umsetzung Schritt 2 (B1), Claude Opus 5.6.** Der gemalte Wald hinter den Fichten ist neu ein geschlossenes
+Kronendach, das nach hinten ansteigt (`tools/blender/szenen/forest/waldmasse.py`), voll gerendert und gepackt (`b774c732`).
+Die gedehnten Riesenbäume sind weg. Werte in `../messwerte.md`, Abschnitt «Waldmasse».
+
+- **Gehalten:** Anteil am Tiefensprung 18,7 % (Soll 20), alle Grenzen des Kostenrahmens, Kopfzeile in allen acht Richtungen.
+- **Verfehlt:** P90 am Rand vorn, Schwanken 3,3 statt 2 Pixel, Drehen um 10° 7,5 statt 5 (vorher 8,4 und 18,7). Über alle
+  Punkte des Bands 45–60 m bewegen sich beim Schwanken noch 5 % um mehr als 2 Pixel, vorher 49 %.
+- **Abweichung vom Plan:** ansteigendes Kronendach statt einer Masse 1–3 m hinter den Bäumen; Begründung bei den Messwerten.
+- Nahe Fichten, Kulisse und ihre Orte unverändert, `src/` unverändert. Bildvergleich (`--gpu --nur welt-1-2 --sprache de
+  --groesse handy,quer,poco`): nur die sechs Waldbilder rot, die übrigen neun 0 Pixel. Referenzen nicht neu geschrieben.
+
+Offen: Prüfung am Poco durch den Nutzer (Neigen, Drehen, Aussehen der Waldmasse), danach die Referenzen neu schreiben.
