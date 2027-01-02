@@ -248,13 +248,33 @@ Kulisse, Panorama und Brett unverändert (Kulisse Energie 6,28 und 6,31, Dauerfl
 | höchste Zahl der Ecken quer bei Zoom 1 | 48 762 | 48 762 |
 | `base`, `hd` (Bytes) | 1 165 584, 2 364 915 | 1 165 584, 2 364 915 |
 
-- In einem von drei Läufen standen hochkant 80 Aufrufe und 2 Dreiecke mehr (neben drei anderen Läufen gezählt); in den
-  Wiederholungen alt und neu je 79.
+- In einem von drei Läufen standen hochkant 80 Aufrufe und 2 Dreiecke mehr. Geklärt: Das ist keine Ebene des Walds,
+  sondern der Glanzstern auf dem Kristall des Bretts (`src/seite/brett/elemente.js`, um Zeile 793), rund alle 3 s für
+  etwa 0,25 s, in jeder Welt. Über 80 s gezählt: 2216 Bilder mit 79 Aufrufen, 209 mit 80, 66 mit 91 (in der ersten
+  Sekunde eines Levels der Leuchthinweis an zwei Steinen).
 - Im Export sind Orte, Licht, Ecken und Farben der Fichten Byte für Byte gleich; anders sind nur die Reihenfolge der
   Dreiecke und das Eigenlicht der Asthälften, bei der Kulisse drei Felsflächen.
-- Bildzeit: noch nicht gültig gemessen. Acht abwechselnde alleinige Läufe liefen neben einem Blender-Lauf des Vulkans und
-  zählen darum nicht (hochkant alt 2,04 / 2,16, neu 2,06 / 1,98 ms; quer alt 2,24 / 2,25, neu 2,20 / 2,23 ms). Aufrufe,
-  Ecken, Dreiecke und Shader sind gleich; ein Unterschied ist nicht zu erwarten. Gültige Messung mit Schritt B1.
+- Bildzeit, allein und ohne Blender gemessen, je drei Läufe: hochkant 2,13 / 2,03 / 2,03 ms (Mittel 2,06; Review 2,07;
+  Grenze 2,26), quer 2,19 / 2,25 / 2,22 ms (Mittel 2,22; Review 2,18; Grenze 2,47).
+
+### Deckungsgleiche Flächen (Hinweis aus dem Vulkan), 2.1.2027
+
+Paare von Dreiecken, die in derselben Ebene liegen (näher als 2 mm) und sich um mehr als 2 cm² überdecken, je Paket:
+
+| | vor A1 | nach A1 (`fb791f06`) | jetzt (`a9be06e2`) |
+| --- | --- | --- | --- |
+| fünf Fichten | 21, 9, 24, 15, 0 | 0 | 0 |
+| Kulisse | 60 (3,5 m²) | 58 | 0 |
+
+- 53 Paare am Tümpel: Das Wasserband des Bachs lag gleich hoch wie die Wasserform des Tümpels (jetzt 1 cm tiefer). 5 Paare
+  in einer Mooskappe: Ihr Rand berührt die Felskante, Blender legt dort Dreiecke übereinander (jetzt stückweise
+  beschnitten).
+- **Auf das Flackern haben sie keinen messbaren Einfluss** (`flackern`, Klasse Kulisse, Energie vorher und nachher): Richtung
+  Tümpel Ausgang 6,66 und 6,65, flach 1,52 und 1,52. Die beiden Wasserflächen unterscheiden sich nur um 3 bis 5 von 255.
+  Die Punkte in den Fichten flach (814 und 815) sind kein Tiefenstreit.
+- Andere Welten, Ist-Stand im Test festgehalten (dort in Schritten der gepackten Ecken gezählt): Dorf 66 und 292
+  (Haus, Nachbarn), Strand 2, 2 und 3. Vulkan und Wüste 0. Netze ohne Index (Blätter, Fiedern) prüft der Test nicht.
+- `base` 1 165 732 Bytes (+148), Kulisse 18 Ecken mehr, Orte und Licht der Fichten Byte für Byte gleich.
 
 ### Bewegung des Panoramas, Basis vor Schritt B1
 

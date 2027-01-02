@@ -388,7 +388,7 @@ def wege(k):
         R = 1 - _welle(cx + E[:, 0], cy + E[:, 1]) / hb
         return np.array([cx, cy]) + np.array(versatz) + E * (R * mass + rng.uniform(-rau, rau, m))[:, None]
     k.form(z(form(36, 1.06, 0.028), 0.055), L['ufer'], 'wasser')
-    k.band(z(P + q * b[:, None], 0.08), z(P - q * b[:, None], 0.08), L['flach'] * nacht, 'wasser')
+    k.band(z(P + q * b[:, None], 0.07), z(P - q * b[:, None], 0.07), L['flach'] * nacht, 'wasser')   # unter dem Tümpel: gleich hoch stritten sie um die Tiefe
     k.form(z(form(36, 1.0, 0.012), 0.08), L['flach'], 'wasser')
     k.form(z(form(18, 0.74, 0.04, (-0.10, 0.05)), 0.10), L['mitte'], 'wasser')
     k.form(z(form(13, 0.44, 0.05, (-0.25, 0.10)), 0.12), L['tief'], 'wasser')

@@ -76,3 +76,8 @@ Abweichungen vom Plan, mit Beleg:
   geschrieben.
 
 Offen: Prüfung am Poco durch den Nutzer, danach Schritt 2 (B1); gültige Messung der Bildzeit (Blender des Vulkans lief).
+
+**2.1.2027, Nachtrag zu Schritt 1, Claude Opus 5.6.** Deckungsgleiche Flächen in der Kulisse behoben (58 auf 0, Hinweis aus
+dem Vulkan), Prüfung in `tests/himmelsmodelle.test.mjs` (neue Welten: Soll 0). Messbar war ihr Flackern nicht. Gültige
+Bildzeit nachgeholt (hochkant 2,06 ms, quer 2,22 ms), der 80. Aufruf ist der Glanzstern des Kristalls, keine Ebene des
+Walds. Werte in `../messwerte.md`. Bildvergleich wie nach A1: nur die sechs Waldbilder rot, die übrigen neun 0 Pixel.

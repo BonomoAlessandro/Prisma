@@ -689,7 +689,8 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     nach `tests/output/himmel-probe/`; Bedeutung der Werte in den Köpfen der Skripte, Vergleichswerte in
     `.scratch/skybox-wald/messwerte.md`.
   - `node tests/himmelsmodelle.test.mjs` (unter 1 s) prüft die gepackten Modelle aller Skyboxen: keine Fläche, die der
-    Export verkehrt in Dreiecke zerlegt hat (solche Stellen flackern). Nach jedem Packen einer Skybox.
+    Export verkehrt in Dreiecke zerlegt hat, und keine zwei Flächen, die in derselben Ebene übereinanderliegen (beides
+    flackert). Was ältere Welten davon haben, steht im Test als Ist-Stand. Nach jedem Packen einer Skybox.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
     Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
     die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht
