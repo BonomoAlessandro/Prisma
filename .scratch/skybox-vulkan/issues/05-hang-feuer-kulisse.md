@@ -1,6 +1,6 @@
 # 05 – Hang, Feuer, Kulisse im alten See
 
-Status: needs-triage (wartet auf Ticket 04)
+Status: ready-for-agent (Teil 1 sofort; Teile 2 bis 4 nach dem Hang-Konzept `../konzept-hang.md`)
 
 Grundlage: `../spec.md` (Fassung 2: V6 bis V11, Prüfwerte Hang, Kostenrahmen), `../pruefung-01.md` (M3, M4, M5,
 Abschnitt 7 «Was vom neuen Stand bleibt»), `../konzept-szene-technik-3.md` (Abschnitte 5 und 10).
@@ -10,10 +10,10 @@ des ersten Stands mit Glutsaum.
 
 ## Vorbereitung
 
-- `feature/skybox-wald` in den Vulkan-Branch mergen (Node-Test `himmelsmodelle`, `tests/himmel-probe/`,
-  `tests/himmel-winkel.js`). Bei Konflikten in erzeugten Dateien (`backgrounds/skies.js`, `sw.js`): Einträge des Walds
-  von der Wald-Seite, die des Vulkans von der Vulkan-Seite. Kein `git clean`, kein `npm install` (`node_modules` ist
-  eine Junction auf die Hauptkopie).
+- Erledigt (`439ab34`): `main` mit dem fertigen Wald ist gemergt; `tests/himmelsmodelle.test.mjs`,
+  `tests/himmel-probe/` und `tests/himmel-winkel.js` sind da. Kein `git clean`, kein `npm install` (`node_modules`
+  ist eine Junction auf die Hauptkopie).
+- Der See (Ticket 04) läuft mit den Ebenen, Feuern und dem Panorama des alten Stands. Dieses Ticket ersetzt sie.
 
 ## Was zu tun ist
 

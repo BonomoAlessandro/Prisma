@@ -3,8 +3,9 @@
 Status: in Umsetzung, Fassung 2 vom 2.1.2027. Die erste Fassung («stille Kruste in Schieferviolett», Tickets 01 und 02)
 hat der Nutzer an den Spielbildern verworfen; sie steht in der Git-Geschichte (`676e5aa`). Eigener Branch
 `feature/skybox-vulkan` in der Arbeitskopie `C:\workspace\custom\prisma-vulkan`, abgezweigt vom Wald-Branch, nicht
-gepusht. **Der Wald hat Vorrang:** Läufe des Vulkans über `tools/leise.sh` mit `LEISE_VORRANG=900`. Tickets unter
-`issues/`.
+gepusht. Der Wald ist seit dem 2.1.2027 abgeschlossen und in `main` (in diesen Branch gemergt, `439ab34`); der Vorrang des
+Walds und `LEISE_VORRANG=900` entfallen. Tickets unter `issues/`. **Stand:** Der See ist umgesetzt (Ticket 04), es folgen
+Hang, Feuer und Kulisse (Ticket 05).
 
 Zweite Welt des Vorhabens «Skyboxen im Strandstil» (erste: Wald, `../skybox-wald/`). Grundlagen dieser Fassung:
 `pruefung-01.md` (Gestaltungsprüfung, Zielbild und Sollwerte) und `konzept-szene-technik-3.md` (Technik, gemessen;
@@ -115,13 +116,18 @@ schwankt zwischen Läufen um bis zu 0,1 ms). Werte in Klammern: Desktop (Arc 140
 | Flammen | 966 | 480 bis 966 | 1 000; Rechtecke flach hochkant höchstens 8 % des Bilds; Ebene `fireNests` höchstens 0,10 ms |
 | Ecken der Kulisse | – | 7 200 | 9 000 |
 | Bildfüllende durchsichtige Ebenen | 1 | 0 (nur der Ring aussen) | 1 |
-| Texturzugriffe je Bildpunkt im See | 1 | 9 | 10 |
+| Texturzugriffe je Bildpunkt im See, offene Fläche | 1 | 9 | 10 (in einer Blase bis 11, im Saum am Fels bis 15: alter Code, unverändert; Entscheid der Koordination nach Ticket 04, weil die Bildzeit unter dem Ziel liegt) |
 | Zusätzliche Renderpässe am Handy | 0 | 0 | 0 |
 | Rechnen der Texturen beim Laden | – | in Häppchen, keines über 4 ms am Desktop | – |
 
 Die Ruhe-Bildrate 30 (ADR 0009) bleibt unberührt; der See bewegt sich wie bisher nur über `uTime`.
 
 ## Ablauf
+
+Nach Ticket 04 (2.1.2027, Richtwerte des Umsetzers): alle Prüfwerte See erfüllt, Bildzeit in allen vier Lagen unter dem
+Ziel (hochkant von oben Welt + 0,10 ms), 76 Zeichenaufrufe. Das Kriterium «höchstens 20 Bildpunkte Abweichung zwischen
+Etappe 2 und 3» war falsch gestellt (schon eine andere Eckenzahl derselben Scheibe gibt 67 bis 166); es gilt: deckend
+gegen durchsichtig bei gleichem Netz höchstens 20 (gemessen 0 bis 2).
 
 Fable prüft, Opus setzt um. **Jede Etappe endet mit einem Bildpaar alt gegen neu** (gleiche Ansicht, gleiche
 Spielzeit; bei Bewegung dazu eine Bildfolge), zuerst hochkant von oben. Bilder nach
