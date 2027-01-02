@@ -137,3 +137,31 @@ gegen Ufer), die mit der Kamera wandern. Darum liegt auch die «Energie» der Ku
 - Flammen gegen den gemalten Grund unter ihnen: Median 0,4, P90 0,8, höchstens 1,5 Pixel.
 - Abstände: See bis 37 bis 46 m, Hang geschlossen bis zum Rand bei 84 bis 105 m, Kegel bei 2600 m (hinter der Schale).
 - Nicht nachstellbar: Rasterer und Tiefengenauigkeit des Adreno; am Poco ansehen.
+
+## Lavasee (Ticket 04)
+
+Gemessen am 2.1.2027 auf demselben Rechner. Masse mit `tests/see-probe/` (aus `prototyp-3/masse.js` und `flimmern.js`):
+hochkant, Puffer 786 × 1746, ganze Seefläche, vier Drehungen, Startzeiten 100 und 137 s Spielzeit. Bildzeiten mit
+`tests/himmel-anteile.js`, allein, kein Blender; sie sind Richtwerte des Umsetzers, gültig misst der Reviewer.
+
+### Etappe 0: alter See
+
+Das Register zeigt wieder auf die Daten des alten Stands (`daten: sky/volcano`, Ebenen `bakedMesh`, `lavaPool`,
+`fireNests`). `base` und `hd` (`2752cfc0`) sind Byte für Byte gleich wie in der Hauptkopie, der Eintrag im Register auch.
+
+| | T3, Abschnitt 4 | hier |
+| --- | --- | --- |
+| Glutfläche | 23,5 % | 23,5 % |
+| Glut L Median / 95 % | 53,9 / 72,1 | 53,9 / 72,1 |
+| Kruste L 5 / 50 / 95 % | 7,0 / 10,6 / 15,8 | 7,0 / 10,6 / 15,8 |
+| Fugen je 100 CSS-Pixel | 2,5 | 2,5 |
+| Fugenbreite 10 / 50 / 90 % | 1,9 / 5,9 / 19,2 | 1,9 / 5,9 / 18,9 |
+| Deckung nach 0,65 / 1,3 / 2,6 / 5,2 / 10,4 s | 66 / 49 / 33 / 23 / 20 % | 65,9 / 49,1 / 32,7 / 22,8 / 19,5 % |
+| Punkte mit über 10 L in 0,65 s | 14,8 % | 14,8 % |
+| flach flimmernde Punkte je 1000, fern / mitte / nah | 90 / 38 / 0 | 90,4 / 38,1 / 0 |
+
+| ms je Bild | hochkant von oben | hochkant flach | quer von oben | quer flach |
+| --- | --- | --- | --- | --- |
+| alter Vulkan | 3,77 | 3,28 | 3,35 | 2,82 |
+| Welt ohne Ebenen | 1,85 | 1,96 | 1,96 | 2,13 |
+| Unterschied | + 1,92 | + 1,31 | + 1,40 | + 0,69 |
