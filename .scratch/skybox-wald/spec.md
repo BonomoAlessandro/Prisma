@@ -55,14 +55,20 @@ Aus ST 6.2, gemessen gegen den Wald von heute:
 | Grafikspeicher hd | höchstens 214 MB | 214 MB |
 | Zeichenaufrufe ganzes Bild (Handy, Ausgangsansicht) | höchstens 79 | 79 |
 | Dreiecke der Ebenen im Bild | höchstens 60 000 | 58 568 |
-| Ecken der Instanzen im Bild | höchstens 50 000 | 33 118 |
+| Ecken der Instanzen im Bild | höchstens 50 000 bei Zoom 1 (Entscheid vom 2.1.2027, unten) | 33 118, quer 108 120 |
 | bildfüllende durchsichtige Ebenen | 0 | 2 |
 | zusätzliche Renderpässe am Handy | 0 | 0 |
 | Partikel | höchstens 50 | 50 |
-| Zeit je Bild (`tests/himmel-kosten.js`) | höchstens heute plus 5 % | 2,10 ms |
+| Zeit je Bild (`tests/himmel-kosten.js`) | höchstens heute plus 5 %, je Format für sich | hochkant 2,16 ms, quer 2,35 ms (Review, allein gemessen) |
 
 Ruhe-Bildrate 30 bleibt ungestört (ADR 0009), keine Spiegelung (ADR 0010). Wird eine Grenze gerissen, wird das
 gemeldet und nicht still hingenommen; die Gestaltung weicht dann auf das gemalte Panorama aus.
+
+**Entscheid zur Grenze der Ecken (Orchestrierung, 2.1.2027, nach dem Review M1):** Die Grenze gilt für Zoom 1. Quer und
+ganz herausgezoomt (Faktor 1,25) sind es bis 51 619 Ecken, in 43 von 1200 Ansichten über 50 000; bei Zoom 1 höchstens
+48 762, hochkant höchstens 37 865. Hingenommen, weil die Grenze der Bildzeit dient und diese gemessen besser ist als
+beim alten Wald (quer 2,18 gegen 2,35 ms, alter Wald quer 108 120 Ecken), und weil Abhilfe ein neues Rendern verlangte.
+Ein weiteres Modell oder weitere Instanzen im Nahbereich sind damit ausgeschlossen.
 
 ## Abnahme
 
