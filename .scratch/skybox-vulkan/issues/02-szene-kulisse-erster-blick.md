@@ -1,6 +1,6 @@
 # 02 – Szene, Kulisse, erster Blick ins Spiel
 
-Status: umgesetzt, wartet auf die Gestaltungsprüfung (Ticket 03)
+Status: umgesetzt; das Zielbild hat der Nutzer am 2.1.2027 verworfen (Spec Fassung 2, Tickets 04 und 05)
 
 Grundlage: `../spec.md` (V1 bis V14, V16), `../konzept-art-direction.md` (Fassung 3), `../konzept-szene-technik.md`
 (Fassung 2). Vorlage: die Szene des Walds unter `tools/blender/szenen/forest/` (`szene.py`, `kulisse.py`, `ferne.py`,
