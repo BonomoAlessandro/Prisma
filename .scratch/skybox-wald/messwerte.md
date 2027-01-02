@@ -168,3 +168,23 @@ oben, Messungen allein, je zwei Läufe.
 - Gegen die Vorschau (24 und 12 Abtastwerte) in denselben Ansichten: Korn in ruhigen Flächen gleich (Streuung 0,33 L vorher
   und nachher), Bildmittel je Kanal höchstens 0,3 von 255 verschoben. Sichtbar anders sind nur Bachufer, Kopfband in 045
   und die Orte der Glühwürmchen.
+
+## Brettfarbe E11 (Ticket 06, Teil A), 2.1.2027
+
+Commit `e20d667`. Bilder `brett_vorher_*`, `brett_nachher_*` und `brett_vergleich.png` in `tools/blender/out/forest/spiel/`,
+hochkant bei 0°. `#1D4A57` und `#1E5850` sind Farben im Bild, keine Datenwerte: Geändert ist das Farbpaar `moss` der
+Brett-Angabe, im Spiel auf die Zielfarbe eingestellt. Felder von 29 × 29 px in freien Zellen, abseits der Strahlen.
+
+| | vorher | nachher |
+| --- | --- | --- |
+| `moss` (dunkel, hell) | 0,075 0,224 0,277 / 0,112 0,301 0,368 | 0,058 0,25 0,238 / 0,09 0,335 0,321 |
+| Feld, Tutorial 1 | `#224F5C`, L 31,1, 194° | `#1D5850`, L 33,6, 172° |
+| Feld, Level 208 (mit Licht der Strahlen) | `#2B525E`, L 32,5, 194° | `#275A53`, L 34,7, 172° |
+| Boden daneben | `#4B7F86`, L 50,1, 186° | gleich |
+| Boden gegen Feld, Tutorial 1 | 7° und 19,0 L, ΔE2000 17,6 | 14° und 16,5 L, ΔE2000 16,4 |
+| blauer Zielstein (L 32,0, 225°) gegen Feld, Level 208 | 31°, ΔE2000 16,2 (ΔE76 67) | 53°, ΔE2000 32,2 (ΔE76 80) |
+| Gitterlinie gegen Feld, Tutorial 1 | 42,9 L, 4,42 : 1 | 40,7 L, 4,07 : 1 |
+| Gitterlinie gegen Feld, Level 208 | 40,4 L, 4,07 : 1 | 38,7 L, 3,80 : 1 |
+| grüner Strahl gegen Feld, Level 208 | ΔE76 69 | ΔE76 56 |
+| Umriss 000, 090, 180, 270 | 97, 91, 96, 95 % | 97, 90, 96, 95 % |
+| Umriss 045, 135, 225, 315 | 94, 89, 91, 93 % | 93, 90, 90, 92 % |

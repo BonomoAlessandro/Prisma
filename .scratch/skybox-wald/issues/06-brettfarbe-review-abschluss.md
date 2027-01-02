@@ -47,3 +47,17 @@ Sättigung ≥ 0,3, die übrigen 0,27 bis 0,30). Das Schema wird dafür nicht ge
 - README, `CONTEXT.md`, `CLAUDE.md` («Laufendes Vorhaben») nachführen; `STAND.md` für die Übergabe.
 - Rohdaten der alten Fassung (`out/anime`, `sky/anime`, `wald_anime.blend`) erst nach der Abnahme aufräumen.
 - Push und Zusammenführen nur auf das Ja des Nutzers.
+
+## Comments
+
+**2.1.2027, Teil A umgesetzt: Farb-Commit `e20d667`**, nur `moss` in `skybox.json`, `backgrounds/skies.js` und der
+Registerstand in `sw.js`. Zurücknehmen mit `git revert e20d667`. Messwerte: `../messwerte.md`, letzter Abschnitt.
+
+- Feld von 194° nach 172°, L 33,6 (Level 208: 34,7), also im verlangten Bereich L 32 bis 35.
+- Der blaue Zielstein hebt sich deutlich besser ab: 53° statt 31°, ΔE2000 32 statt 16.
+- Vom Boden trennt jetzt der Farbton stärker (14° statt 7°), die Helligkeit schwächer (16,5 statt 19,0 L). Der gesamte
+  Abstand ist damit nicht grösser, sondern etwas kleiner (ΔE2000 16,4 statt 17,6).
+- Etwas schwächer: Gitterlinien 4,07 : 1 statt 4,42 : 1 (Level 208: 3,80 statt 4,07), grüner Strahl gegen das Feld.
+- Umriss in den acht Ansichten: höchstens 1 Prozentpunkt Unterschied, viermal tiefer, einmal höher.
+- Mit dem Feld werden auch die Polster im Rand und das Moos über der Kante grüner, sie nutzen dasselbe Farbpaar.
+- Der Aufruf heisst `pack.mjs --brett forest`; `pack.mjs forest --brett` packt den ganzen Wald.
