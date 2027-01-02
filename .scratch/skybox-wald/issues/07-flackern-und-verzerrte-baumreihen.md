@@ -1,6 +1,6 @@
 # 07 – Flackernde Fichten, verzerrte erste Baumreihen des Panoramas
 
-Status: ready-for-agent
+Status: resolved (A1 und B1 umgesetzt; vom Nutzer am 2.1.2027 am Poco abgenommen: «der wald sieht super aus»)
 
 Rückmeldung des Nutzers vom Poco (2.1.2027, wörtlich):
 

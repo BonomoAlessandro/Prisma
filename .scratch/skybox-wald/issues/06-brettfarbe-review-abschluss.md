@@ -1,6 +1,6 @@
 # 06 – Brettfarbe, Review, Abschluss
 
-Status: ready-for-agent
+Status: resolved (2.1.2027; Teil C nach der Abnahme des Nutzers erledigt bis auf das Löschen der Rohdaten, siehe `../STAND.md`)
 
 Grundlage: Endfassung `af0cf3d` (Ticket 05 Teil B), Spec E11, `pruefung-02.md` Abschnitt 6 und 9, `messwerte.md`.
 

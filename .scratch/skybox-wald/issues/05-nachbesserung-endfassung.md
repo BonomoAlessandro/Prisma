@@ -1,6 +1,6 @@
 # 05 Nachbesserung und Endfassung
 
-Status: ready-for-agent
+Status: resolved
 
 Blocked by: 04
 

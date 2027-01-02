@@ -894,17 +894,22 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   (`bau`), rendert und malt alles (`skybox`, mit zwei Abtastwerten eine Vorabfassung), schreibt nur die Daten der Ebenen
   (`export`) oder ruft eine Funktion der Szene (`ruf`). `vorschau.py` rendert die Szene aus Sicht der Spielkamera, auch am
   Handy hochkant und mit dem, was das Spiel zeichnet, und zählt die nahen Pflanzen (Aufrufe je im Kopf).
-- **Wald** (`forest`, erste Skybox): `wald_scene.py` baut die Szene (Gelände, Fichten, Nebel, Mond) als `wald.blend`,
-  `wald_render.py` rendert Vorschauen aus Sicht der Spielkamera, `wald_export.py` das Panorama, die Streifen und die
-  Tiefe (Aufrufe in seinem Kopf). Eingebaut ist die Anime-Fassung: dieselben Skripte mit `WALD_STIL=anime`, danach
-  malt `anime.py` die Renderings (Aufrufe in seinem Kopf) und schreibt `sky/anime/sky.json` (mit Hauptlicht, hellstem
-  Wert und Farbringen für den Platzhalter beim Laden). Die Fichten nahe am Brett zeichnet das Spiel selbst (im
-  Panorama lägen sie schräg): Modelle und Standorte erzeugt `wald_spielbaum.py` (`sky/<stil>/trees.json`).
-  Gearbeitet wird über den Blender-MCP in der offenen Szene: `wald_mcp.py` führt die Skripte dort aus, lange Schritte
-  (Rendern, Malen) nach dem Aufruf mit Protokoll in `out/<stil>/mcp.log`. Szene, Renderings und Zwischenbilder
-  (`*.blend`, `out/`, `sky/`) sind nicht im Repo, die Skripte erzeugen sie neu: `wald_mcp.neu('anime')` baut
-  `wald_anime.blend` (rund 20 s, gleich wie die Szene der eingecheckten Bilder), `wald_mcp.skybox()` rendert und malt
-  alles (rund 30 min mit einer RTX A2000), danach `node tools/blender/pack.mjs forest`. Einrichten auf einem neuen
+- **Wald** (`forest`, «Mondlichtung im Bergwald»; Neubau im Zeichenstil des Strands, am 2.1.2027 vom Nutzer am Poco
+  abgenommen, `.scratch/skybox-wald/`): Szene in `tools/blender/szenen/forest/`: `szene.py` (Lichtung, Wildpfad, Bach
+  mit Tümpel, vier Blickpunkte, Waldrand), `kulisse.py` (alles Scharfe am Brett, das das Spiel selbst zeichnet),
+  `fichte.py` (die Fichten nahe am Brett; im Panorama lägen sie schräg), `waldmasse.py` (der gemalte Wald dahinter als
+  geschlossenes, nach hinten ansteigendes Kronendach: freistehende gemalte Bäume verbiegen sich auf dem Tiefennetz,
+  sobald die Kamera schwankt, `.scratch/skybox-wald/diagnose-07.md`), `ferne.py` (Waldrücken, Nebelbänke, Berge).
+  Himmel, Mond und Wolken malt `anime.py` (`stile.py`, Stil `forest`). Bauen ohne MCP: `kopflos.py -- bau forest`,
+  `kopflos.py -- skybox forest` (rund 25 min auf dem Prozessor), danach `node tools/blender/pack.mjs forest` und
+  `node tests/himmelsmodelle.test.mjs`. Die Werkzeuge aller Skyboxen sind mit der ersten Fassung des Walds entstanden
+  und heissen danach: `wald_scene.py` (Netze, Gelände), `wald_render.py` (Vorschauen aus Sicht der Spielkamera),
+  `wald_export.py` (Panorama, Streifen, Tiefe; Aufrufe in seinem Kopf), `anime.py` (malt die Renderings und schreibt
+  `sky/<stil>/sky.json` mit Hauptlicht, hellstem Wert und Farbringen für den Platzhalter beim Laden), `wald_mcp.py`
+  (führt die Skripte über den Blender-MCP in der offenen Szene aus, lange Schritte mit Protokoll in
+  `out/<stil>/mcp.log`). Szene, Renderings und Zwischenbilder (`*.blend`, `out/`, `sky/`) sind nicht im Repo, die
+  Skripte erzeugen sie neu. Die erste Fassung des Walds (Stil `anime`, `wald_mcp.neu('anime')`,
+  `wald_spielbaum.py`) ist seit dem 2.1.2027 nicht mehr eingebaut; ihre Skripte sind noch da. Einrichten auf einem neuen
   Rechner: Blender 5.2 mit dem MCP von Blender Lab (projects.blender.org/lab/blender_mcp, Releases): `mcp-<version>.zip`
   in Blender als Erweiterung installieren und Blender mit `--online-mode` starten (die Brücke startet nur mit
   Online-Zugriff), `blender-<version>.mcpb` (ein Zip) entpacken und in Claude Code eintragen:

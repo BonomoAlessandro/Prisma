@@ -1,6 +1,7 @@
 # Skybox Wald neu: Spec
 
-Stand 1.1.2027, Branch `feature/skybox-wald`. Erste Welt des Vorhabens «Skyboxen im Zeichenstil der Strandinsel».
+Abgeschlossen: am 2.1.2027 vom Nutzer am Poco abgenommen und in `main` (Übergabe in `STAND.md`). Stand der Spec 1.1.2027
+mit Nachträgen vom 2.1.2027, Branch `feature/skybox-wald`. Erste Welt des Vorhabens «Skyboxen im Zeichenstil der Strandinsel».
 
 Grundlagen, beide vollständig lesen, bevor gebaut wird:
 

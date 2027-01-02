@@ -1,6 +1,6 @@
 # 01 Gerüst, Modelle, Nahbereich (Etappen 0 bis 2)
 
-Status: ready-for-agent
+Status: resolved
 
 Spec: `../spec.md`. Bauplan: `../konzept-szene-technik.md` (ST), Kapitel 2, 3, 4.1, 4.2, 7. Aussehen:
 `../konzept-art-direction.md` (AD), Kapitel 3 und 4. Getestete Entwürfe aus der Konzeptphase: `../entwurf/`
