@@ -2443,6 +2443,10 @@ console.log('Offline');
     assert.ok(errorsWith({ bands: [0.25, 0.55] }).some((e) => /bands/.test(e)), 'Stufen vertauscht');
     assert.ok(errorsWith({ cover: 1.5 }).some((e) => /cover/.test(e)), 'Deckung über 1');
     assert.ok(errorsWith({ data: undefined }).some((e) => /data/.test(e)), 'ohne Daten');
+    // was fehlen darf (das Spiel zeichnet es dann nicht): kein Schein, keine Funken; eine zweite Ebene nur mit Funken
+    assert.deepEqual(errorsWith({ glow: [0, 0, 0], embers: { ...fire.embers, count: 0 } }), [], 'nur Zungen');
+    assert.deepEqual(checkSkies([{ ...volcano, layers: [...others, fire, { ...fire, glow: [0, 0, 0] }] }],
+      { types: layerTypes(html), boards: boardTypes(html) }), [], 'zwei Ebenen');
   });
   test('Skyboxen: Glut der Kulisse – pulse (paintedInstances) in seinen Grenzen und nur mit glut8 im Modell, ohne Angabe wie bisher', () => {
     const forest = skies.find((s) => s.id === 'forest') ?? assert.fail('Skybox forest fehlt im Register');

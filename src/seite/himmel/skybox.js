@@ -1805,7 +1805,8 @@ function* lavaShore(ctx, opt, y0) {
  * Funken (embers: count je Nest, Höhe height m, Grösse size m, Farbe color). Keine Texturen, nur Ecken (rund 1000
  * Flammen: gut 130 KB, samt Schein und Funken gut 150 KB). lift: so weit zur Kamera hin (m), für den Tiefentest gegen
  * das Netz des Panoramas; cover: so viel deckt eine Flamme den Grund ab (der Rest kommt dazu). Farben unter der
- * Bloom-Schwelle.
+ * Bloom-Schwelle. Gezeichnet wird nur, was es gibt: ohne Flammen keine Zungen, mit glow [0, 0, 0] kein Schein, mit
+ * embers.count 0 keine Funken (je ein Zeichenaufruf weniger; so gibt es auch eine Ebene nur mit Funken).
  */
 function fireNests(ctx, opt) {
   const out = new THREE.Group();
@@ -1888,7 +1889,7 @@ function fireNests(ctx, opt) {
   }));
   tongues.frustumCulled = false;
   tongues.renderOrder = 6;
-  out.add(tongues);
+  if (n) out.add(tongues);
 
   // Schein je Nest: ein weicher Fleck, der unregelmässig mitflackert. Als Fläche zur Kamera, nicht als Punkt: Punkte
   // wären hier mehrere hundert Pixel gross (manche Handys begrenzen sie) und fielen ganz weg, sobald ihre Mitte das
@@ -1935,7 +1936,7 @@ function fireNests(ctx, opt) {
   }));
   glow.frustumCulled = false;
   glow.renderOrder = 5;
-  out.add(glow);
+  if (nests.length && opt.glow.some((v) => v > 0)) out.add(glow);
 
   // Funken (embers: count je Nest): steigen aus dem Nest auf, schwanken, kühlen von Gelb zu Rot ab und verlöschen
   const em = opt.embers, rand = mulberry32(31), E = [], EA = [];
@@ -1976,7 +1977,7 @@ function fireNests(ctx, opt) {
   }));
   embers.frustumCulled = false;
   embers.renderOrder = 6;
-  out.add(embers);
+  if (E.length) out.add(embers);
   const size = new THREE.Vector2();
   out.userData.update = () => { screenH.value = renderer.getDrawingBufferSize(size).y; };
   return out;
