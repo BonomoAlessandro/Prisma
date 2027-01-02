@@ -40,3 +40,15 @@ Arbeitskopie `C:\workspace\custom\prisma-vulkan`, Branch `feature/skybox-vulkan`
 - `node --test tests/logic.test.mjs` grün; Konsole bei allen Spielbildern leer.
 - Wald und Strand ohne `pulse` bis auf Rauschen gleich (Bildpaar, Differenz genannt).
 - Messwerte und Urteil in `../messwerte.md`, Kommentar hier. Lokal committen, kein Push.
+
+## Kommentare
+
+**2.1.2027, Umsetzer (Opus 5.6): erledigt.** Alles mit Zahlen in `../messwerte.md`.
+
+- Spielcode: `be7c3ac` (`pulse`), `40b6dd4` (`fireNests` ohne leere Netze), `02778fb` (Test ohne Register). Logiktests grün (2110).
+- Basis: von oben 3,85 / 3,89 ms, ohne Ebenen 1,83 / 1,86 ms. Spielbilder `alt_*.png` liegen unter
+  `tools/blender/out/volcano/spiel/` (nicht versioniert).
+- Probe B gegen A: kein messbarer Unterschied, rund 1,9 ms von oben, Ruhe-Bildrate 30,1. Die Probedaten sind wieder entfernt.
+- Urteil: Der Kostenrahmen hält, keine Grenze ist zu ändern.
+- Wald und Strand: Shadertext gleich, Bilder bis auf das Rauschen der Aufnahme gleich (Gegenprobe gemessen).
+- Dazugekommen: `tests/himmel-anteile.js` (Bildzeit je Ebene) und `tests/himmel-bilder.mjs` (viele Ansichten in einem Lauf).
