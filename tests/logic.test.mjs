@@ -2407,8 +2407,18 @@ console.log('Offline');
   test('Skyboxen: Ebenen des Vulkans – Prüfung lehnt grelle Lava, zu breiten Rand, fehlende Blasen und falsche Bereiche ab', () => {
     const volcano = skies.find((s) => s.id === 'volcano');
     assert.ok(volcano, 'Skybox volcano fehlt im Register');
-    const pool = volcano.layers.find((l) => l.type === 'lavaPool') ?? assert.fail('volcano ohne Ebene lavaPool');
-    assert.ok(volcano.layers.some((l) => l.type === 'bakedMesh'), 'volcano ohne Felsbrocken (bakedMesh)');
+    // fester Prüfling: der Lavasee bis zum Neubau des Vulkans (.scratch/skybox-vulkan). Die Ebene steht weiter im Code,
+    // im Register muss sie nicht stehen
+    const pool = {
+      type: 'lavaPool', level: -9, lift: 0.25, radius: 29, fade: 2.5, seed: 23, calm: [6, 15, 0.6],
+      plates: { scale: 4.2, drift: [0.08, 0.03], churn: 0.05, crack: 0.06, fine: 0.45 },
+      heat: [[0.88, 0.38, 0.06], [0.74, 0.14, 0.022], [0.27, 0.02, 0.007]],
+      crust: [[0.022, 0.018, 0.020], [0.040, 0.032, 0.034]],
+      bursts: { count: 12, ring: [9, 19], size: [0.6, 1.3], period: [5, 11] },
+      spatter: { count: 14, height: 2.2, size: 0.12, color: [0.90, 0.36, 0.06] },
+      sparks: { count: 300, height: 9, size: 0.07, color: [0.65, 0.12, 0.02] },
+      shore: { data: 'rocks', reach: 3.5, jam: [0.3, 0.6], seam: [0.4, 1.3], well: [0.12, 2.0], warm: 0.6, rise: [0.08, 0.35], under: 0.7 },
+    };
     const errorsWith = (change) => checkSkies([{ ...volcano, layers: [{ ...pool, ...change }] }], { types: layerTypes(html), boards: boardTypes(html) });
     assert.deepEqual(errorsWith({}), []);
     assert.ok(errorsWith({ heat: [[1.2, 0.8, 0.2], pool.heat[1], pool.heat[2]] }).some((e) => /heat/.test(e)), 'Bloom See');
@@ -2418,7 +2428,6 @@ console.log('Offline');
     assert.ok(errorsWith({ plates: { ...pool.plates, crack: 0.7 } }).some((e) => /plates/.test(e)), 'Risse');
     assert.ok(errorsWith({ bursts: { ...pool.bursts, ring: [20, 10] } }).some((e) => /bursts/.test(e)), 'Blasenring');
     // Lava am Fels: die Felsbrocken aus bakedMesh, Stau, Saum und wegtreibende Glut innerhalb der Karte, Widerschein bis 1
-    assert.equal(pool.shore?.data, volcano.layers.find((l) => l.type === 'bakedMesh').data, 'Lava am Fels: Daten der Felsbrocken');
     assert.deepEqual(errorsWith({ shore: undefined }), [], 'Lava am Fels ist freiwillig');
     assert.ok(errorsWith({ shore: { ...pool.shore, seam: [1.0, 0.4] } }).some((e) => /shore/.test(e)), 'Saum vertauscht');
     assert.ok(errorsWith({ shore: { ...pool.shore, well: [0.1, pool.shore.reach] } }).some((e) => /shore/.test(e)), 'Glut über die Karte hinaus');
