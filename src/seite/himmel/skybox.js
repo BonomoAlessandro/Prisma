@@ -41,8 +41,9 @@ import { alsGlobal } from '../testschnittstelle.ts';
    Strand (beach): Abend am Meer, das Brett über einer türkisen Lagune vor dem Strand; nahe Palmen, Bäume und Büsche
    als 3D-Modelle, beleuchtet und gemalt wie im Panorama (paintedInstances, mit Pinsel), Wellen, Schaum und Glitzern
    ums Brett (waterSurface), Fische (fishSchools), nahe Felsen (bakedMesh).
-   Vulkan (volcano): Nacht in einem Trichter aus Sand wie dem Gaskrater Darvaza; der Lavasee unter dem Brett (lavaPool),
-   Felsbrocken darin (bakedMesh) und die Flammen der Feuernester auf der Böschung (fireNests) zeichnet das Spiel bewegt.
+   Vulkan (volcano): Nacht in einem Krater, das Brett über einem Lavasee aus grossen Krustenplatten; Glutfugen, Säulen und
+   Blöcke zeichnet das Spiel als ein Modell (paintedInstances, die Glut atmet: pulse), dazu die Flammen der Feuernester am
+   Hang und Funken (fireNests). lavaPool, lavaShore und bakedMesh gehören zur alten Fassung, die packbar bleibt.
    ===================================================================== */
 
 const SKY_FORMAT = 1; // Fassung des Registers, die das Spiel versteht (tools/sky-schema.mjs)

@@ -901,29 +901,25 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   als Modelle darin. Hinter ihnen läuft das Wasser weniger hoch hinauf, je mehr Fels seewärts davor steht; an ihrem
   Umriss (`rockOutline`, wie bei der Lava am Fels) schäumt es auf und prallt ab. Bis dahin lag das Wasser dort unter
   dem Sand und endete an einer harten, geraden Kante.
-- **Vulkan** (`volcano`, PLAN 1.2, 1.7): Das Brett schwebt über einem Lavasee in einem Trichter aus Sand wie dem
-  Gaskrater Darvaza («Door to Hell»), der See wie am Nyiragongo. Das Ufer liegt um 38 m von der Mitte (die Lava
-  zeichnet das Spiel bis 29 m), von dort steigt eine flache Böschung (15° unten bis 23° oben) zu einer niedrigen,
-  bröckelnden Abbruchkante mit hellen Lagen; der Rand steht 11 … 23 m über der Lava, dahinter flache Wüste mit dunklen
-  Sträuchern. Auch ganz herausgezoomt und flach geneigt bleibt die Kamera über der Böschung, selbst beim Würfel auf dem
-  Handy hochkant (bis 64 m von der Mitte). Auf der Böschung Rutschungen, Rinnen, Rieselzungen, Rippel, aufgerissene
-  Lehmkruste, Lehmbrocken (Schuttsaum, Haufen, Gruppen) und Kies, dazu 130 Feuernester: Ihren Schein, den Russ und
-  die glimmenden Risse malt das Panorama, die Flammen und Funken zeichnet das Spiel bewegt (Ebene `fireNests`, Daten
-  `fires` aus dem Export der Szene). Licht: Es ist Nacht, das Hauptlicht sind Lava und Feuer; der Himmel ist bis zum
-  Rand fast schwarz (ein warmer Schein über dem Rand wirkte wie ein Licht hinter dem Krater). Die Sterne zeichnet das
-  Spiel ab 14° über dem Horizont (`sky.starsFrom`): Sie liegen 70 m um die Kamera, der Rand ist weiter weg. Szene in
-  `tools/blender/szenen/volcano/szene.py` (in Cycles gerendert, gemalt mit dem Stil `volcano` in `stile.py` wie der
-  Strand, satt, mit feineren Pinselstrichen `pinsel`). `wald_mcp.neu('volcano')`, `wald_mcp.skybox('volcano')` (ohne
-  MCP auch headless mit denselben Skripten über `wald_mcp.run`), danach `node tools/blender/pack.mjs volcano`.
-  Bewegt zeichnet das Spiel den See ums Brett (`lavaPool`: treibende Krustenplatten mit glühenden Rissen, die sich
-  öffnen und schliessen; Gasblasen wölben die Kruste auf, reissen, Lava spritzt hoch und kühlt ab; Funken); Blender
-  malt dort nur die Kruste. Ein Dutzend Felsbrocken im See vor dem Ufer zeichnet das Spiel wie die nahen Felsen am
-  Strand (`bakedMesh`, Licht gebacken und gemalt, `export()` der Szene). Wo sie in der Lava stehen, kennt der See ihren
-  Umriss (`lavaPool.shore`, aus denselben Daten beim Laden gerechnet): Die Kruste staut sich am Fels, ein glühender,
-  unterschiedlich breiter Saum umgibt ihn, Glut quillt dort auf (je Ort zeitversetzt) und treibt weg; am Fels leckt
-  ein dünner Glutfilm wellig hoch, darüber scheint die Lava von unten an. Um Brocken am Rand reicht die bewegte Lava
-  bis gut 3 m um den Umriss, auch über den Rand des bewegten Sees (29 m) hinaus, und läuft dort weich in die gemalte
-  Lava aus. Vorher stak jeder Brocken mit einer geraden, harten Kante in der bewegten Lava.
+- **Vulkan** (`volcano`, Szene `krater`; `.scratch/skybox-vulkan/`): Glutnacht im Krater. Das Brett schwebt über einem
+  Lavasee aus grossen, ruhigen Krustenplatten im Sternenlicht. Unter dem Brett liegt eine geschlossene Scholle, bis 15 m
+  glimmen nur wenige Fugen, im Ring von 15 bis 18,5 m sind sie offen, dahinter (von oben hinter der Kopfzeile) ist die Kruste
+  erloschen. Vier Blickpunkte bei 22, 112, 202 und 292°: Glutauge mit Basaltbündel, Schlot, gestürzte Säulen, Fugenstern;
+  in jeder der acht Drehungen steht einer im Bild. Rundum ab 38 m steigt der Sandhang mit 44 Feuernestern in fünf
+  Abschnitten (Sattel mit dem Vulkankegel dahinter, Feuertreppe, Rinnenhang, Feuernische, stiller Hang).
+  Die Szene ist gemalt statt beleuchtet: `szenen/krater/formen.py` (nur numpy) enthält die entworfenen Fugen, Platten,
+  Terrassen und Nester und rechnet jede Farbe als Zielwert im Spielbild durch den Stil `krater` zurück; die Netze in
+  `szene.py` leuchten in diesen Farben, Cycles glättet nur Kanten (das ganze Panorama in rund fünf Minuten auf dem
+  Prozessor). Wer den Stil ändert, baut die Szene darum neu. `entwurf.py` daneben zeigt Grundriss und Blick von oben ohne
+  Blender, misst die Fugen (keine länger als 1,8 m nahe einer der acht Strahlrichtungen) und sucht passende Punkte.
+  Das Spiel zeichnet, was auf dem See scharf sein muss, als ein Modell (`paintedInstances`, Netz aus `kulisse.py`):
+  Glutbänder mit ihren Ufern, Säulen, Blöcke. Die Glut atmet und wandert zum Glutauge (`pulse`, je Ecke Stärke und Phase in
+  `glut8`), die Kruste steht still. Dazu die Flammenzungen der Nester und 48 Funken (zweimal `fireNests`). Die Sterne zeichnet
+  das Spiel ab 14° über dem Horizont (`sky.starsFrom`): Sie liegen 70 m um die Kamera, der Rand ist weiter weg.
+  `kopflos.py -- bau krater`, dann `-- skybox krater` (mit `WALD_CPU=1`), danach `node tools/blender/pack.mjs volcano`.
+  Die alte Fassung (Gaskrater mit 130 Nestern, bewegter See `lavaPool` und `lavaShore`, Szene `szenen/volcano/szene.py`)
+  bleibt packbar: in `szenen/volcano/skybox.json` `daten` auf `sky/volcano` und die Ebenen von damals (git). Sie kostete am Handy
+  doppelt so viel Bildzeit.
 - **Eishöhle** (`icecave`, PLAN 1.8): Das Brett schwebt 4 m über einem See in einer Gletscherhöhle nach Fotos echter
   Höhlen: eine längliche, unregelmässige Halle (Wand 72 … 96 m von der Mitte, Decke über dem Brett mindestens 35,6 m
   hoch, je Richtung eine eigene Superellipse), geradeaus ein Ausgang ins Tageslicht, schräg hinten ein dunkler Gang mit
