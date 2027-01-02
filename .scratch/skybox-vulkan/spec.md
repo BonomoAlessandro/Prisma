@@ -1,7 +1,7 @@
 # Skybox Vulkan im Strandstil: Spec
 
-Status: Konzept fertig (Art Direction Fassung 3, Szene und Technik Fassung 2). Die Umsetzung wartet auf das
-Endrendern des Waldes.
+Status: Konzept fertig (Art Direction Fassung 3, Szene und Technik Fassung 2). **Die Umsetzung beginnt erst auf das
+Go des Nutzers** (1.1.2027, wörtlich: «starte erst wenn ich das go gebe»), auch nicht mit Etappe 0.
 
 Zweite Welt des Vorhabens «Skyboxen im Strandstil» (erste: Wald, `../skybox-wald/`). Konzepte:
 `konzept-art-direction.md` (AD), `konzept-szene-technik.md` (ST), `eckwerte.md`. Wo sich die Konzepte widersprechen,
