@@ -41,3 +41,11 @@ Ergebnis: `.scratch/skybox-wald/diagnose-07.md`, Bilder im Scratchpad. Nichts am
 ## Teil B – Umsetzung (Opus)
 
 Nach der Diagnose. Messbar: Flackern und Dehnung an denselben Bildfolgen vorher und nachher, Kostenrahmen der Spec.
+
+Entscheid der Orchestrierung (2.1.2027, nach der Diagnose `../diagnose-07.md`): umgesetzt werden A1 (Astflächen richtig
+zerlegen, nur Daten) und danach B1 (gemalter Waldgürtel als geschlossene Waldmasse, neues Rendern), nach dem
+Umsetzungsplan der Diagnose, Schritt 1 und 2. Nach Schritt 1 wird gepusht, damit der Nutzer das Flackern sofort am Poco
+prüfen kann. B1 nur, wenn der Proberender die Sollwerte hält; über das Aussehen der Waldmasse entscheidet der Nutzer am
+Bildpaar und am Poco. Der Vorschlag des Nutzers (mehr Modelle, Panorama später, B6) wird nicht umgesetzt: gemessen der
+teuerste Weg mit Teilwirkung. Kantenglättung (A3) ist ein Entscheid des Nutzers nach dem Test von Schritt 1. Die
+Messskripte der Diagnose kommen als Probe ins Repo.
