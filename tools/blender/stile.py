@@ -101,6 +101,24 @@ STILE = {
         'textur': 0.82,   # Obergrenze in der Textur (anime.py TEX_MAX): das satte Orange bliebe sonst bei 255
         'pinsel': 0.14,   # feinere Striche: Geröll, Kies und die Lagen der Abbruchkante bleiben lesbar
     },
+    # Vulkan neu (szenen/krater, Skybox volcano): Glutnacht im Krater, violette Kruste gegen Bernstein. Die Farben rechnet
+    # szenen/krater/formen.py durch diese Werte zurück: wer sie ändert, baut die Szene neu
+    'krater': {
+        'belichtung': 1.0,
+        'saettigung': 1.25,
+        'schatten': (0.030, 0.018, 0.060),
+        'glut': (1.0, 0.58, 0.30),
+        'himmel': None,
+        'licht': (1.0, 0.86, 0.72),
+        'knie': 0.72,
+        'spitze': 0.8,
+        'rauschen': 0.008,
+        'volumen': 1,
+        'jpeg': 82,
+        'textur': 0.82,
+        'pinsel': 0.22,
+        'proben': (16, 12),   # nur Kanten glätten: alles leuchtet selbst
+    },
     # Wüste am Nachmittag wie eine Anime-Landschaft: Sand golden, Schatten rosa-lila,
     # oben ein helles, klares Blau
     'desert': {

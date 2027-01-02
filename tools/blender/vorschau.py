@@ -8,7 +8,7 @@
 #   flach geradeaus
 # zaehlen: nur die Kosten der nahen Pflanzen, am Handy (hochkant, quer) je Neigung der höchste Wert über 24 Drehungen
 # Schalter:
-#   brett      das Brett als Platzhalter darübergelegt (Farben des Moosbretts), zum Beurteilen der Komposition
+#   brett      das Brett als Platzhalter darübergelegt (Farben des Bretts zum Stil), zum Beurteilen der Komposition
 #   scharf     wie am Handy im Spiel: Pinselstriche nur über dem Panorama, was das Spiel zeichnet bleibt ungemalt (der
 #              Pinsel ist dort aus); drei Renderings statt einem
 #   roh        zusätzlich ungemalt
@@ -37,7 +37,9 @@ ANSICHTEN = {'handy': (393, 873, 44.0, 0.46, 28.0), 'handyflach': (393, 873, 44.
              'handyquer': (844, 390, 32.0, 0.86, 14.36), 'handyquerflach': (844, 390, 32.0, 1.40, 14.36),
              'quer': (720, 450, 32.0, 0.86, 14.36), 'querflach': (720, 450, 32.0, 1.40, 14.36)}
 PLATTE, FELD, DICKE = 4.9, 4.2, 0.38   # halbe Kante des Bretts und des Spielfelds, Dicke (m)
-BRETT = {'rand': '#2B6B5C', 'feld': '#1E5850', 'seite': '#1A1730', 'linie': '#9DB8B4'}
+BRETT = {'rand': '#2B6B5C', 'feld': '#1E5850', 'seite': '#1A1730', 'linie': '#9DB8B4'}   # Moosbrett
+if STIL == 'krater':   # Basaltbrett
+    BRETT = {'rand': '#443F3C', 'feld': '#3D3632', 'seite': '#1A120E', 'linie': '#8E8880'}
 
 
 def setup(spp):
@@ -263,6 +265,8 @@ if __name__ == '__main__':
         aufnahmen = [(a, g, '%s_%03d' % (a, g)) for a, n in (('handy', 8), ('handyflach', 4), ('quer', 4)) for g in range(0, 360, 360 // n)]
         aufnahmen.append(('querflach', 0, 'querflach_000'))
     elif was == 'zaehlen':
+        if 'Fichten nah' not in bpy.data.objects:
+            raise SystemExit('zaehlen: diese Szene hat keine nahen Pflanzen (Instanzen)')
         for a in ('handy', 'handyquer'):
             w, h, fov, phi, r = ANSICHTEN[a]
             for p in np.linspace(phi, 1.50, 5):
