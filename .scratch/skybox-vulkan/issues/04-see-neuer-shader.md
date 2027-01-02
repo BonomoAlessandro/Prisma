@@ -1,6 +1,6 @@
 # 04 – Der alte Lavasee mit neuem Shader
 
-Status: ready-for-agent
+Status: umgesetzt am 2.1.2027 (Etappen 0 bis 3), bereit für das Review
 
 Grundlage: `../spec.md` (Fassung 2: V2 bis V5, V12, Prüfwerte See, Kostenrahmen), `../konzept-szene-technik-3.md`
 («T3»: Abschnitte 3, 4, 9, 10, 11), Vorlage `../prototyp-3/` (`proto.js`: Shader und Texturen des Prototyps «p7»;
@@ -53,3 +53,35 @@ Läufe über `tools/leise.sh` mit `LEISE_VORRANG=900`. Dieses Ticket braucht kei
 Hang, Feuerdaten, Kulisse, Panorama (Ticket 05). Stufe 3 «Panorama zuletzt» (V13). Verfeinerungen (V14).
 
 ## Kommentare
+
+**2.1.2027, Umsetzung (Claude Opus 5.6).** Etappen 0 bis 3 in 29134a2, d866ed1, 8a0c30f, 72911ae; Masse in
+`../messwerte.md`, «Lavasee (Ticket 04)»; Bilder in `tools/blender/out/volcano/spiel/see/`; Probe `tests/see-probe/`.
+
+Erfüllt: alle Zeilen «Prüfwerte See», Bildzeit in allen vier Lagen unter dem Ziel (Richtwert, hochkant von oben
+Welt + 0,10 ms), 76 Zeichenaufrufe, `base` unverändert, Einblenden ohne Sprung, andere Himmel bitgleich.
+
+Verfehlt oder anders als verlangt:
+
+- **Etappe 3, «höchstens 20 Bildpunkte» gegen Etappe 2: 63 bis 225 je Lage.** So viel macht schon eine andere Zahl Ecken
+  derselben Scheibe aus (67 bis 166); deckend gegen durchsichtig bei gleichem Netz sind es 0 bis 2.
+- **Texturzugriffe:** 9 auf offener Fläche, aber 10 bis 11 in einer Blase und 15 im Saum am Fels (Grenze 10). Blasen und
+  Ufer sind wie verlangt Zeile für Zeile die alten.
+- **Grafikspeicher 46 MB**, an der Grenze, über dem Ziel von 45. Ohne die Textur der alten Felsen (Ticket 05) werden es 45.
+
+Entscheide:
+
+- Ebenen, Feuer und Panorama sind die des alten Stands, nicht die Kulisse der ersten Fassung: So unterscheiden sich alt
+  und neu allein im See. Der gemalte See unter der Ebene ist darum noch der alte, nicht der Grund ohne Fugen (V5); den
+  bringt Ticket 05 mit dem neuen Rendern, ebenso das Register für Hang und Feuer.
+- Verzerrung: zwei Oktaven gebacken, die dritte aus der Rauschtextur (ein Zugriff mehr als im Prototyp). Mit allen dreien
+  in 256² Texeln bekamen die Risse sichtbare Knicke.
+- Die Zelltextur hat ein Byte je Texel (Rot in WebGL 2, Luminanz in WebGL 1) statt RGBA, sonst wären es 47 MB. Der See
+  läuft auch in WebGL 1 (geprüft mit gesperrtem WebGL 2).
+- Glut des Netzes mal 0,88, damit der Median stimmt; Blasen und Saum unverändert.
+- Der Streifen von 0,2 m, in dem Ring und Kern überlappen, zeichnet nur neben dem deckenden Kern. Durchsichtig lägen dort
+  beide übereinander, beim Einblenden ein feiner Ring.
+- Spritzer und Funken, die in die Oberfläche tauchen, rücken in der Tiefe vor den Kern: Er schreibt neu Tiefe und schnitte
+  sie an.
+
+Offen: gültige Bildzeiten (Review), Ansicht am Poco. `welt-4` ist im Bildvergleich gewollt rot, Referenzen nicht neu
+geschrieben.

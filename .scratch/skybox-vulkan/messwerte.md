@@ -165,3 +165,61 @@ Das Register zeigt wieder auf die Daten des alten Stands (`daten: sky/volcano`, 
 | alter Vulkan | 3,77 | 3,28 | 3,35 | 2,82 |
 | Welt ohne Ebenen | 1,85 | 1,96 | 1,96 | 2,13 |
 | Unterschied | + 1,92 | + 1,31 | + 1,40 | + 0,69 |
+
+### Etappen 1 bis 3: neuer See
+
+Gleiche Ansichten, gleiche Spielzeiten; Etappe 2 und 3 haben dieselben Masse.
+
+| | Soll | alt | neu |
+| --- | --- | --- | --- |
+| Kruste, Median | L 10 bis 12 | 10,6 | 10,5 |
+| Glutfläche | 22 bis 27 % | 23,5 % | 23,7 % (je Drehung 21,4 bis 27,9) |
+| Glut, Median | L 52 bis 56 | 53,9 | 54,5 |
+| Glut 5 / 25 / 75 / 95 % | – | 27,9 / 44,5 / 61,6 / 72,1 | 28,3 / 45,3 / 61,6 / 71,2 |
+| Fugen je 100 CSS-Pixel | 2,4 bis 2,9 | 2,5 | 2,4 (am unteren Rand) |
+| Fugenbreite 10 / 50 / 90 % | – | 1,9 / 5,9 / 18,9 | 2,0 / 6,4 / 19,9 |
+| Deckung nach 1,3 / 2,6 / 10,4 s | 45–55 / 29–40 / 16–24 % | 49,1 / 32,7 / 19,5 % | 51,3 / 33,7 / 18,9 % |
+| Punkte mit über 10 L in 0,65 s | 12 bis 17 % | 14,8 % | 13,5 % |
+| flach flimmernde Punkte je 1000, fern / mitte / nah | fern höchstens 90 | 90,4 / 38,1 / 0 | 23,0 / 0,1 / 0 |
+
+Bildzeit gegen «Welt ohne Ebenen» im selben Lauf (Median, allein, kein Blender; Richtwerte):
+
+| ms je Bild | hochkant von oben | hochkant flach | quer von oben | quer flach |
+| --- | --- | --- | --- | --- |
+| alt | + 1,92 | + 1,31 | + 1,40 | + 0,69 |
+| Etappe 2 (Texturen) | 2,19, + 0,30 | 2,30, + 0,33 | 2,25, + 0,28 | 2,33, + 0,22 |
+| Etappe 3 (Kern deckend) | 1,96, **+ 0,10** | 2,00, **+ 0,06** | 2,26, **+ 0,25** | 2,33, **+ 0,21** |
+| Ziel / harte Grenze | + 0,22 / + 0,45 | + 0,20 / + 0,45 | + 0,30 / + 0,45 | + 0,22 / + 0,45 |
+
+Hochkant ist der Unterschied so klein, weil der Kern das Panorama unter sich spart, das «Welt ohne Ebenen» zeichnet.
+
+| | Grenze | neu |
+| --- | --- | --- |
+| Zeichenaufrufe | 77 | 76 |
+| `base` / `hd` | 736 898 B / 3,88 MB | 736 898 B / 3,88 MB (unverändert) |
+| Grafikspeicher `base`, gerechnete Texturen mitgezählt | Ziel 45, höchstens 46 MB | 46 MB (45,8; davon 1,3 MB die Textur der alten Felsen) |
+| Texturzugriffe je Punkt | 10 | 9 auf offener Fläche, 10 bis 11 in einer Blase, **15 im Saum am Fels** |
+| Häppchen der Muster, kalt, Desktop | 4 ms | höchstens 3,2 ms, zusammen rund 50 ms (vierfach gedrosselt 9,5 und 200 ms) |
+
+**Etappe 3 gegen Etappe 2** (`paare.mjs unterschied`, fester Zufall mit `?t=12`), Pixel mit mehr als 2 Stufen Abweichung:
+
+| | von oben 0 / 90 / 180 / 270° | flach 0 / 90° | quer oben / flach |
+| --- | --- | --- | --- |
+| Soll | 20 | 20 | 20 |
+| Etappe 3 gegen Etappe 2 | 225 / 172 / 195 / 179 | 172 / 85 | 200 / 63 |
+| eine Scheibe, nur andere Zahl Ecken (161 statt 160) | 164 / 117 / 162 / 143 | 130 / 67 | – |
+| Etappe 3, Kern deckend gegen Kern durchsichtig | 1 / 0 / 0 / 0 | 1 / 0 | – |
+
+Das Kriterium (20) ist damit verfehlt. Die Ursache ist weder Naht noch Deckung, sondern jede andere Einteilung in
+Dreiecke: Die Grafikkarte rundet beim Abtasten der Muster (8 Bit zwischen zwei Texeln), und einzelne Punkte an Kanten der
+Risse kippen auf die nächste Stufe. Verteilt über das Bild, im Nebeneinander nicht zu sehen. Deckend gegen durchsichtig
+über 20 s Spielzeit (alle 0,5 s, mit Spritzern) sind es höchstens 2 Pixel.
+
+**Ein- und Ausblenden** (`einblenden`, Bild für Bild, Spielzeit steht): mittlere Helligkeit der Seefläche je Bild wie mit
+der einen Scheibe, Abweichung höchstens 0,01 Stufen beim Laden, Ausblenden und Einblenden, von oben und flach. Beim
+Umschalten auf den deckenden Kern ändert sich 1 Pixel, kein neues Programm.
+
+**Andere Himmel:** Bildvergleich auf der GPU (Intel Arc 140T; `dorf`, `welt-1-2`, `welt-3-4`, Deutsch, `handy`, `quer`,
+`poco`): Dorf, Reise, Meer, Wüste, Menü und Übersicht 0 Pixel, 0 Stufen Abweichung. Rot sind `welt-4` (Vulkan, gewollt) und
+`welt-1` (Bergwald, die Referenz ist älter als der Umbau des Walds). Bergwald und Eishöhle darum gegen den Build der
+Etappe 0: Bilder Byte für Byte gleich.

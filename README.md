@@ -215,7 +215,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs`, `see-probe/lauf.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
     | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
@@ -675,6 +675,11 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     `tests/output/buehne/<ordner>/`, `node tests/buehne-messung.mjs vergleich <vorher> <nachher>` vergleicht zwei solche
     Ordner (Anteil abweichender Pixel, Bilder nebeneinander nach `tests/output/buehne/vergleich/`).
   - `node tests/screenshot.mjs` rendert Screenshots per Headless-Chrome nach `tests/output/`.
+  - `GPU=1 MOBILE=1 DPR=2.75 node tests/see-probe/lauf.mjs masse|flimmern|bilder|einblenden <name> [393 873] [JSON]`
+    misst den Lavasee des Vulkans (leicht, je rund 1 min): Glut, Fugen und Bewegung auf der Seefläche, Flimmern in der
+    Ferne, Bilder zu fester Spielzeit, Ein- und Ausblenden Bild für Bild. Mit `BAU=<ordner>` an einem fertigen Build, um
+    zwei Stände zu vergleichen; `paare.mjs` stellt ihre Bilder nebeneinander oder zählt die Unterschiede. Sollwerte in
+    `.scratch/skybox-vulkan/spec.md`, Bildzeiten misst `tests/himmel-anteile.js`.
   - `node tests/screenshot.mjs perf 1280 800 200 "$(cat tests/perf-probe.js)"` vergleicht die Kosten der Renderstufen.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
     Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
@@ -902,7 +907,12 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   als Modelle darin. Hinter ihnen läuft das Wasser weniger hoch hinauf, je mehr Fels seewärts davor steht; an ihrem
   Umriss (`rockOutline`, wie bei der Lava am Fels) schäumt es auf und prallt ab. Bis dahin lag das Wasser dort unter
   dem Sand und endete an einer harten, geraden Kante.
-- **Vulkan** (`volcano`, Szene `krater`; `.scratch/skybox-vulkan/`): Glutnacht im Krater. Das Brett schwebt über einem
+- **Vulkan** (`volcano`; `.scratch/skybox-vulkan/`): Im Umbau. Das Register zeigt zurzeit Daten und Ebenen des alten Stands
+  (Gaskrater mit 130 Nestern, `sky/volcano`, Szene `szenen/volcano/szene.py`) mit dem bewegten Lavasee `lavaPool`, dessen
+  Shader seit Ticket 04 aus kachelbaren Mustern liest (`src/lavamuster.js`, beim Laden gerechnet) und hochkant von oben noch
+  0,1 statt 1,9 ms kostet (am Rechner gemessen); Hang, Feuer und Kulisse folgen mit Ticket 05. Der Rest dieses Abschnitts beschreibt
+  die Szene `krater` der ersten Fassung (ihr Registereintrag steht in git, bis bc0694d): Glutnacht im Krater. Das Brett
+  schwebt über einem
   Lavasee aus grossen, ruhigen Krustenplatten im Sternenlicht. Unter dem Brett liegt eine geschlossene Scholle, bis 15 m
   glimmen nur wenige Fugen, im Ring von 15 bis 18,5 m sind sie offen, dahinter (von oben hinter der Kopfzeile) ist die Kruste
   erloschen. Vier Blickpunkte bei 22, 112, 202 und 292°: Glutauge mit Basaltbündel, Schlot, gestürzte Säulen, Fugenstern;
@@ -918,9 +928,6 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
   `glut8`), die Kruste steht still. Dazu die Flammenzungen der Nester und 48 Funken (zweimal `fireNests`). Die Sterne zeichnet
   das Spiel ab 14° über dem Horizont (`sky.starsFrom`): Sie liegen 70 m um die Kamera, der Rand ist weiter weg.
   `kopflos.py -- bau krater`, dann `-- skybox krater` (mit `WALD_CPU=1`), danach `node tools/blender/pack.mjs volcano`.
-  Die alte Fassung (Gaskrater mit 130 Nestern, bewegter See `lavaPool` und `lavaShore`, Szene `szenen/volcano/szene.py`)
-  bleibt packbar: in `szenen/volcano/skybox.json` `daten` auf `sky/volcano` und die Ebenen von damals (git). Sie kostete im
-  Handyformat doppelt so viel Bildzeit (am Rechner gemessen, 3,9 gegen 1,9 ms).
   Zwei Regeln für Änderungen (Lehre aus dem Wald): Auf dem Hang steht nichts Gemaltes frei, weil die Ränder solcher Dinge
   zwischen Naht und Schale (88 m) mit der Kamera wackeln. Und in der Kulisse liegen nie zwei Flächen in derselben Ebene
   übereinander, sonst flackern sie; `kulisse.py` bricht den Bau sonst ab (`deckungsgleich`).
