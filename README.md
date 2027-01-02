@@ -214,7 +214,7 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
 
     | Art | Läufe |
     |---|---|
-    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs` (auch mit `himmel-winkel.js`), `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
+    | leicht | `npm test` und jeder Node-Test einzeln (`golden`, `logic`, `geschichte`, `generator` …), `bildvergleich.mjs`, `offline.mjs`, `screenshot.mjs` (auch mit `himmel-winkel.js`), `himmel-probe/lauf.mjs`, `spiegel-probe.mjs bilder`, `buehne-messung.mjs bilder`, `sprachwechsel-probe.mjs`, `geschichte-probe.mjs --rueckfahrt` (ohne Bildzeiten), Werkzeuge (`generiere.mjs`, `ordne-level.mjs`, `geschichte.mjs`, KI-Tester `prepare.mjs` und `shots.mjs` …) |
     | allein | `leerlauf-probe.mjs`, `ruhetakt-probe.mjs`, `start-probe.mjs`, `buehne-messung.mjs` (messen), `spiegel-probe.mjs` (`pruefe`, `messen`), `geschichte-probe.mjs` (misst in jedem Ablauf ausser `--rueckfahrt` die Lücken im Bildtakt), `brett-probe.mjs` (scheitert an Lücken über 100 ms auf der Grafikkarte, `mechanik` und `reise`), `screenshot.mjs` mit `himmel-kosten.js` (Zeit je Bild; nur zum Zählen leicht), `tools/bench.mjs`, alles mit `--fenster` |
 
     **Regeln für die Agenten** (Nutzer, 16., 17. und 19.11.2026): **Gezielt prüfen**, beim Umsetzer wie beim
@@ -681,6 +681,15 @@ mit Prismen in Spektralfarben aufspalten und farbige Ziele treffen.
     Stufen. Für Zeiten allein und zweimal, zwei Stände nur abwechselnd am selben Tag vergleichen. `… LEISE_ART=leicht sh
     tools/leise.sh … winkel-forest 844 390 500 "$(cat tests/himmel-winkel.js)"` (leicht, ohne Zeiten) zählt die Ecken
     und Dreiecke der nahen Instanzen über 1200 Ansichten je Zoom und nennt den höchsten Wert.
+  - `GPU=1 MOBILE=1 DPR=2.75 QUERY='sky=forest' LEISE_ART=leicht sh tools/leise.sh timeout -k 30 900 node
+    tests/himmel-probe/lauf.mjs flackern|bewegung|versatz <name> [393 873] [JSON]` (leicht, je 1 bis 3 min) sieht, was
+    Standbilder nicht zeigen: `flackern` misst über 90 Bilder im Schwanken der Kamera, wie stark nahe Modelle, Kulisse
+    und Panorama flackern (flach mit `'{"phi":0.55}'`), `bewegung`, um wie viele Pixel sich das Panorama auf seinem
+    Tiefennetz anders bewegt als die wahre Szene, `versatz` dasselbe im Standbild, mit Bildern der Ansichten. Ergebnis
+    nach `tests/output/himmel-probe/`; Bedeutung der Werte in den Köpfen der Skripte, Vergleichswerte in
+    `.scratch/skybox-wald/messwerte.md`.
+  - `node tests/himmelsmodelle.test.mjs` (unter 1 s) prüft die gepackten Modelle aller Skyboxen: keine Fläche, die der
+    Export verkehrt in Dreiecke zerlegt hat (solche Stellen flackern). Nach jedem Packen einer Skybox.
   - `node tests/screenshot.mjs interaction 1440 900 800 "$(cat tests/interaction-probe.js)"` simuliert Klick,
     Rechtsklick, Ziehen und Hover, prüft den Druckzustand, den Winkel nach der Ruhe und nach drei schnellen Klicks, dass
     die Sicht nach dem Ziehen schräg stehen bleibt und Klicks sie nicht drehen, und den Schutz des gelösten Levels (dreht

@@ -11,6 +11,7 @@
 import bpy, bmesh, math, os, sys, time, importlib.util
 import numpy as np
 from mathutils import Vector, Euler, Matrix
+from mathutils.geometry import tessellate_polygon
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 if ROOT not in sys.path:
@@ -976,6 +977,29 @@ SONNE_RUNDUM = 16
 KONTRAST = 1.7    # Mond durch die eigene Krone
 
 
+def dreiecke(V, F):
+    """Flächen -> Dreiecke fürs Spiel. S._fan zerlegt ab der ersten Ecke, das stimmt nur für konvexe Flächen: Hat eine
+    Fläche eine Kerbe, liegt sonst ein Dreieck verkehrt herum in seinem Nachbarn, und die Stelle flackert im Spiel (Ticket
+    07, tests/himmelsmodelle.test.mjs). Darum ab der ersten Ecke, von der aus alle Dreiecke auf der Seite der Fläche
+    liegen; gibt es keine, zerlegt Blender die Fläche"""
+    aus = []
+    for f in F:
+        f = list(map(int, f))
+        nrm = K._normal(V[f])
+        seiten = lambda T: [np.cross(V[b] - V[a], V[c] - V[a]) @ nrm for a, b, c in T]
+        for k in range(len(f)):
+            T = S._fan([f[k:] + f[:k]])
+            if min(seiten(T)) > -1e-9:
+                break
+        else:
+            T = [[f[i] for i in t] for t in tessellate_polygon([[Vector(p) for p in V[f]]])]
+            if sum(seiten(T)) < 0:
+                T = [t[::-1] for t in T]
+            log('Fläche mit', len(f), 'Ecken von Blender zerlegt, verkehrt %.1f cm²' % (5e3 * sum(max(-s, 0) for s in seiten(T))))
+        aus += T
+    return np.array(aus, np.int64)
+
+
 def eigenlicht(md):
     """Wie viel Himmel und Mond eine Ecke durch die eigene Krone sieht, wie S.self_light: [Himmel, a0, a1, b1]. Die
     Astflächen sind hier eben und dicht (kein Durchscheinen): Himmel gewichtet nach der Normalen der Fläche, je Ecke etwas zur
@@ -993,7 +1017,7 @@ def eigenlicht(md):
     out, n_ = np.zeros((len(V), 4)), np.zeros(len(V))
     for f in F:
         P = V[f]
-        nrm = np.cross(P[1] - P[0], P[2] - P[0]); nrm = nrm / (np.linalg.norm(nrm) + 1e-12)
+        nrm = K._normal(P)   # über alle Ecken: An der Kerbe einer Asthälfte zeigte sie sonst nach unten
         g = np.maximum(kugel @ nrm, 0)
         mitte = P.mean(0)
         for i, p in zip(f, P):
@@ -1029,7 +1053,7 @@ def spielmodelle():
                 col[mat == mm] *= 0.92
         sl = eigenlicht(md)
         game = np.c_[V[:, 0], V[:, 2], -V[:, 1]]
-        p = S.pack_model(game, col, np.array(S._fan(F), np.int64).ravel())
+        p = S.pack_model(game, col, dreiecke(V, F).ravel())
         p['self8'] = S._self8(sl)
         p['prims'] = []   # ohne dieses Feld überginge das Spiel self8 (unpackModel)
         aus.append(p)
@@ -1147,7 +1171,7 @@ def spielkulisse(licht):
     """Kulisse fürs Spiel: ein Modell mit einer Instanz. Ihre Farben sind schon gemalt, das Spiel beleuchtet sie aber
     wie die Fichten: ohne Mond, und die Farbe je Ecke durch das Licht geteilt, das die Sonde dort gibt"""
     V, F, C, _ = kulisse()
-    tri = np.array(S._fan(F), np.int64)
+    tri = dreiecke(V, F)
     N = np.zeros_like(V)   # wie computeVertexNormals: nach Fläche gewichtet
     n = np.cross(V[tri[:, 1]] - V[tri[:, 0]], V[tri[:, 2]] - V[tri[:, 0]])
     for i in range(3):

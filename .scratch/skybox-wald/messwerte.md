@@ -222,3 +222,49 @@ Ecken über alle Winkel und den Zoom von Hand (je Zoom 120 Drehungen × 10 Neigu
 
 Die Grenze von 50 000 gilt für Zoom 1, der Rest ist hingenommen: Entscheid in der Spec, unter «Kostenrahmen». Das
 Zählskript liegt als `tests/himmel-winkel.js` im Repo; ein Lauf quer damit ergab am 2.1.2027 dieselben drei Werte.
+
+## Flackern der Fichten, Schritt A1 (Ticket 07), 2.1.2027
+
+Astflächen richtig zerlegt, nur Daten; Stand `efaca6d9` (vorher) gegen `fb791f06` (nachher). Probe
+`tests/himmel-probe/lauf.mjs`, Handy hochkant (393 × 873, Puffer 786 × 1746, Grafikkarte), 90 Bilder Schwanken; Bedeutung
+der Werte in `tests/himmel-probe/flackern.js`, Verfahren in `diagnose-07.md`. Die Werte vorher decken sich mit denen der
+Diagnose.
+
+| Klasse Fichten | vorher | nachher | Soll |
+| --- | --- | --- | --- |
+| Ausgangsansicht: Energie | 15,04 | 7,52 | höchstens 8 |
+| Ausgangsansicht: Dauerflackern je 1000 | 83,6 | 8,1 | höchstens 10 |
+| Ausgangsansicht: Punkte je Bild | 411 | 110 | höchstens 120 |
+| flach (0,55 rad): Energie | 20,48 | 15,99 | höchstens 17 |
+| flach: Dauerflackern je 1000 | 79,3 | 36,1 | höchstens 40 |
+| flach: Punkte je Bild | 1002 | 815 | – |
+
+Kulisse, Panorama und Brett unverändert (Kulisse Energie 6,28 und 6,31, Dauerflackern 5,7 und 5,5).
+
+| Kosten | vorher | nachher |
+| --- | --- | --- |
+| Zeichenaufrufe hochkant, quer | 79, 79 | 79, 79 |
+| Ecken der Instanzen im Bild hochkant, quer | 26 693, 47 981 | 26 693, 47 981 |
+| höchste Zahl der Ecken quer bei Zoom 1 | 48 762 | 48 762 |
+| `base`, `hd` (Bytes) | 1 165 584, 2 364 915 | 1 165 584, 2 364 915 |
+
+- In einem von drei Läufen standen hochkant 80 Aufrufe und 2 Dreiecke mehr (neben drei anderen Läufen gezählt); in den
+  Wiederholungen alt und neu je 79.
+- Im Export sind Orte, Licht, Ecken und Farben der Fichten Byte für Byte gleich; anders sind nur die Reihenfolge der
+  Dreiecke und das Eigenlicht der Asthälften, bei der Kulisse drei Felsflächen.
+- Bildzeit: noch nicht gültig gemessen. Acht abwechselnde alleinige Läufe liefen neben einem Blender-Lauf des Vulkans und
+  zählen darum nicht (hochkant alt 2,04 / 2,16, neu 2,06 / 1,98 ms; quer alt 2,24 / 2,25, neu 2,20 / 2,23 ms). Aufrufe,
+  Ecken, Dreiecke und Shader sind gleich; ein Unterschied ist nicht zu erwarten. Gültige Messung mit Schritt B1.
+
+### Bewegung des Panoramas, Basis vor Schritt B1
+
+`… lauf.mjs bewegung <name>`, zwölf Ansichten, Median / P90 in Pufferpixeln, Stand `fb791f06` (gleich wie `efaca6d9`: A1
+ändert das Panorama nicht).
+
+| | Schwanken | Drehen um 10° | Neigen um 0,1 rad | Anteil am Tiefensprung |
+| --- | --- | --- | --- | --- |
+| Rand vorn, 36–45 m | 2,4 / 6,7 | 5,3 / 14,5 | 3,2 / 8,9 | 38,7 % |
+| Rand vorn, 45–60 m | 3,1 / 8,4 | 7,1 / 18,7 | 4,2 / 10,9 | 91,6 % |
+| Rand vorn, 60–88 m | 2,3 / 5,6 | 4,9 / 11,3 | 3,4 / 8,7 | 95,8 % |
+| Fläche, 36–45 m | 0,2 / 1,1 | 0,4 / 2,3 | 0,3 / 1,4 | |
+| Fläche, 45–60 m | 0,5 / 1,3 | 1,1 / 2,8 | 0,8 / 1,7 | |

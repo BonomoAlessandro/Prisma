@@ -30,7 +30,10 @@ def _ast(b, rng, fuss, az, neigung, L, W, falte, ton, mat=NADELN, fein=True):
         u, v = form[:, 0].copy(), form[:, 1].copy()
         u[1:] *= rng.uniform(0.94, 1.06, len(u) - 1); v[2:] *= rng.uniform(0.88, 1.12, len(v) - 2)
         P = fuss + np.outer(u * L, d) + np.outer(v * W, q)
-        b.add(P, [list(range(len(P)))[::seite]], mat, np.clip(ton + rng.normal(0, 0.05) + tf, 0, 1))
+        # gespiegelt läuft der Umriss andersherum, beginnt aber wieder am Stamm (Ecke 0): Das Spiel zerlegt die Fläche als
+        # Fächer ab ihrer ersten Ecke, und nur von dort läuft die Diagonale durch die Kerbe
+        rund = list(range(len(P)))
+        b.add(P, [rund if seite == 1 else rund[:1] + rund[:0:-1]], mat, np.clip(ton + rng.normal(0, 0.05) + tf, 0, 1))
 
 
 def fichte(Builder, seed, etagen=7, breite=0.25, ansatz=0.10, aeste=8, schlank=0.9, schief=0.02, luecken=0.06,

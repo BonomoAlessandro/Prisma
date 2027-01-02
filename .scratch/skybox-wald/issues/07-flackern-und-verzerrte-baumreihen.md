@@ -49,3 +49,30 @@ prüfen kann. B1 nur, wenn der Proberender die Sollwerte hält; über das Ausseh
 Bildpaar und am Poco. Der Vorschlag des Nutzers (mehr Modelle, Panorama später, B6) wird nicht umgesetzt: gemessen der
 teuerste Weg mit Teilwirkung. Kantenglättung (A3) ist ein Entscheid des Nutzers nach dem Test von Schritt 1. Die
 Messskripte der Diagnose kommen als Probe ins Repo.
+
+## Kommentare
+
+**2.1.2027, Umsetzung Schritt 1 (A1), Claude Opus 5.6.** Flackern behoben, alle Sollwerte aus Plan 1.7 gehalten (Werte in
+`../messwerte.md`, Abschnitt «Flackern der Fichten»). Kein Spielcode, kein neues Panorama.
+
+- `fichte.py`, `_ast`: Die gespiegelte Asthälfte beginnt am Stamm. `szene.py`: `dreiecke()` zerlegt die Flächen fürs Spiel
+  ohne verkehrte Dreiecke, `eigenlicht()` nimmt die Normale über alle Ecken.
+- Test `tests/himmelsmodelle.test.mjs` über alle Welten: Soll 0, überall 0. Strand, Dorf, Vulkan und Wüste hatten den
+  Fehler nie, die Eishöhle hat keine Netze in den Daten.
+- Messskripte der Diagnose als Probe im Repo: `tests/himmel-probe/` (README, Abschnitt Tests). Die Zählung
+  `v16-faecher.js` ist im Node-Test aufgegangen; die Varianten «Fix» entfallen, weil der Fix jetzt in den Daten steckt.
+
+Abweichungen vom Plan, mit Beleg:
+- **Kulisse: 3 statt 188 Stellen.** Von den 188 gezählten Paaren liegen nur 3 wirklich ineinander (Kosinus der Normalen
+  unter −0,99, Felsflächen). Die übrigen 185 sind Falten im Moospolster (Kosinus −0,5 bis −0,7; gerechnet aus `_kuppe`:
+  −0,61): zwei Flächen mit einer Kante, kein Tiefenstreit. Die Schwelle im Test ist darum −0,99 statt −0,5. Nebenbei: `_kuppe` verbindet ihre
+  Ringe um einen Schritt versetzt, die Polster sind dadurch verdreht. Nicht geändert, es gehört nicht zum Flackern.
+- **Drei Felsflächen haben keine passende Startecke** (mehrere Kerben nach dem Brechen der Kanten). Statt abzubrechen,
+  zerlegt Blender sie (`tessellate_polygon`), ohne verkehrte Dreiecke.
+- **Kein Modellblatt vorher und nachher:** Blender zerlegt die Kerbe selbst richtig und zeigt das Eigenlicht des Spiels
+  nicht; das Blatt wäre gleich. Verglichen ist darum im Spiel.
+- Bildvergleich (`--gpu --nur welt-1-2 --sprache de --groesse handy,quer,poco`): nur die sechs Bilder mit dem Wald sind rot,
+  die übrigen neun weichen um 0 Pixel ab. Die Referenzen zeigen noch den alten Wald und werden erst nach der Abnahme neu
+  geschrieben.
+
+Offen: Prüfung am Poco durch den Nutzer, danach Schritt 2 (B1); gültige Messung der Bildzeit (Blender des Vulkans lief).
