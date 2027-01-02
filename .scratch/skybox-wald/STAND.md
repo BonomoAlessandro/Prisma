@@ -34,9 +34,9 @@ zwei Gestaltungsprüfungen an Spielbildern (`pruefung-01.md`, `pruefung-02.md`),
 - Referenzen des Bildvergleichs für `welt-1-vor` und `welt-1-nach` neu, Deutsch, `handy`, `quer`, `poco`, in
   SwiftShader und auf der Grafikkarte. `desktop` und Englisch zeigen weiter einen alten Stand (wie schon vorher).
 - README und `CLAUDE.md` nachgeführt.
-- Noch nicht: Rohdaten der ersten Fassung löschen (`tools/blender/out/anime`, `tools/blender/sky/anime`,
-  `tools/blender/wald_anime.blend`, zusammen rund 400 MB; nie im Repo, die Skripte erzeugen sie neu). Nur auf das Ja
-  des Nutzers.
+- Auf das Ja des Nutzers gelöscht: die Rohdaten der ersten Fassung (`tools/blender/out/anime`,
+  `tools/blender/sky/anime`, `tools/blender/wald_anime.blend`, zusammen rund 400 MB; nie im Repo, die Skripte erzeugen
+  sie neu) und der Branch `feature/skybox-wald` (lokal und auf GitHub; alles ist in `main`, Merge `8043e1f`).
 
 ## Offen, nichts davon dringend
 
